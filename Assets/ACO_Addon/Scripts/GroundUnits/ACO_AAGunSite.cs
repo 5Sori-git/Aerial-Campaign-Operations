@@ -425,11 +425,13 @@ namespace ACO
         /// 좌우 한계(YawArc < 360) 안인가: 처음 자세의 정면 기준 방위가 ±YawArc/2 안(MountRelativeAim이면 받침 기준 고각도 MinPitch~MaxPitch 안). 한계가 없으면 늘 참.
         private bool InArc(Vector3 worldPos)
         {
-            if (YawArc >= 359.9f) { return true; }
+            bool fullYaw = YawArc >= 359.9f;
+            // 좌우 360°여도 받침 기준 조준이면 높이각은 본다(6-354 — 기울여 단 공중 요새 CIWS가 선체 너머 반대편 미사일까지 요격하던 것)
+            if (fullYaw && !MountRelativeAim) { return true; }
             Vector3 origin = TurretPitch != null ? TurretPitch.position : transform.position;
             Vector3 l = Quaternion.Inverse(_restYaw) * YawFrame().InverseTransformDirection(worldPos - origin);
             if (l.sqrMagnitude < 0.000001f) { return true; }
-            if (Mathf.Abs(Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg) > YawArc * 0.5f) { return false; }
+            if (!fullYaw && Mathf.Abs(Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg) > YawArc * 0.5f) { return false; }
             if (MountRelativeAim)
             {
                 float p = Mathf.Asin(Mathf.Clamp(l.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;

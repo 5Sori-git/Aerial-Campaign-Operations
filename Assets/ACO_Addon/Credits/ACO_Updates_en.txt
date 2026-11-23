@@ -1,3 +1,31 @@
+<size=120%><b>2026-11-23</b></size>
+
+<b>NEW</b>
+• Added a new special weapon, the TLP (Tactical Laser Pod, 50,000). Each use fires a beam straight ahead for 5 seconds that damages air and ground targets for as long as you keep it on them. The beam snaps to a target right on your nose, and it can't be intercepted by CIWS or fooled by decoys. Four uses per sortie, with a recharge after each
+
+<size=120%><b>2026-11-22</b></size>
+
+<b>NEW</b>
+• Added a transparent mirror on the door wall of the crew quarters. It shows only players and lets the wall behind show through; use the buttons to turn it on or off and set the opacity in 20% steps (local). It turns off automatically when you leave the room
+• Weapon details in the hangar and briefing room now show stats: damage, blast, ammo, reload / lock range or max range, guidance / projectile top speed and acceleration (drop speed limit for bombs) / whether CIWS can intercept it and whether flares or smoke can fool it. ECM shows jam range, active time and recharge time. Values include your upgrades, and upgraded values are shown in gold
+• The tutorial now explains pilot levels and the pilot record on page 4, and the ship map on page 9 lists the pilot record in the crew quarters
+
+<b>FIXES</b>
+• Fixed the ballistic missile impact countdown radio calls (one minute, thirty seconds, impact) continuing after BORDERLESS was shot down and the phase was cleared
+• Fixed SCORE ATTACK running out of enemies before the quota was reached. When the enemies left are worth less than the remaining points, more ground units (or fighters if none are free) now arrive at the hunting ground every 10 seconds
+• Fixed the ARCHANGEL CIWS shooting down missiles coming from the far side of the hull. Each CIWS now only covers the side it is mounted on
+• Fixed HUD text no longer updating after a player whose name uses characters not seen before (such as Japanese) joined. Friendly and enemy markers showed other units' names, and the score, time and objective counts (such as ECM vehicles) froze
+
+<b>BALANCE</b>
+The UGB alone could easily handle most ground targets, which left the other air-to-ground weapons without a job, and strong enemy CIWS made air-to-ground missiles something players avoided. We made the following changes so each weapon has a role
+• Unguided (UGB) and laser-guided (LGB) bombs now inherit at most Mach 1.5 of your aircraft's speed and have more drag. Even when released at very high speed they travel about 5 km at most, and drops from high altitude take a long time to fall (bombs burst in the air after 60 seconds). Bombs released in a continuous dive no longer all land on one spot at once
+  → You could safely drop from outside enemy AA range at high speed, or pile a dive release onto one spot and finish even a boss in an instant. Accurate bombing now means flying in low and taking the risk
+• The CCIP pipper only appears where the bomb will actually land (not when you are too high). LGB lock range is now 4 km (was 5 km) to match how far the bomb can travel
+• After shooting down a missile, enemy ship and turret CIWS now rest for 12 seconds (was 5.5)
+  → CIWS stopped missiles too well, so air-to-ground missiles were avoided against ships, which have high health and take several attacks. The first salvo is still stopped, but follow-up shots now get through
+• Tanks and bunkers now take half damage from blasts that do not hit them directly and go off more than 20 m away
+  → Two upgraded UGBs wiped out a whole tank platoon, so precision weapons had no use. Armored targets now need direct hits or precision weapons (LGB, 4AGM), while soft targets such as AA guns and SAMs can still be cleared with bombs as before
+
 <size=120%><b>2026-11-21</b></size>
 
 <b>NEW: PILOT LEVEL AND TITLES</b>

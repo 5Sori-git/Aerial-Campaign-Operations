@@ -1345,7 +1345,7 @@ namespace ACO
                     float d = Vector3.Distance(center, cj.bounds.ClosestPoint(center));
                     if (d < best) { best = d; }
                 }
-                float dmg = StrikeDamage * Mathf.Lerp(1f, StrikeMinFraction, Mathf.Clamp01(best / StrikeRadius));
+                float dmg = StrikeDamage * Mathf.Lerp(1f, StrikeMinFraction, Mathf.Clamp01(best / StrikeRadius)) * ArmorSplash(target, best);   // 전차 · 벙커(6-351)
                 ACO_Warship ship = target.GetComponentInParent<ACO_Warship>();
                 if (ship != null)
                 {
@@ -1677,6 +1677,15 @@ namespace ACO
             AudioClip clip = LineClips != null && line < LineClips.Length ? LineClips[line] : null;
             if (text == "" && clip == null) { return; }
             Chatter.SayControl(text, clip, LineMaxDelay);
+        }
+
+        /// 장갑 표적(전차 · 벙커 — 6-351)의 범위 피해 배율. 장갑이 없으면 1.
+        private float ArmorSplash(SaccTarget target, float distance)
+        {
+            ACO_MobileUnit mu = target.GetComponentInParent<ACO_MobileUnit>();
+            if (mu != null) { return mu.GetSplashScale(distance); }
+            ACO_StaticTarget st = target.GetComponentInParent<ACO_StaticTarget>();
+            return st != null ? st.GetSplashScale(distance) : 1f;
         }
     }
 }

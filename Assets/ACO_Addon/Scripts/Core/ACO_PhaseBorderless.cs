@@ -220,7 +220,8 @@ namespace ACO
         // ───────────── 모든 클라이언트 ─────────────
 
         /// 이번 페이즈 값을 받았는가.
-        public bool IsLive() { return Manager != null && _stamp != 0 && _stamp == CurrentStamp(); }
+        /// 지금 진행 중인 페이즈가 이것일 때만 — 끝난 뒤에는 시작 시각이 그대로라, 풀로 돌아가며 체력이 차오른 에이스를 살아 있는 걸로 보고 착탄 카운트다운 대사 · 미사일을 다시 내던 것.
+        public bool IsLive() { return Manager != null && _stamp != 0 && _stamp == CurrentStamp() && Manager.GetActiveModule() == this; }
         public int GetStage() { return IsLive() ? _stage : STAGE_LASER; }
         /// 2단계(탄도미사일)가 시작됐는가.
         public bool IsLaunchStarted() { return IsLive() && _stage == STAGE_ICBM; }

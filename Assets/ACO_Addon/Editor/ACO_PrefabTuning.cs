@@ -246,6 +246,61 @@ public static class ACO_PrefabTuning
         Debug.Log($"[ACO] 갑판 요원 걷는 빠르기: 프리팹 {n}곳을 2.2m/s로.");
     }
 
+    /// armor-splash-1(6-351): 전차(ACO_MobileUnit 전차 종류) · 벙커(ACO_StaticTarget "Bunker")에 범위 피해 저항 0.5. 예전 값(1)일 때만.
+    private static void TuneArmorSplash()
+    {
+        EditPrefabs(root =>
+        {
+            bool any = false;
+            foreach (ACO_MobileUnit mu in root.GetComponentsInChildren<ACO_MobileUnit>(true))
+            {
+                if (mu.Kind != ACO_MobileUnit.KIND_TANK || mu.ArmorSplashScale < 1f) { continue; }
+                mu.ArmorSplashScale = ACO_PrefabBuilder.ArmorSplash;
+                Mark(mu);
+                any = true;
+            }
+            foreach (ACO_StaticTarget st in root.GetComponentsInChildren<ACO_StaticTarget>(true))
+            {
+                if (st.TargetName != "Bunker" || st.ArmorSplashScale < 1f) { continue; }
+                st.ArmorSplashScale = ACO_PrefabBuilder.ArmorSplash;
+                Mark(st);
+                any = true;
+            }
+            return any;
+        });
+        RevertInScene<ACO_MobileUnit>("ArmorSplashScale", "ArmorFullRadius");
+        RevertInScene<ACO_StaticTarget>("ArmorSplashScale", "ArmorFullRadius");
+    }
+
+    /// bomb-ballistics-1(6-349): 폭탄 탄 프리팹(이름 ACO_Bomb…, 추진 없음)의 저항 · 수명 · 물려받는 속도 상한을 새 값으로(예전 값일 때만) + LGB 락온 거리.
+    private static void TuneBombBallistics()
+    {
+        int n = 0;
+        foreach (string guid in AssetDatabase.FindAssets("ACO_Bomb t:Prefab", new[] { PrefabDir }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!Path.GetFileName(path).StartsWith("ACO_Bomb")) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                bool changed = false;
+                foreach (ACO_Ordnance o in root.GetComponentsInChildren<ACO_Ordnance>(true))
+                {
+                    if (o.Acceleration > 0f || o.GravityScale <= 0f) { continue; }   // 폭탄만
+                    bool c = false;
+                    if (Mathf.Approximately(o.Drag, 0.02f)) { o.Drag = ACO_PrefabBuilder.BombDrag; c = true; }
+                    if (Mathf.Approximately(o.MaxLifetime, 30f)) { o.MaxLifetime = ACO_PrefabBuilder.BombLifetime; c = true; }
+                    if (o.MaxInheritSpeed <= 0f) { o.MaxInheritSpeed = ACO_PrefabBuilder.BombMaxInheritSpeed; c = true; }
+                    if (c) { EditorUtility.SetDirty(o); changed = true; }
+                }
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); n++; }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        Debug.Log($"[ACO] 폭탄 탄도(6-349): 탄 프리팹 {n}개.");
+        ACO_SpecialWeaponCatalog.TuneLgbLockRange();
+    }
+
     /// ordnance-debuglog-off-1(6-227): 탄 프리팹(ACO_Ordnance — 폭탄 ACO_Bomb · ACO_Bomb(LGB) 등)의 DebugHitLog를 끈다. 공개 전 — 터질 때마다 로그가 쌓였다.
     private static void TuneOrdnanceDebugLogOff()
     {
@@ -1566,6 +1621,9 @@ public static class ACO_PrefabTuning
         new Entry { Id = "gun-damage-all-1", Text = "기총 면역 없애기(6-256): 순양함 · 항모 · 벙커 · 구축함의 피해 문턱(NoDamageBelow)을 0으로 — 기총이 모두 먹힙니다(장갑은 그대로라 한 발 2.5, 구축함 4). 아군 호위 대상과 보스 외피는 그대로. 씬이 덮어쓴 값은 지웁니다", Apply = TuneGunDamageAll },
         new Entry { Id = "destroyer-health-2", Text = "구축함(NPC_Destroyer) 본체 체력 → 700(6-255): 순양함보다 약하게 — 풀업 무유도 폭탄 직격 한 발이면 격침, 최고 숙련도만 두 발. 숙련도 기준(BaseHealth)도 같이, 씬이 덮어쓴 값은 지웁니다", Apply = TuneDestroyerHealth },
         new Entry { Id = "ship-splash-resist-1", Text = "함선 · 보스 범위 피해 저항(6-255): 직격이 아닌 범위 피해는 본체가 일부만 받습니다(순양함 · 구축함 · 항모 0.4, 잠수함 0.5). 부위 범위 피해 배율 — 함선 · 잠수함 · 육상전함 · 공중 요새 0.1, 랜스 포대 0.5. 벙커버스터 피해 1500 → 4500(배율을 받는 대신). 씬이 덮어쓴 값은 지웁니다", Apply = TuneShipSplash },
+        new Entry { Id = "bomb-ballistics-1", Text = "폭탄 탄도(6-349): 폭탄 프리팹(ACO_Bomb · ACO_Bomb(LGB)) 저항 0.02 → 0.10, 수명 30 → 60초, 물려받는 속도 상한 마하 1.5(510m/s) — 최대 약 5km. LGB 락온 거리 5 → 4km(정의 · 기체 칸)", Apply = TuneBombBallistics },
+        new Entry { Id = "ciws-intercept-3", Text = "적 CIWS 쉬는 시간 5.5 → 12초(6-350): 첫 일제 사격은 막고 이어서 쏘는 미사일은 뚫린다(함선 · 공용 CIWS 포대 — 요새 · 랜스 · 육상전함 · 레이저 탑 · 잠수함)", Apply = TuneCiws },
+        new Entry { Id = "armor-splash-1", Text = "전차 · 벙커 범위 피해 저항(6-351): 탄이 직접 닿지 않고 20m 밖에서 터진 범위 피해는 0.5배(NPC_Tank · NPC_Bunker). 헬기 · 자주포 · 공장은 그대로", Apply = TuneArmorSplash },
         new Entry { Id = "fighter-net-sync-1", Text = "NPC 전투기 동기화(6-252): 모든 전투기의 보정 시간 0.5 → 0.8초(받는 순간 속도를 이어 보정 — 기총 리드 표시가 덜 튑니다), 에이스(HEADS · TAILS · SHADE · BORDERLESS · LUNA · MR. S)만 더 자주 보냅니다(최소 간격 0.3 → 0.15초, 위치 4 → 2.5m, 방향 5 → 3도). 씬이 덮어쓴 값은 지웁니다", Apply = TuneFighterNetSync },
     };
 

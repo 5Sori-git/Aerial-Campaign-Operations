@@ -84,11 +84,17 @@ public static partial class ACO_HUDBuilder
         { "tut.p3.n3", "캐터펄트: 노란 옷 유도요원의 신호를 따라 캐터펄트에 오르고, 사출장교가 신호하면 스로틀을 끝까지(애프터버너) 올리세요. 점검이 끝나면 사출됩니다(설정에서 갑판 요원을 끄면 풀스로틀 2초)", "Catapult: follow the yellow-shirt director onto the catapult. When the shooter signals, push the throttle all the way (afterburner). You launch after the final check (with deck crew off in Settings: full throttle for 2 s)", "カタパルト：黄色い服の誘導員の合図でカタパルトに乗り、射出士官の合図でスロットルを最大(アフターバーナー)に。点検後に射出されます(設定で甲板要員をオフにすると全開2秒)" },
         { "tut.p3.n4", "착함하지 않아도 미션이 끝나면 브리핑실로 돌아옵니다", "No need to land: when the mission ends, you return to the briefing room", "着艦しなくても、ミッションが終わるとブリーフィングルームに戻ります" },
 
-        { "tut.p4.title", "4 / 9   크레딧과 강화", "4 / 9   Credits and Upgrades", "4 / 9   クレジットと強化" },
+        { "tut.p4.title", "4 / 9   크레딧 · 강화 · 조종사 기록", "4 / 9   Credits, Upgrades and Pilot Record", "4 / 9   クレジット・強化・パイロット記録" },
         { "tut.p4.r1", "미션이 끝나면 보상을 받습니다: 팀 점수의 절반 + 내 격추 점수", "Rewards are paid when a mission ends: half the team score + your kill score", "ミッション終了時に報酬を獲得：チームスコアの半分 + 自分の撃墜スコア" },
         { "tut.p4.r2", "격추되거나 함선 밖에서 조종석을 내리면 보상이 줄어듭니다", "Getting shot down or leaving the cockpit away from the ship reduces your reward", "撃墜されたり、艦の外で降機すると報酬が減ります" },
         { "tut.p4.r3", "로드아웃 패널에서 특수무장 해금, 기체와 무장 강화, 장비(미션 1회 적용), 지원 호출권(쓸 때까지 보관)", "On the LOADOUT panel: unlock special weapons, upgrade aircraft and weapons, buy equipment (lasts one mission) and support tickets (kept until used)", "ロードアウトパネルで特殊兵装の解放、機体と兵装の強化、装備(ミッション1回分)、支援要請券(使うまで保管)" },
         { "tut.p4.r4", "진행은 VRChat 계정에 저장되어 다음에도 이어집니다", "Progress is saved to your VRChat account and carries over", "進行状況はVRChatアカウントに保存され、次回も引き継がれます" },
+        { "tut.p4.r5", "강화한 단계 수를 모두 더한 값이 조종사 레벨입니다. 머리 위 이름표(칭호 · 레벨 · 콜사인)로 다른 조종사에게 보이며, 설정의 PILOT TAGS로 끌 수 있습니다",
+            "Your pilot level is the total of your upgrade steps. Other pilots see it on the tag above your head (title, level, callsign); turn it off with PILOT TAGS in settings",
+            "強化段階の合計がパイロットレベルです。頭上のタグ（称号・レベル・コールサイン）で他のパイロットに見え、設定のPILOT TAGSで消せます" },
+        { "tut.p4.r6", "선원실 조종사 기록판에서 내 기록(미션 성공 · 격추 · 비행 시간 등)을 보고, 기록으로 얻은 칭호를 눌러 장착합니다. 강화 분류를 모두 올리거나 보스를 잡으면 얻는 칭호도 있고, 아직 만나지 않은 보스의 칭호는 가려져 있습니다",
+            "Check your records (clears, kills, flight time and more) on the pilot record board in the crew quarters, and tap a title you have earned to wear it. Some come from maxing an upgrade category or defeating bosses; titles for bosses you have not met yet stay hidden",
+            "船員室のパイロット記録ボードで自分の記録（ミッション成功・撃墜・飛行時間など）を確認し、記録で得た称号を押して装備します。強化カテゴリーをすべて上げたりボスを倒したりして得る称号もあり、まだ出会っていないボスの称号は隠れています" },
 
         { "tut.pk.title", "5 / 9   CIC 작전 지원", "5 / 9   CIC Operations Support", "5 / 9   CIC作戦支援" },
         { "tut.pk.where", "CIC · 작전 테이블", "CIC · Operations table", "CIC · 作戦テーブル" },
@@ -143,7 +149,7 @@ public static partial class ACO_HUDBuilder
         { "tut.p5.briefing", "브리핑실 · 지금 위치", "Briefing · You are here", "ブリーフィング · 現在地" },
         { "tut.p5.cic", "CIC · 작전 테이블 · 관전", "CIC · Ops table · Spectate", "CIC · 作戦テーブル · 観戦" },
         { "tut.p5.corridor", "복도 · 하이스코어", "Corridor · High scores", "廊下 · ハイスコア" },
-        { "tut.p5.berth", "선원실 · 설정", "Crew quarters · Settings", "船員室 · 設定" },
+        { "tut.p5.berth", "선원실 · 설정 · 조종사 기록", "Crew quarters · Settings · Pilot record", "船員室 · 設定 · パイロット記録" },
         { "tut.p5.hangar", "격납고 · 커스터마이징", "Hangar · Customization", "格納庫 · カスタマイズ" },
         { "tut.p5.deck", "비행갑판 · 관전", "Flight deck · Spectate", "飛行甲板 · 観戦" },
         { "tut.p5.note", "격납고와 비행갑판은 복도 끝 문을 눌러(Interact) 이동합니다", "Reach the hangar and flight deck by pressing (Interact) the doors at the end of the corridor", "格納庫と飛行甲板へは廊下の端のドアを押して(Interact)移動します" },
@@ -585,13 +591,16 @@ public static partial class ACO_HUDBuilder
     // 4 크레딧과 강화
     private static void BuildTutPage4(RectTransform p, TMP_FontAsset font)
     {
-        string[] marks = { "+", "-", "•", "•" };
-        float[] ys = { 300f, 185f, 50f, -110f };
-        for (int i = 0; i < 4; i++)
+        // 5 · 6줄(6-355): 조종사 레벨 · 이름표, 조종사 기록판 · 칭호 — 두세 줄까지 들어가게 높게
+        string[] marks = { "+", "-", "•", "•", "★", "★" };
+        float[] ys = { 330f, 240f, 135f, 15f, -110f, -270f };   // 6줄 아래끝(-365)이 구분선(-385) 위
+        for (int i = 0; i < marks.Length; i++)
         {
-            TextMeshProUGUI m = MakeUiText(p, $"Mark{i + 1}", new Vector2(-730f, ys[i] + 2f), new Vector2(60f, 60f), 44f, font, marks[i]);
+            bool tall = i == 2 || i >= 4;
+            float h = i >= 4 ? (i == 5 ? 190f : 130f) : (tall ? 120f : 64f);
+            TextMeshProUGUI m = MakeUiText(p, $"Mark{i + 1}", new Vector2(-730f, ys[i] + (tall ? h * 0.5f - 32f : 2f)), new Vector2(60f, 60f), 44f, font, marks[i]);
             m.color = TutBright;
-            TutText(p, $"tut.p4.r{i + 1}", new Vector2(70f, ys[i]), new Vector2(1380f, i == 2 ? 120f : 64f), 40f, font, TutBody, i == 2 ? TextAlignmentOptions.Left : TextAlignmentOptions.Left, i == 2);
+            TutText(p, $"tut.p4.r{i + 1}", new Vector2(70f, ys[i]), new Vector2(1380f, h), 40f, font, TutBody, TextAlignmentOptions.Left, tall);
         }
     }
 

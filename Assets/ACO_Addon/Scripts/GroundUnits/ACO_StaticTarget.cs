@@ -25,6 +25,15 @@ namespace ACO
         [Tooltip("표적 마커에 표시할 약어(3~4글자)")]
         public string MarkerLabel = "FAC";
 
+        [Header("범위 피해 저항 (6-351 — 장갑 표적: 전차 · 벙커)")]
+        [Tooltip("탄이 직접 닿지 않았고 폭발 지점이 ArmorFullRadius보다 멀면 범위 피해에 이 배율을 곱한다. 1 = 저항 없음(기본). 전차 · 벙커 0.5")]
+        [Range(0f, 1f)] public float ArmorSplashScale = 1f;
+        [Tooltip("폭발 지점이 이 거리(m — 몸체 콜라이더에서 가장 가까운 점) 안이면 범위 피해를 그대로 받는다")]
+        public float ArmorFullRadius = 20f;
+
+        /// 범위 피해 배율(폭발 지점에서 이 유닛 콜라이더까지 거리). 범위 피해를 주는 모든 곳(폭탄 · 로켓 · 미사일 · 지원 폭격 · CIC 타격)이 부른다.
+        public float GetSplashScale(float distance) { return distance <= ArmorFullRadius ? 1f : ArmorSplashScale; }
+
         [Header("격추 연출")]
         [Tooltip("파괴 시 숨길 오브젝트(멀쩡한 모델). SAV의 TargetExplode 애니메이션은 '루트'의 MeshRenderer/MeshCollider만 끈다")]
         public GameObject[] HideOnDeath;

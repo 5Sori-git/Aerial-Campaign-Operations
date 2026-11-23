@@ -561,6 +561,8 @@ namespace ACO
         public const int OBJ_LASERTOWER = 22;
         /// 편대 보충(6-333 브레이킹 포인트): OBJ_FLIGHT와 같지만 같은 태그가 이미 놓여 있어도 더 놓는다(중복 요청 검사를 하지 않는다 — 웨이브마다 같은 태그로 부른다).
         public const int OBJ_FLIGHT_MORE = 23;
+        /// 사냥터 보충(6-348 점수벌기): OBJ_HUNT와 같지만 같은 태그가 이미 놓여 있어도 더 놓는다(중복 요청 검사를 하지 않는다).
+        public const int OBJ_HUNT_MORE = 24;
 
         // 로컬: 이 클라이언트가 마지막으로 적용한 serial(-1 = 아직 없음)
         private int[] _appliedGroundSerial = new int[0];
@@ -3301,7 +3303,7 @@ namespace ACO
             // 같은 태그·같은 분류가 이미 놓여 있으면 다시 놓지 않는다 — 관리자 오너가 바뀌는 순간 배치 요청이 두 번 올 수 있다
             // (생성기 상태는 나갔는데 관리자 '요청함' 상태는 못 보낸 채 오너가 나감 — Tools/aco_sync_sim.py 시나리오 D).
             // 점수 할당량은 같은 태그로 지상(사냥터)과 편대를 따로 부르므로 분류별로 본다.
-            if (tag != 0 && kind != OBJ_FLIGHT_MORE && HasTaggedUnits(ObjectiveCategory(kind), tag))
+            if (tag != 0 && kind != OBJ_FLIGHT_MORE && kind != OBJ_HUNT_MORE && HasTaggedUnits(ObjectiveCategory(kind), tag))
             {
                 Debug.LogWarning("[ACO] 목표 배치 요청 무시: 태그 " + tag + "가 이미 배치돼 있다(중복 요청)");
                 return;
@@ -3325,7 +3327,7 @@ namespace ACO
             else if (kind == OBJ_SUB_DRONE) { placed = DeploySubDrone(tag, count, tier, focus, minDist, now); label = "잠수함 무인기 사출"; }
             else if (kind == OBJ_SITE) { placed = DeploySite(tag, count, focus, minDist, maxDist, now); label = "목표 배치(방공 시설)"; }
             else if (kind == OBJ_GROUND) { placed = DeploySingles(tag, count, focus, minDist, maxDist, now); label = "목표 배치(시한 표적)"; }
-            else if (kind == OBJ_HUNT) { placed = DeployHunt(tag, count, focus, minDist, maxDist, now); label = "목표 배치(사냥터)"; }
+            else if (kind == OBJ_HUNT || kind == OBJ_HUNT_MORE) { placed = DeployHunt(tag, count, focus, minDist, maxDist, now); label = "목표 배치(사냥터)"; }
             else if (kind == OBJ_TWINS) { placed = DeployTwins(tag, count, focus, minDist, maxDist, now); label = "목표 배치(슈퍼에이스)"; }
             else if (kind == OBJ_BORDERLESS) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_BORDERLESS, null, 0), tag, 0, focus, minDist, maxDist, now); label = "목표 배치(레이저 에이스)"; }
             else if (kind == OBJ_SHADE) { placed = DeployShade(tag, count, focus, minDist, maxDist, now); label = "목표 배치(SHADE 편대)"; }

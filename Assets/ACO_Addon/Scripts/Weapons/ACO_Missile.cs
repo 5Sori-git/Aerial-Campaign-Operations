@@ -1274,6 +1274,15 @@ namespace ACO
 
         /// ACO_Ordnance와 같은 규칙: 반경 안의 SaccTarget마다 가장 가까운 콜라이더 거리로 한 번, 중심 Damage → 가장자리 MinSplashFraction.
         /// 쏜 기체와 아군(호위 대상)은 빼고, skip(정통으로 맞은 표적)도 뺀다. 함선 부위는 direct(직접 닿은 부위)가 아니면 PartSplashScale을 곱한다(FullPartSplash면 그대로).
+        /// 장갑 표적(전차 · 벙커 — 6-351)의 범위 피해 배율. 장갑이 없으면 1.
+        private float ArmorSplash(SaccTarget target, float distance)
+        {
+            ACO_MobileUnit mu = target.GetComponentInParent<ACO_MobileUnit>();
+            if (mu != null) { return mu.GetSplashScale(distance); }
+            ACO_StaticTarget st = target.GetComponentInParent<ACO_StaticTarget>();
+            return st != null ? st.GetSplashScale(distance) : 1f;
+        }
+
         private void ApplySplash(Vector3 center, SaccTarget skip, SaccTarget direct)
         {
             int n = Physics.OverlapSphereNonAlloc(center, SplashRadius, _splashHits, SplashLayers);
@@ -1312,6 +1321,7 @@ namespace ACO
                         if (ship.IsSplashImmune(target)) { continue; }   // 코어는 직접 맞혀야만(예외 무기도)
                         if (!FullPartSplash) { scale = ship.GetSplashScale(target); }
                     }
+                    scale *= ArmorSplash(target, best);   // 전차 · 벙커(6-351)
                 }
                 NoteHit(target);
                 target.WeaponDamageTarget(Damage * Mathf.Lerp(1f, MinSplashFraction, t) * scale, gameObject, StaticWeaponType());

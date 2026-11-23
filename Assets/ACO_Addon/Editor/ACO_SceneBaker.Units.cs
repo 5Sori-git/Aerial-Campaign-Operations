@@ -269,16 +269,16 @@ public partial class ACO_SceneBaker
     /// 다른 함선 ×2. 아군 호위 유닛(ACO_EscortUnit, Hostile 아님)의 대공포(이름에 "AAGun") = 아군 요격: 아군 항공기·지상(25, 26), 사거리·반경 1.5km, 배수 1.
     /// 그 밖(지상 대공포·함포 등)은 요격하지 않는다. 기본값을 넣었으면 true. 어느 쪽이든 InterceptDefaultsApplied를 켠다.
     /// 적 CIWS 요격 수치의 판 번호. 수치를 바꾸면 올린다 — 씬·프리팹의 먼저 만든 CIWS에 Bake가 한 번 다시 넣는다.
-    public const int CiwsTuneVersion = 2;
+    public const int CiwsTuneVersion = 3;   // 3(6-350): 쉼 5.5 → 12초
 
-    /// 적 CIWS 요격 수치(6-186): 빨리 잡고(반응 0.3 + 격추 0.6초) 오래 쉰다(5.5초). 사거리는 그대로 900m — 넓히면 함대의 CIWS 범위가 겹쳐 빈틈이 없어진다.
+    /// 적 CIWS 요격 수치(6-186, 바뀜 6-350): 빨리 잡고(반응 0.3 + 격추 0.6초) 오래 쉰다(5.5 → 12초 — 첫 일제 사격은 받아 내고 이어서 쏘면 뚫린다). 사거리는 그대로 900m — 넓히면 함대의 CIWS 범위가 겹쳐 빈틈이 없어진다.
     /// 쉬는 시간이 재장전 6초 - 격추 0.9초 = 5.1초보다 길어 혼자서도 한 발씩 계속 쏘면 다음 발이 쉬는 틈에 들어가 뚫리고, 일제 사격은 더 쉽게 뚫는다.
     public static void ApplyEnemyCiwsTune(ACO_AAGunSite aa)
     {
         aa.InterceptRange = 900f;
         aa.InterceptReactionTime = 0.3f;
         aa.InterceptKillTime = 0.6f;
-        aa.InterceptCooldown = 5.5f;
+        aa.InterceptCooldown = 12f;
         aa.InterceptTuneVersion = CiwsTuneVersion;
     }
 

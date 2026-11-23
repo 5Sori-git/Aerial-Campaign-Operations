@@ -49,6 +49,40 @@ namespace ACO
         [Tooltip("처음 보여 줄 무장(목록 번호). 해금돼 있으면 장착한다")]
         public int DefaultSpecial = 0;
 
+        [Header("무장 상세 수치 (6-353 — Bake가 무장 정의 모듈에서 넣는다, SpecialIds 순서)")]
+        public float[] StatDamage;
+        [Tooltip("한 번에 나가는 발수(다중 락온) — 1이면 표시하지 않는다")]
+        public int[] StatSalvo;
+        public float[] StatSplash;
+        public int[] StatAmmo;
+        public float[] StatReload;
+        [Tooltip("락온 거리(m). 0 = 락온 없음")]
+        public float[] StatLockRange;
+        [Tooltip("무유도 최대 거리 안내(m — 폭탄 · 로켓). 0 = 표시 안 함")]
+        public float[] StatMaxRange;
+        public float[] StatTurn;
+        [Tooltip("탄 최고 속도(m/s). 0 = 표시 안 함(추진 없는 폭탄)")]
+        public float[] StatSpeed;
+        [Tooltip("탄 가속도(m/s²). 0 = 표시 안 함")]
+        public float[] StatAccel;
+        [Tooltip("강화 계열(ACO_PlayerProgress.FAMILY_*, 강화 없음 = -1)")]
+        public int[] StatFamily;
+        [Tooltip("STAT_F_* 비트")]
+        public int[] StatFlags;
+
+        public const int STAT_F_LOCK = 1;          // 락온해 유도
+        public const int STAT_F_UNGUIDED = 2;      // 락온 없이도 쏜다
+        public const int STAT_F_CIWS = 4;          // 함선 CIWS에 요격된다(공대지 미사일)
+        public const int STAT_F_CIWS_IMMUNE = 8;   // 함선을 노리면 요격되지 않는다(LASM)
+        public const int STAT_F_NO_CIWS = 16;      // 폭탄 · 로켓 — 요격 대상이 아니다
+        public const int STAT_F_AIR = 32;          // 공대공(폭발 반경 · CIWS 줄 없음, 선회 표시)
+        public const int STAT_F_NOSTATS = 64;      // ECM 등 — 수치 줄 없음
+        public const int STAT_F_DECOY = 128;       // 플레어 · 연막에 속는다(유도 미사일)
+        public const int STAT_F_DECOY_IMMUNE = 256; // 플레어 · 연막을 무시한다(CCAA · RGP)
+        public const int STAT_F_DROP = 512;        // 폭탄 — 최고 속도 = 투하 때 물려받는 속도 상한
+        public const int STAT_F_ECM = 1024;        // 재밍 포드 — 범위(StatMaxRange) · 가동(StatDamage 자리 = 초) · 재충전(StatReload) 한 줄
+        public const int STAT_F_LASER = 2048;      // 레이저 포드(6-357) — 초당 피해(StatDamage) · 조사 초(StatSplash 자리) · 탄수 · 재충전 / 사거리 · 조준 보정 / CIWS · 기만체
+
         [Header("게임 진행")]
         [Tooltip("빌드 시 ACO_SceneBaker가 넣는다. 모두 READY해 출격 카운트다운이 시작되면 무장 변경·해금 구매를 막는다")]
         public ACO_GameFlow Flow;
@@ -148,6 +182,98 @@ namespace ACO
         {
             if (_started) { Refresh(); }
         }
+
+        /// 무장 상세 수치 두 줄(6-353): 내 강화가 반영된 값(오른 값은 금색). 잠긴 무장은 기본 값. 수치가 없으면 "".
+        private string StatsText(int i, bool locked)
+        {
+            if (i < 0 || StatDamage == null || i >= StatDamage.Length || StatFlags == null || i >= StatFlags.Length) { return ""; }
+            int f = StatFlags[i];
+            if ((f & STAT_F_NOSTATS) != 0) { return ""; }
+            if ((f & STAT_F_ECM) != 0)
+            {
+                float er = StatMaxRange != null && i < StatMaxRange.Length ? StatMaxRange[i] : 0f;
+                float ed = StatDamage[i];
+                float ec = StatReload != null && i < StatReload.Length ? StatReload[i] : 0f;
+                string e = T1("load.st.ecm.range", "JAM RANGE {0} km", (er * 0.001f).ToString("0.#"))
+                    + "  ·  " + T1("load.st.ecm.time", "ACTIVE {0} s", ed.ToString("0.#"))
+                    + "  ·  " + T1("load.st.ecm.recharge", "RECHARGE {0} s", ec.ToString("0.#"));
+                return "\n<size=78%><color=#9FD8FF>" + e + "</color></size>";
+            }
+            if ((f & STAT_F_LASER) != 0)
+            {
+                string ls = "  ·  ";
+                float lt = StatSplash != null && i < StatSplash.Length ? StatSplash[i] : 0f;
+                int la = StatAmmo != null && i < StatAmmo.Length ? StatAmmo[i] : 0;
+                float lr = StatReload != null && i < StatReload.Length ? StatReload[i] : 0f;
+                float lm = StatMaxRange != null && i < StatMaxRange.Length ? StatMaxRange[i] : 0f;
+                string l1 = T1("load.st.laser.dps", "DAMAGE {0}/s", Mathf.RoundToInt(StatDamage[i]).ToString())
+                    + ls + T1("load.st.laser.time", "BEAM {0} s", lt.ToString("0.#"))
+                    + ls + T1("load.st.ammo", "AMMO {0}", la.ToString())
+                    + ls + T1("load.st.ecm.recharge", "RECHARGE {0} s", lr.ToString("0.#"));
+                string l2 = T1("load.st.laser.range", "RANGE {0} km", (lm * 0.001f).ToString("0.#")) + ls + T("load.st.laser.assist", "AIM ASSIST");
+                string l3 = T("load.st.ciws.no", "CIWS: NOT INTERCEPTED") + ls + T("load.st.decoy.immune", "DECOYS: IGNORES FLARES / SMOKE");
+                return "\n<size=78%><color=#9FD8FF>" + l1 + "\n" + l2 + "\n" + l3 + "</color></size>";
+            }
+            bool air = (f & STAT_F_AIR) != 0;
+            int fam = StatFamily != null && i < StatFamily.Length ? StatFamily[i] : -1;
+            float kd = Factor(fam, ACO_PlayerProgress.STAT_DAMAGE, locked);
+            float ka = Factor(fam, ACO_PlayerProgress.STAT_AMMO, locked);
+            float kr = Factor(fam, ACO_PlayerProgress.STAT_RELOAD, locked);
+            float kb = Factor(fam, ACO_PlayerProgress.STAT_BLAST, locked);
+            float kl = Factor(fam, ACO_PlayerProgress.STAT_LOCK_RANGE, locked);
+            float kt = Factor(fam, ACO_PlayerProgress.STAT_TURN, locked);
+            string sep = "  ·  ";
+            // 1줄: 피해(×발수) · 폭발 반경 · 탄수 · 재장전
+            string a = T1("load.st.damage", "DAMAGE {0}", Up(Mathf.RoundToInt(StatDamage[i] * kd).ToString(), kd));
+            int salvo = StatSalvo != null && i < StatSalvo.Length ? StatSalvo[i] : 1;
+            if (salvo > 1) { a += " x" + salvo; }
+            float splash = StatSplash != null && i < StatSplash.Length ? StatSplash[i] : 0f;
+            if (!air && splash > 0f) { a += sep + T1("load.st.blast", "BLAST {0} m", Up(Mathf.RoundToInt(splash * kb).ToString(), kb)); }
+            int ammo = StatAmmo != null && i < StatAmmo.Length ? StatAmmo[i] : 0;
+            if (ammo > 0) { a += sep + T1("load.st.ammo", "AMMO {0}", Up(Mathf.RoundToInt(ammo * ka).ToString(), ka)); }
+            float reload = StatReload != null && i < StatReload.Length ? StatReload[i] : 0f;
+            if (reload > 0f) { a += sep + T1("load.st.reload", "RELOAD {0} s", Up((reload / Mathf.Max(kr, 0.01f)).ToString("0.#"), kr)); }
+            // 2줄: 사거리 · 유도 · (공대공) 선회 · (공대지) CIWS
+            string b = "";
+            float lockR = StatLockRange != null && i < StatLockRange.Length ? StatLockRange[i] : 0f;
+            float maxR = StatMaxRange != null && i < StatMaxRange.Length ? StatMaxRange[i] : 0f;
+            if ((f & STAT_F_LOCK) != 0 && lockR > 0f) { b = T1("load.st.lock", "LOCK {0} km", Up((lockR * kl * 0.001f).ToString("0.#"), kl)); }
+            else if (maxR > 0f) { b = T1("load.st.range", "RANGE ~{0} km", (maxR * 0.001f).ToString("0.#")); }
+            string guide = (f & STAT_F_LOCK) == 0 ? T("load.st.unguided", "UNGUIDED")
+                : ((f & STAT_F_UNGUIDED) != 0 ? T("load.st.guided.opt", "GUIDED (CAN DROP UNLOCKED)") : T("load.st.guided", "GUIDED"));
+            b += (b != "" ? sep : "") + guide;
+            float turn = StatTurn != null && i < StatTurn.Length ? StatTurn[i] : 0f;
+            if (air && turn > 0f) { b += sep + T1("load.st.turn", "TURN {0}°/s", Up(Mathf.RoundToInt(turn * kt).ToString(), kt)); }
+            // 3줄: 탄 최고 속도(폭탄 = 투하 속도 상한) · 가속도
+            string c = "";
+            float spd = StatSpeed != null && i < StatSpeed.Length ? StatSpeed[i] : 0f;
+            float acc = StatAccel != null && i < StatAccel.Length ? StatAccel[i] : 0f;
+            if (spd > 0f)
+            {
+                string v = Mathf.RoundToInt(spd).ToString();
+                c = (f & STAT_F_DROP) != 0 ? T1("load.st.speed.drop", "DROP SPEED MAX {0} m/s", v) : T1("load.st.speed", "TOP SPEED {0} m/s", v);
+            }
+            if (acc > 0f) { c += (c != "" ? sep : "") + T1("load.st.accel", "ACCEL {0} m/s²", Mathf.RoundToInt(acc).ToString()); }
+            // 4줄: CIWS 요격 여부 · 기만체(플레어 · 연막)
+            string d = "";
+            if ((f & STAT_F_CIWS_IMMUNE) != 0) { d = T("load.st.ciws.immune", "CIWS: NOT INTERCEPTED VS SHIPS"); }
+            else if ((f & STAT_F_CIWS) != 0) { d = T("load.st.ciws.yes", "CIWS: CAN BE INTERCEPTED"); }
+            else if ((f & STAT_F_NO_CIWS) != 0) { d = T("load.st.ciws.no", "CIWS: NOT INTERCEPTED"); }
+            string decoy = (f & STAT_F_DECOY_IMMUNE) != 0 ? T("load.st.decoy.immune", "DECOYS: IGNORES FLARES / SMOKE")
+                : ((f & STAT_F_DECOY) != 0 ? T("load.st.decoy.yes", "DECOYS: FOOLED BY FLARES / SMOKE") : T("load.st.decoy.no", "DECOYS: NO EFFECT"));
+            d += (d != "" ? sep : "") + decoy;
+            return "\n<size=78%><color=#9FD8FF>" + a + "\n" + b + (c != "" ? "\n" + c : "") + "\n" + d + "</color></size>";
+        }
+
+        /// 강화 배수(계열 · 능력치). 잠긴 무장 · 강화 없음 · 진행도 없음 = 1.
+        private float Factor(int family, int stat, bool locked)
+        {
+            if (locked || Progress == null || family < 0) { return 1f; }
+            return Progress.GetFamilyFactor(family, stat);
+        }
+
+        /// 강화로 오른 값은 금색.
+        private string Up(string v, float factor) { return factor > 1.001f ? "<color=#FFD24D>" + v + "</color>" : v; }
 
         /// 번역 표의 문장(장치가 없거나 표에 없으면 english).
         private string T(string key, string english)
@@ -427,7 +553,7 @@ namespace ACO
                     string body = "";
                     int nl = desc.IndexOf('\n');
                     if (nl >= 0) { sub = desc.Substring(0, nl); body = desc.Substring(nl + 1); }
-                    string d = "<b>" + sub + "</b>" + (body != "" ? "\n<size=85%>" + body + "</size>" : "");
+                    string d = "<b>" + sub + "</b>" + (body != "" ? "\n<size=85%>" + body + "</size>" : "") + StatsText(_preview, locked);
                     if (DetailText.text != d) { DetailText.text = d; }
                 }
                 if (locked) { s += "\n<size=60%><color=#FFD24D>" + T1("load.price", "PRICE {0} CR", GetPrice(_preview).ToString("N0")) + "</color></size>"; }

@@ -178,6 +178,29 @@ namespace ACO
         [Tooltip("빌드 시 ACO_SceneBaker가 넣는다 — 재밍 상태를 모은다")]
         public ACO_RadarContacts EcmHub;
 
+        [Header("레이저 (6-357 — 켜면 미사일 대신 전술 레이저 포드)")]
+        [Tooltip("켜면 트리거 한 번에 탄 하나를 쓰고 LaserDuration초 동안 기수 정면으로 빔을 쏜다(끌 수 없다). 끝난 뒤 SlotReloadTime초 재충전. "
+            + "조준 보정: 락온(LockAngle · LockTime 0 = 즉시)으로 잡은 표적이 기수 LockAngle 안이면 빔이 그 표적을 향한다. 피해는 쏜 사람 화면에서만")]
+        public bool LaserMode = false;
+        [Tooltip("한 번 쓰면 켜져 있는 시간(초)")]
+        public float LaserDuration = 5f;
+        [Tooltip("초당 피해 — 틱(LaserTick)마다 LaserDps × LaserTick씩")]
+        public float LaserDps = 150f;
+        [Tooltip("피해 판정 간격(초). 피해 네트워크 전송은 SAV가 0.2초마다 묶어 보낸다")]
+        public float LaserTick = 0.1f;
+        [Tooltip("빔 길이 · 사거리(m)")]
+        public float LaserRange = 6000f;
+        [Tooltip("빔 판정 굵기(반지름 m) — 빔 선에서 이만큼 안에 든 적이 맞는다")]
+        public float LaserRadius = 4f;
+        [Tooltip("빔이 맞힐 수 있는 층(적 항공기 · 지상 락온 마커 29 · 30, 지상 유닛 SaccTarget 17). 지형(ObstacleLayers)에서는 끊긴다")]
+        public LayerMask LaserHitLayers = (1 << 29) | (1 << 30) | (1 << 17);
+        [Tooltip("빔 연출(ACO_NPCLaser — 이 오브젝트의 정면으로 그린다, 무장 정의가 만든다). 길이는 판정마다 닿은 거리로 맞춘다")]
+        public ACO_NPCLaser LaserBeam;
+        [Tooltip("빔이 켜져 있는 동안 도는 소리(선택 — 비우면 소리 없음)")]
+        public AudioSource LaserSound;
+        [Tooltip("빔이 켜져 있는 동안만 켜는 렌즈 발광판(6-358 — 포드 외형 설치가 넣는다, 선택)")]
+        public GameObject LaserGlow;
+
         [Header("강화 계열")]
         [Tooltip("격납고 강화 중 어느 탭의 효과를 받는가. Missile = 일반 미사일, SpecialAAM = 특수 대공, SpecialAGM = 특수 대지, "
             + "SpecialBomb = 특수 폭탄/로켓, None = 강화 없음. 대공 탭은 피해/탄수/선회/락온 속도·거리·범위, 대지·폭탄 탭은 피해/탄수/폭발 반경")]
@@ -228,7 +251,7 @@ namespace ACO
         public float CcipDisplayDistance = 30f;
         [Tooltip("낙하 지점을 다시 계산하는 주기(초)")]
         public float CcipInterval = 0.05f;
-        [Tooltip("이 시간(초)까지만 낙하를 예측한다(너무 높으면 지점을 못 찾는다)")]
+        [Tooltip("탄 수명(MaxLifetime)이 없을 때 이 시간(초)까지만 낙하를 예측한다. 수명이 있으면 수명까지(6-349)")]
         public float CcipMaxTime = 40f;
 
         [Header("HUD")]
@@ -385,7 +408,7 @@ namespace ACO
             _hiddenUntil = new float[Targets.Length];
             for (int i = 0; i < Targets.Length; i++) { LookUpTarget(i); }
 
-            if (Missile && !EcmMode)
+            if (Missile && !EcmMode && !LaserMode)
             {
                 for (int i = 0; i < Mathf.Max(NumPreInstantiated, 1); i++) { ReturnToPool(InstantiateMissile()); }
                 _ordTemplate = _pool[0].GetComponent<ACO_Ordnance>();
@@ -417,6 +440,7 @@ namespace ACO
         public void SFEXT_G_PilotExit()
         {
             _ecmUntilMs = 0;
+            StopLaser();
             gameObject.SetActive(false);
         }
 
@@ -489,13 +513,14 @@ namespace ACO
         public void SFEXT_G_Explode()
         {
             _ecmUntilMs = 0;
+            StopLaser();
             _salvoCount = 0;
             _salvoNext = 0;
             ResetAmmo();
             if (_selected) { Deselect(); }
         }
 
-        public void SFEXT_G_RespawnButton() { ResetAmmo(); }
+        public void SFEXT_G_RespawnButton() { StopLaser(); ResetAmmo(); }
 
         /// 보급 지점: 한 번에 총 탄수의 10%(최소 1발)씩 채운다. 빈 슬롯부터 즉시 장전된다.
         public void SFEXT_G_ReSupply()
@@ -688,6 +713,8 @@ namespace ACO
 
         void Update()
         {
+            // 레이저 빔은 장착 · 선택과 상관없이 켜진 동안 모든 화면에서 그린다(쏜 뒤 무장을 바꿔도 끝까지)
+            if (_initialized && _laserUntilMs != 0) { UpdateLaser(); }
             if (!_initialized || !_equipped) { return; }
             UpdateSlotIndicators();
             if (!_pilot || !_selected) { return; }
@@ -1055,9 +1082,157 @@ namespace ACO
 
         public bool IsEcmActive(int now) { return _ecmUntilMs != 0 && _ecmUntilMs - now > 0; }
 
+        // ───────────── 레이저 (6-357) ─────────────
+
+        private const byte LASER_WEAPON_TYPE = 2;   // 플레이어 무기(< NPC_WEAPON_OFFSET) — 작전판 격추 집계는 미사일과 같다
+        private int _laserUntilMs;    // 빔이 꺼지는 서버 시각(0 = 꺼짐)
+        private int _laserAim = -1;   // 조준 보정 표적(Targets 번호, -1 = 없음) — 쏜 사람이 바뀔 때마다 알린다
+        private int _laserSentAim = -2;
+        private float _laserTickTimer;
+
+        /// 조종사: 준비된 탄이 있고 빔이 꺼져 있으면 모두에게 켠다(연출은 모든 화면, 피해는 쏜 사람 화면).
+        private void TryLaser()
+        {
+            if (_laserUntilMs != 0 && _laserUntilMs - Networking.GetServerTimeInMilliseconds() > 0) { return; }
+            if (FindReadySlot() < 0) { return; }
+            _launchCount++;
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetLaser));
+        }
+
+        public void NetLaser()
+        {
+            Init();
+            _laserUntilMs = Networking.GetServerTimeInMilliseconds() + Mathf.RoundToInt(LaserDuration * 1000f);
+            if (_laserUntilMs == 0) { _laserUntilMs = 1; }
+            ConsumeSlot(0);
+            // 다음 사용 = 빔이 끝난 뒤 재충전(남은 탄이 있으면)
+            if (_slotLoaded != null && _slotLoaded.Length > 0 && _slotLoaded[0]) { _slotReadyAt[0] = Time.time + LaserDuration + SlotReloadTime; }
+            _laserAim = -1;
+            _laserSentAim = -2;
+            _laserTickTimer = 0f;
+            if (LaserBeam) { LaserBeam.Length = LaserRange; LaserBeam.SetFiring(true); }
+            if (LaserSound) { LaserSound.Play(); }
+            if (LaserGlow) { LaserGlow.SetActive(true); }
+            UpdateAmmoVisuals();
+        }
+
+        /// 쏜 사람이 조준 보정 표적이 바뀌었을 때 보낸다 — 다른 화면의 빔도 같은 쪽으로 꺾여 보이게.
+        [NetworkCallable(10)]
+        public void NetLaserAim(ushort target)
+        {
+            _laserAim = target == NO_TARGET ? -1 : target;
+        }
+
+        private void StopLaser()
+        {
+            if (LaserGlow && LaserGlow.activeSelf) { LaserGlow.SetActive(false); }
+            if (_laserUntilMs == 0) { return; }
+            _laserUntilMs = 0;
+            _laserAim = -1;
+            if (LaserBeam) { LaserBeam.SetFiring(false); }
+            if (LaserSound) { LaserSound.Stop(); }
+        }
+
+        /// 빔이 켜진 동안 매 프레임(모든 화면): 방향(기수 + 조준 보정) · 연출 위치, 틱마다 닿은 곳(연출 길이) — 쏜 사람은 피해도.
+        private void UpdateLaser()
+        {
+            if (_laserUntilMs - Networking.GetServerTimeInMilliseconds() <= 0 || (EntityControl && EntityControl.dead)) { StopLaser(); return; }
+
+            // 쏜 사람: 락온(즉시)으로 잡은 표적이 조준 보정 표적 — 바뀌면 알린다
+            if (_pilot)
+            {
+                int aim = -1;
+                if (_selected && _lockIdx != null)
+                {
+                    int p = PrimarySlot();
+                    if (p >= 0 && _lockDone[p]) { aim = _lockIdx[p]; }
+                }
+                _laserAim = aim;
+                if (aim != _laserSentAim)
+                {
+                    _laserSentAim = aim;
+                    SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetLaserAim), aim < 0 ? NO_TARGET : (ushort)aim);
+                }
+            }
+
+            Transform origin = GetLaunchPoint(0);
+            Vector3 from = origin.position;
+            Vector3 fwd = TargetingTransform ? TargetingTransform.forward : _vehicleTransform.forward;
+            Vector3 dir = fwd;
+            if (_laserAim >= 0 && Targets != null && _laserAim < Targets.Length && Targets[_laserAim] && Targets[_laserAim].activeInHierarchy)
+            {
+                Vector3 d = Targets[_laserAim].transform.position - from;
+                float dist = d.magnitude;
+                // 락온은 눈 기준 — 발사 지점과의 차이만큼 조금 넉넉하게
+                if (dist > 1f && dist <= LaserRange && Vector3.Angle(fwd, d) <= LockAngle + 0.5f) { dir = d / dist; }
+            }
+            if (LaserBeam) { LaserBeam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(dir, _vehicleTransform.up)); }
+
+            _laserTickTimer -= Time.deltaTime;
+            if (_laserTickTimer > 0f) { return; }
+            _laserTickTimer += Mathf.Max(LaserTick, 0.02f);
+            if (_laserTickTimer < 0f) { _laserTickTimer = 0f; }
+            LaserTrace(from, dir);
+        }
+
+        /// 빔 선을 따라 첫 적(SaccTarget)을 찾는다: 지형에서 끊기고, 내 기체 · 아군 호위 대상 · 아군 편대는 지나간다.
+        /// 모든 화면이 연출 길이를 맞추고, 쏜 사람 화면만 피해를 넣는다.
+        private void LaserTrace(Vector3 from, Vector3 dir)
+        {
+            float maxDist = LaserRange;
+            RaycastHit block;
+            bool terrain = Physics.Raycast(from, dir, out block, LaserRange, ObstacleLayers, QueryTriggerInteraction.Ignore);
+            if (terrain) { maxDist = block.distance; }
+
+            RaycastHit[] hits = Physics.SphereCastAll(from, LaserRadius, dir, maxDist, LaserHitLayers, QueryTriggerInteraction.Collide);
+            SaccTarget best = null;
+            float bestDist = maxDist;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (!c) { continue; }
+                float d = hits[i].distance;
+                if (d >= bestDist) { continue; }
+                if (EntityControl && c.transform.IsChildOf(EntityControl.transform)) { continue; }
+                SaccTarget t = c.GetComponentInParent<SaccTarget>();
+                if (!t || t.Health <= 0f) { continue; }
+                ACO_EscortUnit escort = c.GetComponentInParent<ACO_EscortUnit>();
+                if (escort != null && !escort.Hostile) { continue; }
+                if (c.GetComponentInParent<ACO_Wingman>() != null) { continue; }   // 아군 편대(6-273)
+                best = t;
+                bestDist = d;
+            }
+
+            if (LaserBeam)
+            {
+                LaserBeam.Length = Mathf.Max(bestDist, 1f);
+                if (best != null && LaserBeam.Sparks)
+                {
+                    var emit = new ParticleSystem.EmitParams();
+                    emit.position = from + dir * bestDist;
+                    emit.applyShapeToPosition = true;
+                    LaserBeam.Sparks.Emit(emit, 3);
+                }
+            }
+
+            if (best == null || !_pilot) { return; }
+            best.LastHitByPlayer = _localPlayer;
+            best.LastHitWeaponType = LASER_WEAPON_TYPE;
+            best.WeaponDamageTarget(LaserDps * Mathf.Max(LaserTick, 0.02f), gameObject, LASER_WEAPON_TYPE);
+        }
+
         /// 비행 HUD의 잔탄 칸: 일반 무장은 잔탄, ECM은 켜진 시간·재충전 시간·준비 완료.
         public string GetHudCount()
         {
+            if (LaserMode)
+            {
+                // 켜져 있으면 남은 초, 재충전 중이면 +초, 아니면 남은 탄
+                int on = _laserUntilMs - Networking.GetServerTimeInMilliseconds();
+                if (_laserUntilMs != 0 && on > 0) { return "ON " + Mathf.CeilToInt(on * 0.001f); }
+                int ammo = GetAmmo();
+                float cool = ammo > 0 && _slotReadyAt != null && _slotReadyAt.Length > 0 ? _slotReadyAt[0] - Time.time : 0f;
+                return cool > 0f ? "+" + Mathf.CeilToInt(cool) : ammo.ToString();
+            }
             if (!EcmMode) { return GetAmmo().ToString(); }
             int left = _ecmUntilMs - Networking.GetServerTimeInMilliseconds();
             if (_ecmUntilMs != 0 && left > 0) { return "ON " + Mathf.CeilToInt(left * 0.001f); }
@@ -1084,6 +1259,7 @@ namespace ACO
         private void TryFire()
         {
             if (EcmMode) { TryEcm(); return; }
+            if (LaserMode) { TryLaser(); return; }
             if (_salvoNext < _salvoCount) { return; }   // 연사 중
             EnsureLockSlots();
             int lockedCount = CountLocked();
@@ -1217,7 +1393,7 @@ namespace ACO
             if (!ordnance) { m.SetActive(false); return; }
             bool isShooter = NetworkCalling.CallingPlayer != null && NetworkCalling.CallingPlayer.isLocal;
             ordnance.EntityControl = EntityControl;
-            ordnance.LaunchVelocity = InheritVelocity ? GetVehicleVelocity() : Vector3.zero;
+            ordnance.LaunchVelocity = InheritedVelocity(ordnance);
             ordnance.PoolParent = null;
             ordnance.PoolOwner = this;
             ordnance.IsShooter = isShooter;
@@ -1250,7 +1426,7 @@ namespace ACO
             int slot = FindReadySlot();
             Transform lp = GetLaunchPoint(slot >= 0 ? slot : 0);
             Vector3 pos = lp.position;
-            Vector3 vel = (InheritVelocity ? GetVehicleVelocity() : Vector3.zero) + lp.forward * _ordTemplate.LaunchSpeed;
+            Vector3 vel = InheritedVelocity(_ordTemplate) + lp.forward * _ordTemplate.LaunchSpeed;
             // 물(바다)은 트리거 상자라 트리거까지 따로 본다(폭탄 ACO_Ordnance와 같은 규칙) — 바다 위에선 해저가 아니라 수면이 낙하 지점
             int water = _ordTemplate.WaterLayers.value;
             int mask = _ordTemplate.HitLayers.value & ~(1 << 17) & ~water;
@@ -1261,11 +1437,13 @@ namespace ACO
             float a = _ordTemplate.Drag > 0f ? Mathf.Max(1f - _ordTemplate.Drag * h, 0f) : 1f;
             Vector3 prev = pos;
             int n = 0;
-            int maxSteps = Mathf.CeilToInt(CcipMaxTime / h);
+            // 폭탄 수명까지만 예측한다 — 그 뒤엔 공중에서 터지므로 조준점이 있으면 안 된다(6-349)
+            float maxTime = _ordTemplate.MaxLifetime > 0f ? _ordTemplate.MaxLifetime : CcipMaxTime;
+            int maxSteps = Mathf.CeilToInt(maxTime / h);
             while (n < maxSteps)
             {
                 // 처음엔 잘게(가까운 지면), 나중엔 크게 — 높은 고도에서도 선 검사 수를 줄인다.
-                n += n * h < 3f ? 5 : 12;
+                n += n * h < 3f ? 5 : (n * h < 15f ? 12 : 24);
                 Vector3 next = TrajectoryPoint(pos, vel, gStep, a, h, n);
                 RaycastHit hit;
                 RaycastHit sea;
@@ -1407,6 +1585,19 @@ namespace ACO
             if (LaunchPoints == null || LaunchPoints.Length == 0) { return transform; }
             Transform p = LaunchPoints[slot % LaunchPoints.Length];
             return p ? p : transform;
+        }
+
+        /// 탄이 물려받는 기체 속도 — 탄의 MaxInheritSpeed(폭탄 510m/s, 6-349)보다 크면 방향은 그대로 크기만 줄인다. 모든 화면이 같은 규칙.
+        private Vector3 InheritedVelocity(ACO_Ordnance o)
+        {
+            if (!InheritVelocity) { return Vector3.zero; }
+            Vector3 v = GetVehicleVelocity();
+            if (o != null && o.MaxInheritSpeed > 0f)
+            {
+                float s = v.magnitude;
+                if (s > o.MaxInheritSpeed) { v = v * (o.MaxInheritSpeed / s); }
+            }
+            return v;
         }
 
         private Vector3 GetVehicleVelocity()

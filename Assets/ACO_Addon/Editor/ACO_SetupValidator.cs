@@ -611,6 +611,12 @@ public partial class ACO_SetupValidator : EditorWindow
         {
             Add(g, WARN, $"RGP 모듈 {rgpMissing}개의 포구 발사 지점이나 포드 재질이 비어 있습니다 — [고치기]로 레일건 포드 포구에 발사 지점(발사음·섬광)을 만들고 재질을 넣습니다.", null, ACO_PrefabBuilder.InstallRgpLaunchPoints);
         }
+        int tlpMissing = ACO_PrefabBuilder.TlpPodsMissing();
+        if (tlpMissing > 0)
+        {
+            Add(g, WARN, $"TLP(전술 레이저 포드) 모듈 {tlpMissing}개에 포드 외형 · 렌즈 발사 지점 · 발광판이 없습니다(6-358) — 빔이 날개 파일런에서 나갑니다. "
+                + "[고치기]로 RGP와 같은 바깥 파일런에 발사 포드(오른쪽) · 전원 · 냉각 포드(왼쪽)를 기체 프리팹에 넣습니다.", null, ACO_PrefabBuilder.InstallTlpPods);
+        }
         string rgpNoPods = ACO_PrefabBuilder.RgpVehiclesWithoutPods();
         if (rgpNoPods.Length > 0)
         {
@@ -717,6 +723,17 @@ public partial class ACO_SetupValidator : EditorWindow
             Add(g, WARN, "버전 확인 알림이 작전판 자리에 있지 않습니다. [고치기] = 판 자리로 옮기기.", versionGuard, PlaceVersionGuard);
         }
 
+        List<TMPro.TMP_FontAsset> brokenFonts = ACO_FontAtlasGuard.FindBroken();
+        if (brokenFonts.Count > 0)
+        {
+            Add(g, ERROR, $"동적 폰트 아틀라스가 깨져 있습니다({brokenFonts.Count}개, 예: {brokenFonts[0].name} — 지금 쓰는 장이 비어 있음, 6-356). 이대로 올리면 새 글자(예: 일본어 이름)가 나오는 순간 "
+                + "모든 TMP 글자 갱신이 멈춥니다(HUD 글자 섞임 · 점수 멈춤). 업로드할 때 자동으로도 고칩니다. [고치기] = 동적 글자 데이터 비우기(게임 중에 다시 만들어짐).", brokenFonts[0], ACO_FontAtlasGuard.RepairMenu);
+        }
+
+        if (FindOne<ACO_MirrorToggle>() == null)
+        {
+            Add(g, WARN, "선원실 거울(6-352 — 끄기 · 사람만 · 전체, 로컬)이 없습니다. [고치기] = 선원실 북쪽(문쪽) 벽 TV 앞에 대략 놓기(자리는 씬에서 맞추고 Bake).", null, ACO_SceneBaker.CreateCrewMirror);
+        }
         if (FindOne<ACO_PilotRecord>() == null)
         {
             Add(g, WARN, "조종사 기록판(6-341 — 내 기록 · 칭호 장착 · 칭호 목록)이 없습니다. [고치기] = 선원실 업데이트 노트 보드 옆 사물함에 놓기(뒤에 Bake).", null, PlacePilotRecord);
@@ -871,6 +888,15 @@ public partial class ACO_SetupValidator : EditorWindow
                 if (m.EcmMode)
                 {
                     if (m.EcmHub == null) { Add(g, WARN, $"'{n}/{m.name}': ECM이 레이더에 연결되지 않았습니다 — Bake하세요.", m); }
+                    continue;
+                }
+                // 레이저 포드(6-357)도 탄체가 없다 — 빔 연출(LaserBeam)이 있어야 한다
+                if (m.LaserMode)
+                {
+                    if (m.LaserBeam == null || !m.LaserBeam.transform.IsChildOf(m.transform))
+                    {
+                        Add(g, ERROR, $"'{n}/{m.name}': 레이저 포드에 빔 연출(LaserBeam)이 없거나 다른 모듈 것입니다 — 이대로면 빔이 안 보입니다. 무장 정의를 다시 설치하세요.", m);
+                    }
                     continue;
                 }
                 bool ordnance = m.Missile != null && m.Missile.GetComponent<ACO_Ordnance>() != null;

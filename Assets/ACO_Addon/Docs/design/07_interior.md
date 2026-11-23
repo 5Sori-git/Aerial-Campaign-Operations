@@ -84,3 +84,12 @@
 - **TV 받침 목**: 목 앞면(화면 쪽)이 TV 틀에 반쯤 묻혀 있어, 숨은 면 지우기(`prune_hidden` — 면 위 점들이 모두 막히면 지운다)가 틀 아래로 보이는 부분까지 통째로 지웠다 — 앞에서 목 속이 들여다보여 법선이 뒤집힌 것처럼 보였다(메시 법선 자체는 맞다). → `KEEP_FACES`에 Int_Tv를 더해 TV 면은 지우지 않는다. 함내 FBX를 다시 만들었다(텍스처는 픽셀이 같다).
 - 적용: ACO_Interior 판 5 = `ACO_InteriorBuilder.UpdateTvAndDesk` — 라이트맵을 받지 않는 철 · 고무 · LED 재질 묶음만 다시 만들고(`RebuildMaterialGroups`) 가구 콜라이더 · 기능부를 다시 만든다(`UpdateSystems`). 벽 라이트맵 메시는 그대로라 빛을 다시 굽지 않는다.
 - **버튼 글자**: "영상 소리  근처" → "영상 소리: 근처"(영 "VIDEO SOUND: NEAR", 일 "動画の音: 近く", GLOBAL 쪽도 같은 꼴).
+
+### 6-352. 선원실 거울 (`ACO_MirrorToggle`, 프리팹 `ACO_CrewMirror`)
+- **사용자 요청(2026-11-22)**: "선원실에 거울 — 문쪽 벽 전체로" → 북쪽 벽(폭 6.2m)엔 문(x 15.95~17.05) · 벽에 붙여 연 문짝(~18.2) · TV 책상(18.4~20.2) · 선반(15.38)이 있어 → "그냥 TV 앞으로 당겨, 겹쳐도 되니 대략 놓으면 옮기겠다".
+- **배치**: Setup Check [고치기](`ACO_SceneBaker.CreateCrewMirror`)가 레이아웃 (17.3, 0.12, 높이 1.3)에 놓는다 — 북쪽 벽 전체 폭 6.1 × 2.0m(바닥 위 0.3 ~ 2.3m), TV 화면 앞(y ≈ 0.19)보다 방 쪽. 앞면 = 루트 +Z(방 쪽). 자리는 씬에서 옮겨 맞춘다.
+- **투명 거울**(사용자: "플레이어만 보이는 거울, 투명도 조절"): VRCMirrorReflection 한 장(Quad · 콜라이더 없음 — 지나갈 수 있다) — 비추는 레이어 Player(9) · MirrorReflection(18 — 내 아바타 거울용 사본)만, `cameraClearFlags` SolidColor + `customClearColor` (0,0,0,0)으로 배경을 투명하게 지우고 `customShader` = `ACO/MirrorTransparent`(Shaders — 반사의 알파 또는 색이 있는 곳만 보이고, 전역 `_Udon_ACO_MirrorOpacity`를 곱한다). 재질 Generated/ACO_MirrorTransparent.mat. 거울 컴포넌트가 붙는 순간 재질 셰이더를 SDK 기본으로 되돌리므로 빌더가 사용자 셰이더 · 재질을 마지막에 다시 넣는다.
+- **버튼**(서쪽 — 방에서 보면 왼쪽, 사물함과 문 사이 x ≈ 15.3, 캔버스): 켜기/끄기(`mirror.toggle`, 켜지면 밝다) + 불투명도 − / +(20% 단위, 글자 `mirror.opacity` '불투명도 {0}%', 처음 100%) — 로컬, 동기화 없음, 처음엔 꺼짐. 불투명도는 `VRCShader.SetGlobalFloat`(로컬).
+- **자동 끄기**: 거울에서 9m(`AutoOffDistance`)보다 멀어지면 1초 안에 끈다 — 켜 둔 채 출격해 렌더링 비용을 쓰지 않게.
+- 새 U# 스크립트 — 프로그램 에셋은 Setup Check(U# 프로그램 만들기)가 만든다. 효과음은 Bake(`BakeUiSound`).
+- **고침(2026-11-22, 사용자: "거울이 작동 안 돼")**: 번역 장치가 `Start`보다 먼저 `LocalizationChanged`를 불러, 셰이더 ID가 아직 0인 채 `VRCShader.SetGlobalFloat`를 불렀다 → 예외로 Udon이 스크립트를 멈춰 버튼이 모두 먹통. 셰이더 ID · 불투명도 단계는 `Apply` 직전(`EnsureInit`)에 채운다. ClientSim에서 켜기 · 불투명도 · 반사(배경 투명) 확인.

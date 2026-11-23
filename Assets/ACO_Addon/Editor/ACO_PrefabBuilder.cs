@@ -33,6 +33,9 @@ public static partial class ACO_PrefabBuilder
     }
 
     /// 플레이어 특수무장용 무유도 폭탄(UGB)과 로켓(RKT). 콜라이더 없음(명중은 Linecast). 범위 피해는 ACO_Ordnance.
+    /// 폭탄 탄도(6-349): 저항 0.10 · 수명 60초 · 물려받는 속도 510m/s(마하 1.5) — 최대 약 5km, 고고도 투하는 낙하가 오래 걸린다.
+    public const float BombDrag = 0.10f, BombLifetime = 60f, BombMaxInheritSpeed = 510f;
+
     public static GameObject BuildBomb()
     {
         EnsurePrefabFolder();
@@ -41,7 +44,9 @@ public static partial class ACO_PrefabBuilder
         o.LaunchSpeed = 0f;
         o.Acceleration = 0f;
         o.GravityScale = 1f;
-        o.Drag = 0.02f;
+        o.Drag = BombDrag;                       // 6-349: 0.02 → 0.10
+        o.MaxLifetime = BombLifetime;            // 6-349: 30 → 60초
+        o.MaxInheritSpeed = BombMaxInheritSpeed; // 6-349: 마하 1.5
         o.ArmTime = 0.6f;
         o.Damage = 150f;
         o.SplashRadius = 35f;
@@ -1059,6 +1064,9 @@ public static partial class ACO_PrefabBuilder
 
     /// 전차(적 지상 유닛): 대공포 포대 구조를 그대로 쓰되 포탑은 느리고 낮게, 표적은 아군 지상(레이어 26 — 콘보이, 플레이어 지상 차량),
     /// 사격은 묵직한 단발(체류 1.5초 뒤 한 발 35). 이동은 ACO_MobileUnit가 생성기 항로를 따라간다.
+    /// 장갑 표적(전차 · 벙커 — 6-351): 직격이 아니고 20m 밖에서 터진 범위 피해는 이 배율만 받는다.
+    public const float ArmorSplash = 0.5f;
+
     public static GameObject BuildTank()
     {
         EnsurePrefabFolder();
@@ -1097,6 +1105,7 @@ public static partial class ACO_PrefabBuilder
         tank.Turret = turret;
         tank.ScoreValue = spec.Score;
         tank.MarkerLabel = spec.Label;
+        tank.ArmorSplashScale = ArmorSplash;   // 6-351: 20m 밖 범위 피해 0.5배
         health.ExplodeOther = new UdonSharp.UdonSharpBehaviour[] { turret, tank };
         entity.ExtensionUdonBehaviours = new UdonSharp.UdonSharpBehaviour[] { turret };
 
@@ -1610,6 +1619,7 @@ public static partial class ACO_PrefabBuilder
         // 표적 마커 약어(3글자): Factory → FAC, Bunker → BNK
         st.MarkerLabel = targetName == "Bunker" ? "BNK" : targetName.Substring(0, Mathf.Min(3, targetName.Length)).ToUpperInvariant();
         st.ScoreValue = score;
+        st.ArmorSplashScale = targetName == "Bunker" ? ArmorSplash : 1f;   // 6-351: 벙커만
         st.HideOnDeath = new GameObject[] { body };
         st.ShowOnDeath = new GameObject[] { rubble };
         // 잔해에 미사일이 계속 터지지 않게 히트박스를 끈다.

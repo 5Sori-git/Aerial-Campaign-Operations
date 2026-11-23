@@ -180,6 +180,33 @@ public partial class ACO_SceneBaker
         Debug.Log("[ACO] 크레딧 보드를 선원실 가운데 사물함 앞에 기대 세웠습니다. 씬을 저장하세요.", go);
     }
 
+    // 선원실 거울 자리(6-352): 북쪽(문쪽) 벽 전체 폭, TV(화면 앞 y ≈ 0.19) 앞 y 0.12에 대략 — 바닥 위 0.3 ~ 2.3m. 자리는 씬에서 옮겨 맞춘다.
+    private static readonly Vector3 CrewMirrorLayout = new Vector3(17.3f, 0.12f, 1.3f);   // 함내 레이아웃 (x, y, 높이)
+
+    /// Setup Check [고치기]: 선원실 거울(없으면 프리팹을 만든다)을 북쪽 벽 TV 앞에 방 쪽을 보게 놓는다. 함내(ACO_Interior)가 없으면 아무것도 하지 않는다.
+    public static void CreateCrewMirror()
+    {
+        string path = $"Assets/ACO_Addon/Prefabs/{ACO_HUDBuilder.CrewMirrorPrefabName}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreateCrewMirrorPrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        Transform interior = null;
+        foreach (GameObject r in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (Transform t in r.GetComponentsInChildren<Transform>(true)) { if (t.name == ACO_InteriorBuilder.PrefabName) { interior = t; break; } }
+            if (interior != null) { break; }
+        }
+        if (prefab == null || interior == null) { Debug.LogWarning("[ACO] 선원실 거울: 프리팹이나 함내(ACO_Interior)가 없습니다."); return; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, interior.parent);
+        Undo.RegisterCreatedObjectUndo(go, "ACO crew mirror");
+        // 레이아웃 (x, y, 높이) → 함내 프리팹 로컬 (x, 높이, y). 앞(루트 +Z)이 방 쪽(레이아웃 −y)
+        Vector3 local = new Vector3(CrewMirrorLayout.x, CrewMirrorLayout.z, CrewMirrorLayout.y);
+        Quaternion rot = interior.rotation * Quaternion.LookRotation(Vector3.back, Vector3.up);
+        go.transform.SetPositionAndRotation(interior.TransformPoint(local), rot);
+        BakeUiSound();
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 선원실 거울을 북쪽 벽 TV 앞에 대략 놓았습니다 — 자리를 맞추고 Bake 한 뒤 씬을 저장하세요.", go);
+    }
+
     // 조종사 기록판 자리(6-341): 업데이트 노트 보드 바깥쪽 사물함(레이아웃 y +0.15) — 판 셋이 한 줄(기록 · 업데이트 · 크레딧). 크레딧 보드 반대쪽은 사물함이 없다(벽 · 틈).
     private const float RecordLockerY = 0.15f;
 
@@ -352,6 +379,7 @@ public partial class ACO_SceneBaker
             foreach (ACO_TacName c in root.GetComponentsInChildren<ACO_TacName>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_BgmPanel c in root.GetComponentsInChildren<ACO_BgmPanel>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_VideoAudioToggle c in root.GetComponentsInChildren<ACO_VideoAudioToggle>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_MirrorToggle c in root.GetComponentsInChildren<ACO_MirrorToggle>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_DecalButton c in root.GetComponentsInChildren<ACO_DecalButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_Teleporter c in root.GetComponentsInChildren<ACO_Teleporter>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
         }

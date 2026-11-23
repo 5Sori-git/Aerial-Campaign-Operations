@@ -432,7 +432,8 @@ public static partial class ACO_PrefabBuilder
         return box.transform;
     }
 
-    private static LineRenderer LunaBeam(Transform parent, string name, Color c0, Color c1, float width)
+    /// 빔 LineRenderer(꺼진 채). 전술 레이저 포드(6-357)도 쓴다.
+    public static LineRenderer LunaBeam(Transform parent, string name, Color c0, Color c1, float width)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);

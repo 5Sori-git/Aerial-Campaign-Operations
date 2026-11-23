@@ -30,7 +30,10 @@ namespace ACO
         public float GravityScale = 1f;
         [Tooltip("공기 저항(1/s). 속도가 초당 이 비율만큼 준다. 폭탄이 너무 멀리 날아가면 올린다")]
         public float Drag = 0.02f;
+        [Tooltip("이 시간(초)이 지나면 공중에서 터진다. 폭탄 60(6-349 — 저항이 커 고고도 낙하가 오래 걸린다). CCIP도 이 시간까지만 예측한다")]
         public float MaxLifetime = 30f;
+        [Tooltip("발사한 기체에서 물려받는 속도의 최대 크기(m/s, 0 = 제한 없음). 폭탄 510(마하 1.5, 6-349) — 빨리 날며 던져도 멀리 가지 않게. 로켓은 0")]
+        public float MaxInheritSpeed = 0f;
         [Tooltip("발사 후 이 시간(초) 동안은 충돌하지 않는다(내 기체에 닿아 터지지 않게)")]
         public float ArmTime = 0.3f;
 
@@ -352,6 +355,15 @@ namespace ACO
 
         /// 반경 안의 SaccTarget마다 한 번씩: 피해 = Damage × (1 → MinSplashFraction, 콜라이더 표면까지의 거리에 따라 선형).
         /// 한 유닛에 콜라이더가 여럿이면 가장 가까운 것 하나로 센다(같은 SaccTarget은 한 번만).
+        /// 장갑 표적(전차 · 벙커 — 6-351)의 범위 피해 배율. 장갑이 없으면 1.
+        private float ArmorSplash(SaccTarget target, float distance)
+        {
+            ACO_MobileUnit mu = target.GetComponentInParent<ACO_MobileUnit>();
+            if (mu != null) { return mu.GetSplashScale(distance); }
+            ACO_StaticTarget st = target.GetComponentInParent<ACO_StaticTarget>();
+            return st != null ? st.GetSplashScale(distance) : 1f;
+        }
+
         private void ApplySplash(Vector3 center)
         {
             if (SplashRadius <= 0f) { return; }
@@ -394,6 +406,7 @@ namespace ACO
                         if (ship.IsSplashImmune(target)) { continue; }   // 코어는 직접 맞혀야만(예외 무기도)
                         if (!FullPartSplash) { dmg *= ship.GetSplashScale(target); }
                     }
+                    dmg *= ArmorSplash(target, best);   // 전차 · 벙커(6-351)
                 }
                 // 쏜 사람 화면의 격추 예측이 피해 이벤트를 버려 공격자가 비는 것을 막는다(ACO_Missile.NoteHit 참고)
                 target.LastHitByPlayer = Networking.LocalPlayer;
