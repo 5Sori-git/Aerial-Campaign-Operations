@@ -28,6 +28,23 @@ class Canvas:
                     if c > a[i]:
                         a[i] = c if c < 1.0 else 1.0
 
+    def cut(self, x0, y0, x1, y1, f):  # f가 덮는 만큼 지운다(앞에 놓을 그림 둘레에 틈을 낼 때)
+        k = self.k
+        ix0 = max(0, int(self.ox + x0 * k) - 2); ix1 = min(self.w - 1, int(self.ox + x1 * k) + 2)
+        iy0 = max(0, int(self.oy + y0 * k) - 2); iy1 = min(self.h - 1, int(self.oy + y1 * k) + 2)
+        a = self.a
+        for py in range(iy0, iy1 + 1):
+            uy = (py + 0.5 - self.oy) / k
+            row = py * self.w
+            for px in range(ix0, ix1 + 1):
+                ux = (px + 0.5 - self.ox) / k
+                c = f(ux, uy)
+                if c > 0.0:
+                    i = row + px
+                    keep = 1.0 - c
+                    if a[i] > keep:
+                        a[i] = keep if keep > 0.0 else 0.0
+
     def cov(self, signed):  # signed distance(단위, 안 = 음수) → 덮임
         c = 0.5 - signed * self.k
         return 0.0 if c <= 0.0 else (1.0 if c >= 1.0 else c)
@@ -1046,11 +1063,56 @@ def i_rec_role_arsenal(c):
     seg(c, (4, 90), (96, 90), 7)
 
 
+def person_shape(cx, cy, s, grow=0.0):
+    # 사람 모양(채움, 정면): 머리 원 + 둥근 어깨. (cx, cy) = 머리 중심. 반환 = 덮임 함수 f(c, x, y)
+    hr = 11 * s + grow
+    bx, by, br = cx, cy + 32 * s, 21 * s + grow   # 어깨 반원 중심 · 반지름
+    def f(c, x, y):
+        d_head = math.hypot(x - cx, y - cy) - hr
+        # 어깨: 반원(위쪽) ∩ y <= by + grow
+        d_body = max(math.hypot(x - bx, y - by) - br, (y - by) - (6 * s + grow))
+        return c.cov(min(d_head, d_body))
+    box = (cx - 24 * s - grow, cy - hr - 1, cx + 24 * s + grow, by + 8 * s + grow)
+    return f, box
+
+
+def person(c, cx, cy, s=1.0, gap=0.0):
+    # 사람 모양을 그린다. gap > 0이면 먼저 둘레를 그만큼 지워 뒤 그림과 틈을 낸다(앞에 선 사람)
+    if gap > 0.0:
+        fg, bg = person_shape(cx, cy, s, gap)
+        c.cut(*bg, lambda x, y: fg(c, x, y))
+    f, box = person_shape(cx, cy, s)
+    c.region(*box, lambda x, y: f(c, x, y))
+
+
+def crew_pair(c):
+    # 앞뒤 두 사람(뒷사람은 조금 위 · 왼쪽, 앞사람이 가린다) — 뒷자리 칭호 공통
+    person(c, 26, 30, 0.9)
+    person(c, 44, 46, 1.0, gap=4.0)
+
+
+def i_rec_wso_kills(c):
+    # 뒷자리 격추: 앞뒤 두 사람 + 오른쪽 조준점
+    crew_pair(c)
+    circle(c, 82, 46, 14, 5)
+    for a, b in (((82, 26), (82, 34)), ((82, 58), (82, 66)), ((62, 46), (70, 46)), ((94, 46), (100, 46))):
+        seg(c, a, b, 5)
+    fill_circle(c, 82, 46, 3.5)
+
+
+def i_rec_wso_clears(c):
+    # 뒷자리 미션 성공: 앞뒤 두 사람 + 오른쪽 깃발
+    crew_pair(c)
+    seg(c, (80, 22), (80, 92), 6)
+    poly(c, [(80, 24), (98, 24), (92, 34), (98, 44), (80, 44)], 5, True)
+
+
 REC_ICONS = [
     ("rec_level", i_rec_level), ("rec_clears", i_rec_clears), ("rec_clears5", i_rec_clears5), ("rec_kills", i_rec_kills),
     ("rec_flight", i_rec_flight), ("rec_cicbest", i_rec_cicbest), ("rec_cickills", i_rec_cickills), ("rec_boss", i_rec_boss),
     ("rec_boss_kill", i_rec_boss_kill), ("rec_boss_s", i_rec_boss_s), ("rec_boss_solo", i_rec_boss_solo), ("rec_boss_party", i_rec_boss_party),
     ("rec_role_multirole", i_rec_role_multirole), ("rec_role_arsenal", i_rec_role_arsenal),
+    ("rec_wso_kills", i_rec_wso_kills), ("rec_wso_clears", i_rec_wso_clears),
 ]
 
 ICONS = [

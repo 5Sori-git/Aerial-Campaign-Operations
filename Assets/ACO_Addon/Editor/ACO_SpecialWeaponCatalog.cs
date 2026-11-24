@@ -343,23 +343,30 @@ public static class ACO_SpecialWeaponCatalog
         m.NumPreInstantiated = 1;
     }
 
-    /// TLP(전술 레이저 포드, 6-357): 트리거 한 번에 탄 하나 — 5초 동안 기수 정면 6km 빔, 초당 150(0.1초 틱마다 15). 4회, 빔이 끝난 뒤 6초 재충전.
+    /// TLP 탄수(1회 = 5초 × 초당 150 = 750) — 4 → 8회(사용자 "레이저 8발로", 출격당 최대 6,000).
+    public const int TlpAmmo = 8;
+    /// TLP 초당 피해(150 → 200 — 사용자 "명중이 절반쯤일 것" — 계속 대고 있어야 하는 대신 총화력은 RGP보다 위).
+    public const float TlpDps = 200f;
+    /// TLP 빔 사거리(6 → 10km — 사용자). 조준 보정(락온)은 6km 그대로 — 6~10km는 기수 정면으로 곧게.
+    public const float TlpRange = 10000f;
+
+    /// TLP(전술 레이저 포드, 6-357): 트리거 한 번에 탄 하나 — 5초 동안 기수 정면 6km 빔, 초당 150(0.1초 틱마다 15). TlpAmmo(8)회, 빔이 끝난 뒤 6초 재충전.
     /// 조준 보정: 락온 2° · 즉시(락온 시간 0) — 기수 2° 안의 적에게 빔이 붙는다(HUD 락온 표시도 그대로). 공중 · 지상 모두, CIWS · 기만체 무시.
     /// 강화 없음(격납고 OTHER). 빔 연출은 ACO_NPCLaser(자식 LaserBeam — 청백색, 지형에서 끊김 · 불티). 소리는 기체 쪽 TLP 외형 설치(ACO_TlpModel)가 모듈 자식 LaserSound로 넣는다(정의엔 비움).
     public static void ApplyTLP(ACO_DFUNC_Missile m)
     {
         m.LaserMode = true;
         m.LaserDuration = 5f;
-        m.LaserDps = 150f;
+        m.LaserDps = TlpDps;
         m.LaserTick = 0.1f;
-        m.LaserRange = 6000f;
+        m.LaserRange = TlpRange;
         m.LaserRadius = 4f;
         m.LaserHitLayers = (1 << 29) | (1 << 30) | (1 << 17);
         m.SlotCount = 1;
-        m.MaxAmmo = 4;
+        m.MaxAmmo = TlpAmmo;
         m.SlotReloadTime = 6f;
         m.UpgradeFamily = ACO_UpgradeFamily.None;
-        m.TakesExtraAmmo = false;
+        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(8 → 12회 — 사용자 "TLP도 엑스트라 아모 적용", 계속 대고 있어야 하는 대신 총화력은 RGP보다 위)
         m.TargetLayers = (1 << 29) | (1 << 30);
         m.MaxLockTargets = 1;
         m.LockRange = 6000f;
@@ -430,10 +437,11 @@ public static class ACO_SpecialWeaponCatalog
 
     /// RGP(레일건 포드): 초고속 단발탄(4000m/s, 10km를 2.5초). 락온은 좁고(2.5도) 즉시 — 락온하면 발사 순간 표적의 예상 자리로 겨눠 쏘고(SnapAimAtLaunch),
     /// 날아가는 동안은 약하게만 보정한다(6도/초 — 급기동하면 빗나간다). 락온이 없으면 기수 정면으로 곧게. 플레어·채프에 속지 않는다.
-    /// 공중·지상 모두. 한 발 피해 350(전투기는 한 발), 범위는 작다(6m). 16발, 한 발 쏠 때마다 8초 재충전. 강화 없음, 격납고 OTHER.
+    /// 공중·지상 모두. 한 발 피해 370(전투기는 한 발), 범위는 작다(6m). 10발(출격당 최대 3,700 — EXTRA AMMO면 15발 · 5,550), 한 발 쏠 때마다 8초 재충전. 강화 없음, 격납고 OTHER.
+    /// (처음 350 · 16발 → 기체 · 정의 프리팹에서 370 · 10발로 바뀐 값에 맞췄다.)
     private static void ApplyRGP(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 1, 16, 8f, 10000f, 2.5f, 0.05f, 350f, 4000f, 0f, 6f, 6f);
+        Guided(m, false, 1, 1, 10, 8f, 10000f, 2.5f, 0.05f, 370f, 4000f, 0f, 6f, 6f);
         m.TargetLayers = (1 << 29) | (1 << 30);
         m.GuidanceMode = 1;               // 예측 조준(리드)
         m.AllowUnguidedFire = true;
@@ -447,7 +455,7 @@ public static class ACO_SpecialWeaponCatalog
         m.MissileLifetime = 3f;
         m.NumPreInstantiated = 2;
         m.UpgradeFamily = ACO_UpgradeFamily.None;
-        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(16 → 24발)
+        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(10 → 15발)
     }
 
     /// Setup Check(mmp-other-1): 이미 만든 MMP를 격납고 OTHER 분류·강화 없음으로 — 정의 프리팹, 기체 프리팹의 Module_MMP, 씬에서 덮어쓴 값, 격납고 목록.
@@ -596,9 +604,13 @@ public static class ACO_SpecialWeaponCatalog
 
     /// Setup Check(other-extra-ammo-1): 이미 만든 MMP·RGP가 EXTRA AMMO 소모품(탄수 ×1.5)을 받게 한다 — 정의 프리팹, 기체 프리팹의 슬롯 모듈, 씬에서 덮어쓴 값.
     /// 강화 계열(None)과 다른 값은 그대로.
-    public static void TuneOtherExtraAmmo()
+    public static void TuneOtherExtraAmmo() { TuneExtraAmmo(new string[] { "MMP", "RGP" }); }
+
+    /// Setup Check(tlp-extra-ammo-1): TLP도 EXTRA AMMO를 받게 한다(8 → 12회).
+    public static void TuneTlpExtraAmmo() { TuneExtraAmmo(new string[] { "TLP" }); }
+
+    private static void TuneExtraAmmo(string[] ids)
     {
-        string[] ids = { "MMP", "RGP" };
         foreach (string id in ids)
         {
             string defPath = $"{Folder}/ACO_Special_{id}.prefab";
@@ -638,7 +650,7 @@ public static class ACO_SpecialWeaponCatalog
                         if (m != null && !m.TakesExtraAmmo) { m.TakesExtraAmmo = true; changed = true; }
                     }
                 }
-                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); Debug.Log($"[ACO] {path}: MMP·RGP가 EXTRA AMMO를 받게 했습니다."); }
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); Debug.Log($"[ACO] {path}: {string.Join("·", ids)}가 EXTRA AMMO를 받게 했습니다."); }
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
@@ -1263,6 +1275,7 @@ public static class ACO_SpecialWeaponCatalog
                 ammo[i] = m.MaxAmmo;
                 reload[i] = m.SlotReloadTime;
                 maxR[i] = m.LaserRange;
+                lockR[i] = m.LockRange;   // 조준 보정(락온) 거리
                 flags[i] = ACO_Loadout.STAT_F_LASER | ACO_Loadout.STAT_F_NO_CIWS | ACO_Loadout.STAT_F_DECOY_IMMUNE;
                 continue;
             }
@@ -1367,7 +1380,7 @@ public static class ACO_SpecialWeaponCatalog
         if (entity == null) { return null; }
         foreach (ACO_DFUNC_Missile m in entity.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
         {
-            if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { return m; }
+            if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null && !m.HeadAim) { return m; }   // 후방석 미사일(6-362, HeadAim)은 일반 미사일이 아니다
         }
         return null;
     }

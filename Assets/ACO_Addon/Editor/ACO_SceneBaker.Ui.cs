@@ -764,7 +764,11 @@ public partial class ACO_SceneBaker
         }
         foreach (ACO_DebugPanel p in panels)
         {
-            if (p.AllowedPlayers == null || p.AllowedPlayers.Length == 0)
+            if (p.AllowEveryone)
+            {
+                Debug.LogWarning($"[ACO] 디버그 패널 '{p.name}'의 AllowEveryone이 켜져 있어 모든 플레이어가 미션 설정 · 지형 · 날씨를 바꿀 수 있습니다 — 공개 업로드 전에는 끄세요.", p);
+            }
+            else if (p.AllowedPlayers == null || p.AllowedPlayers.Length == 0)
             {
                 Debug.LogWarning($"[ACO] 디버그 패널 '{p.name}'의 AllowedPlayers가 비어 있어 아무에게도 보이지 않습니다 — 쓸 사람의 VRChat 표시 이름을 넣으세요(6-223).", p);
             }

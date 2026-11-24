@@ -8,7 +8,7 @@ namespace ACO
 {
     /// 잠수함 보스 LEVIATHAN(설계 6-202) — 자세 · 노출 · 연출. 체력 · 부위 · 스폰은 같은 오브젝트의 ACO_Warship(ExternalPose)이 맡고,
     /// 단계 · 시각 · 자리는 페이즈 모듈(ACO_PhaseSubmarine)이 동기화한다. 이 스크립트는 그 값으로 모든 화면에서 같은 자세를 계산한다(위치 동기화 없음).
-    ///  - 1페이즈(SLCM): 잠수함은 깊이 숨어 있다. 풀의 SLCM(ACO_Slcm)에 모듈의 일제 발사 계획을 넣는다. 순양함 CIWS(InterceptSites)가 돌입한 미사일을 떨어뜨린다.
+    ///  - 1페이즈(SLCM): 잠수함은 깊이 숨어 있다. 풀의 SLCM(ACO_Slcm)에 모듈의 일제 발사 계획을 넣는다. 순양함 CIWS가 돌입한 미사일을 떨어뜨린다(모항 방어 공용 부품 Defense — 6-359 ①).
     ///  - 2페이즈 A(간헐 부상): 잠항 → 부상 → 수상 → 잠항을 되풀이한다. 갑판이 물 위일 때만 히트박스 · 락온 마커가 켜지고 무장 부위가 살아난다.
     ///  - 2페이즈 B(완전 부상): 물 위에 머물며 항모 쪽으로 다가와 멈춘다.
     ///  - 어뢰: 모듈의 어뢰 기록대로 항적(물보라)만 그린다(막을 수 없다 — 항모 피해는 모듈 오너가 판정).
@@ -38,8 +38,8 @@ namespace ACO
         [Tooltip("SLCM 풀(일제 발사 칸 SalvoSlots개씩 묶음 — 묶음 수 = 길이 / SalvoSlots)")]
         public ACO_Slcm[] Slcms;
         public int SalvoSlots = 6;
-        [Tooltip("Bake가 넣는다 — 씬의 아군 요격 CIWS(순양함 등). 초음속 돌입한 SLCM을 떨어뜨린다")]
-        public ACO_AAGunSite[] InterceptSites;
+        [Tooltip("Bake가 넣는다 — 모항 방어 공용 부품(6-359 ①: 순양함 CIWS의 SLCM 붙잡기 · 항모 화재)")]
+        public ACO_CarrierDefense Defense;
 
         [Header("연출 (프리팹 빌더)")]
         [Tooltip("소나 원(해면 위 고리 — 반경 1m 메시를 키운다)")]
@@ -72,10 +72,6 @@ namespace ACO
         public float DroneDoorAngle = 115f;
         public float DroneDoorOpenTime = 0.8f;
         public float DroneDoorHold = 2.5f;
-        [Tooltip("항모 화재(체력 70 · 40 · 15% 아래에서 차례로 켠다). 자리 = 모듈 HomeBase 기준 CarrierFireOffset(m — 크기는 무시)")]
-        public GameObject[] CarrierFire;
-        public Vector3[] CarrierFireOffset;
-        public float[] CarrierFireAt = new float[] { 70f, 40f, 15f };
         [Tooltip("격침 때 켤 불 · 연기")]
         public GameObject DeathFx;
 
@@ -111,12 +107,6 @@ namespace ACO
         public float SinkTime = 25f;
         public float SinkDepth = 70f;
         public float SinkPitch = 25f;
-
-        [Header("순양함 CIWS")]
-        [Tooltip("CIWS 한 문이 돌입한 SLCM 한 발을 떨어뜨리는 데 걸리는 시간(초) — 사거리(InterceptRange) 안에 있어야 한다")]
-        public float SlcmInterceptTime = 2.5f;
-        [Tooltip("한 발을 떨어뜨린 뒤 다음 발까지 쉬는 시간(초)")]
-        public float SlcmInterceptCooldown = 1f;
 
         [Header("부상 물보라(6-218)")]
         [Tooltip("부상 · 잠항하는 동안 거품을 선체 길이 · 양 뱃전을 따라 뿌린다 — 한 번에 몇 개(FoamInterval마다), 크기(m)")]
@@ -164,7 +154,6 @@ namespace ACO
         private float _slowTimer;
         private float _lineTimer;
         private float _foamTimer;
-        private bool _homeSet;
         private int _armStamp;
         private int _blastNext;
         private int _waterNext;
@@ -174,9 +163,6 @@ namespace ACO
         private float _sonarRadius;
 
         private SaccTarget[] _weaponHealth;
-        private int[] _icClaim;      // CIWS마다 맡은 SLCM 칸(-1 = 없음)
-        private float[] _icProgress;
-        private float[] _icBusyUntil;
         private int[] _torpSeen = new int[ACO_PhaseSubmarine.MAX_TORPEDO];   // 명중 연출을 튼 어뢰 기록(발사 시각)
         private Quaternion[] _doorBase;
         private float[] _doorOpen;
@@ -193,13 +179,7 @@ namespace ACO
             int n = Weapons != null ? Weapons.Length : 0;
             _weaponHealth = new SaccTarget[n];
             for (int i = 0; i < n; i++) { if (Weapons[i] != null) { _weaponHealth[i] = Weapons[i].GetComponent<SaccTarget>(); } }
-            int c = InterceptSites != null ? InterceptSites.Length : 0;
-            _icClaim = new int[c];
-            _icProgress = new float[c];
-            _icBusyUntil = new float[c];
-            for (int i = 0; i < c; i++) { _icClaim[i] = -1; }
             SetSonar(false, Vector3.zero, 0f);
-            SetCarrierFire(0);
             int d = DroneDoors != null ? DroneDoors.Length : 0;
             _doorBase = new Quaternion[d];
             _doorOpen = new float[d];
@@ -224,7 +204,6 @@ namespace ACO
             _armStamp = 0;
             if (DeathFx) { DeathFx.SetActive(false); }
             if (Model) { Model.SetActive(true); }
-            for (int i = 0; i < _icClaim.Length; i++) { _icClaim[i] = -1; _icProgress[i] = 0f; }
             for (int i = 0; i < _torpSeen.Length; i++) { _torpSeen[i] = 0; }
             DisarmAll();
             SetExposed(false);
@@ -238,7 +217,6 @@ namespace ACO
             _pendingExplodeAt = -1f;
             DisarmAll();
             SetSonar(false, Vector3.zero, 0f);
-            SetCarrierFire(0);
             HideTorpWakes();
             // 무장 부위를 켜 둔다 — 다음 스폰 때 ACO_Warship이 부위에 보내는 AttachedSpawn(꺼진 오브젝트는 못 받는다)을 받게
             _weaponsOn = -1;
@@ -317,7 +295,7 @@ namespace ACO
                 UpdateSonar();
                 UpdateCarrier();
             }
-            if (!_dead) { UpdateIntercepts(dt); SpinScrews(dt); }
+            if (!_dead) { SpinScrews(dt); }
             if (_sonarOn) { PlaceSonar(); }
             if (!_dead) { UpdateDroneDoors(); }   // 잠수함이 움직이고 기울어도 원은 수면에 수평으로 그 자리에(매 프레임 — 0.25초마다면 그 사이에 따라 기울어 흔들렸다)
             UpdateTorpedoes(dt);
@@ -681,51 +659,6 @@ namespace ACO
             }
         }
 
-        /// 순양함 CIWS: 사거리 안에 들어온 SLCM 하나를 맡아 SlcmInterceptTime 동안 붙잡으면 떨어뜨린다(체력 오너 화면 — 체력 0이 동기화된다).
-        /// 한 문은 한 번에 한 발만, 떨어뜨린 뒤 SlcmInterceptCooldown 쉰다. 예광탄은 CIWS가 공중 표적(SLCM 마커)을 스스로 노려 쏜다.
-        private void UpdateIntercepts(float dt)
-        {
-            if (InterceptSites == null || Slcms == null || !Live()) { return; }
-            float now = Time.time;
-            for (int i = 0; i < InterceptSites.Length; i++)
-            {
-                ACO_AAGunSite site = InterceptSites[i];
-                if (site == null || !site.gameObject.activeInHierarchy || (site.TargetHealth != null && site.TargetHealth.Health <= 0f)) { _icClaim[i] = -1; continue; }
-                Vector3 p = site.transform.position;
-                float rangeSq = site.InterceptRange * site.InterceptRange;
-                int c = _icClaim[i];
-                if (c >= 0)
-                {
-                    ACO_Slcm m = Slcms[c];
-                    if (m == null || !m.IsFlying() || (m.transform.position - p).sqrMagnitude > rangeSq) { _icClaim[i] = -1; continue; }
-                    _icProgress[i] += dt;
-                    if (_icProgress[i] < SlcmInterceptTime) { continue; }
-                    m.InterceptKill();
-                    _icClaim[i] = -1;
-                    _icBusyUntil[i] = now + SlcmInterceptCooldown;
-                    continue;
-                }
-                if (now < _icBusyUntil[i]) { continue; }
-                int best = -1;
-                float bestSq = rangeSq;
-                for (int k = 0; k < Slcms.Length; k++)
-                {
-                    ACO_Slcm m = Slcms[k];
-                    if (m == null || !m.IsFlying() || IsClaimed(k)) { continue; }
-                    float sq = (m.transform.position - p).sqrMagnitude;
-                    if (sq < bestSq) { bestSq = sq; best = k; }
-                }
-                if (best < 0) { continue; }
-                _icClaim[i] = best;
-                _icProgress[i] = 0f;
-            }
-        }
-
-        private bool IsClaimed(int k)
-        {
-            for (int i = 0; i < _icClaim.Length; i++) { if (_icClaim[i] == k) { return true; } }
-            return false;
-        }
 
         // ───────────── 연출 (SLCM이 부른다) ─────────────
 
@@ -826,31 +759,11 @@ namespace ACO
             if (SonarMarker) { SonarMarker.transform.SetPositionAndRotation(new Vector3(_sonarCenter.x, 30f, _sonarCenter.z), Quaternion.identity); }
         }
 
+        /// 항모 화재: 살아 있는 동안 공용 부품에 체력을 보고한다(보고가 끊기면 부품이 끈다).
         private void UpdateCarrier()
         {
-            if (!Live()) { SetCarrierFire(0); return; }
-            if (!_homeSet && Phase.HomeBase != null && CarrierFire != null && CarrierFireOffset != null)
-            {
-                _homeSet = true;
-                for (int i = 0; i < CarrierFire.Length && i < CarrierFireOffset.Length; i++)
-                {
-                    if (CarrierFire[i]) { CarrierFire[i].transform.position = Phase.HomePoint(CarrierFireOffset[i]); }
-                }
-            }
-            float hp = Phase.GetCarrierHp();
-            int level = 0;
-            if (CarrierFireAt != null) { for (int i = 0; i < CarrierFireAt.Length; i++) { if (hp <= CarrierFireAt[i]) { level = i + 1; } } }
-            SetCarrierFire(level);
-        }
-
-        private void SetCarrierFire(int level)
-        {
-            if (CarrierFire == null) { return; }
-            for (int i = 0; i < CarrierFire.Length; i++)
-            {
-                bool on = i < level;
-                if (CarrierFire[i] && CarrierFire[i].activeSelf != on) { CarrierFire[i].SetActive(on); }
-            }
+            if (!Live() || Defense == null) { return; }
+            Defense.ReportCarrierHp(Phase.GetCarrierHp());
         }
 
         // ───────────── 어뢰 항적 ─────────────

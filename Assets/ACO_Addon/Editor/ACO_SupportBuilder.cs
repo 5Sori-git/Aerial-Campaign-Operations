@@ -177,7 +177,7 @@ public static partial class ACO_PrefabBuilder
         float x = right != null ? ((RectTransform)right).anchoredPosition.x : 0.123f;
         rt.anchoredPosition = new Vector2(-Mathf.Abs(x), 0f);
         TMPro.TextMeshProUGUI text = go.GetComponent<TMPro.TextMeshProUGUI>();
-        text.text = "SUP - N/A";
+        text.text = "SUP\nN/A";   // 비었을 때(대시 대신 줄바꿈 — ACO_DFUNC_Support.GetMfdText와 같다)
         EditorUtility.SetDirty(text);
         return text;
     }

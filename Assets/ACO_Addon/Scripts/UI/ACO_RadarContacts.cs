@@ -161,8 +161,10 @@ namespace ACO
             int escorts = Generator != null && Generator.EscortUnits != null ? Generator.EscortUnits.Length : 0;
             ACO_Submarine sub = Generator != null ? Generator.Submarine : null;
             int slcms = sub != null && sub.Slcms != null ? sub.Slcms.Length : 0;
+            ACO_Slcm[] hydraSlcms = Generator != null ? Generator.HydraSlcms : null;   // HYDRA 대함 미사일(6-359)
+            int hydraSlcmCount = hydraSlcms != null ? hydraSlcms.Length : 0;
             int wingmen = Support != null && Support.Wingmen != null ? Support.Wingmen.Length : 0;
-            int total = players + fighters + ground + hvts + escorts + slcms + wingmen;
+            int total = players + fighters + ground + hvts + escorts + slcms + hydraSlcmCount + wingmen;
             Targets = new Transform[total];
             Kinds = new int[total];
             Visible = new bool[total];
@@ -191,6 +193,14 @@ namespace ACO
                 UdonSharpBehaviour h = Generator.HighValueTargets[i];
                 if (!h) { continue; }
                 Add(SRC_HVT, i, h.transform, Generator.IsFortressTarget(ACO_MissionGenerator.CAT_HVT, i), h.GetComponent<SaccTarget>());
+                if (hydraSlcmCount > 0 && Generator.Hydras != null && Generator.Hydras.Length > 0 && Generator.Hydras[0] != null && h == (UdonSharpBehaviour)Generator.Hydras[0].Warship)
+                {
+                    for (int k = 0; k < hydraSlcmCount; k++)
+                    {
+                        ACO_Slcm m = hydraSlcms[k];
+                        if (m != null && m.LockMarker != null) { Add(SRC_SLCM, i, m.LockMarker.transform, true, m.TargetHealth); }
+                    }
+                }
                 if (sub == null || h != (UdonSharpBehaviour)sub.Warship) { continue; }
                 for (int k = 0; k < slcms; k++)
                 {

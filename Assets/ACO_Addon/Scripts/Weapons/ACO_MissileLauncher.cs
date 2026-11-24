@@ -77,6 +77,8 @@ namespace ACO
         public float LockWarningInterval = 1f;
         [Tooltip("모기체 속도를 미사일 초기 속도로 물려줄 비행 컨트롤러. SAM(정지 발사)은 비워둔다")]
         public ACO_NPCFlightController InheritVelocityFrom;
+        [Tooltip("모기체가 서버 시각으로 움직이는 보스(HYDRA, 6-359 ③)면 여기에 — 발사 순간 그 속도 벡터를 미사일에 물려준다(콜드 런치 사출 속도 · 발사 속력)")]
+        public ACO_HydraBomber InheritPlatform;
 
         // SAV_AAMController가 GetProgramVariable로 읽는 값들 — 이름을 바꾸면 안 된다.
         [System.NonSerialized] public UdonSharpBehaviour SAVControl = null;
@@ -347,7 +349,7 @@ namespace ACO
                 // 모든 클라이언트가 같은 비행 상태를 재생하므로 여기서 계산해도 값이 일치한다.
                 rb.velocity = InheritVelocityFrom != null
                     ? InheritVelocityFrom.transform.forward * InheritVelocityFrom.Speed
-                    : Vector3.zero;
+                    : (InheritPlatform != null ? InheritPlatform.GetVelocity() : Vector3.zero);
                 rb.angularVelocity = Vector3.zero;
             }
 
@@ -361,6 +363,13 @@ namespace ACO
                 acoMissile.LaunchTarget = AAMTargets[targetIndex];
                 acoMissile.LaunchMissileType = MissileType;
                 acoMissile.LaunchInheritSpeed = InheritVelocityFrom != null ? InheritVelocityFrom.Speed : 0f;
+                acoMissile.LaunchInheritVelocity = Vector3.zero;
+                if (InheritPlatform != null)
+                {
+                    Vector3 pv = InheritPlatform.GetVelocity();
+                    acoMissile.LaunchInheritVelocity = pv;
+                    acoMissile.LaunchInheritSpeed = Mathf.Max(Vector3.Dot(pv, launchPoint.forward), 0f);
+                }
                 acoMissile.PoolParent = transform;
                 acoMissile.FromNpc = !CreditOwner;            // 작전판: 아군 유닛 격추로 표시(개인 점수 없음) — 아군 편대는 부른 사람 격추
                 acoMissile.ShooterJudgesHit = CreditOwner;   // NPC 미사일은 피격자가, 아군 편대는 쏜 기체의 오너가 판정한다

@@ -81,6 +81,7 @@ namespace ACO
         private bool _init;
         private Vector3 _lastMissilePos;
         private bool _trailOn;
+        private int _trailFrame;   // 이 프레임부터 연기를 뿜는다
 
         void Start() { Init(); }
 
@@ -221,11 +222,19 @@ namespace ACO
 
         private void SetTrail(bool on)
         {
-            if (!Trail || _trailOn == on) { return; }
+            if (!Trail) { return; }
+            if (on && !_trailOn)
+            {
+                // 새 발사: 지난 발사의 연기를 지우고 한 프레임 뿜지 않고 자리를 잡는다 — 리본이 지난 꼬리와 이어지거나 옛 자리 → 새 자리 사이에 깔리지 않게(ACO_Slcm.ResetTrail과 같은 이유)
+                Trail.Clear(true);
+                _trailFrame = Time.frameCount + 1;
+                if (!Trail.isPlaying) { Trail.Play(); }
+            }
             _trailOn = on;
+            bool want = on && Time.frameCount >= _trailFrame;
             ParticleSystem.EmissionModule em = Trail.emission;
-            em.enabled = on;
-            if (on && !Trail.isPlaying) { Trail.Play(); }
+            if (em.enabled != want) { em.enabled = want; }
+            if (want && !Trail.isPlaying) { Trail.Play(); }
         }
 
         private void SetDoors(float open)

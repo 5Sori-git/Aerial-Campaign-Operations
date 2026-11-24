@@ -6,12 +6,13 @@ using UnityEngine.UI;
 using ACO;
 
 /// 조종사 기록판(6-341): 크레딧 보드와 같은 판(사물함 폭 0.62m × 0.95m — 캔버스 1240 × 1900 × 0.0005, 앞면 = 루트 +Z).
-/// 위: 제목 · 기록 칸(아이콘 2열 × 4줄) · 장착 중 칭호(아이콘). 아래: 칭호 목록 스크롤(끌기 · 스크롤바 · ▲▼) — 줄마다 버튼(ACO_PilotRecordRow), 누르면 장착 · 해제.
+/// 위: 제목 · 기록 칸(아이콘 2열 × 4줄) · 장착 중 칭호(아이콘). 아래: 탭 [일반 칭호] [보스 칭호](6-361) · 칭호 목록 스크롤(끌기 · 스크롤바 · ▲▼) — 줄마다 버튼(ACO_PilotRecordRow), 누르면 장착 · 해제.
 /// 스크립트가 쓰는 글자는 오브젝트 이름이 번역 키가 아니다(Bake 라벨 번역에 걸리지 않게). 선원실 크레딧 보드 옆 사물함에 Setup Check가 놓는다.
 public partial class ACO_HUDBuilder
 {
     public const string PilotRecordPrefabName = "ACO_PilotRecord";
-    public const int PilotRecordRows = 104;   // 목록 줄(분류 제목 18 + 칭호 78 = 96 — 여유)
+    public const int PilotRecordRows = 80;   // 탭 하나의 목록 줄(6-361 — 일반 57(6-365 뒷자리 칭호 9 + 제목 2 포함) · 보스 55(11종 × 제목 1 + 칭호 4) 중 긴 쪽 + 여유)
+    private const float PilotListTop = 390f;   // 목록 창 위(탭 줄 아래) — 아래는 -790
     private const float PilotRowH = 96f;
 
     public static void CreatePilotRecordPrefab()
@@ -33,9 +34,9 @@ public partial class ACO_HUDBuilder
         MakeUiBox(canvas, "Frame_R", new Vector2(CreditW * 0.5f - t * 0.5f, 0f), new Vector2(t, CreditH), frame);
         LocLabel(MakeUiText(canvas, "Title", new Vector2(0f, 865f), new Vector2(1180f, 100f), 64f, font, ""), "record.title");
 
-        // 기록 칸(6-341 아이콘): 2열 × 4줄 — 아이콘 · 이름(번역 라벨) · 값(스크립트)
-        string[] statIcons = { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills" };
-        string[] statKeys = { "record.s.level", "record.s.clears", "record.s.clears5", "record.s.kills", "record.s.flight", "record.s.cicbest", "record.s.cickills" };
+        // 기록 칸(6-341 아이콘): 2열 × 4줄 — 아이콘 · 이름(번역 라벨) · 값(스크립트). 마지막 칸 = 뒷자리 격추 / 성공(6-365)
+        string[] statIcons = { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_wso_kills" };
+        string[] statKeys = { "record.s.level", "record.s.clears", "record.s.clears5", "record.s.kills", "record.s.flight", "record.s.cicbest", "record.s.cickills", "record.s.wso" };
         var statValues = new TextMeshProUGUI[statIcons.Length];
         for (int k = 0; k < statIcons.Length; k++)
         {
@@ -62,17 +63,34 @@ public partial class ACO_HUDBuilder
         cur.fontSizeMax = 36f;
         cur.fontSizeMin = 22f;
         rec.TitleText = cur;
-        rec.GroupIcons = new Sprite[] { LoadIcon("rec_level"), LoadIcon("rec_clears"), LoadIcon("rec_clears5"), LoadIcon("rec_kills"), LoadIcon("rec_flight"), LoadIcon("rec_cicbest"), LoadIcon("rec_cickills"), LoadIcon("rec_boss") };
+        rec.GroupIcons = new Sprite[] { LoadIcon("rec_level"), LoadIcon("rec_clears"), LoadIcon("rec_clears5"), LoadIcon("rec_kills"), LoadIcon("rec_flight"), LoadIcon("rec_cicbest"), LoadIcon("rec_cickills"), LoadIcon("rec_boss"),
+            LoadIcon("rec_wso_kills"), LoadIcon("rec_wso_clears") };
         rec.BossKindIcons = new Sprite[] { LoadIcon("rec_boss_kill"), LoadIcon("rec_boss_s"), LoadIcon("rec_boss_solo"), LoadIcon("rec_boss_party") };
         rec.RoleIcons = new Sprite[] { LoadIcon("tab_sp_aam"), LoadIcon("tab_sp_agm"), LoadIcon("tab_sp_bomb"), LoadIcon("tab_airframe"), LoadIcon("tab_missile"), LoadIcon("rec_role_multirole"), LoadIcon("rec_role_arsenal") };
         rec.RoleHeaderIcon = LoadIcon("upgrade");
 
-        // 스크롤 창: 위 455 ~ 아래 -790, 오른쪽 50은 스크롤바
+        // 탭(6-361 — 데칼 스튜디오 탭과 같은 230 × 56, 목록 왼쪽 끝부터): [일반 칭호] [보스 칭호]
+        var tabs = new Image[2];
+        string[] tabKeys = { "record.tab.general", "record.tab.boss" };
+        for (int i = 0; i < 2; i++)
+        {
+            Image tb = LocButton(MakeUiButton(canvas, "Tab_" + i, new Vector2(-475f + i * 240f, 425f), new Vector2(230f, 56f), font, "", 32f), tabKeys[i]);
+            tb.color = i == 0 ? rec.TabOn : rec.TabOff;
+            ACO_PilotRecordRow tabBtn = tb.gameObject.AddUdonSharpComponent<ACO_PilotRecordRow>();
+            tabBtn.Record = rec;
+            tabBtn.Index = i == 0 ? -3 : -4;
+            WireClick(tb.GetComponent<Button>(), tabBtn);
+            tabs[i] = tb;
+        }
+        rec.TabButtons = tabs;
+
+        // 스크롤 창: 위 PilotListTop(탭 줄 아래) ~ 아래 -790, 오른쪽 50은 스크롤바
+        float listH = PilotListTop + 790f;
         GameObject viewGo = new GameObject("ScrollView", typeof(RectTransform));
         RectTransform view = viewGo.GetComponent<RectTransform>();
         view.SetParent(canvas, false);
-        view.anchoredPosition = new Vector2(0f, -167.5f);
-        view.sizeDelta = new Vector2(1180f, 1245f);
+        view.anchoredPosition = new Vector2(0f, (PilotListTop - 790f) * 0.5f);
+        view.sizeDelta = new Vector2(1180f, listH);
         ScrollRect scroll = viewGo.AddComponent<ScrollRect>();
         scroll.horizontal = false;
         scroll.vertical = true;
@@ -155,7 +173,7 @@ public partial class ACO_HUDBuilder
         }
 
         // 스크롤바(오른쪽 30)
-        Image track = MakeUiBox(view, "Scrollbar", new Vector2(575f, 0f), new Vector2(30f, 1245f), new Color(0.35f, 1f, 0.45f, 0.12f));
+        Image track = MakeUiBox(view, "Scrollbar", new Vector2(575f, 0f), new Vector2(30f, listH), new Color(0.35f, 1f, 0.45f, 0.12f));
         track.raycastTarget = true;
         GameObject areaGo = new GameObject("Sliding Area", typeof(RectTransform));
         RectTransform area = areaGo.GetComponent<RectTransform>();

@@ -288,7 +288,10 @@ namespace ACO
             // 잠수함 보스의 SLCM(공중 표적)과 소나 원 가운데(SONAR) — 날고 있을 때 · 보일 때만 켜져 있다
             ACO_Submarine sub = Generator != null ? Generator.Submarine : null;
             int subExtra = sub != null ? (sub.Slcms != null ? sub.Slcms.Length : 0) + 1 : 0;
-            int total = fighters + ground + hvts + parts + escorts + decoys + subExtra;
+            // HYDRA 대함 미사일(6-359 — 모듈 풀, 날 때만 마커가 켜진다)
+            ACO_Slcm[] hydraSlcms = Generator != null ? Generator.HydraSlcms : null;
+            int hydraExtra = hydraSlcms != null ? hydraSlcms.Length : 0;
+            int total = fighters + ground + hvts + parts + escorts + decoys + subExtra + hydraExtra;
 
             _unitTransform = new Transform[total];
             _unitWarship = new ACO_Warship[total];
@@ -338,6 +341,15 @@ namespace ACO
                 int hvtKind = Generator.IsFortressTarget(ACO_MissionGenerator.CAT_HVT, i) ? KIND_AIR : KIND_GROUND;
                 AddUnit(h.transform, h.GetComponent<SaccTarget>(), hvtKind, ReadLabel(h, "TGT"), null, ACO_MissionGenerator.CAT_HVT, i);
                 _unitWarship[_unitCount - 1] = h.GetComponent<ACO_Warship>();   // 보스 코어 단계면 마커를 코어 자리(MarkerAnchor)에
+                if (hydraSlcms != null && Generator.Hydras != null && Generator.Hydras.Length > 0 && Generator.Hydras[0] != null && h == (UdonSharpBehaviour)Generator.Hydras[0].Warship)
+                {
+                    // HYDRA 대함 미사일: 목표 색은 편대장(같은 태그)을 따른다
+                    for (int k = 0; k < hydraSlcms.Length; k++)
+                    {
+                        ACO_Slcm m = hydraSlcms[k];
+                        if (m != null && m.LockMarker != null) { AddUnit(m.LockMarker.transform, m.TargetHealth, KIND_AIR, m.MarkerLabel, null, ACO_MissionGenerator.CAT_HVT, i); }
+                    }
+                }
                 if (sub == null || h != (UdonSharpBehaviour)sub.Warship) { continue; }
                 // 잠수함: SLCM(락온 마커 자리 — 날 때만 켜진다)과 소나 원 가운데. 목표 색은 잠수함(같은 태그)을 따른다
                 if (sub.Slcms != null)

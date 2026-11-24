@@ -8,6 +8,7 @@ using VRC.Udon.Common.Interfaces;
 namespace ACO
 {
     /// 디버그 패널(테스트용). AllowedPlayers에 표시 이름이 있는 사람에게만 보인다 — 나머지는 들어올 때 화면(자식)을 모두 끈다(6-223). 비우면 아무에게도 안 보인다.
+    /// AllowEveryone을 켜면 목록과 관계없이 모두에게 보이고 누를 수 있다(사용자 "인스펙터 토글로 전원 사용") — 공개 업로드 전에는 끌 것(Bake가 경고).
     ///  - 1페이즈 강제: 페이즈 모듈(미션 관리자 Modules)마다 P1 버튼 — 다음 미션부터 첫 페이즈가 그 모듈이다(가중치 무시, 다시 누르면 해제). 가중치는 에디터 표(ACO → Missions → Phase Weights)에서 정한다.
     ///  - 출현 확률: 전투기 에이스(생성기 AceChance)·베테랑(VeteranChance), 보너스 페이즈(슈퍼에이스 등 — 관리자 BonusPhaseChance).
     ///    페이즈를 고르고 적기를 놓는 건 관리자·생성기 오너라서 값은 네트워크 이벤트로 모든 클라이언트에 넣는다(늦게 들어온 사람은 인스펙터 값 — 디버그용).
@@ -43,6 +44,8 @@ namespace ACO
         [Header("권한")]
         [Tooltip("패널이 보이고 누를 수 있는 플레이어 표시 이름(VRChat 표시 이름 그대로, ClientSim은 \"[1] Local Player\"). 나머지에겐 패널이 아예 안 보인다. 비우면 아무에게도 안 보인다")]
         public string[] AllowedPlayers;
+        [Tooltip("켜면 AllowedPlayers와 관계없이 모든 플레이어에게 보이고 누를 수 있다(테스트 인스턴스용 — 공개 업로드 전에는 끌 것, Bake가 경고)")]
+        public bool AllowEveryone;
 
         [Header("표시 (프리팹 빌더가 채운다)")]
         [Tooltip("모듈 줄(남는 줄은 숨긴다)")]
@@ -238,6 +241,7 @@ namespace ACO
 
         private bool Allowed()
         {
+            if (AllowEveryone) { return true; }
             if (AllowedPlayers == null || AllowedPlayers.Length == 0) { return false; }   // 아무도 등록하지 않았으면 아무에게도 안 보인다
             VRCPlayerApi local = Networking.LocalPlayer;
             if (!Utilities.IsValid(local)) { return false; }

@@ -19,7 +19,7 @@ using Object = UnityEngine.Object;
 ///  - Parts(7): 앞 갑판 16셀 긴 VLS 2 · 함교 꼭대기 CIWS 1 · 함교 뒤 갑판 Flak 1 + CIWS 1 · 보조 동체 위 소형 레일건 2. 물속이면 ACO_Submarine이 오브젝트를 끈다.
 ///  - MiniFx: 소형 레일건 탄 · 공중 폭발(두 문이 함께 쓴다 — 랜스 포대 값)
 ///  - Slcms: SLCM 풀(일제 발사 칸 SubSalvoSlots × 묶음 SubSlcmBanks). 각자 SaccTarget(일반 미사일 2발) · 공중 락온 마커 · 탄체 · 연기 · 저공 물보라.
-///  - Fx: 발사 물기둥 · 물보라(어뢰 항적 · 부상) · 발사 소리 · 소나 원 · 소나 마커 / CarrierFire(항모 화재 3단계) / DeathEffects / FortressBlast / 항적(ACO_WaterFx)
+///  - Fx: 발사 물기둥 · 물보라(어뢰 항적 · 부상) · 발사 소리 · 소나 원 · 소나 마커 / DeathEffects / FortressBlast / 항적(ACO_WaterFx)
 public static partial class ACO_PrefabBuilder
 {
     public const string SubmarinePrefab = "NPC_Submarine";
@@ -54,7 +54,6 @@ public static partial class ACO_PrefabBuilder
     private const string SubDroneFbx = "Assets/ACO_Addon/Models/SubDrone/ACO_SubDrone.fbx";
     private const string SubDroneAlbedo = "Assets/ACO_Addon/Models/SubDrone/ACO_SubDrone_Albedo.png";
     // 항모 화재 자리(HomeBase 기준 — 함교 옆 · 선미 갑판 · 선수 뱃전)
-    private static readonly Vector3[] SubCarrierFire = { new Vector3(14f, 24f, 40f), new Vector3(-20f, 21f, -50f), new Vector3(6f, 12f, 120f) };
 
     /// U# 스크립트는 프로그램 에셋(Udon/*.asset)이 있어야 컴포넌트에 프로그램이 붙는다. 새 스크립트라 없으면 만들고 컴파일한다.
     public static void EnsureSubmarinePrograms()
@@ -232,15 +231,7 @@ public static partial class ACO_PrefabBuilder
         sonarMarker.transform.SetParent(fx, false);
         sonarMarker.SetActive(false);
 
-        // 항모 화재(자리는 ACO_Submarine이 모항 기준으로 옮긴다)
-        Transform carrier = new GameObject("CarrierFire").transform;
-        carrier.SetParent(root.transform, false);
-        var fires = new GameObject[SubCarrierFire.Length];
-        for (int i = 0; i < fires.Length; i++)
-        {
-            fires[i] = CreateFortressSmoke(carrier, "Fire_" + i, Vector3.zero, 9f, 60f);
-            fires[i].SetActive(false);
-        }
+        // 항모 화재는 모항 방어 공용 부품(ACO_CarrierDefense, 6-359 ①)이 가진다
 
         // SAV 격침 애니메이션이 "Effects"를 켠다. 그 밖의 연출은 DeathEffects(ACO_Submarine이 켠다).
         var effects = new GameObject("Effects");
@@ -322,10 +313,7 @@ public static partial class ACO_PrefabBuilder
         sub.Foam = foam;
         sub.Blast = blast;
         sub.LaunchSound = launch;
-        sub.CarrierFire = fires;
-        sub.CarrierFireOffset = (Vector3[])SubCarrierFire.Clone();
         sub.DeathFx = deathFx;
-        sub.SlcmInterceptTime = 2.5f;   // 순양함 CIWS는 거드는 정도 — 1.8초는 순양함 쪽에서 오면 3발 중 2발을 막았다
         sub.BowOffset = SubBowOffset;
         sub.Screws = new[] { screwR, screwL };
         sub.DroneDoors = doors;
@@ -470,7 +458,7 @@ public static partial class ACO_PrefabBuilder
     }
 
     /// SLCM 한 발: 루트 = 체력 · 히트박스(SaccTarget 규칙), 탄체 · 불꽃 · 연기(Model), 공중 락온 마커, 저공 물보라.
-    private static ACO_Slcm BuildSlcm(Transform parent, int index)
+    private static ACO_Slcm BuildSlcm(Transform parent, int index, bool kh35 = true)
     {
         var go = new GameObject("SLCM_" + index);
         go.layer = LayerHitbox;
@@ -494,7 +482,7 @@ public static partial class ACO_PrefabBuilder
         mesh.localPosition = srcMesh.localPosition * SlcmModelScale;
         mesh.localRotation = Quaternion.identity;   // LASM은 Model(90°) · Mesh(270°)가 서로 상쇄 — 루트 기준 회전이 없다
         mesh.localScale = srcMesh.localScale * SlcmModelScale;
-        ReplaceMissileBody(mesh, SlcmBodyPrefab, SlcmBodyBaked, "잠수함 SLCM");   // 6-314: 탄체 = Kh-35(하푼 꼴 LASM과 구별)
+        if (kh35) { ReplaceMissileBody(mesh, SlcmBodyPrefab, SlcmBodyBaked, "잠수함 SLCM"); }   // 6-314: 탄체 = Kh-35(하푼 꼴 LASM과 구별). HYDRA 대함 미사일은 LASM 그대로(6-359)
         // 연기 궤적은 탄체(Model) 밖, SLCM 루트 아래 — ACO_Slcm이 나는 동안만 뿜고 멈추면 남은 연기는 수명대로 사라진다
         Transform trail = Object.Instantiate(srcTrail, go.transform);
         trail.name = "Trail";

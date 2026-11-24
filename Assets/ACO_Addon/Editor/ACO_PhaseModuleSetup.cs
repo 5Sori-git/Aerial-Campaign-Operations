@@ -243,6 +243,26 @@ public static class ACO_PhaseModuleSetup
         Debug.Log("[ACO] 육상전함 페이즈 모듈 Phase_LandShip을 미션 관리자 아래에 만들었습니다.", m);
     }
 
+    /// HYDRA 보스 페이즈(6-359 — 없으면 만든다, Setup Check · Bake). 4 · 5번째 페이즈 — 초음속 폭격기 2기의 항모 공격. 대함 미사일 풀 · 폭발은 모듈 아래.
+    public static void EnsureHydra(ACO_MissionManager manager)
+    {
+        ACO_PhaseHydra m = manager.GetComponentInChildren<ACO_PhaseHydra>(true);
+        if (m == null)
+        {
+            m = Create<ACO_PhaseHydra>(manager, "Phase_Hydra");
+            Setup(m, "HYDRA", "CARRIER LOST", 1, false, "",   // 시작은 대사 표(SIT_START)가 말한다
+                "The carrier is safe. Outstanding work, all aircraft.",
+                "The carrier is lost... All units, withdraw.");
+            m.PhaseWeights = new[] { 0f, 0f, 0f, 2f, 2f };
+            m.ClearBonus = 10000;
+            m.EnemyName = "HYDRA LEAD";
+            m.AllyName = "CARRIER";
+            ACO_VoiceLines.ApplyPhase(m);   // 음성(Hydra/*) — 있는 것만
+            Debug.Log("[ACO] HYDRA 페이즈 모듈 Phase_Hydra를 미션 관리자 아래에 만들었습니다.", m);
+        }
+        ACO_PrefabBuilder.EnsureHydraModuleParts(m);
+    }
+
     /// 잠수함 보스 페이즈(없으면 만든다 — Setup Check · Bake가 부른다, 6-202). 4·5번째 페이즈 — 모항 방어(SLCM) → 간헐 부상 → 완전 부상.
     public static void EnsureSubmarine(ACO_MissionManager manager)
     {
@@ -756,6 +776,7 @@ public static class ACO_PhaseModuleSetup
         EnsureLuna(manager);
         EnsureMrS(manager);
         EnsureSubmarine(manager);
+        EnsureHydra(manager);
         EnsurePrecision(manager);
         EnsureTunnelPhase(manager);
         ApplyDefaultWeights(manager);

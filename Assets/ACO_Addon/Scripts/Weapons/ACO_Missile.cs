@@ -167,6 +167,7 @@ namespace ACO
         [System.NonSerialized] public GameObject LaunchTarget;      // 락온 마커. null이면 무유도(직진)
         [System.NonSerialized] public int LaunchMissileType = 1;    // 0 레이더, 1 열추적, 2 기타 (대응책/경고 변수 선택)
         [System.NonSerialized] public float LaunchInheritSpeed;     // 모기체 속력. 발사 속력이 이보다 느리면 이 속력에서 출발한다
+        [System.NonSerialized] public Vector3 LaunchInheritVelocity;  // 모기체 속도 벡터(HYDRA 발사기, 6-359 ③) — 콜드 런치 사출 속도에 더한다. 0이면 예전 그대로
         [System.NonSerialized] public Transform PoolParent;         // 회수 시 돌아갈 부모(NPC 런처)
         [System.NonSerialized] public ACO_DFUNC_Missile PoolOwner;  // 회수 시 돌아갈 플레이어 무장 풀(부모는 그대로 — 기체 계층을 바꾸지 않는다)
         [System.NonSerialized] public bool ShooterJudgesHit;        // true면 쏜 사람이, false면 피격 대상의 오너가 명중을 판정한다
@@ -189,6 +190,8 @@ namespace ACO
         [System.NonSerialized] public bool IgnoreCountermeasures;
         //  - SnapAimAtLaunch: 발사 순간 기수를 표적의 예상 자리(지금 속도로 만나는 요격점)로 돌린다(레일건 RGP — 빠른 탄이 곧게 날아가 맞는다).
         [System.NonSerialized] public bool SnapAimAtLaunch;
+        //  - SeekerFreeTime: 발사 뒤 이 시간(초) 동안은 표적이 시커 각도(MaxTrackingAngle) 밖이어도 놓치지 않고 그쪽으로 돈다 — 표적이 시커 안에 들어오면 그때부터 일반 시커(6-362 후방석 미사일, VLS 콜드 런치와 같은 규칙).
+        [System.NonSerialized] public float SeekerFreeTime;
         [System.NonSerialized] public bool ProximityAnyEnemy;
         [System.NonSerialized] public GameObject[] RetargetPool;
         [System.NonSerialized] public float RetargetRange;
@@ -226,6 +229,7 @@ namespace ACO
         // 수직으로 솟은 기수에서 낮은 타겟은 90도 가까이 벗어나 있어, 점화 직후 기수를 돌리는 동안 놓치기 때문이다.
         private bool _seekerUnlimited;
         private float _acquireTimer;
+        private float _acquireWindow;   // 시커 무제한이 끝나는 시간(콜드 런치 = 점화 뒤 COLD_ACQUIRE_WINDOW, 아니면 SeekerFreeTime)
         private const float COLD_ACQUIRE_WINDOW = 2f;
         private float _unlockTimer;
         private bool _flying;
@@ -338,7 +342,9 @@ namespace ACO
             _coldTimer = cold ? ColdLaunchTime : 0f;
             // 런처가 EnableWeapon 전에 발사 지점의 자세를 넣어 두므로 지금의 앞쪽이 사출 방향이다.
             _coldVelocity = transform.forward * _speed + (cold ? ColdLaunchKick : Vector3.zero);
-            _seekerUnlimited = cold;
+            if (cold) { _coldVelocity += LaunchInheritVelocity; }
+            _seekerUnlimited = cold || SeekerFreeTime > 0f;
+            _acquireWindow = cold ? COLD_ACQUIRE_WINDOW : SeekerFreeTime;
             _acquireTimer = 0f;
             _unlockTimer = 0f;
             _flying = true;
@@ -509,7 +515,8 @@ namespace ACO
                 _coldVelocity += Physics.gravity * (ColdLaunchGravity * dt);
 
                 // 점화: 지금까지의 속력을 이어받아 기수 방향으로 날기 시작한다.
-                if (_coldTimer <= 0f) { _speed = _coldVelocity.magnitude; }
+                // 모기체 속도를 물려받았으면(HYDRA 후방 VLS) 기수 쪽 성분만 — 뒤로 돈 기수로 모기체 속력을 그대로 가져가지 않게
+                if (_coldTimer <= 0f) { _speed = LaunchInheritVelocity.sqrMagnitude > 0.01f ? Mathf.Max(Vector3.Dot(_coldVelocity, transform.forward), LaunchSpeed) : _coldVelocity.magnitude; }
             }
             else
             {
@@ -517,7 +524,7 @@ namespace ACO
                 if (_seekerUnlimited)
                 {
                     _acquireTimer += dt;
-                    if (_acquireTimer >= COLD_ACQUIRE_WINDOW) { _seekerUnlimited = false; }
+                    if (_acquireTimer >= _acquireWindow) { _seekerUnlimited = false; }
                 }
                 if (_straightTimer <= 0f) { Track(dt, TurnRate); }
                 _speed = Mathf.Min(_speed + Acceleration * dt, MaxSpeed);

@@ -11,6 +11,7 @@ namespace ACO
     ///  - 얻었는지는 그 분류의 누적 값이 기준 이상인지로 본다(ACO_PlayerProgress.GetStat · GetBossKills · GetBossFlags).
     ///  - 목록은 끌기 · 스크롤바 · ▲▼로 움직인다. 얻은 칭호 줄을 누르면 장착(다시 누르면 해제) — 다른 사람 화면의 로스터 · 머리 위 이름표에 보인다.
     ///  - 한 번도 클리어하지 않은 보스의 칭호는 ???(스포일러 방지). 기준이 올라 조건이 안 맞게 된 칭호는 장착이 풀린다.
+    ///  - 목록은 탭 둘(6-361 — 데칼 스튜디오 탭과 같은 방식): [일반 칭호](레벨 · 성공 · 격추 · 비행 · CIC · 뒷자리(WSO) · 전문 분야) / [보스 칭호]. 탭은 로컬, 처음엔 일반.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_PilotRecord : UdonSharpBehaviour
     {
@@ -19,7 +20,6 @@ namespace ACO
         public ACO_Localization Loc;
 
         [Header("표시 (프리팹 빌더가 채운다)")]
-        public TextMeshProUGUI StatsText;
         public TextMeshProUGUI TitleText;
         public ScrollRect Scroll;
         public RectTransform Viewport;
@@ -31,13 +31,17 @@ namespace ACO
         public TextMeshProUGUI[] RowProgress;
         public TextMeshProUGUI[] RowConditions;
         public Image[] RowIcons;
-        [Tooltip("기록 값 글자(STAT_* 순서 7개 — 레벨 · 성공 · 5페이즈 · 격추 · 비행 · CIC 최고 · CIC 누적)")]
+        [Tooltip("기록 값 글자(STAT_* 순서 8개 — 레벨 · 성공 · 5페이즈 · 격추 · 비행 · CIC 최고 · CIC 누적 · 뒷자리 격추 / 성공(한 칸에 둘))")]
         public TextMeshProUGUI[] StatValues;
         [Tooltip("장착 중 칭호 아이콘")]
         public Image TitleIcon;
+        [Tooltip("탭 버튼 배경(TAB_* 순서 — 일반 · 보스)")]
+        public Image[] TabButtons;
+        public Color TabOn = new Color(0.16f, 0.55f, 0.28f, 1f);
+        public Color TabOff = new Color(0.05f, 0.16f, 0.09f, 1f);
 
         [Header("아이콘 (프리팹 빌더가 채운다 — Textures/Icons/aco_icon_rec_*)")]
-        [Tooltip("분류 아이콘: STAT_* 7개 + 보스(왕관)")]
+        [Tooltip("분류 아이콘: STAT_* 7개(0~6) + 보스(왕관, 7) + 뒷자리 격추 · 뒷자리 성공(8 · 9)")]
         public Sprite[] GroupIcons;
         [Tooltip("보스 칭호 종류 아이콘: 사냥꾼 · 정복자 · 처형인 · 공략대")]
         public Sprite[] BossKindIcons;
@@ -59,8 +63,9 @@ namespace ACO
         public float RefreshInterval = 1f;
 
         // 분류(STAT_*) — ACO_PlayerProgress.GetStat와 같은 번호
-        private const int GROUP_ROLE = 7;   // 전문 분야(강화 분류 모두 최대 · 특수무장 모두 해금)
-        private const int GROUP_BOSS = 8;   // 8 + 보스 번호
+        // 7 · 8 = 뒷자리 격추 · 뒷자리 성공(STAT_WSO_*, 6-365). 분류 번호는 저장하지 않는다(칭호 ID만 저장)
+        private const int GROUP_ROLE = 9;   // 전문 분야(강화 분류 모두 최대 · 특수무장 모두 해금)
+        private const int GROUP_BOSS = 10;  // 10 + 보스 번호
         private const int ROLE_FIGHTER = 0;
         private const int ROLE_ATTACK = 1;
         private const int ROLE_BOMBER = 2;
@@ -74,11 +79,14 @@ namespace ACO
         private const int KIND_S = 1;
         private const int KIND_SOLO = 2;
         private const int KIND_PARTY = 3;
+        public const int TAB_GENERAL = 0;
+        public const int TAB_BOSS = 1;
 
         // 일반 칭호 정의: 분류, 기준(비행 시간은 시간 단위). 순서 = 목록 순서.
-        private int[] _defGroup = new int[] { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6 };
-        private int[] _defThreshold = new int[] { 10, 50, 100, 200, 300, 1, 10, 50, 100, 300, 1000, 1, 10, 50, 100, 100, 500, 1000, 5000, 10000, 1, 5, 10, 50, 100, 5, 15, 30, 50, 300, 1000 };
-        private string[] _groupKeys = new string[] { "level", "clears", "clears5", "kills", "flight", "cicbest", "cickills" };
+        private int[] _defGroup = new int[] { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8 };
+        private int[] _defThreshold = new int[] { 10, 50, 100, 200, 300, 1, 10, 50, 100, 300, 1000, 1, 10, 50, 100, 100, 500, 1000, 5000, 10000, 1, 5, 10, 50, 100, 5, 15, 30, 50, 300, 1000,
+            30, 100, 300, 1000, 3000, 1, 10, 50, 100 };
+        private string[] _groupKeys = new string[] { "level", "clears", "clears5", "kills", "flight", "cicbest", "cickills", "wso_kills", "wso_clears" };
         private string[] _kindKeys = new string[] { "kill", "s", "solo", "party" };
 
         private string[] _ids = new string[0];
@@ -87,6 +95,7 @@ namespace ACO
         private int[] _tier = new int[0];     // 등급(1~) — 아이콘 색
         private int[] _rowEntry = new int[0]; // 줄 → 칭호 번호(-1 = 분류 제목)
         private bool _built;
+        private int _tab;   // TAB_* (로컬)
         private float _timer;
         private int _shownVersion = -1;
         private string _shownLang = "";
@@ -94,7 +103,7 @@ namespace ACO
         private Color _backHeader = new Color(0.02f, 0.05f, 0.04f, 1f);
         private Color _backEquipped = new Color(0.25f, 0.2f, 0.05f, 1f);
 
-        void Start() { Build(); }
+        void Start() { Build(); ApplyTabLook(); }
 
         private void Build()
         {
@@ -140,7 +149,18 @@ namespace ACO
                 }
             }
             _rowEntry = new int[Rows != null ? Rows.Length : 0];
-            if (Rows != null && Rows.Length < n + 18) { Debug.LogWarning("[ACO] 조종사 기록판: 줄(" + Rows.Length + ")이 목록보다 적습니다 — 프리팹을 다시 만드세요."); }
+            // 탭마다 필요한 줄(칭호 + 분류 제목)
+            int general = 0;
+            int heads = 0;
+            int lastG = -1;
+            for (int i = 0; i < k; i++)
+            {
+                if (_group[i] >= GROUP_BOSS) { continue; }
+                general++;
+                if (_group[i] != lastG) { heads++; lastG = _group[i]; }
+            }
+            int need = Mathf.Max(general + heads, bosses * 5);
+            if (Rows != null && Rows.Length < need) { Debug.LogWarning("[ACO] 조종사 기록판: 줄(" + Rows.Length + ")이 탭 목록(" + need + "줄)보다 적습니다 — 프리팹을 다시 만드세요."); }
         }
 
         void Update()
@@ -250,6 +270,25 @@ namespace ACO
             return true;
         }
 
+        /// 탭을 고른다(TAB_*). 바뀌면 목록을 다시 그리고 맨 위로. 같은 탭이면 그대로(눌림 소리는 난다).
+        public bool SetTab(int tab)
+        {
+            Build();
+            tab = tab == TAB_BOSS ? TAB_BOSS : TAB_GENERAL;
+            if (tab == _tab) { return true; }
+            _tab = tab;
+            ApplyTabLook();
+            if (Progress != null) { Refresh(); }
+            if (Scroll) { Scroll.verticalNormalizedPosition = 1f; }
+            return true;
+        }
+
+        private void ApplyTabLook()
+        {
+            if (TabButtons == null) { return; }
+            for (int i = 0; i < TabButtons.Length; i++) { if (TabButtons[i]) { TabButtons[i].color = i == _tab ? TabOn : TabOff; } }
+        }
+
         /// ▲(-1) ▼(+1): 반 화면씩. 움직였으면 true.
         public bool ScrollStep(int dir)
         {
@@ -269,7 +308,6 @@ namespace ACO
         {
             if (!Progress.IsRestored())
             {
-                if (StatsText) { StatsText.text = T("record.loading", "LOADING..."); }
                 if (TitleText) { TitleText.text = T("record.loading", "LOADING..."); }
                 return;
             }
@@ -278,21 +316,9 @@ namespace ACO
                 for (int st = 0; st < StatValues.Length; st++)
                 {
                     if (!StatValues[st]) { continue; }
-                    StatValues[st].text = st == ACO_PlayerProgress.STAT_FLIGHT ? FlightText(StatValue(st)) : (st == ACO_PlayerProgress.STAT_LEVEL ? Mathf.Max(Progress.GetPlayerLevel(Networking.LocalPlayer), 0).ToString() : StatValue(st).ToString("N0"));
+                    StatValues[st].text = st == ACO_PlayerProgress.STAT_FLIGHT ? FlightText(StatValue(st)) : (st == ACO_PlayerProgress.STAT_LEVEL ? Mathf.Max(Progress.GetPlayerLevel(Networking.LocalPlayer), 0).ToString()
+                        : (st == ACO_PlayerProgress.STAT_WSO_KILLS ? StatValue(st).ToString("N0") + " / " + StatValue(ACO_PlayerProgress.STAT_WSO_CLEARS).ToString("N0") : StatValue(st).ToString("N0")));   // 뒷자리 칸 = 격추 / 성공
                 }
-            }
-            int lv = Progress.GetPlayerLevel(Networking.LocalPlayer);
-            if (StatsText)
-            {
-                StatsText.text = T("record.stats1", "LV {0}    CLEARS {1}    5-PHASE {2}    KILLS {3}")
-                    .Replace("{0}", lv < 0 ? "-" : lv.ToString())
-                    .Replace("{1}", StatValue(ACO_PlayerProgress.STAT_CLEARS).ToString("N0"))
-                    .Replace("{2}", StatValue(ACO_PlayerProgress.STAT_CLEARS5).ToString("N0"))
-                    .Replace("{3}", StatValue(ACO_PlayerProgress.STAT_KILLS).ToString("N0"))
-                    + "\n" + T("record.stats2", "FLIGHT {0}    CIC BEST {1}    CIC TOTAL {2}")
-                    .Replace("{0}", FlightText(StatValue(ACO_PlayerProgress.STAT_FLIGHT)))
-                    .Replace("{1}", StatValue(ACO_PlayerProgress.STAT_CIC_BEST).ToString("N0"))
-                    .Replace("{2}", StatValue(ACO_PlayerProgress.STAT_CIC_KILLS).ToString("N0"));
             }
             int equipped = IndexOf(Progress.GetTitleId());
             if (TitleText)
@@ -312,6 +338,7 @@ namespace ACO
             for (int i = 0; i < _ids.Length && row < Rows.Length; i++)
             {
                 int g = _group[i];
+                if ((g >= GROUP_BOSS) != (_tab == TAB_BOSS)) { continue; }   // 이 탭의 칭호만
                 bool unseen = IsUnseenBoss(i);
                 if (g != lastGroup)
                 {
@@ -352,7 +379,7 @@ namespace ACO
             if (RowBacks != null && r < RowBacks.Length && RowBacks[r]) { RowBacks[r].color = back; }
         }
 
-        private string[] _groupIconNames = new string[] { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills" };
+        private string[] _groupIconNames = new string[] { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_wso_kills", "rec_wso_clears" };
         private string[] _kindIconNames = new string[] { "rec_boss_kill", "rec_boss_s", "rec_boss_solo", "rec_boss_party" };
 
         /// 칭호 ID → 글자 안 아이콘 태그(등급 색, TMP 스프라이트 aco_rec_icons — 머리 위 이름표 · 로스터). 모르는 ID면 "".
@@ -387,7 +414,7 @@ namespace ACO
         {
             if (g == GROUP_ROLE) { return RoleHeaderIcon; }
             if (GroupIcons == null || GroupIcons.Length == 0) { return null; }
-            int k = g >= GROUP_BOSS ? 7 : g;   // GroupIcons[7] = 보스(왕관)
+            int k = g >= GROUP_BOSS ? 7 : (g >= ACO_PlayerProgress.STAT_WSO_KILLS ? g + 1 : g);   // GroupIcons[7] = 보스(왕관), 8 · 9 = 뒷자리
             return k < GroupIcons.Length ? GroupIcons[k] : null;
         }
 

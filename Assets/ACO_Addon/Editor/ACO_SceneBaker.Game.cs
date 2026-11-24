@@ -353,7 +353,13 @@ public partial class ACO_SceneBaker
                     Debug.LogWarning($"[ACO] '{entity.name}/{m.name}': 강화 계열이 SpecialAGM인데 MissileSplash가 꺼져 있어 범위 피해(폭발 반경 강화)가 없습니다.", m);
                 }
             }
-            up.Weapons = weapons.ToArray();
+            up.Weapons = weapons.FindAll(w => !w.HeadAim).ToArray();   // 후방석 모듈(6-362)은 뒷자리 화면이 뒷자리 사람 강화로 따로 맞춘다(ACO_WsoWeapon)
+            foreach (ACO_WsoWeapon wso in entity.GetComponentsInChildren<ACO_WsoWeapon>(true))
+            {
+                if (wso.Progress == progress) { continue; }
+                wso.Progress = progress;
+                MarkChanged(wso);
+            }
             up.Flares = entity.GetComponentsInChildren<SaccFlightAndVehicles.DFUNC_Flares>(true);   // 대응탄 포드 소모품
             up.GunBonuses = CollectGunBonuses(entity);
             up.Guns = entity.GetComponentsInChildren<SaccFlightAndVehicles.DFUNC_Gun>(true);   // 기총 탄약 강화(6-257)
@@ -426,6 +432,7 @@ public partial class ACO_SceneBaker
             generator.LaserTower = poolRoot.GetComponentInChildren<ACO_LaserTower>(true);
             generator.LandShip = poolRoot.GetComponentInChildren<ACO_LandShip>(true);
             generator.Submarine = poolRoot.GetComponentInChildren<ACO_Submarine>(true);
+            generator.Hydras = poolRoot.GetComponentsInChildren<ACO_HydraBomber>(true);   // [0] 편대장 · [1] 윙맨(6-359)
             generator.Carrier = null;
             foreach (ACO_Warship ship in poolRoot.GetComponentsInChildren<ACO_Warship>(true)) { if (ship.ReservedForFleet) { generator.Carrier = ship; } }
             generator.EscortUnits = poolRoot.GetComponentsInChildren<ACO_EscortUnit>(true);

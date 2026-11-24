@@ -65,6 +65,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 2049
   Sparks: {fileID: 883443694726650990}
+  FiringGlow: {fileID: 0}
 --- !u!114 &1535099691124003539
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5057,7 +5058,7 @@ MonoBehaviour:
   CenterSwitchMargin: 1.5
   OneMissilePerTarget: 1
   SlotCount: 1
-  MaxAmmo: 4
+  MaxAmmo: 8
   SlotReloadTime: 6
   LaunchPoints: []
   Damage: 100
@@ -5086,6 +5087,8 @@ MonoBehaviour:
   SalvoInterval: 0
   SnapAimAtLaunch: 0
   MuzzleSpeed: 0
+  SeekerFreeTime: 0
+  HeadAim: 0
   LaunchFlash: {fileID: 0}
   SeekerAngle: 0
   LockHoldTime: 0
@@ -5098,17 +5101,18 @@ MonoBehaviour:
   EcmHub: {fileID: 0}
   LaserMode: 1
   LaserDuration: 5
-  LaserDps: 150
+  LaserDps: 200
   LaserTick: 0.1
-  LaserRange: 6000
+  LaserRange: 10000
   LaserRadius: 4
   LaserHitLayers:
     serializedVersion: 2
     m_Bits: 1610743808
   LaserBeam: {fileID: 998084576371316398}
   LaserSound: {fileID: 0}
+  LaserGlow: {fileID: 0}
   UpgradeFamily: 4
-  TakesExtraAmmo: 0
+  TakesExtraAmmo: 1
   LaunchCall: 0
   HoldToFire: 0
   FireInterval: 0.12

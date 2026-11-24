@@ -36,7 +36,6 @@ public partial class ACO_HUDBuilder
         root.transform.SetParent(entityT, false);
         ACO_RearCockpit rc = root.AddUdonSharpComponent<ACO_RearCockpit>();
         rc.Entity = entity;
-        rc.AirVehicle = air;
         rc.Airframe = variant;
 
         // ① 지도: 화면 위쪽 정사각형(좌석 필터 = 뒷자리 — 지도가 스스로 켜고 끈다)
@@ -96,14 +95,70 @@ public partial class ACO_HUDBuilder
         // ③ 미션 상황 · ④ 비행 정보 · ⑤ 조종사
         rc.MissionText = RearText(screens.transform, "MissionText", new Vector3(RearRightCenter.x, RearRightCenter.y, RearRightCenter.z - RearFront),
             RearMpcdSize - new Vector2(0.008f, 0.01f), 0.14f, font, TextAlignmentOptions.MidlineLeft, "");
-        rc.FlightText = RearText(screens.transform, "FlightText", new Vector3(RearTopCenter.x, RearTopCenter.y, RearTopCenter.z - RearFront),
-            RearTopSize - new Vector2(0.014f, 0.012f), 0.22f, font, TextAlignmentOptions.MidlineLeft, "");
+        // ④ 위 작은 화면: 전방 카메라(6-363 — 비행 정보 글자 대신. 비행 정보는 뒷자리 시선 HUD가 보여 준다). 카메라는 뒷자리에 앉은 화면에서만 켠다(ACO_RearCockpit)
+        rc.ForwardCamera = BuildRearForwardCamera(root.transform, screens.transform);
         rc.PilotText = RearText(screens.transform, "PilotText", new Vector3(RearLowCenter.x, RearLowCenter.y, RearLowCenter.z - RearFront),
             RearLowSize - new Vector2(0.008f, 0.008f), 0.12f, font, TextAlignmentOptions.MidlineLeft, "");
 
         screens.SetActive(false);
         ACO_SyncModeFixer.FixHierarchy(root, true);
         return root;
+    }
+
+    /// 전방 카메라(6-363): 캔버스 바로 앞 기수 위(조종석 안이면 조종사 아바타가 가린다), 시야 40°, 384 × 352 렌더 텍스처(화면 비율), UI 등 표시 레이어는 찍지 않는다.
+    /// 화면 = 위 작은 화면 자리의 사각형(텍스처 무조명). 카메라는 꺼 둔다 — 뒷자리에 앉은 화면에서만 켠다.
+    public static readonly Vector3 RearCamPos = new Vector3(0f, 3.35f, 6.1f);
+    public const int RearCamWidth = 384;
+    public const int RearCamHeight = 352;
+
+    private static Camera BuildRearForwardCamera(Transform root, Transform screens)
+    {
+        string rtPath = $"{GeneratedDir}/ACO_RearForwardCam.renderTexture";
+        RenderTexture rt = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderTexture>(rtPath);
+        if (rt == null || rt.width != RearCamWidth || rt.height != RearCamHeight)
+        {
+            if (rt != null) { UnityEditor.AssetDatabase.DeleteAsset(rtPath); }
+            rt = new RenderTexture(RearCamWidth, RearCamHeight, 16, RenderTextureFormat.ARGB32) { name = "ACO_RearForwardCam", antiAliasing = 1, useMipMap = false };
+            UnityEditor.AssetDatabase.CreateAsset(rt, rtPath);
+        }
+        var camGo = new GameObject("ForwardCamera");
+        camGo.transform.SetParent(root, false);
+        camGo.transform.localPosition = RearCamPos;
+        camGo.transform.localRotation = Quaternion.identity;
+        Camera cam = camGo.AddComponent<Camera>();
+        cam.targetTexture = rt;
+        cam.fieldOfView = 40f;
+        cam.nearClipPlane = 0.4f;
+        cam.farClipPlane = 30000f;
+        cam.clearFlags = CameraClearFlags.Skybox;
+        cam.allowHDR = false;
+        cam.allowMSAA = false;
+        cam.depth = -2f;
+        // UI(5) · PlayerLocal(10) · MirrorReflection(18) 빼기 — 뒷자리 눈앞 HUD · 표적 마커가 찍히지 않게.
+        // 머리에 붙는 연출(ACO_SceneBaker.FxLayer — 안개 돔 · 물막 · 비 · 물줄기 화면)과 UiMenu(12) · InternalUI(19)도 뺀다(관전 카메라와 같은 규칙)
+        cam.cullingMask = ~((1 << 5) | (1 << 10) | (1 << 12) | (1 << 18) | (1 << 19) | (1 << ACO_SceneBaker.FxLayer));
+        cam.enabled = false;
+
+        Mesh quad = RearUvQuadMesh("ACO_RearCamScreen", RearTopSize.x - 0.008f, RearTopSize.y - 0.008f);
+        string matPath = $"{GeneratedDir}/ACO_RearForwardCam.mat";
+        Material mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null) { mat = SaveAsset(new Material(Shader.Find("Unlit/Texture")) { name = "ACO_RearForwardCam" }, matPath); }
+        mat.mainTexture = rt;
+        UnityEditor.EditorUtility.SetDirty(mat);
+        RearRenderer(screens, "ForwardScreen", quad, mat, new Vector3(RearTopCenter.x, RearTopCenter.y, RearTopCenter.z - RearFront));
+        return cam;
+    }
+
+    /// 텍스처 좌표가 있는 사각형(앞면 −Z — 뒷좌석에서 +Z를 볼 때 왼쪽 아래 = (0,0)).
+    private static Mesh RearUvQuadMesh(string name, float w, float h)
+    {
+        var m = new Mesh { name = name };
+        m.SetVertices(new List<Vector3> { new Vector3(-w * 0.5f, -h * 0.5f, 0f), new Vector3(-w * 0.5f, h * 0.5f, 0f), new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(w * 0.5f, -h * 0.5f, 0f) });
+        m.SetUVs(0, new List<Vector2> { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) });
+        m.SetTriangles(new List<int> { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 }, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return SaveMesh(m, name);
     }
 
     private static TextMeshPro RearText(Transform parent, string name, Vector3 pos, Vector2 size, float maxSize, TMP_FontAsset font, TextAlignmentOptions align, string text)

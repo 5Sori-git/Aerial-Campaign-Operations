@@ -289,11 +289,11 @@ namespace ACO
             if (MfdText.text != s) { MfdText.text = s; }
         }
 
-        /// MFD 글자: "BB x3" + (쿨타임이나 안내가 있으면) 줄바꿈 + "85s" / "NO SPOT". 고른 것이 없으면 "SUP - N/A".
+        /// MFD 글자: "BB x3" + (쿨타임이나 안내가 있으면) 줄바꿈 + "85s" / "NO SPOT". 고른 것이 없으면 "SUP" 줄바꿈 "N/A"(대시 대신 — 사용자).
         public string GetMfdText()
         {
             int p = GetPick();
-            if (p < 0 || !Progress) { return "SUP - N/A"; }
+            if (p < 0 || !Progress) { return "SUP\nN/A"; }
             string s = GetHudName() + " x" + Progress.GetCallCount(p);
             string second = "";
             if (_notice != "" && Time.time < _noticeUntil) { second = _notice; }

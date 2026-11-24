@@ -10,29 +10,28 @@ namespace ACO
     ///  ① 가운데 큰 화면: 작전 지도(ACO_CockpitMap, 좌석 필터 = 뒷자리) + 아래 범례(번역 라벨).
     ///  ② 왼쪽 MPCD: RWR — 이 기체를 노린 미사일(빨강 쉐브론, 가까울수록 가운데 · 가까우면 깜빡임)과 락온(노랑 막대, 바깥 고리). 위 = 기수.
     ///  ③ 오른쪽 MPCD: 미션 상황 — 페이즈, 목표, 남은 시간, 격추.
-    ///  ④ 위 작은 화면: 비행 정보 — 속도(kt) · 고도(ft) · 상승률(fpm) · 방위. 기체 위치 변화로 계산(모든 화면에 동기화돼 오는 값).
+    ///  ④ 위 작은 화면: 전방 카메라(6-363 — 기수 위 카메라, 뒷자리에 앉은 화면에서만 CameraFrameSkip 프레임마다 렌더). 예전 비행 정보 글자(FlightText)는 뒷자리 시선 HUD로 옮겼다.
     ///  ⑤ 왼쪽 아래 작은 화면: 조종사 · 기체 — 번기 · 형식, 콜사인 · 닉네임, 특수무장 · 지원.
     /// 이 오브젝트는 F형 부품 묶음에 들어 있어 E형이면 통째로 꺼진다(ACO_AirframeVariant).
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_RearCockpit : UdonSharpBehaviour
     {
-        private const float KT = 1.9438445f;
-        private const float FT = 3.28084f;
-
         [Header("참조 (설치 도구 · Bake가 넣는다)")]
         public SaccEntity Entity;
-        public SaccAirVehicle AirVehicle;
         public ACO_AirframeVariant Airframe;
         public ACO_GameFlow Flow;
         public ACO_RWR Rwr;
         public ACO_TacName TacNames;
         [Tooltip("번역 장치(Bake가 넣는다)")]
         public ACO_Localization Loc;
+        [Tooltip("전방 카메라(6-363 — 설치 도구가 만든다). 뒷자리에 앉은 내 화면에서만 켠다")]
+        public Camera ForwardCamera;
+        [Tooltip("전방 카메라를 이 프레임마다 한 번 렌더한다(1 = 매 프레임 — 사용자. 2면 절반, 나머지 프레임은 지난 그림)")]
+        public int CameraFrameSkip = 1;
 
         [Header("화면 (설치 도구가 만든다)")]
-        [Tooltip("지도 밖의 화면 묶음(범례 · RWR · 미션 · 비행 · 조종사). 뒷자리에 앉은 내 화면에서만 켠다")]
+        [Tooltip("지도 밖의 화면 묶음(범례 · RWR · 미션 · 조종사 · 전방 카메라 화면). 뒷자리에 앉은 내 화면에서만 켠다")]
         public GameObject Screens;
-        public TextMeshPro FlightText;
         public TextMeshPro MissionText;
         public TextMeshPro PilotText;
         public TextMeshPro RwrText;
@@ -59,11 +58,6 @@ namespace ACO
         private float _timer;
         private float _textTimer;
         private bool _blink;
-        private Vector3 _lastPos;
-        private float _lastTime;
-        private bool _hasLast;
-        private float _speed;
-        private float _climb;
 
         void Start()
         {
@@ -76,11 +70,26 @@ namespace ACO
         void OnDisable()
         {
             _on = false;
-            _hasLast = false;
+            if (ForwardCamera) { ForwardCamera.enabled = false; }
+        }
+
+        /// 다시 켜질 때(기체 형식 F → E → F 등): 꺼질 때 화면 묶음이 켜진 채 남았을 수 있다(부모가 꺼지는 중엔 자식을 끌 수 없다) — 숨기고 다음 Update에서 다시 판단한다.
+        void OnEnable()
+        {
+            if (!_started) { return; }
+            if (Screens && Screens.activeSelf) { Screens.SetActive(false); }
+            HideMarks();
+            _timer = 0f;
         }
 
         void Update()
         {
+            // 전방 카메라: 매 프레임 켜고 끈다(CameraFrameSkip 프레임에 한 번만 그린다)
+            if (ForwardCamera)
+            {
+                bool draw = _on && Time.frameCount % Mathf.Max(CameraFrameSkip, 1) == 0;
+                if (ForwardCamera.enabled != draw) { ForwardCamera.enabled = draw; }
+            }
             _timer -= Time.deltaTime;
             if (_timer > 0f) { return; }
             _timer = UpdateInterval;
@@ -90,14 +99,12 @@ namespace ACO
             if (on != _on)
             {
                 _on = on;
-                _hasLast = false;
                 _textTimer = 0f;
                 if (Screens && Screens.activeSelf != on) { Screens.SetActive(on); }
                 if (!on) { HideMarks(); }
             }
             if (!on) { return; }
 
-            UpdateFlight();
             UpdateRwr();
             _textTimer -= UpdateInterval;
             if (_textTimer <= 0f)
@@ -106,36 +113,6 @@ namespace ACO
                 UpdateMission();
                 UpdatePilot();
             }
-        }
-
-        // ───────────── ④ 비행 정보 ─────────────
-
-        private void UpdateFlight()
-        {
-            if (!FlightText || !Entity) { return; }
-            Transform t = Entity.transform;
-            Vector3 p = t.position;
-            float now = Time.time;
-            if (_hasLast && now - _lastTime > 0.01f)
-            {
-                Vector3 v = (p - _lastPos) / (now - _lastTime);
-                _speed = Mathf.Lerp(_speed, v.magnitude, 0.5f);
-                _climb = Mathf.Lerp(_climb, v.y, 0.5f);
-            }
-            else if (!_hasLast) { _speed = 0f; _climb = 0f; }
-            _lastPos = p;
-            _lastTime = now;
-            _hasLast = true;
-
-            Vector3 fwd = t.forward;
-            float hdg = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-            if (hdg < 0f) { hdg += 360f; }
-            float sea = AirVehicle ? AirVehicle.SeaLevel : 0f;
-            int kt = Mathf.RoundToInt(_speed * KT);
-            int ft = Mathf.RoundToInt((p.y - sea) * FT);
-            int fpm = Mathf.RoundToInt(_climb * FT * 60f / 10f) * 10;
-            string s = "SPD  " + kt + " kt\nALT  " + ft.ToString("N0") + " ft\nV/S  " + (fpm >= 0 ? "+" : "") + fpm.ToString("N0") + " fpm\nHDG  " + Mathf.RoundToInt(hdg) % 360 + "°";
-            if (FlightText.text != s) { FlightText.text = s; }
         }
 
         // ───────────── ② RWR ─────────────

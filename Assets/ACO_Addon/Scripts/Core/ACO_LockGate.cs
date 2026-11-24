@@ -11,19 +11,23 @@ namespace ACO
     ///  - MODE_FRONT_CONE(0): 정면 원뿔 안에서만 락온된다(ECM — Facing 앞 기준 HalfAngle 안).
     ///  - MODE_BLOCK(1): 어디서도 락온되지 않는다.
     ///  - MODE_REAR_CONE(2): 뒤쪽 원뿔 안에서만 락온된다(Facing 뒤 기준 HalfAngle 안).
+    ///  - MODE_RANGE(3): Facing에서 MaxRange 안에서만 락온된다(HYDRA 3km, 6-359 ⑤ — 밖으로 나가면 잡던 락온도 풀린다).
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
     public class ACO_LockGate : UdonSharpBehaviour
     {
         public const int MODE_FRONT_CONE = 0;
         public const int MODE_BLOCK = 1;
         public const int MODE_REAR_CONE = 2;
+        public const int MODE_RANGE = 3;
 
         [Tooltip("켜져 있을 때만 막는다. 그 적의 스크립트가 켜고 끈다")]
         public bool Active;
-        [Tooltip("0 = 정면 원뿔 안에서만, 1 = 어디서도 안 됨, 2 = 뒤쪽 원뿔 안에서만")]
+        [Tooltip("0 = 정면 원뿔 안에서만, 1 = 어디서도 안 됨, 2 = 뒤쪽 원뿔 안에서만, 3 = MaxRange 안에서만")]
         public int Mode = MODE_FRONT_CONE;
         [Tooltip("원뿔 반각(도)")]
         public float HalfAngle = 15f;
+        [Tooltip("MODE_RANGE: 이 거리(m) 안에서만 락온된다")]
+        public float MaxRange = 3000f;
         [Tooltip("정면 기준(앞 = +Z). 비우면 이 오브젝트")]
         public Transform Facing;
 
@@ -34,6 +38,7 @@ namespace ACO
             if (Mode == MODE_BLOCK) { return false; }
             Transform f = Facing != null ? Facing : transform;
             Vector3 d = from - f.position;
+            if (Mode == MODE_RANGE) { return d.sqrMagnitude <= MaxRange * MaxRange; }
             if (d.sqrMagnitude < 1f) { return true; }
             Vector3 axis = Mode == MODE_REAR_CONE ? -f.forward : f.forward;
             return Vector3.Angle(axis, d) <= HalfAngle;

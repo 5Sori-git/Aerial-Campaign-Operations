@@ -25,7 +25,8 @@ namespace ACO
     ///  - 개인 점수 = 내가 격추한 표적의 점수. 작전판(ACO_MissionLog)이 SAV LastHitByPlayer로 판정해 AddPersonalScore로 넘긴다.
     ///  - 보정: 격추당할 때마다 DeathPenalty(45%)씩 깎는다. 미션 실패 또는 MinimumRewardDeaths(2)번 이상 격추당하면 최소 보상 MinimumRewardFraction(10%).
     ///    안전지대(SafeZones — 항모 갑판·기지) 밖에서 조종석을 내려도 격추로 센다(추락 직전 탈출로 페널티를 피하지 못하게).
-    ///  - 이번 미션에 한 번도 출격(조종석 탑승)하지 않았으면 보상 없음(RequireSortie).
+    ///  - 이번 미션에 한 번도 출격(조종석 탑승)하지 않았으면 보상 없음(RequireSortie). F형 뒷자리에 탔으면 RearSeatShare(50%), CIC만 썼으면 CicOnlyShare(20%) — 둘 다면 큰 쪽(6-365).
+    ///    뒷자리는 격추 패널티가 없다(격추 · 위험 하차는 조종사 화면만 센다).
     /// 출격·격추는 기체의 ACO_VehicleUpgrades가 알린다. 늦게 들어와도 끝나기 전에 출격했으면 보상을 받는다(팀 점수는 전체, 개인 점수는 들어온 뒤 것).
     ///
     /// 강화: 항목마다 0 ~ MaxLevel(10) 단계. 효과 배수 = 1 + UpgradeSteps × 단계. 다음 탑승부터 적용된다(ACO_VehicleUpgrades가 탑승할 때 읽는다).
@@ -105,6 +106,8 @@ namespace ACO
         private const string KEY_STAT_FLIGHT = "aco_stat_flight";      // 초
         private const string KEY_STAT_CIC_BEST = "aco_stat_cic_best";
         private const string KEY_STAT_CIC_KILLS = "aco_stat_cic_kills";
+        private const string KEY_STAT_WSO_KILLS = "aco_stat_wso_kills";     // F형 뒷자리에 앉아 있는 동안의 격추(6-365)
+        private const string KEY_STAT_WSO_CLEARS = "aco_stat_wso_clears";   // 뒷자리에 탄 성공 미션
         private const string KEY_BOSS = "aco_boss_";                   // + 보스 ID + "_kills"(int) / "_flags"(int, BOSS_FLAG_*)
 
         // 기록 분류(ACO_PilotRecord와 같은 번호)
@@ -115,11 +118,13 @@ namespace ACO
         public const int STAT_FLIGHT = 4;
         public const int STAT_CIC_BEST = 5;
         public const int STAT_CIC_KILLS = 6;
+        public const int STAT_WSO_KILLS = 7;
+        public const int STAT_WSO_CLEARS = 8;
         public const int BOSS_FLAG_S = 1;       // 보스 페이즈를 클리어한 미션이 S랭크
         public const int BOSS_FLAG_SOLO = 2;    // 위 + 출격 1명(나) + 미션 시작부터 있었음
         public const int BOSS_FLAG_PARTY = 4;   // 위 + 출격 4명 이상 + 미션 시작부터 있었음
         // 보스 기록 ID(페이즈 모듈 GetAchievementId와 같은 값) — 순서 = 기록판 순서. 절대 바꾸지 않는다(새 보스는 끝에)
-        private string[] _bossIds = new string[] { "borderless", "luna", "twins", "shade", "mrs", "fortress", "landship", "lance", "submarine", "caliburn" };
+        private string[] _bossIds = new string[] { "borderless", "luna", "twins", "shade", "mrs", "fortress", "landship", "lance", "submarine", "caliburn", "hydra" };
 
         // 소모품(CONS_* 순서). 저장 ID는 절대 바꾸거나 재사용하지 않는다(인스펙터에 두지 않는다).
         public const int CONS_ARMOR = 0;      // 장갑판: 체력 배수
@@ -175,6 +180,8 @@ namespace ACO
         public bool RequireSortie = true;
         [Tooltip("CIC 도구(6-275)만 쓰고 출격하지 않았으면 보상의 이 비율만 받는다")]
         [Range(0f, 1f)] public float CicOnlyShare = 0.2f;
+        [Tooltip("조종석에 앉지 않고 F형 뒷자리(WSO)에만 탔으면 보상의 이 비율만 받는다(6-365)")]
+        [Range(0f, 1f)] public float RearSeatShare = 0.5f;
         [Tooltip("미션이 끝나고 보상을 계산하기까지 기다리는 시간(초) — 작전판이 마지막 격추를 넘길 시간")]
         public float RewardDelay = 2f;
         [Tooltip("처음 들어온 플레이어의 크레딧")]
@@ -228,8 +235,6 @@ namespace ACO
 
         [Header("지원 호출권 (상점 SUPPORT 탭 — CALL_* 순서: 벙커버스터, 급유 드론, 가디언 드론, 아군 편대)")]
         public string[] CallNames = new string[] { "BUNKER BUSTER", "TANKER DRONE", "GUARDIAN DRONE", "WINGMEN" };
-        [Tooltip("상점에 보일 효과 한 줄")]
-        public string[] CallEffects = new string[] { "LASER STRIKE 500M", "FULL RESUPPLY", "MISSILE DEFENSE 90s", "2 FIGHTERS 180s" };
         public int[] CallPrices = new int[] { 10000, 4800, 8000, 5000 };
         [Tooltip("다시 부를 수 있기까지(초). 급유 드론은 돌아가기만 해도(호출권은 그대로), 가디언 · 아군 편대는 돌아간 뒤부터 쿨타임이 돈다")]
         public float[] CallCooldowns = new float[] { 120f, 180f, 150f, 30f };
@@ -256,7 +261,12 @@ namespace ACO
         private bool _sortied;
         private bool _cicUsed;      // 이번 미션에 CIC 도구를 썼다(6-275)
         private bool _lastCicOnly;
+        private bool _lastRearOnly;
         private bool _piloting;
+        private bool _rearSeated;   // 지금 F형 뒷자리(ACO_WsoWeapon이 알린다)
+        private int _rearSeatCount; // 켜짐을 알린 ACO_WsoWeapon 수
+        private bool _rearSortied;  // 이번 미션에 뒷자리에 탔다(6-365)
+        private int _missionWsoKills;
         private int _deaths;
         /// 자유 비행 모드(게임 진행이 넣는다): 내려도 기체 사양을 되돌리지 않는다.
         [System.NonSerialized] public bool FreeFlight;
@@ -353,6 +363,8 @@ namespace ACO
         private int _statFlight;      // 초
         private int _statCicBest;
         private int _statCicKills;
+        private int _statWsoKills;
+        private int _statWsoClears;
         private int[] _bossKills = new int[16];
         private int[] _bossFlags = new int[16];
         private string _titleId = "";
@@ -367,6 +379,7 @@ namespace ACO
         private int _pendingBoss;     // 이번 미션에 참가 중 클리어한 보스(비트 = 보스 번호)
         private int[] _sortieIds = new int[32];
         private int _sortieCount;
+        private bool _rearRode;       // 이번 미션에 참가자 기체 후방석에 누가 탄 적이 있다(처형인 조건)
 
         public int GetBossCount() { return _bossIds.Length; }
         public string GetBossId(int b) { return b >= 0 && b < _bossIds.Length ? _bossIds[b] : ""; }
@@ -384,6 +397,8 @@ namespace ACO
             if (stat == STAT_FLIGHT) { return _statFlight; }
             if (stat == STAT_CIC_BEST) { return _statCicBest; }
             if (stat == STAT_CIC_KILLS) { return _statCicKills; }
+            if (stat == STAT_WSO_KILLS) { return _statWsoKills; }
+            if (stat == STAT_WSO_CLEARS) { return _statWsoClears; }
             return 0;
         }
 
@@ -409,6 +424,8 @@ namespace ACO
             int best = PlayerData.TryGetInt(player, KEY_STAT_CIC_BEST, out v) ? v : 0;
             _statCicBest = Mathf.Max(_statCicBest, best);
             _statCicKills += PlayerData.TryGetInt(player, KEY_STAT_CIC_KILLS, out v) ? v : 0;
+            _statWsoKills += PlayerData.TryGetInt(player, KEY_STAT_WSO_KILLS, out v) ? v : 0;
+            _statWsoClears += PlayerData.TryGetInt(player, KEY_STAT_WSO_CLEARS, out v) ? v : 0;
             for (int b = 0; b < _bossIds.Length; b++)
             {
                 _bossKills[b] += PlayerData.TryGetInt(player, KEY_BOSS + _bossIds[b] + "_kills", out v) ? v : 0;
@@ -427,6 +444,8 @@ namespace ACO
             PlayerData.SetInt(KEY_STAT_FLIGHT, _statFlight);
             PlayerData.SetInt(KEY_STAT_CIC_BEST, _statCicBest);
             PlayerData.SetInt(KEY_STAT_CIC_KILLS, _statCicKills);
+            PlayerData.SetInt(KEY_STAT_WSO_KILLS, _statWsoKills);
+            PlayerData.SetInt(KEY_STAT_WSO_CLEARS, _statWsoClears);
             for (int b = 0; b < _bossIds.Length; b++)
             {
                 PlayerData.SetInt(KEY_BOSS + _bossIds[b] + "_kills", _bossKills[b]);
@@ -471,6 +490,21 @@ namespace ACO
             _seenCleared = Manager != null ? Manager.GetPhasesCleared() : 0;
             _pendingBoss = 0;
             _sortieCount = 0;
+            // 후방석 탑승(처형인 조건 — 6-365, 사용자 "주지말자"): 시작할 때 이미 앉아 있는 사람만 한 번 보고, 그 뒤는 탑승 이벤트(NoteRearRider)로
+            _rearRode = false;
+            if (Vehicles == null) { return; }
+            for (int i = 0; i < Vehicles.Length; i++)
+            {
+                SaccEntity e = Vehicles[i];
+                if (e == null || e.SeatedPlayers == null) { continue; }
+                for (int s = 0; s < e.SeatedPlayers.Length; s++) { if (s != e.PilotSeat && e.SeatedPlayers[s] >= 0) { _rearRode = true; } }
+            }
+        }
+
+        /// 참가자 기체 후방석(승객석)에 누가 앉았다(ACO_VehicleUpgrades — SAV SFEXT_G_PassengerEnter, 모든 화면). 이번 미션은 처형인(혼자 출격)을 주지 않는다.
+        public void NoteRearRider()
+        {
+            if (_inMission && !_rewarded) { _rearRode = true; }
         }
 
         /// 미션 중(보상 전): 보스 페이즈 클리어(그때 참가 중이었으면)와 출격한 사람(로스터 기체 조종석)을 센다.
@@ -482,7 +516,7 @@ namespace ACO
                 int k = _seenCleared;
                 _seenCleared++;
                 if (_seenCleared != cleared || !Manager.WasLastPhaseCleared()) { continue; }   // 한 번에 여러 개가 왔으면 마지막만 판정할 수 있다(드묾)
-                if (!(_sortied || _cicUsed || !RequireSortie)) { continue; }
+                if (!(_sortied || _rearSortied || _cicUsed || !RequireSortie)) { continue; }
                 ACO_PhaseModule m = Manager.GetModule(Manager.GetPhaseType(k));
                 if (m == null) { continue; }
                 int b = BossIndex(m.GetAchievementId());
@@ -508,19 +542,23 @@ namespace ACO
             return -1;
         }
 
-        /// 보상 때 한 번(참가한 미션만): 성공 · 5페이즈 · 격추 · CIC · 보스.
+        /// 보상 때 한 번(참가한 미션만): 성공 · 5페이즈 · 격추 · CIC · 뒷자리 · 보스.
         private void RecordMission(bool success, bool rankS, bool cicOnly)
         {
             if (success)
             {
                 _statClears++;
                 if (Manager != null && Manager.GetMainPhaseCount() >= 5) { _statClears5++; }
+                if (_rearSortied) { _statWsoClears++; }
             }
-            _statKills += _missionKills;
+            _statKills += _missionKills;   // 뒷자리 격추도 누적 격추에(6-365)
+            _statWsoKills += _missionWsoKills;
             if (cicOnly)
             {
-                _statCicBest = Mathf.Max(_statCicBest, _missionKills);
-                _statCicKills += _missionKills;
+                // 뒷자리에 앉아 있는 동안의 격추는 빼고(뒷자리 미사일) — 나머지가 CIC로 낸 격추(6-365)
+                int cicKills = Mathf.Max(_missionKills - _missionWsoKills, 0);
+                _statCicBest = Mathf.Max(_statCicBest, cicKills);
+                _statCicKills += cicKills;
             }
             int me = Utilities.IsValid(Networking.LocalPlayer) ? Networking.LocalPlayer.playerId : -1;
             bool meSortied = _sortied;
@@ -532,11 +570,11 @@ namespace ACO
                 if (rankS)
                 {
                     _bossFlags[b] |= BOSS_FLAG_S;
-                    if (_fromStart && meSortied && _sortieCount == 1) { _bossFlags[b] |= BOSS_FLAG_SOLO; }
-                    if (_fromStart && meSortied && _sortieCount >= 4) { _bossFlags[b] |= BOSS_FLAG_PARTY; }
+                    if (_fromStart && meSortied && _sortieCount == 1 && !_rearRode && !_rearSortied) { _bossFlags[b] |= BOSS_FLAG_SOLO; }   // 2인 탑승(후방석)이면 혼자가 아니다
+                    if (_fromStart && (meSortied || _rearSortied) && _sortieCount >= 4) { _bossFlags[b] |= BOSS_FLAG_PARTY; }   // 공략대는 뒷자리도(처형인은 조종석만)
                 }
             }
-            Debug.Log("[ACO] 기록: 성공 " + success + ", S " + rankS + ", 격추 +" + _missionKills + (cicOnly ? " (CIC)" : "") + ", 출격 " + _sortieCount + "명, 시작부터 " + _fromStart + ", 보스 비트 " + _pendingBoss);
+            Debug.Log("[ACO] 기록: 성공 " + success + ", S " + rankS + ", 격추 +" + _missionKills + (cicOnly ? " (CIC)" : "") + (_rearSortied ? " (뒷자리 +" + _missionWsoKills + ")" : "") + ", 출격 " + _sortieCount + "명, 시작부터 " + _fromStart + ", 보스 비트 " + _pendingBoss);
             _pendingBoss = 0;
             SaveRecords();
             _version++;
@@ -676,8 +714,6 @@ namespace ACO
         }
 
         /// 호출권의 쿨타임(초, 다시 부를 수 있기까지 — 남은 시간이 아니라 정해진 값).
-        public float GetCallCooldownTotal(int c) { return CallCooldowns != null && c >= 0 && c < CallCooldowns.Length ? CallCooldowns[c] : 0f; }
-
         /// 상점 효과 글자: 대응탄 수는 "+3"(발), 나머지는 "+20%".
         public string GetUpgradeEffectText(int id)
         {
@@ -719,8 +755,7 @@ namespace ACO
         /// 계열의 능력치 배수(그 계열에 없으면 1).
         public float GetFamilyFactor(int family, int stat) { return GetUpgradeFactor(GetFamilyUpgradeId(family, stat)); }
 
-        // 상점 탭(CAT_* 순서): 이름, 첫 항목 번호, 항목 수
-        private string[] _categoryNames = new string[] { "AIRFRAME", "MISSILE", "SP. AAM", "SP. AGM", "SP. BOMB", "SUPPORT" };
+        // 상점 탭(CAT_* 순서): 첫 항목 번호, 항목 수
         private int[] _categoryStarts = new int[] { 0, 7, 14, 21, 27, UPGRADE_COUNT };
         // 기체 탭 0~6: 체력·기동성·추력·연료 효율·대응탄 수(4 — 예전 안정성 자리)·기총 피해(5 — OTHER 탭에서 돌아왔다)·기총 탄약(6 — 6-257). SUPPORT 탭은 강화 항목이 없다(호출권)
         private int[] _categoryLengths = new int[] { 7, 7, 7, 6, 4, 0 };
@@ -739,16 +774,6 @@ namespace ACO
             return sum;
         }
         public int GetCategoryLevelMax(int cat) { return GetCategoryLength(cat) * GetMaxLevel(); }
-        public int GetUpgradeCategory(int id)
-        {
-            for (int cat = 0; cat < CATEGORY_COUNT; cat++)
-            {
-                if (id >= _categoryStarts[cat] && id < _categoryStarts[cat] + _categoryLengths[cat]) { return cat; }
-            }
-            return CAT_AIRFRAME;
-        }
-        private string[] _categoryLocKeys = new string[] { "prog.cat.airframe", "prog.cat.missile", "prog.cat.aam", "prog.cat.agm", "prog.cat.bomb", "prog.cat.support" };
-        public string GetCategoryName(int cat) { return cat >= 0 && cat < CATEGORY_COUNT ? T(_categoryLocKeys[cat], _categoryNames[cat]) : ""; }
 
         /// 다음 단계 가격. 이미 최대 단계면 -1.
         public int GetUpgradeCost(int id)
@@ -845,18 +870,12 @@ namespace ACO
             if (c < 0 || c >= CALL_COUNT) { return ""; }
             return T("prog.call." + GetCallSaveId(c), CallNames != null && c < CallNames.Length ? CallNames[c] : DefaultCallName(c));
         }
-        public string GetCallEffect(int c)
-        {
-            if (c < 0 || c >= CALL_COUNT) { return ""; }
-            return T("prog.callfx." + GetCallSaveId(c), CallEffects != null && c < CallEffects.Length ? CallEffects[c] : DefaultCallEffect(c));
-        }
         public int GetCallPrice(int c)
         {
             if (c < 0 || c >= CALL_COUNT) { return 0; }
             return CallPrices != null && c < CallPrices.Length ? CallPrices[c] : DefaultCallPrice(c);
         }
         private string DefaultCallName(int c) { return c == CALL_WINGMEN ? "WINGMEN" : "SUPPORT"; }
-        private string DefaultCallEffect(int c) { return c == CALL_WINGMEN ? "2 FIGHTERS 180s" : ""; }
         private int DefaultCallPrice(int c) { return c == CALL_WINGMEN ? 5000 : 10000; }
         private float DefaultCallCooldown(int c) { return c == CALL_WINGMEN ? 30f : 120f; }
         public int GetCallMax() { return Mathf.Max(CallMaxCount, 1); }
@@ -963,6 +982,15 @@ namespace ACO
             if (on && _inMission && !_rewarded) { _sortied = true; }
         }
 
+        /// F형 뒷자리에 앉았다/내렸다(ACO_WsoWeapon, 6-365). 미션 중 한 번이라도 앉으면 뒷자리 출격.
+        public void ReportRearSeat(bool on)
+        {
+            // 기체마다 ACO_WsoWeapon이 따로 알린다 — 켠 수를 센다(다른 F형으로 바로 옮겨 탈 때 앞 기체의 '내림'이 늦게 와도 꺼지지 않게)
+            _rearSeatCount = Mathf.Max(_rearSeatCount + (on ? 1 : -1), 0);
+            _rearSeated = _rearSeatCount > 0;
+            if (on && _inMission && !_rewarded) { _rearSortied = true; }
+        }
+
         /// CIC 도구(웨이포인트 · 지역 편대 · 드론)를 썼다(ACO_CicConsole). 출격하지 않았어도 보상 일부를 받는다.
         public void NoteCicUse()
         {
@@ -1011,6 +1039,7 @@ namespace ACO
         {
             if (!_inMission || _rewarded) { return; }
             _missionKills++;
+            if (_rearSeated) { _missionWsoKills++; }   // 뒷자리 미사일(뒷자리에서는 다른 무장을 쓸 수 없다)
         }
 
         // 성공·실패 모두 끝난 미션이면 센다. 도중에 나가면 기록되지 않는다
@@ -1021,17 +1050,16 @@ namespace ACO
             if (_restored) { PlayerData.SetInt(KEY_BEST_KILLS, _bestKills); }
         }
 
-        public int GetMissionDeaths() { return _inMission ? _deaths : 0; }
-        public int GetMissionPersonalScore() { return _inMission ? _personalScore : 0; }
         public int GetMissionKills() { return _missionKills; }
 
         /// 지금 미션이 성공으로 끝나면 받을 크레딧(표시용). 실제 보상은 GrantReward가 정한다.
         public int GetMissionRewardPreview()
         {
-            if (!_inMission || Manager == null || (RequireSortie && !_sortied && !_cicUsed)) { return 0; }
+            if (!_inMission || Manager == null) { return 0; }
+            float share = SortieShare();
+            if (share <= 0f) { return 0; }
             int team = Mathf.RoundToInt(Mathf.Max(Manager.GetTeamScore(), 0) * TeamShare);
             int personal = Mathf.RoundToInt(Mathf.Max(_personalScore, 0) * PersonalShare);
-            float share = RequireSortie && !_sortied ? CicOnlyShare : 1f;
             return Mathf.RoundToInt((team + personal) * RewardFraction(true, _deaths) * share);
         }
 
@@ -1070,11 +1098,13 @@ namespace ACO
                     _inMission = true;
                     _missionStart = start;
                     _sortied = _piloting;   // 미션 시작 때 이미 타고 있었으면 출격으로 친다
+                    _rearSortied = _rearSeated;   // 뒷자리도 같다(6-365)
                     _cicUsed = false;
                     BeginMissionRecord(start);
                     _deaths = 0;
                     _personalScore = 0;
                     _missionKills = 0;
+                    _missionWsoKills = 0;
                     _rewarded = false;
                     _rewardAt = -1f;
                     ClearCallCooldowns();   // 지원 호출 쿨타임은 작전마다 처음부터
@@ -1100,15 +1130,19 @@ namespace ACO
             int team = Mathf.RoundToInt(Mathf.Max(Manager.GetTeamScore(), 0) * TeamShare);
             int personal = Mathf.RoundToInt(Mathf.Max(_personalScore, 0) * PersonalShare);
             float fraction = RewardFraction(success, _deaths);
-            bool cicOnly = RequireSortie && !_sortied && _cicUsed;   // 6-275: CIC만 썼으면 일부
-            if (cicOnly) { fraction *= CicOnlyShare; }
+            // 조종석에 앉지 않았으면: 뒷자리 50%(6-365) · CIC만 20%(6-275) 중 큰 쪽, 둘 다 아니면 0
+            bool pilotLess = RequireSortie && !_sortied;
+            bool rearOnly = pilotLess && _rearSortied && RearSeatShare >= (_cicUsed ? CicOnlyShare : 0f);
+            bool cicOnly = pilotLess && _cicUsed && !rearOnly;
+            float share = SortieShare();
+            fraction *= share;
             int reward = Mathf.RoundToInt((team + personal) * fraction);
-            if (RequireSortie && !_sortied && !cicOnly) { reward = 0; }
+            if (share <= 0f) { reward = 0; }
             // S 랭크(팀 무격추) 보너스(6-297)
             bool rankS = success && Manager.GetRank() == ACO_MissionManager.RANK_S;
             if (rankS) { reward = Mathf.RoundToInt(reward * (1f + RankSBonus)); }
             _lastRankS = rankS && reward > 0;
-            if (!RequireSortie || _sortied || cicOnly) { RecordMission(success, rankS, cicOnly); }   // 6-341: 참가한 미션만
+            if (share > 0f) { RecordMission(success, rankS, pilotLess && _cicUsed); }   // 6-341: 참가한 미션만(CIC 기록은 조종석에 앉지 않고 CIC를 쓴 미션 — 뒷자리 격추는 뺀다)
 
             _hasLastReward = true;
             _lastMission = _missionStart;
@@ -1117,8 +1151,9 @@ namespace ACO
             _lastPersonalPart = personal;
             _lastFraction = fraction;
             _lastDeaths = _deaths;
-            _lastSortied = _sortied || !RequireSortie || cicOnly;
+            _lastSortied = share > 0f;
             _lastCicOnly = cicOnly;
+            _lastRearOnly = rearOnly;
 
             if (reward > _bestReward)
             {
@@ -1134,7 +1169,17 @@ namespace ACO
             if (_sortied) { UseConsumables(); }
             _version++;
             Debug.Log("[ACO] 미션 보상 " + reward + " CR (팀 " + team + " + 개인 " + personal + ") x" + fraction.ToString("0.00")
-                + ", 격추당함 " + _deaths + (success ? "" : ", 실패") + (_lastSortied ? "" : ", 출격 안 함") + (cicOnly ? ", CIC만" : ""));
+                + ", 격추당함 " + _deaths + (success ? "" : ", 실패") + (_lastSortied ? "" : ", 출격 안 함") + (cicOnly ? ", CIC만" : "") + (rearOnly ? ", 뒷자리" : ""));
+        }
+
+        /// 이번 미션 보상 비율: 조종석 출격(또는 RequireSortie 끔) 1, 아니면 뒷자리 · CIC 중 큰 쪽, 둘 다 아니면 0.
+        private float SortieShare()
+        {
+            if (!RequireSortie || _sortied) { return 1f; }
+            float share = 0f;
+            if (_rearSortied) { share = RearSeatShare; }
+            if (_cicUsed) { share = Mathf.Max(share, CicOnlyShare); }
+            return share;
         }
 
         /// 보정 비율: 실패 또는 MinimumRewardDeaths번 이상 격추 = 최소, 아니면 1 − DeathPenalty × 격추 횟수(최소 아래로는 안 내려감).
@@ -1161,6 +1206,7 @@ namespace ACO
             if (_lastFraction < 0.999f) { s += " x" + Mathf.RoundToInt(_lastFraction * 100f) + "%"; }
             if (_lastDeaths > 0) { s += "  " + T("prog.reward.shotdown", "SHOT DOWN {0}").Replace("{0}", _lastDeaths.ToString()); }
             if (_lastCicOnly) { s += "  " + T("prog.reward.ciconly", "CIC ONLY"); }
+            if (_lastRearOnly) { s += "  " + T("prog.reward.rearseat", "REAR SEAT"); }
             if (_lastRankS) { s += "  " + T("prog.reward.ranks", "RANK S +{0}%").Replace("{0}", Mathf.RoundToInt(RankSBonus * 100f).ToString()); }
             return s;
         }

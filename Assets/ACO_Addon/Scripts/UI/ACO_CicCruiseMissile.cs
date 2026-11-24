@@ -68,6 +68,7 @@ namespace ACO
         private float _diveAccel;
         private float _flightTime;
         private bool _flying;
+        private int _trailFrame;   // 이 프레임부터 연기를 뿜는다(ResetTrail)
         private bool _launchShown;
         private bool _exploded;
         private bool _impacted;
@@ -123,6 +124,31 @@ namespace ACO
             else if (t > 1f) { _launchShown = true; }   // 늦게 들어왔다 — 발사 연출은 지난 일
             SetFlying(false);
             transform.position = from;
+            if (t > 0f && t < _flightTime) { transform.position = PositionAt(t); }   // 이미 날고 있다(늦게 들어옴): 지금 자리에서 연기를 시작한다(발사 자리 → 지금 자리 띠가 생기지 않게)
+            ResetTrail();
+        }
+
+        /// 새 비행 준비(자리를 옮긴 직후): 지난 비행의 연기를 지우고 뿜지 않은 채 돌려 둔다. 리본 연기는 살아 있는 파티클을 모두 이어서,
+        /// 지우지 않으면 지난 꼬리 끝에서 새 발사 자리까지 띠가 생기고, 옮긴 프레임에 바로 뿜으면 옛 자리 → 새 자리 사이에 파티클이 깔린다
+        /// (에디터 시험: 5km 옮겨 바로 뿜으면 2km 띠) — 한 프레임 뿜지 않고 새 자리를 잡은 뒤부터 뿜는다(SetTrailOn).
+        private void ResetTrail()
+        {
+            if (!Trail) { return; }
+            Trail.Clear(true);
+            ParticleSystem.EmissionModule em = Trail.emission;
+            em.enabled = false;
+            if (!Trail.isPlaying) { Trail.Play(true); }
+            _trailFrame = Time.frameCount + 1;
+        }
+
+        /// 연기 뿜기 켜기 · 끄기(끄면 남은 연기는 수명대로 사라진다). ResetTrail 다음 프레임 전에는 켜지 않는다 — 날고 있으면 매 프레임 불러 늦게라도 켠다.
+        private void SetTrailOn(bool on)
+        {
+            if (!Trail) { return; }
+            bool want = on && Time.frameCount >= _trailFrame;
+            ParticleSystem.EmissionModule em = Trail.emission;
+            if (em.enabled != want) { em.enabled = want; }
+            if (want && !Trail.isPlaying) { Trail.Play(true); }
         }
 
         /// 이 칸은 지금 맡은 미사일이 없다(작전 끝 등 — 터지지 않고 사라진다).
@@ -192,6 +218,7 @@ namespace ACO
             Vector3 p = PositionAt(t);
             Vector3 q = PositionAt(t + 0.05f);
             transform.position = p;
+            SetTrailOn(true);
             Vector3 v = q - p;
             if (v.sqrMagnitude > 0.0001f) { transform.rotation = Quaternion.LookRotation(v, Vector3.up); }
         }
@@ -237,11 +264,7 @@ namespace ACO
             _flying = on;
             if (Model && Model.activeSelf != on) { Model.SetActive(on); }
             if (AimPoint && AimPoint.activeSelf != on) { AimPoint.SetActive(on); }
-            if (Trail)
-            {
-                if (on && !Trail.isEmitting) { Trail.Play(true); }
-                else if (!on && Trail.isEmitting) { Trail.Stop(true, ParticleSystemStopBehavior.StopEmitting); }
-            }
+            SetTrailOn(on);
             if (FlySound)
             {
                 if (on && !FlySound.isPlaying) { FlySound.Play(); }

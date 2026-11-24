@@ -15,6 +15,7 @@ public partial class ACO_HUDBuilder
         "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_boss",
         "rec_boss_kill", "rec_boss_s", "rec_boss_solo", "rec_boss_party",
         "tab_sp_aam", "tab_sp_agm", "tab_sp_bomb", "tab_airframe", "tab_missile", "rec_role_multirole", "rec_role_arsenal",   // 전문 분야
+        "rec_wso_kills", "rec_wso_clears",   // 뒷자리(6-365)
     };
 
     /// 아틀라스 PNG + TMP 스프라이트 묶음을 (다시) 만든다. 이미 있으면 그 에셋을 고쳐 쓴다(참조가 끊기지 않게).
@@ -102,10 +103,20 @@ public partial class ACO_HUDBuilder
         return asset;
     }
 
-    /// 있으면 불러오고, 없으면 만든다.
+    /// 있으면 불러오고, 없거나 아이콘 이름이 모자라면(새 아이콘을 더했다) 그 에셋을 고쳐 다시 만든다(참조는 그대로).
     public static TMP_SpriteAsset RecIconSpriteAsset()
     {
         TMP_SpriteAsset a = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(RecIconSpriteAssetPath);
-        return a != null ? a : CreateRecIconSpriteAsset();
+        if (a != null && a.spriteCharacterTable != null)
+        {
+            bool all = true;
+            foreach (string n in RecIconNames)
+            {
+                if (!a.spriteCharacterTable.Exists(c => c.name == n)) { all = false; break; }
+            }
+            if (all) { return a; }
+        }
+        TMP_SpriteAsset made = CreateRecIconSpriteAsset();
+        return made != null ? made : a;
     }
 }

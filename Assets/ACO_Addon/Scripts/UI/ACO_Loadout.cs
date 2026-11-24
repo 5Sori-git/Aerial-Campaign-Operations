@@ -210,7 +210,9 @@ namespace ACO
                     + ls + T1("load.st.laser.time", "BEAM {0} s", lt.ToString("0.#"))
                     + ls + T1("load.st.ammo", "AMMO {0}", la.ToString())
                     + ls + T1("load.st.ecm.recharge", "RECHARGE {0} s", lr.ToString("0.#"));
-                string l2 = T1("load.st.laser.range", "RANGE {0} km", (lm * 0.001f).ToString("0.#")) + ls + T("load.st.laser.assist", "AIM ASSIST");
+                float lk = StatLockRange != null && i < StatLockRange.Length ? StatLockRange[i] : 0f;
+                string l2 = T1("load.st.laser.range", "RANGE {0} km", (lm * 0.001f).ToString("0.#")) + ls
+                    + (lk > 0f && lk < lm - 1f ? T1("load.st.laser.assistr", "AIM ASSIST {0} km", (lk * 0.001f).ToString("0.#")) : T("load.st.laser.assist", "AIM ASSIST"));   // 빔이 더 멀리 가면 보정 거리도
                 string l3 = T("load.st.ciws.no", "CIWS: NOT INTERCEPTED") + ls + T("load.st.decoy.immune", "DECOYS: IGNORES FLARES / SMOKE");
                 return "\n<size=78%><color=#9FD8FF>" + l1 + "\n" + l2 + "\n" + l3 + "</color></size>";
             }

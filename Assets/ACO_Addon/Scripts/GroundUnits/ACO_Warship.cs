@@ -51,6 +51,8 @@ namespace ACO
         [Header("부위 파괴")]
         [Tooltip("부위 하나가 파괴될 때 본체가 잃는 체력(최대 체력 비율)")]
         [Range(0f, 1f)] public float PartHullDamage = 0.12f;
+        [Tooltip("부위별 본체 피해(Parts와 같은 순서, 최대 체력 비율). 비거나 칸 값이 0보다 작으면 PartHullDamage — HYDRA: 엔진 묶음 0.5, 포탑 · 디코이 0(6-359)")]
+        public float[] PartHullDamages;
         [Tooltip("부위 상태를 확인하는 주기(초)")]
         public float PartCheckInterval = 0.25f;
         [Tooltip("부위(본체 말고 같은 계층의 SaccTarget)가 범위 피해를 받는 배율. 탄이 직접 닿은 부위와 FullPartSplash 무기(LASM)는 그대로 받는다. "
@@ -262,17 +264,25 @@ namespace ACO
                 if (!dead) { _partDead[i] = false; continue; }
                 if (_partDead[i]) { continue; }
                 _partDead[i] = true;
-                if (!_dead) { OnPartDestroyed(h); }
+                if (!_dead) { OnPartDestroyed(h, i); }
             }
         }
 
-        private void OnPartDestroyed(SaccTarget part)
+        /// 부위 i가 본체에 주는 피해 비율 — PartHullDamages 칸(0 이상)이 있으면 그 값, 아니면 PartHullDamage.
+        private float HullDamageOf(int i)
+        {
+            if (PartHullDamages != null && i >= 0 && i < PartHullDamages.Length && PartHullDamages[i] >= 0f) { return PartHullDamages[i]; }
+            return PartHullDamage;
+        }
+
+        private void OnPartDestroyed(SaccTarget part, int index)
         {
             if (TargetHealth == null) { return; }
+            float dmg = HullDamageOf(index);
             if (Utilities.IsValid(part.LastHitByPlayer)) { TargetHealth.LastHitByPlayer = part.LastHitByPlayer; }
-            if (!Networking.IsOwner(gameObject) || TargetHealth.Health <= 0f || PartHullDamage <= 0f) { return; }
+            if (!Networking.IsOwner(gameObject) || TargetHealth.Health <= 0f || dmg <= 0f) { return; }
 
-            TargetHealth.Health = Mathf.Max(TargetHealth.Health - PartHullDamage * TargetHealth.FullHealth, 0f);
+            TargetHealth.Health = Mathf.Max(TargetHealth.Health - dmg * TargetHealth.FullHealth, 0f);
             // SAV의 동기화 경로를 그대로 탄다(체력 0이면 모든 클라이언트에서 Explode).
             TargetHealth.SendNetworkUpdate();
         }

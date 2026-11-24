@@ -695,15 +695,16 @@ namespace ACO
         private bool FindRamObstacle(ACO_Submarine sub, Vector3 from, Vector3 hit)
         {
             _obstacle = Vector3.zero;
-            if (sub.InterceptSites == null) { return false; }
+            ACO_AAGunSite[] sites = sub.Defense != null ? sub.Defense.InterceptSites : null;
+            if (sites == null) { return false; }
             Vector3 c = CarrierPoint();
             Vector3 seg = new Vector3(hit.x - from.x, 0f, hit.z - from.z);
             float len = seg.magnitude;
             if (len < 1f) { return false; }
             Vector3 dir = seg / len;
-            for (int i = 0; i < sub.InterceptSites.Length; i++)
+            for (int i = 0; i < sites.Length; i++)
             {
-                ACO_AAGunSite s = sub.InterceptSites[i];
+                ACO_AAGunSite s = sites[i];
                 if (s == null || !s.gameObject.activeInHierarchy) { continue; }
                 Vector3 q = s.transform.position;
                 if (q.y < -50f) { continue; }   // 풀에 숨은 유닛(원점 아래 대기 자리)은 모항 바로 밑이라 거른다

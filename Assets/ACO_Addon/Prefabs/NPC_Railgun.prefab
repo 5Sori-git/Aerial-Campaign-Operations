@@ -14856,7 +14856,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -25311,7 +25311,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -55470,7 +55470,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -55537,7 +55537,7 @@ MonoBehaviour:
   - {fileID: 4025265997711054512}
   - {fileID: 825552785845995402}
   - {fileID: 3849891836351951333}
-  - {fileID: 6069445471230135636}
+  - {fileID: 656548957808241704}
   - {fileID: 7240562043584290187}
   - {fileID: 1008411407329364818}
   - {fileID: 7509481790627482382}
@@ -55554,6 +55554,7 @@ MonoBehaviour:
   ExternalPose: 1
   PoseOwner: {fileID: 1958877162481987763}
   PartHullDamage: 0
+  PartHullDamages: []
   PartCheckInterval: 0.25
   PartSplashScale: 1
   CoreSplashScale: 1
@@ -55641,7 +55642,7 @@ MonoBehaviour:
   - {fileID: 4025265997711054512}
   - {fileID: 825552785845995402}
   - {fileID: 3849891836351951333}
-  - {fileID: 6069445471230135636}
+  - {fileID: 656548957808241704}
   - {fileID: 4740296768973030928}
   - {fileID: 1966124898515411578}
   - {fileID: 6870352050116368200}
@@ -90246,7 +90247,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -100855,7 +100856,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 1
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -110788,7 +110789,7 @@ Transform:
   - {fileID: 5176817110861151029}
   - {fileID: 6859002528905257825}
   - {fileID: 8987479748353950456}
-  - {fileID: 2607621406854930641}
+  - {fileID: 8725625774295237037}
   - {fileID: 5733475694004979387}
   - {fileID: 8757937736331072894}
   - {fileID: 7818798878455813798}
@@ -110911,7 +110912,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -142866,13 +142867,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 2f42bf609ead9cc48b53de7065c3e6e1, type: 3}
---- !u!4 &2607621406854930641 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1703113976042159800, guid: 2f42bf609ead9cc48b53de7065c3e6e1,
-    type: 3}
-  m_PrefabInstance: {fileID: 7977294727649345301}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &6069445471230135636 stripped
+--- !u!114 &656548957808241704 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7469655965767471933, guid: 2f42bf609ead9cc48b53de7065c3e6e1,
     type: 3}
@@ -142884,6 +142879,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ebec9419e1546840b069e5bb8db5382, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!4 &8725625774295237037 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1703113976042159800, guid: 2f42bf609ead9cc48b53de7065c3e6e1,
+    type: 3}
+  m_PrefabInstance: {fileID: 7977294727649345301}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8085003657349302830
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -338,6 +338,8 @@ public partial class ACO_SceneBaker
         if (poolRoot.GetComponentInChildren<ACO_LaserTower>(true) == null) { missing.Add(ACO_PrefabBuilder.LaserTowerName); }
         if (poolRoot.GetComponentInChildren<ACO_LandShip>(true) == null) { missing.Add(ACO_PrefabBuilder.LandShipPrefab); }
         if (poolRoot.GetComponentInChildren<ACO_Submarine>(true) == null) { missing.Add(ACO_PrefabBuilder.SubmarinePrefab); }
+        int hydras = poolRoot.GetComponentsInChildren<ACO_HydraBomber>(true).Length;
+        for (int i = hydras; i < 2; i++) { missing.Add(ACO_PrefabBuilder.HydraPrefab); }
         return missing;
     }
 
@@ -369,12 +371,13 @@ public partial class ACO_SceneBaker
             case ACO_PrefabBuilder.LaserTowerName: return ACO_PrefabBuilder.BuildLaserTower();
             case ACO_PrefabBuilder.LandShipPrefab: return ACO_PrefabBuilder.BuildLandShip();
             case ACO_PrefabBuilder.SubmarinePrefab: return ACO_PrefabBuilder.BuildSubmarine();
+            case ACO_PrefabBuilder.HydraPrefab: return ACO_PrefabBuilder.BuildHydra();
             case ACO_PrefabBuilder.CityVehiclePrefab: return ACO_PrefabBuilder.BuildCityVehicle();
         }
         return null;
     }
 
-    /// 잠수함 ↔ 보스 페이즈(동기화된 단계 · 자리), 모항(HomeBase) · 명단(게임 진행) · 무전, 아군 요격 CIWS(순양함 — 돌입한 SLCM을 떨어뜨린다).
+    /// 잠수함 ↔ 보스 페이즈(동기화된 단계 · 자리), 모항(HomeBase) · 명단(게임 진행) · 무전.
     private static void BakeSubmarine()
     {
         ACO_Submarine sub = Object.FindObjectOfType<ACO_Submarine>(true);
@@ -393,21 +396,7 @@ public partial class ACO_SceneBaker
             MarkChanged(phase);
         }
         if (home == null) { Debug.LogWarning("[ACO] 잠수함: 모항(HomeBase)을 찾지 못했습니다 — SLCM이 원점을 노립니다.", phase); }
-        var sites = new List<ACO_AAGunSite>();
-        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
-        {
-            foreach (ACO_AAGunSite aa in root.GetComponentsInChildren<ACO_AAGunSite>(true))
-            {
-                if ((aa.InterceptProtectLayers.value & (1 << 26)) != 0 && !aa.transform.IsChildOf(sub.transform)) { sites.Add(aa); }
-            }
-        }
-        ACO_AAGunSite[] list = sites.ToArray();
-        if (!SameSites(sub.InterceptSites, list))
-        {
-            sub.InterceptSites = list;
-            MarkChanged(sub);
-            Debug.Log($"[ACO] 잠수함: 아군 요격 CIWS {list.Length}문을 SLCM 요격에 연결했습니다.");
-        }
+        // 순양함 CIWS의 SLCM 붙잡기 · 항모 화재는 모항 방어 공용 부품(BakeCarrierDefense, 6-359 ①)
         // 보조 동체 소형 레일건(6-204): 폭발 지역 피해가 레이더(내 기체)를 본다
         ACO_RadarContacts contacts = Object.FindObjectOfType<ACO_RadarContacts>(true);
         foreach (ACO_MiniRailgun mini in sub.GetComponentsInChildren<ACO_MiniRailgun>(true))

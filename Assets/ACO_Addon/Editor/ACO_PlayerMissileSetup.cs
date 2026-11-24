@@ -254,7 +254,7 @@ public static class ACO_PlayerMissileSetup
     {
         foreach (ACO_DFUNC_Missile m in entity.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
         {
-            if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { return m; }
+            if (!m.HeadAim && m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { return m; }   // 후방석 모듈(6-362) 제외
         }
         return null;
     }

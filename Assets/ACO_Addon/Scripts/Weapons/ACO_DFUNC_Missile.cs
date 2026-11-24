@@ -153,6 +153,13 @@ namespace ACO
         public bool SnapAimAtLaunch = false;
         [Tooltip("탄의 처음 속력(m/s). 0 = 미사일 프리팹 값(ACO_Missile.LaunchSpeed). 레일건 탄처럼 처음부터 최고 속력으로 나가게")]
         public float MuzzleSpeed = 0f;
+        [Tooltip("발사 뒤 이 시간(초) 동안 시커 각도를 무시한다(표적이 시커 안에 들어오면 그때부터 일반 시커 — ACO_Missile.SeekerFreeTime). 0 = 끔")]
+        public float SeekerFreeTime = 0f;
+
+        [Header("후방석 미사일 (6-362)")]
+        [Tooltip("F형 뒷자리(WSO) 전용 모듈: 조종사 다이얼 · 조종사 탑승 이벤트와 무관하고, 뒷자리에 앉은 내 화면에서 ACO_WsoWeapon이 SetWso로 켠다. "
+            + "락온 기준 = 이 화면 머리 위치 · 시선 방향(HUD · 기수 대신). 발사 이벤트를 보낸 사람(뒷자리)이 명중을 판정한다")]
+        public bool HeadAim = false;
         [Tooltip("발사마다 재생하는 포구 섬광(선택 — 모든 클라이언트)")]
         public ParticleSystem LaunchFlash;
         [Tooltip("시커 범위 기본값(도). 0 = 미사일 프리팹 값(ACO_Missile.MaxTrackingAngle). 강화 SEEKER CONE이 이 값을 키운다(최대 180 = 전방위)")]
@@ -205,7 +212,7 @@ namespace ACO
         [Tooltip("격납고 강화 중 어느 탭의 효과를 받는가. Missile = 일반 미사일, SpecialAAM = 특수 대공, SpecialAGM = 특수 대지, "
             + "SpecialBomb = 특수 폭탄/로켓, None = 강화 없음. 대공 탭은 피해/탄수/선회/락온 속도·거리·범위, 대지·폭탄 탭은 피해/탄수/폭발 반경")]
         public ACO_UpgradeFamily UpgradeFamily = ACO_UpgradeFamily.Missile;
-        [Tooltip("강화 계열 밖(None — OTHER 무장 MMP·RGP)이어도 EXTRA AMMO 소모품의 탄수 배수를 받는다. 특수 대공·대지·폭탄 계열은 이것 없이도 받는다")]
+        [Tooltip("강화 계열 밖(None — OTHER 무장 MMP · RGP · TLP)이어도 EXTRA AMMO 소모품의 탄수 배수를 받는다. 특수 대공·대지·폭탄 계열은 이것 없이도 받는다")]
         public bool TakesExtraAmmo = false;
 
         [Header("발사 무전")]
@@ -424,12 +431,14 @@ namespace ACO
 
         public void SFEXT_O_PilotEnter()
         {
+            if (HeadAim) { return; }   // 후방석 모듈은 조종사가 쓰지 않는다(SetWso)
             _pilot = true;
             UpdateAmmoVisuals();
         }
 
         public void SFEXT_O_PilotExit()
         {
+            if (HeadAim) { return; }
             _pilot = false;
             _salvoCount = 0;
             _salvoNext = 0;
@@ -441,6 +450,8 @@ namespace ACO
         {
             _ecmUntilMs = 0;
             StopLaser();
+            // 후방석 모듈: 조종사가 내리면 모듈이 꺼진다 — 락온 · 락온음(조종석 공용 소리)을 먼저 끈다. 조종사가 다시 타면 ACO_WsoWeapon이 다시 켠다
+            if (HeadAim && (_pilot || _selected)) { _pilot = false; _salvoCount = 0; _salvoNext = 0; Deselect(); }
             gameObject.SetActive(false);
         }
 
@@ -498,6 +509,31 @@ namespace ACO
             if (!on) { Deselect(); }
             RefreshSelectionVisuals();
             if (on) { UpdateAmmoVisuals(); }
+        }
+
+        /// 후방석 모듈이 지금 켜져 있는가(격추 · 조종사 하차로 꺼졌으면 ACO_WsoWeapon이 다시 켠다).
+        public bool IsWsoActive() { return _pilot && _selected; }
+
+        /// 후방석(HeadAim) 모듈: 이 화면의 내가 뒷자리에 앉으면 켜고(락온 · 발사 · 락온 표시), 내리면 끈다 — ACO_WsoWeapon이 부른다(로컬).
+        public void SetWso(bool on)
+        {
+            Init();
+            if (!HeadAim) { return; }
+            if (on)
+            {
+                if (_pilot && _selected) { return; }
+                _pilot = true;
+                _selected = true;
+                _triggerLastFrame = true;   // 앉는 순간 쥐고 있던 트리거로 바로 쏘지 않는다
+                RefreshSelectionVisuals();
+                UpdateAmmoVisuals();
+                return;
+            }
+            if (!_pilot && !_selected) { return; }
+            _pilot = false;
+            _salvoCount = 0;
+            _salvoNext = 0;
+            Deselect();
         }
 
         // 특수무장 슬롯(ACO_DFUNC_Special)이 SendCustomEvent로 부른다.
@@ -904,6 +940,7 @@ namespace ACO
         /// 락온 탐색 원의 가운데 방향: CCIP가 보이는 폭탄(LockFromCcip)이면 눈 → CCIP 지점, 아니면 기수(TargetingTransform) 방향.
         private Vector3 LockForward(Vector3 origin)
         {
+            if (HeadAim && Utilities.IsValid(_localPlayer)) { return _localPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).rotation * Vector3.forward; }   // 후방석: 시선 방향
             if (LockFromCcip && CcipReticle && _ccipValid)
             {
                 Vector3 d = _ccipPoint - origin;
@@ -1309,7 +1346,7 @@ namespace ACO
                     _SalvoStep();
                 }
             }
-            if (EntityControl) { EntityControl.SendEventToExtensions("SFEXT_O_AAMLaunch"); }
+            if (EntityControl && !HeadAim) { EntityControl.SendEventToExtensions("SFEXT_O_AAMLaunch"); }   // 후방석은 기체 오너가 아니다(조종사 쪽 확장 이벤트를 부르지 않는다)
         }
 
         /// 연사 한 발: 미리 고른 슬롯이 아직 장전돼 있으면 쏘고, 남았으면 SalvoInterval 뒤에 다시. 내리거나 격추되면 멈춘다(위에서 0으로).
@@ -1550,6 +1587,7 @@ namespace ACO
                 missile.SkimAltitude = SkimAltitude;
                 missile.SkimTerminalDistance = SkimTerminalDistance;
                 missile.SnapAimAtLaunch = SnapAimAtLaunch;
+                missile.SeekerFreeTime = SeekerFreeTime;   // 받는 쪽 무장 값(강화와 무관) — 풀은 이 무장 것이라 발사마다 넣는다
                 if (MuzzleSpeed > 0f) { missile.LaunchSpeed = MuzzleSpeed; }
                 if (DropTime > 0f)
                 {
@@ -1656,6 +1694,7 @@ namespace ACO
 
         private Vector3 GetEyePosition()
         {
+            if (HeadAim && Utilities.IsValid(_localPlayer)) { return _localPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position; }   // 후방석: 이 화면 머리
             if (HUDControl) { return HUDControl.transform.position; }
             if (Utilities.IsValid(_localPlayer)) { return _localPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position; }
             return TargetingTransform.position;
@@ -1741,7 +1780,6 @@ namespace ACO
 
         // 주 표적(처음으로 채워진 칸)
         public bool IsLocked() { return IsLockedAt(PrimarySlot()); }
-        public float GetLockProgress() { return GetLockProgressAt(PrimarySlot()); }
 
         // 칸별(다중 락온 표시용). 칸 수 = GetLockSlotCount(), 빈 칸은 null / 0 / false.
         public int GetLockSlotCount() { return _lockIdx != null ? _lockIdx.Length : 0; }

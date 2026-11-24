@@ -1625,7 +1625,172 @@ public static class ACO_PrefabTuning
         new Entry { Id = "ciws-intercept-3", Text = "적 CIWS 쉬는 시간 5.5 → 12초(6-350): 첫 일제 사격은 막고 이어서 쏘는 미사일은 뚫린다(함선 · 공용 CIWS 포대 — 요새 · 랜스 · 육상전함 · 레이저 탑 · 잠수함)", Apply = TuneCiws },
         new Entry { Id = "armor-splash-1", Text = "전차 · 벙커 범위 피해 저항(6-351): 탄이 직접 닿지 않고 20m 밖에서 터진 범위 피해는 0.5배(NPC_Tank · NPC_Bunker). 헬기 · 자주포 · 공장은 그대로", Apply = TuneArmorSplash },
         new Entry { Id = "fighter-net-sync-1", Text = "NPC 전투기 동기화(6-252): 모든 전투기의 보정 시간 0.5 → 0.8초(받는 순간 속도를 이어 보정 — 기총 리드 표시가 덜 튑니다), 에이스(HEADS · TAILS · SHADE · BORDERLESS · LUNA · MR. S)만 더 자주 보냅니다(최소 간격 0.3 → 0.15초, 위치 4 → 2.5m, 방향 5 → 3도). 씬이 덮어쓴 값은 지웁니다", Apply = TuneFighterNetSync },
+        new Entry { Id = "tlp-ammo-1", Text = "TLP 탄수 4 → 8회(6-357 — 1회 750, 출격당 최대 6,000): 플레이어 기체 프리팹 Module_TLP · 특수무장 정의 프리팹, 씬 기체가 덮어쓴 탄수는 지운다", Apply = TuneTlpAmmo },
+        new Entry { Id = "tlp-dps-1", Text = "TLP 초당 피해 150 → 200(1회 750 → 1,000, 출격당 최대 8,000 · EXTRA AMMO 12,000): 플레이어 기체 프리팹 Module_TLP · 특수무장 정의 프리팹, 씬 기체가 덮어쓴 값은 지운다", Apply = TuneTlpDps },
+        new Entry { Id = "tlp-range-1", Text = "TLP 빔 사거리 6 → 10km(조준 보정 · 락온은 6km 그대로 — 6~10km는 기수 정면으로 곧게): 플레이어 기체 프리팹 Module_TLP · 특수무장 정의 프리팹, 씬 기체가 덮어쓴 값은 지운다", Apply = TuneTlpRange },
+        new Entry { Id = "tlp-extra-ammo-1", Text = "TLP도 EXTRA AMMO 소모품을 받습니다(탄수 ×1.5 — 8 → 12회, 출격당 최대 6,000 → 9,000). 강화 트리는 그대로 받지 않습니다(정의 프리팹 · 기체 프리팹 슬롯 모듈)", Apply = ACO_SpecialWeaponCatalog.TuneTlpExtraAmmo },
+        new Entry { Id = "carrier-defense-1", Text = "모항 방어 공용 부품(6-359 ①): 항모 화재 · 순양함 CIWS의 SLCM 붙잡기를 잠수함에서 공용 부품(CarrierDefense)으로 옮겼습니다 — 잠수함 프리팹(NPC_Submarine)에 남은 옛 항모 화재(CarrierFire)를 지웁니다. 공용 부품은 Setup Check [고치기]로 만들고 Bake 하세요", Apply = TuneCarrierDefenseMove },
     };
+
+    /// tlp-range-1(6-357): TLP 빔 사거리 → TlpRange(10km). 락온(조준 보정) 6km는 그대로.
+    public static void TuneTlpRange()
+    {
+        int n = 0;
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+            {
+                if (m.name != "Module_TLP" || Mathf.Approximately(m.LaserRange, ACO_SpecialWeaponCatalog.TlpRange)) { continue; }
+                m.LaserRange = ACO_SpecialWeaponCatalog.TlpRange;
+                n++;
+            }
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+
+        int d = 0;
+        const string defPath = "Assets/ACO_Addon/SpecialWeapons/ACO_Special_TLP.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(defPath) != null)
+        {
+            GameObject defRoot = PrefabUtility.LoadPrefabContents(defPath);
+            try
+            {
+                ACO_SpecialWeaponDef def = defRoot.GetComponent<ACO_SpecialWeaponDef>();
+                if (def != null && def.Module != null && !Mathf.Approximately(def.Module.LaserRange, ACO_SpecialWeaponCatalog.TlpRange))
+                {
+                    def.Module.LaserRange = ACO_SpecialWeaponCatalog.TlpRange;
+                    PrefabUtility.SaveAsPrefabAsset(defRoot, defPath);
+                    d++;
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(defRoot); }
+        }
+
+        int s = 0;
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name != "Module_TLP" || !PrefabUtility.IsPartOfPrefabInstance(m)) { continue; }
+            Revert(m, "LaserRange");
+            s++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] TLP 빔 사거리 {ACO_SpecialWeaponCatalog.TlpRange * 0.001f}km(6-357): 기체 프리팹 모듈 {n}개 · 정의 {d}개를 바꾸고 씬 모듈 {s}개의 덮어쓴 값을 지웠습니다. Bake 후 씬을 저장하세요.");
+    }
+
+    /// tlp-dps-1(6-357): TLP 초당 피해 → TlpDps(200) — 기체 프리팹 Module_TLP · 정의 프리팹, 씬 기체의 덮어쓴 값은 지운다.
+    public static void TuneTlpDps()
+    {
+        int n = 0;
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+            {
+                if (m.name != "Module_TLP" || Mathf.Approximately(m.LaserDps, ACO_SpecialWeaponCatalog.TlpDps)) { continue; }
+                m.LaserDps = ACO_SpecialWeaponCatalog.TlpDps;
+                n++;
+            }
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+
+        int d = 0;
+        const string defPath = "Assets/ACO_Addon/SpecialWeapons/ACO_Special_TLP.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(defPath) != null)
+        {
+            GameObject defRoot = PrefabUtility.LoadPrefabContents(defPath);
+            try
+            {
+                ACO_SpecialWeaponDef def = defRoot.GetComponent<ACO_SpecialWeaponDef>();
+                if (def != null && def.Module != null && !Mathf.Approximately(def.Module.LaserDps, ACO_SpecialWeaponCatalog.TlpDps))
+                {
+                    def.Module.LaserDps = ACO_SpecialWeaponCatalog.TlpDps;
+                    PrefabUtility.SaveAsPrefabAsset(defRoot, defPath);
+                    d++;
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(defRoot); }
+        }
+        else { Debug.LogWarning($"[ACO] TLP 초당 피해: {defPath}가 없습니다."); }
+
+        int s = 0;
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name != "Module_TLP" || !PrefabUtility.IsPartOfPrefabInstance(m)) { continue; }
+            Revert(m, "LaserDps");
+            s++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] TLP 초당 피해 {ACO_SpecialWeaponCatalog.TlpDps}(6-357): 기체 프리팹 모듈 {n}개 · 정의 {d}개를 바꾸고 씬 모듈 {s}개의 덮어쓴 값을 지웠습니다. Bake 후 씬을 저장하세요.");
+    }
+
+    /// tlp-ammo-1(6-357): TLP 탄수 4 → 8회 — 플레이어 기체 프리팹 Module_TLP와 특수무장 정의 프리팹(새 기체에 설치할 때 복제되는 원본), 씬 기체의 덮어쓴 탄수는 지운다.
+    public static void TuneTlpAmmo()
+    {
+        int n = 0;
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+            {
+                if (m.name != "Module_TLP" || m.MaxAmmo == ACO_SpecialWeaponCatalog.TlpAmmo) { continue; }
+                m.MaxAmmo = ACO_SpecialWeaponCatalog.TlpAmmo;
+                n++;
+            }
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+
+        int d = 0;
+        const string defPath = "Assets/ACO_Addon/SpecialWeapons/ACO_Special_TLP.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(defPath) != null)
+        {
+            GameObject defRoot = PrefabUtility.LoadPrefabContents(defPath);
+            try
+            {
+                ACO_SpecialWeaponDef def = defRoot.GetComponent<ACO_SpecialWeaponDef>();
+                if (def != null && def.Module != null && def.Module.MaxAmmo != ACO_SpecialWeaponCatalog.TlpAmmo)
+                {
+                    def.Module.MaxAmmo = ACO_SpecialWeaponCatalog.TlpAmmo;
+                    PrefabUtility.SaveAsPrefabAsset(defRoot, defPath);
+                    d++;
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(defRoot); }
+        }
+        else { Debug.LogWarning($"[ACO] TLP 탄수: {defPath}가 없습니다."); }
+
+        int s = 0;
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name != "Module_TLP" || !PrefabUtility.IsPartOfPrefabInstance(m)) { continue; }
+            Revert(m, "MaxAmmo");
+            s++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] TLP 탄수 {ACO_SpecialWeaponCatalog.TlpAmmo}회(6-357): 기체 프리팹 모듈 {n}개 · 정의 {d}개를 바꾸고 씬 모듈 {s}개의 덮어쓴 탄수를 지웠습니다. Bake 후 씬을 저장하세요.");
+    }
+
+    /// carrier-defense-1(6-359 ①): 잠수함 프리팹 안의 옛 항모 화재(CarrierFire)를 지운다 — 이제 공용 부품 ACO_CarrierDefense가 가진다.
+    public static void TuneCarrierDefenseMove()
+    {
+        string path = ACO_PrefabBuilder.PathOf(ACO_PrefabBuilder.SubmarinePrefab);
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { Debug.Log("[ACO] 모항 방어: 잠수함 프리팹이 없어 건너뜁니다."); return; }
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            Transform old = root.transform.Find("CarrierFire");
+            if (old == null) { Debug.Log("[ACO] 모항 방어: 잠수함 프리팹에 옛 항모 화재가 없습니다."); return; }
+            Object.DestroyImmediate(old.gameObject);
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Debug.Log($"[ACO] 모항 방어: {path}의 옛 항모 화재(CarrierFire)를 지웠습니다.");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
 
     public static bool IsApplied(string id)
     {
@@ -2522,7 +2687,6 @@ public static class ACO_PrefabTuning
             Undo.RecordObject(p, "ACO wingmen 8");
             bool ch = false;
             if (p.CallPrices != null && p.CallPrices.Length > c && p.CallPrices[c] == 8000) { p.CallPrices[c] = 5000; ch = true; }
-            if (p.CallEffects != null && p.CallEffects.Length > c && p.CallEffects[c] == "2 FIGHTERS 120s") { p.CallEffects[c] = "2 FIGHTERS 180s"; ch = true; }
             if (ch) { PrefabUtility.RecordPrefabInstancePropertyModifications(p); EditorUtility.SetDirty(p); n++; }
         }
         foreach (ACO_SupportManager m in FindInScene<ACO_SupportManager>())
@@ -2564,7 +2728,6 @@ public static class ACO_PrefabTuning
             int c = ACO_PlayerProgress.CALL_WINGMEN;
             bool ch = false;
             if (p.CallNames == null || p.CallNames.Length <= c) { p.CallNames = GrowStrings(p.CallNames, c + 1, "WINGMEN"); ch = true; }
-            if (p.CallEffects == null || p.CallEffects.Length <= c) { p.CallEffects = GrowStrings(p.CallEffects, c + 1, "2 FIGHTERS 180s"); ch = true; }
             if (p.CallPrices == null || p.CallPrices.Length <= c)
             {
                 var a = new int[c + 1];

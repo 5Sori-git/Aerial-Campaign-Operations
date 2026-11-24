@@ -2,7 +2,7 @@
 
 - 칭호 ID는 저장값(`aco_title`)이라 정하면 바꾸지 않는다. 이름 · 기준 수치는 언제든 바꿀 수 있다.
 - 저장은 분류마다 누적 값 하나. 단계를 나중에 더해도 저장은 그대로(칭호만 는다).
-- 비행 시간: 조종석에서 떠 있는 시간(자유 비행 포함, 지상 활주 제외). 누적 격추: CIC만 쓴 미션의 격추도 더한다.
+- 비행 시간: 조종석에서 떠 있는 시간(자유 비행 포함, 지상 활주 제외). 누적 격추: CIC만 쓴 미션의 격추 · F형 후방석 격추(6-365)도 더한다.
 - 보스 칭호는 **보스 페이즈 클리어**로 판정한다(격추 수가 아니다). 한 번도 클리어하지 않은 보스의 칭호는 기록판에 `???`.
 
 ## 레벨 (강화 단계 합)
@@ -83,14 +83,33 @@
 | `cickills_300` | 300기 | 함대 참모 | FLEET STAFF | 艦隊参謀 |
 | `cickills_1000` | 1,000기 | 제독 | ADMIRAL | 提督 |
 
-## 보스별 (10 × 4)
+## 후방석 격추 (6-365 — F형 후방석에 앉아 있는 동안의 격추, `aco_stat_wso_kills`)
+
+| ID | 조건 | 한국어 | English | 日本語 |
+|---|---|---|---|---|
+| `wso_kills_30` | 30기 | 동승자 | RIDE-ALONG | 同乗者 |
+| `wso_kills_100` | 100기 | 샷건 | RIDING SHOTGUN | ショットガン |
+| `wso_kills_300` | 300기 | 무장 관제사 | WEAPONS OFFICER | 兵装士官 |
+| `wso_kills_1000` | 1,000기 | 숨은 에이스 | HIDDEN ACE | 隠れたエース |
+| `wso_kills_3000` | 3,000기 | 뒷자리의 사신 | REAPER IN THE BACK | 後席の死神 |
+
+## 후방석 미션 성공 (6-365 — 후방석에 탄 성공 미션, `aco_stat_wso_clears`)
+
+| ID | 조건 | 한국어 | English | 日本語 |
+|---|---|---|---|---|
+| `wso_clears_1` | 1회 | 첫 동행 | FIRST RIDE | 初同行 |
+| `wso_clears_10` | 10회 | 믿음직한 뒷자리 | TRUSTED BACKSEATER | 頼れる後席 |
+| `wso_clears_50` | 50회 | 베테랑 크루 | VETERAN CREW | 古参クルー |
+| `wso_clears_100` | 100회 | 명콤비 | DYNAMIC DUO | 名コンビ |
+
+## 보스별 (11 × 4)
 
 | 종류 | 조건 | 한국어 틀 | English | 日本語 |
 |---|---|---|---|---|
 | `kill` | 보스 페이즈 클리어 | {0} 사냥꾼 | {0} HUNTER | {0}ハンター |
 | `s` | 위 + 미션 S랭크 클리어 | {0} 정복자 | {0} CONQUEROR | {0}の征服者 |
-| `solo` | 위 + 출격 1명(나) | {0} 처형인 | {0} EXECUTIONER | {0}の処刑人 |
-| `party` | 위 + 출격 4명 | {0} 공략대 | {0} STRIKE TEAM | {0}攻略隊 |
+| `solo` | 위 + 출격 1명(나) · 후방석 탑승 없음(6-365) | {0} 처형인 | {0} EXECUTIONER | {0}の処刑人 |
+| `party` | 위 + 출격 4명(나는 조종석 또는 후방석 — 6-365) | {0} 공략대 | {0} STRIKE TEAM | {0}攻略隊 |
 
 | 보스 ID | 분류 | 한국어 | English | 日本語 |
 |---|---|---|---|---|
@@ -104,6 +123,7 @@
 | `lance` | 거대 보스 | 랜스 | LANCE | ランス |
 | `submarine` | 거대 보스 | 레비아탄 | LEVIATHAN | リヴァイアサン |
 | `caliburn` | 거대 보스 | 칼리번 | CALIBURN | カリバーン |
+| `hydra` | 거대 보스 | 히드라 | HYDRA | ハイドラ |
 
 ### 펼친 목록
 
@@ -149,5 +169,9 @@
 | `boss_caliburn_s` | 칼리번 정복자 | CALIBURN CONQUEROR | カリバーンの征服者 |
 | `boss_caliburn_solo` | 칼리번 처형인 | CALIBURN EXECUTIONER | カリバーンの処刑人 |
 | `boss_caliburn_party` | 칼리번 공략대 | CALIBURN STRIKE TEAM | カリバーン攻略隊 |
+| `boss_hydra_kill` | 히드라 사냥꾼 | HYDRA HUNTER | ハイドラハンター |
+| `boss_hydra_s` | 히드라 정복자 | HYDRA CONQUEROR | ハイドラの征服者 |
+| `boss_hydra_solo` | 히드라 처형인 | HYDRA EXECUTIONER | ハイドラの処刑人 |
+| `boss_hydra_party` | 히드라 공략대 | HYDRA STRIKE TEAM | ハイドラ攻略隊 |
 
-총 78개.
+총 91개(일반 47 — 전문 분야 7 · 후방석 9 포함, 보스 11 × 4 = 44).

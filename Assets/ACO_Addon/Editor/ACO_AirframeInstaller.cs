@@ -77,6 +77,7 @@ public static class ACO_AirframeInstaller
             v.PassengerSeat = ps != null ? ps.gameObject : null;
             v.PassengerCollider = psCol;
             foreach (ACO_VehicleUpgrades up in root.GetComponentsInChildren<ACO_VehicleUpgrades>(true)) { up.Airframe = v; }
+            ACO_WsoInstaller.Ensure(root);   // 후방석 미사일(6-362) — 뒷좌석 화면을 다시 만들었으니 입력도 다시 단다
             PrefabUtility.SaveAsPrefabAsset(root, EPath);
             Debug.Log($"[ACO] 기체 형식 스위치를 E형 프리팹에 넣었습니다: F 부품 {fObjs.Count}개(동체 · 캐노피 · 조종석 · 착륙장치 · 좌석 · 뒷자리 좌석 · 뒷좌석 화면), 승객석 F 위치. Bake 하세요.");
         }
@@ -86,6 +87,40 @@ public static class ACO_AirframeInstaller
             PrefabUtility.UnloadPrefabContents(root);
         }
         AssetDatabase.SaveAssets();
+    }
+
+    /// 뒷좌석 화면만 다시 만든다(6-363 전방 카메라 등 — 기체 형식 전체 설치 없이). F형 부품 목록의 옛 화면을 새 것으로 바꾸고 후방석 미사일 입력도 다시 단다.
+    [MenuItem("ACO/Airframe Variant/Rebuild Rear Cockpit In E Prefab")]
+    public static void RebuildRearCockpit()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(EPath);
+        try
+        {
+            var entity = root.GetComponentInChildren<SaccFlightAndVehicles.SaccEntity>(true);
+            ACO_AirframeVariant v = root.GetComponentInChildren<ACO_AirframeVariant>(true);
+            if (entity == null || v == null) { Debug.LogError("[ACO] 뒷좌석 화면: 기체 형식 스위치가 없습니다 — 먼저 기체 형식 설치(Install In E Prefab)."); return; }
+            GameObject rear = ACO_HUDBuilder.BuildRearCockpit(entity.transform, entity, root.GetComponentInChildren<SaccFlightAndVehicles.SaccAirVehicle>(true), v);
+            rear.SetActive(false);
+            var fObjs = new List<GameObject>();
+            if (v.FObjects != null) { foreach (GameObject g in v.FObjects) { if (g != null && g != rear) { fObjs.Add(g); } } }   // 지운 옛 화면은 빈칸이 된다
+            fObjs.Add(rear);
+            v.FObjects = fObjs.ToArray();
+            UdonSharpEditorUtility.CopyProxyToUdon(v);
+            ACO_WsoInstaller.Ensure(root);
+            PrefabUtility.SaveAsPrefabAsset(root, EPath);
+            Debug.Log("[ACO] 뒷좌석 화면을 E형 프리팹에 다시 만들었습니다(지도 · RWR · 미션 · 조종사 · 전방 카메라 · 후방석 미사일 입력). Bake 하세요.");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        AssetDatabase.SaveAssets();
+    }
+
+    /// 뒷좌석 화면에 전방 카메라(6-363)가 있는가(Setup Check). 기체 형식이 없으면 해당 없음(true).
+    public static bool RearCockpitCurrent()
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        if (asset == null) { return true; }
+        ACO_RearCockpit rc = asset.GetComponentInChildren<ACO_RearCockpit>(true);
+        return rc == null || rc.ForwardCamera != null;   // 예전 화면(위 비행 정보 글자)에는 전방 카메라가 없다
     }
 
     /// 씬의 F형 변형 기체(예전 3 · 4번기)를 E형 프리팹으로 되돌린다(계층 이름으로 맞춤 — 참조 · 덮어쓰기 그대로). 형식은 스위치로 고른다.

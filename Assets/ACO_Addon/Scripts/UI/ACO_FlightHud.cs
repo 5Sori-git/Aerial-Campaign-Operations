@@ -33,6 +33,8 @@ namespace ACO
         public DFUNC_Flares[] FlareFuncs;
         [Tooltip("기본 미사일(특수무장 슬롯 밖의 ACO 미사일 무장)")]
         public ACO_DFUNC_Missile[] Missiles;
+        [Tooltip("F형 후방석 미사일(6-362 · 6-363 — Vehicles와 같은 순서, 없으면 빈칸). 뒷자리에 앉으면 HUD가 이 무장의 잔탄 · 장전 막대를 보여 준다")]
+        public ACO_DFUNC_Missile[] WsoMissiles;
         public ACO_DFUNC_Special[] Specials;
         [Tooltip("SUPPORT 다이얼(지원 호출 — BB/TNK 줄, 6-142)")]
         public ACO_DFUNC_Support[] Supports;
@@ -178,6 +180,7 @@ namespace ACO
         private const float TAN1 = 0.017455065f;
 
         private int _vehicle = -1;
+        private bool _passenger;   // 6-363: F형 뒷자리에 앉은 화면 — 조종사 쪽에서만 아는 값(G · 받음각 · 스로틀 입력 · 고른 무장 · 지원 경고)은 숨기고 뒷자리 미사일만
         private bool _shown;
         private float _previewUntil;
         private float _textTimer;
@@ -245,7 +248,7 @@ namespace ACO
             Start();
             VRCPlayerApi lp = Networking.LocalPlayer;
             if (!Utilities.IsValid(lp) || Root == null) { return; }
-            int v = FindPilotedVehicle();
+            int v = FindHudVehicle();
             if (ShowHud && v < 0 && Time.time < _previewUntil) { PreviewFrame(lp); return; }
             if (!ShowHud || v < 0) { if (_shown) { SetShown(false); } _vehicle = -1; return; }
             if (v != _vehicle) { _vehicle = v; _gunTarget = null; _textTimer = 0f; }
@@ -264,10 +267,11 @@ namespace ACO
             Vector3 fwd = vt.forward;
             float heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             if (heading < 0f) { heading += 360f; }
-            float kt = air != null ? air.AirSpeed * KT : 0f;
+            Vector3 vel = air != null ? air.CurrentVel : Vector3.zero;
+            // 뒷자리(오너 아님): SAV 공기 속도는 조종사 쪽 계산이라 동기화된 기체 속도로
+            float kt = air != null ? (_passenger ? vel.magnitude : air.AirSpeed) * KT : 0f;
             float seaLevel = air != null ? air.SeaLevel : 0f;
             float ft = (vt.position.y - seaLevel) * FT;
-            Vector3 vel = air != null ? air.CurrentVel : Vector3.zero;
 
             UpdateTape(HeadingTicks, HeadingLabels, _headingVal, heading, 5f, 10, HeadingScale, true, 360);
             UpdateTape(SpeedTicks, SpeedLabels, _speedVal, kt, 10f, 50, SpeedScale, false, 0);
@@ -320,13 +324,21 @@ namespace ACO
             _ilsDist = -1f;
         }
 
-        /// 내가 조종 중인 플레이어 기체(Vehicles 번호), 없으면 -1.
-        private int FindPilotedVehicle()
+        /// 내가 조종 중인 플레이어 기체(Vehicles 번호), 없으면 -1. F형 뒷자리(후방석 미사일이 있는 기체의 승객석)에 앉았으면 그 기체 + _passenger(6-363).
+        private int FindHudVehicle()
         {
+            _passenger = false;
             if (Contacts == null || Contacts.LocalVehicle == null || Vehicles == null) { return -1; }
             SaccEntity e = Contacts.LocalVehicle;
-            if (!e.Piloting) { return -1; }
-            for (int i = 0; i < Vehicles.Length; i++) { if (Vehicles[i] == e) { return i; } }
+            bool rear = !e.Piloting && e.MySeat > -1 && e.MySeat != e.PilotSeat;
+            if (!e.Piloting && !rear) { return -1; }
+            for (int i = 0; i < Vehicles.Length; i++)
+            {
+                if (Vehicles[i] != e) { continue; }
+                if (rear && (WsoMissiles == null || i >= WsoMissiles.Length || WsoMissiles[i] == null)) { return -1; }
+                _passenger = rear;
+                return i;
+            }
             return -1;
         }
 
@@ -841,6 +853,16 @@ namespace ACO
         {
             _sight = SIGHT_NONE;
             _selectedAco = null;
+            if (_passenger)
+            {
+                // 뒷자리: 조종사가 고른 무장은 이 화면이 모른다 — 기수 십자만, 장전 막대 · 잔탄은 후방석 미사일
+                _selectedAco = WsoMissiles[v];
+                SetActive(GunCross, true);
+                SetActive(WSight, false);
+                SetActive(RocketCross, false);
+                if (Pipper) { SetActive(Pipper.gameObject, false); }
+                return;
+            }
             SaccEntity e = Vehicles[v];
             UdonSharpBehaviour sel = Selected(e.Dial_Functions_R, e.RStickSelection);
             int kind = SightOf(v, sel);
@@ -1011,13 +1033,15 @@ namespace ACO
             bool gearDown = gear != null && !gear.GearUp;
             if (air != null)
             {
-                if (GText) { GText.text = "G " + air.VertGs.ToString("0.0"); }
+                // G · 받음각은 SAV가 동기화해 뒷자리에서도 보인다(사용자 "G랑 받음각도 보여줘"). 뒷자리 받음각은 동기화된 SAV 값 그대로 —
+                // DisplayAoa의 저속 보정은 공기 속도(AirVel, 오너 쪽 계산)를 써서 뒷자리에선 쓰지 않는다. 스로틀 입력은 동기화되지 않아 뒷자리에선 숨긴다(6-363)
+                if (GText) { SetActive(GText.gameObject, true); GText.text = "G " + air.VertGs.ToString("0.0"); }
                 if (AoaText)
                 {
                     SetActive(AoaText.gameObject, gearDown);
-                    if (gearDown) { AoaText.text = "AOA " + DisplayAoa(air).ToString("0.0"); }
+                    if (gearDown) { AoaText.text = "AOA " + (_passenger ? Mathf.Abs(air.AngleOfAttack) : DisplayAoa(air)).ToString("0.0"); }
                 }
-                if (ThrottleText) { ThrottleText.text = air.AfterburnerOn ? "AB" : "THR " + Mathf.RoundToInt(Mathf.Clamp01(air.ThrottleInput) * 100f); }
+                if (ThrottleText) { SetActive(ThrottleText.gameObject, !_passenger); if (!_passenger) { ThrottleText.text = air.AfterburnerOn ? "AB" : "THR " + Mathf.RoundToInt(Mathf.Clamp01(air.ThrottleInput) * 100f); } }
             }
             if (StatusText)
             {
@@ -1032,7 +1056,7 @@ namespace ACO
                     s += (Time.time % 1f < 0.6f ? "<color=#FFD050>AIRBRAKE</color>" : "") + "\n";
                 }
                 // 지원 호출 경고(조건이 안 맞을 때 — "TANKER: BANK UNDER 45", "STRIKE: NO LASER SPOT" 등): 깜빡인다
-                ACO_DFUNC_Support supAlert = Supports != null && v < Supports.Length ? Supports[v] : null;
+                ACO_DFUNC_Support supAlert = !_passenger && Supports != null && v < Supports.Length ? Supports[v] : null;
                 string alert = supAlert != null ? supAlert.GetAlert() : "";
                 if (alert != "") { s += (Time.time % 1f < 0.7f ? "<color=#FFD050>" + alert + "</color>" : "") + "\n"; }
                 StatusText.text = s;
@@ -1070,6 +1094,15 @@ namespace ACO
             string mark = "";
             string names = "";
             string counts = "";
+            if (_passenger)
+            {
+                // 뒷자리: 후방석 미사일 한 줄(6-363)
+                ACO_DFUNC_Missile wso = WsoMissiles[v];
+                AmmoText.text = "MSL\n";
+                if (AmmoMarkText) { AmmoMarkText.text = ">\n"; }
+                if (AmmoCountText) { AmmoCountText.text = (wso != null ? wso.GetAmmo().ToString() : "-") + "\n"; }
+                return;
+            }
             DFUNC_Gun gun = Guns != null && v < Guns.Length ? Guns[v] : null;
             if (gun != null)
             {

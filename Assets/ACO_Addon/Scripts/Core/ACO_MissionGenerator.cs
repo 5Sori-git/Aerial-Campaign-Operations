@@ -390,6 +390,10 @@ namespace ACO
         public ACO_LandShip LandShip;
         [Tooltip("잠수함 LEVIATHAN(보스 전용 — 일반 고가치 표적 배치에는 나오지 않는다). Bake가 풀에서 찾아 넣는다")]
         public ACO_Submarine Submarine;
+        [Tooltip("HYDRA 폭격기 2기(보스 전용, 6-359 — [0] 편대장 · [1] 윙맨). Bake가 풀에서 찾아 넣는다")]
+        public ACO_HydraBomber[] Hydras;
+        [Tooltip("HYDRA 대함 미사일 풀(모듈 Phase_Hydra 아래 — 표적 마커 · 레이더가 SLCM처럼 그린다). Bake가 넣는다")]
+        public ACO_Slcm[] HydraSlcms;
         [Tooltip("육상전함이 멈추는 자리: 도시 가장자리에서 이만큼(m) 바깥")]
         public float LandShipStopMargin = 900f;
         [Tooltip("육상전함 항로 경유점의 옆 흩뜨림(항로 길이 비율) — 작을수록 크게 돈다")]
@@ -563,6 +567,8 @@ namespace ACO
         public const int OBJ_FLIGHT_MORE = 23;
         /// 사냥터 보충(6-348 점수벌기): OBJ_HUNT와 같지만 같은 태그가 이미 놓여 있어도 더 놓는다(중복 요청 검사를 하지 않는다).
         public const int OBJ_HUNT_MORE = 24;
+        /// HYDRA 폭격기 2기(6-359) — focus = 출발점(높이 포함), tier = 처음 방위(도).
+        public const int OBJ_HYDRA = 25;
 
         // 로컬: 이 클라이언트가 마지막으로 적용한 serial(-1 = 아직 없음)
         private int[] _appliedGroundSerial = new int[0];
@@ -3324,6 +3330,7 @@ namespace ACO
             else if (kind == OBJ_LASERTOWER) { placed = DeployLaserTower(tag, focus, now); label = "목표 배치(레이저 탑)"; }
             else if (kind == OBJ_LANDSHIP) { placed = DeployLandShip(tag, tier, focus, now); label = "목표 배치(육상전함)"; }
             else if (kind == OBJ_SUBMARINE) { placed = DeploySubmarine(tag, focus, now); label = "목표 배치(잠수함)"; }
+            else if (kind == OBJ_HYDRA) { placed = DeployHydra(tag, tier, focus, now); label = "목표 배치(HYDRA)"; }
             else if (kind == OBJ_SUB_DRONE) { placed = DeploySubDrone(tag, count, tier, focus, minDist, now); label = "잠수함 무인기 사출"; }
             else if (kind == OBJ_SITE) { placed = DeploySite(tag, count, focus, minDist, maxDist, now); label = "목표 배치(방공 시설)"; }
             else if (kind == OBJ_GROUND) { placed = DeploySingles(tag, count, focus, minDist, maxDist, now); label = "목표 배치(시한 표적)"; }
@@ -3348,7 +3355,7 @@ namespace ACO
         /// 목표 종류(OBJ_*)가 놓이는 분류(CAT_*).
         private int ObjectiveCategory(int kind)
         {
-            if (kind == OBJ_HVT || kind == OBJ_FORTRESS || kind == OBJ_RAILGUN || kind == OBJ_LASERTOWER || kind == OBJ_LANDSHIP || kind == OBJ_SUBMARINE) { return CAT_HVT; }
+            if (kind == OBJ_HVT || kind == OBJ_FORTRESS || kind == OBJ_RAILGUN || kind == OBJ_LASERTOWER || kind == OBJ_LANDSHIP || kind == OBJ_SUBMARINE || kind == OBJ_HYDRA) { return CAT_HVT; }
             if (kind == OBJ_FLIGHT || kind == OBJ_FLIGHT_MORE || kind == OBJ_TWINS || kind == OBJ_BORDERLESS || kind == OBJ_SHADE || kind == OBJ_LUNA || kind == OBJ_MRS || kind == OBJ_ATTACK || kind == OBJ_CARRIER_FLIGHT || kind == OBJ_CARRIER_ATTACK || kind == OBJ_HATCH_FLIGHT || kind == OBJ_SUB_DRONE) { return CAT_FIGHTER; }
             return CAT_GROUND;
         }
@@ -3920,7 +3927,76 @@ namespace ACO
 
         private bool IsReservedHvt(UdonSharpBehaviour unit)
         {
-            return IsFortressUnit(unit) || IsRailgunUnit(unit) || IsLaserTowerUnit(unit) || IsLandShipUnit(unit) || IsSubmarineUnit(unit) || (Carrier != null && unit != null && unit == (UdonSharpBehaviour)Carrier);
+            return IsFortressUnit(unit) || IsRailgunUnit(unit) || IsLaserTowerUnit(unit) || IsLandShipUnit(unit) || IsSubmarineUnit(unit) || IsHydraUnit(unit) || (Carrier != null && unit != null && unit == (UdonSharpBehaviour)Carrier);
+        }
+
+        /// HYDRA 폭격기 본체(ACO_Warship)인가.
+        private bool IsHydraUnit(UdonSharpBehaviour unit)
+        {
+            if (Hydras == null || unit == null) { return false; }
+            for (int k = 0; k < Hydras.Length; k++) { if (Hydras[k] != null && unit == (UdonSharpBehaviour)Hydras[k].Warship) { return true; } }
+            return false;
+        }
+
+        private int HydraIndex(int k)
+        {
+            if (Hydras == null || k < 0 || k >= Hydras.Length || Hydras[k] == null || HighValueTargets == null) { return -1; }
+            for (int i = 0; i < HighValueTargets.Length; i++) { if (HighValueTargets[i] != null && HighValueTargets[i] == (UdonSharpBehaviour)Hydras[k].Warship) { return i; } }
+            return -1;
+        }
+
+        /// HYDRA 2기를 쓸 수 있는가(둘 다 풀에 있고, 이미 살아서 날고 있지 않다).
+        public bool CanDeployHydra()
+        {
+            EnsureArrays();
+            if (Hydras == null || Hydras.Length < 2) { return false; }
+            for (int k = 0; k < 2; k++)
+            {
+                int i = HydraIndex(k);
+                if (i < 0 || i >= _hvtUsed.Length) { return false; }
+                if (_hvtUsed[i] && !IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>())) { return false; }
+            }
+            return true;
+        }
+
+        /// HYDRA 배치: 두 기 모두 출발점에(자리는 모듈이 동기화한 런 계획으로 곧 옮긴다), 방위 = 처음 진행 방향(정수 + 0.5도).
+        private int DeployHydra(int tag, int yaw, Vector3 start, int now)
+        {
+            if (!CanDeployHydra()) { return 0; }
+            _markTag = tag;
+            for (int k = 0; k < 2; k++) { MarkHvt(HydraIndex(k), true, start, Quaternion.Euler(0f, yaw + 0.5f, 0f), now); }
+            return 2;
+        }
+
+        /// 무인기 정리(6-359 — HYDRA 성공 뒤): 떠 있는 사출 무인기(Drone)를 모두 풀로 거둔다. 관리자 오너 → 생성기 오너.
+        public void RequestReleaseDrones()
+        {
+            if (Networking.IsOwner(gameObject)) { ReleaseDrones(); }
+            else { SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.Owner, nameof(NetReleaseDrones)); }
+        }
+
+        [NetworkCallable]
+        public void NetReleaseDrones() { ReleaseDrones(); }
+
+        private void ReleaseDrones()
+        {
+            if (!Networking.IsOwner(gameObject) || Fighters == null) { return; }
+            EnsureArrays();
+            int now = Networking.GetServerTimeInMilliseconds();
+            int released = 0;
+            _markTag = 0;
+            for (int i = 0; i < _fighterUsed.Length && i < Fighters.Length; i++)
+            {
+                ACO_NPCFighterAI f = Fighters[i];
+                if (f == null || !f.Drone || !_fighterUsed[i]) { continue; }
+                MarkFighter(i, false, Vector3.zero, Quaternion.identity, Vector3.zero, ACO_NPCFighterAI.SKILL_ROOKIE, now);
+                released++;
+            }
+            if (released == 0) { return; }
+            _deployCount++;
+            RequestSerialization();
+            Debug.Log("[ACO] 무인기 정리: " + released + "기");
+            ApplyChanges();
         }
 
         private bool IsLandShipUnit(UdonSharpBehaviour unit)
@@ -4397,10 +4473,12 @@ namespace ACO
         /// 공중 요새 본체·부위인가(표적 마커·레이더가 공중 표적으로 그린다).
         public bool IsFortressTarget(int category, int i)
         {
-            if (Fortress == null) { return false; }
-            if (category == CAT_HVT) { return IsFortressUnit(UnitAt(CAT_HVT, i)); }
+            if (Fortress == null && Hydras == null) { return false; }
+            // HYDRA(6-359)도 공중 보스 — 본체 · 부위를 공중 표적으로 그린다
+            if (category == CAT_HVT) { UdonSharpBehaviour h = UnitAt(CAT_HVT, i); return IsFortressUnit(h) || IsHydraUnit(h); }
             if (category != CAT_PART) { return false; }
-            return IsFortressUnit(UnitAt(PartOwnerCategory(i), PartOwner(i)));
+            UdonSharpBehaviour owner = UnitAt(PartOwnerCategory(i), PartOwner(i));
+            return IsFortressUnit(owner) || IsHydraUnit(owner);
         }
 
         private int FortressIndex()
@@ -5114,7 +5192,7 @@ namespace ACO
             if (ship == null) { return false; }
             if (IsDestroyed(ship.GetComponent<SaccTarget>())) { return true; }
             // 공중 요새의 엔진·랜스 포대의 냉각기·육상전함의 궤도·배기구는 드러나기 전엔 표시하지 않는다
-            if (!IsFortressUnit(ship) && !IsRailgunUnit(ship) && !IsLaserTowerUnit(ship) && !IsLandShipUnit(ship)) { return false; }
+            if (!IsFortressUnit(ship) && !IsRailgunUnit(ship) && !IsLaserTowerUnit(ship) && !IsLandShipUnit(ship) && !IsHydraUnit(ship)) { return false; }   // HYDRA: 내보내지 않은 디코이
             UdonSharpBehaviour part = UnitAt(CAT_PART, i);
             ACO_FortressPart fp = part != null ? part.GetComponent<ACO_FortressPart>() : null;
             // 막힘 표시(레이저 탑 환풍구 JAMMED, 6-331)는 드러나기 전에도 마커만 보인다 — 락온 · 피해는 여전히 없다

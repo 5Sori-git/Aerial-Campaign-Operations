@@ -287,7 +287,7 @@ Tools/ (프로젝트 루트)
 - 레이어 상수는 별도 파일 없이 `ACO_PrefabBuilder`에 있다(25 아군 항공기 / 29 적 항공기 / 30 적 지상 / 17 히트박스). 런타임은 각 유닛의 `TargetLayers` 필드를 쓴다.
 - 업데이트 비용을 줄이려고 Update를 가진 스크립트를 최소화했다: 전투기는 AI 1개만, 비행 컨트롤러와 런처는 Update가 없다. 지상 유닛은 원거리 잠재우기로 플레이어 근처 유닛만 계산한다(2.9).
 - 새 U# 스크립트는 코드만 만들면 프로그램 에셋이 없다 — 셋업 검사 [고치기]가 만든다. static 필드는 쓰지 않는다. 플레이 모드 중이거나 자동 새로고침이 꺼져 있으면 Assets → Refresh(Ctrl+R)가 돌아야 인식된다(안 그러면 CS0246).
-- `SaccFlightAndVehicles.Runtime.asmdef`가 `autoReferenced: true`라 ACO 스크립트는 별도 asmdef 없이 SAV를 참조한다. SAV 폴더는 고치지 않는다(허용된 SaccTarget 패치만 — 6-274).
+- `SaccFlightAndVehicles.Runtime.asmdef`가 `autoReferenced: true`라 ACO 스크립트는 별도 asmdef 없이 SAV를 참조한다. SAV 폴더는 고치지 않는다(허용된 패치만 — SaccTarget 6-274, DFUNC 탑승 인원 6-274b).
 
 ---
 
@@ -363,6 +363,18 @@ SAV 폴더(`Assets/SaccFlightAndVehicles/`)는 손대지 않는 게 원칙이고
 | 접속 중 KillEvent 도착 | 건너뜀 — 킬 알림은 쏜 사람에게만 의미가 있다 |
 | Start 뒤 | 바뀐 것 없음 |
 
+#### 6-274b. DFUNC 탑승 인원 오버플로 (2026-11-24, 사용자 "Sacc 업데이트 할 일 없으니까 A 패치해줘")
+- **증상**: 2026-11-23 정식 월드 로그 — 조종 중인 사람이 있는 방에 들어가고 11~15초 뒤 그 사람들이 내리자 `EXTERN to 'SystemConvert.__ToByte__SystemInt32__SystemByte' … OverflowException`으로 UdonBehaviour 6개가 멈췄다. 멈춘 DFUNC는 그 방에 있는 동안 그 화면에서 죽어 있어, 나중에 그 기체에 타면 기총 · 플레어 등이 선택되지 않는다.
+- **원인**: SAV DFUNC들은 탑승 인원을 `byte numUsers`로 센다(`SFEXT_G_PilotEnter`에서 `++`, `SFEXT_G_PilotExit`에서 `--`). 늦게 들어온 화면이 "앉음"을 놓치고(기체 초기화 전 좌석 이벤트 · 아바타 좌석 동기화 문제) "내림"만 받으면 `0 - 1`을 byte로 바꾸다 오버플로로 멈춘다. 멈춘 경로(좌석 OnStationExited → SaccEntity → 확장 `SFEXT_G_PilotExit`, 3단계)와 `ToByte`를 쓰는 DFUNC 목록이 로그와 일치.
+- **패치**: 아래 10개 파일의 `SFEXT_G_PilotExit` 첫 줄 `numUsers--;`를 `if (numUsers > 0) { numUsers--; }// ACO PATCH (6-274b): …`로.
+  - `Scripts/DFUNC/` — DFUNC_AAM · DFUNC_AGM · DFUNC_Bomb · DFUNC_Flares · DFUNC_Gun · DFUNC_Laser · DFUNC_SlideAnimation · DFUNC_Smoke · DFUNC_ToggleBool · DFUNC_Tractor
+
+| 경우 | 결과 |
+|---|---|
+| 앉음 · 내림 둘 다 받음 | 바뀐 것 없음 |
+| 앉음을 놓치고 내림만 받음 | 0에 머물고 아래 정리(끄기 · 선택 해제)를 그대로 한다. 멈추지 않음 |
+| 앉음만 받고 내림을 놓침 | 원래와 같음(1로 남음 — 다음 탑승 · 내림에서 정리가 한 번 늦을 수 있다) |
+
 ### 6-296. 이전 버전 인스턴스 알림 — 버전 확인 (`ACO_VersionGuard`, 프리팹 `ACO_VersionGuard`)
 - 바뀜(6-325): 2026-11-19 씬에서 `ACO_VersionGuard` 오브젝트를 꺼 두었다(알림 안 뜸). 다시 켜면 그대로 동작한다.
 - 바뀜(6-327): 번호를 기록하는 사람 = 들어온 순간 마스터(예전 "Start에서 오너이고 혼자" — 우르르 들어오면 아무도 기록 못 했다), 확인 기다림 15 → 60초.
@@ -386,3 +398,19 @@ SAV 폴더(`Assets/SaccFlightAndVehicles/`)는 손대지 않는 게 원칙이고
 | 모두 나갔다가 다시 염 | 새로 연 사람이 기록 |
 | 에디터(ClientSim) | 혼자라 바로 기록, 알림 없음 |
 | 빌드 번호 0(빌드 훅이 안 돈 빌드) | 검사 끔 |
+
+### 6-360. 숨은 빌드 고아 정리 (`ACO_HiddenOrphanCleaner`)
+- **증상(2026-11-24, 사용자 "건이 선택이 안 되는 버그")**: Build & Test에서 F/A-18E의 `DFUNC_Gun`이 기총을 고른 지 몇 초 만에 멈췄다(`GameObject.get_transform` null — FixedUpdate가 조준 대상 목록을 한 칸씩 훑다 빈 칸). 한 번 멈추면 그 기체에서 기총을 다시 고를 수 없다.
+- **원인**: 씬 맨 위에 HYDRA 포탑(L-APS · 기총 · VLS 7종 × 4세트 = 28개)이 "숨김 + 빌드 제외"인데 DontSaveInEditor가 빠진 채(플래그 57) 저장돼 있었다 — HYDRA 프리팹을 다시 만들 때(판 3~6) 임시 빌드 루트(HideAndDontSave)를 지우는 delayCall을 재컴파일이 잃었고(메모리에 숨은 채 남음), 리로드 뒤 안의 부품은 DontSaveInEditor가 빠져(플래그 57 — 2026-11-24 빌드 직후 재컴파일로 재현) 다음 씬 저장 때 부품만 씬 맨 위에 저장된 것. 하이어라키에 안 보이고 빌드에서 빠지지만, SAV 빌드 단계 `SetEntityTargets`(숨김 플래그가 정확히 NotEditable · HideAndDontSave인 것만 거른다)와 Bake가 이들을 조준 대상(912) · 플레이어 미사일 표적(960) · 요격 대상(1,302) · 네트워크 ID(42)에 넣어 VRChat에서 빈 칸이 됐다. 이 세션 초반에 지운 42개도 같은 것.
+- **고침**:
+  - `ACO_HiddenOrphanCleaner` — 씬 맨 위 루트 중 HideInHierarchy + DontSaveInBuild이고 아래에 UdonBehaviour가 있는 것을 지운다(저장된 고아와 메모리에 남은 임시 루트 모두). 지금 delayCall을 기다리는 임시 루트는 `DestroyAfterSetup`이 알려 둔 명단(`MarkPending`)으로 뺀다 — 바로 지우면 U# 예외. 지우기 전 네트워크 ID 목록에서 그 오브젝트와 이미 없어진 오브젝트 칸을 뺀다. 빌드 때 SAV 조준 목록(순서 10)보다 먼저(9), Bake(`BakeNeighbors`) 시작 때, 메뉴 ACO → Remove Hidden Build Orphans.
+  - Setup Check — 있으면 오류 줄, [고치기] = 지우고 Bake.
+  - 예방: 공용 `DestroyAfterSetup`이 임시 루트 안의 프리팹 인스턴스를 먼저 풀고(Unpack Completely) 숨김 표시를 붙인다.
+
+| 경우 | 결과 |
+|---|---|
+| 진짜 임시 빌드 루트(빌드 직후 · delayCall 전) | 명단에 있어 건드리지 않음 |
+| 재컴파일로 delayCall을 잃은 임시 루트 | 명단이 리로드로 비어 다음 Bake · 빌드 · Setup Check가 지움 |
+| 보드 등 안쪽의 빌드 제외 오브젝트(루트 플래그 None) | 루트가 아니라 건드리지 않음 |
+| 숨긴 에디터 도우미(튜토리얼 카메라 · 굽기용 임시 등 HideAndDontSave) | UdonBehaviour가 없거나 같은 호출 안에서 지워져 대상 아님 |
+| 고아가 다시 생김 | 다음 빌드 · Bake에서 자동으로 지움, Setup Check에 오류로 보임 |

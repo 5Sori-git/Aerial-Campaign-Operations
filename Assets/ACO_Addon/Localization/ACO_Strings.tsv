@@ -148,10 +148,6 @@ prog.call.strike	벙커버스터	BUNKER BUSTER	バンカーバスター
 prog.call.tanker	급유 드론	TANKER DRONE	給油ドローン
 prog.call.guardian	가디언 드론	GUARDIAN DRONE	ガーディアンドローン
 prog.call.wingmen	아군 편대	WINGMEN	僚機編隊
-prog.callfx.strike	레이저 유도 폭격 500M	LASER STRIKE 500M	レーザー誘導爆撃 500M
-prog.callfx.tanker	완전 보급	FULL RESUPPLY	完全補給
-prog.callfx.guardian	미사일 방어 90초	MISSILE DEFENSE 90s	ミサイル防御 90秒
-prog.callfx.wingmen	전투기 2기 180초	2 FIGHTERS 180s	戦闘機2機 180秒
 prog.calldesc.strike	폭격기가 지정한 곳에 유도 폭탄을 떨어뜨립니다.	A BOMBER DROPS A GUIDED BOMB ON THE SPOT YOU MARK.	爆撃機が指定地点に誘導爆弾を投下します。
 prog.calldesc.tanker	드론이 날아와 연료, 탄약, 플레어를 채워 줍니다.	A DRONE FLIES TO YOU AND REFILLS FUEL, AMMO AND FLARES.	ドローンが飛来し、燃料・弾薬・フレアを補給します。
 prog.calldesc.guardian	드론이 곁에서 호위하며 나를 노린 미사일을 격추합니다.	A DRONE FLIES ESCORT AND SHOOTS DOWN MISSILES AIMED AT YOU.	ドローンが護衛し、自機を狙うミサイルを撃墜します。
@@ -248,6 +244,7 @@ load.st.laser.dps	초당 피해 {0}	DAMAGE {0}/s	毎秒ダメージ {0}
 load.st.laser.time	조사 {0}초	BEAM {0} s	照射 {0}秒
 load.st.laser.range	사거리 {0} km	RANGE {0} km	射程 {0} km
 load.st.laser.assist	조준 보정	AIM ASSIST	照準補正
+load.st.laser.assistr	조준 보정 {0} km	AIM ASSIST {0} km	照準補正 {0} km
 load.st.speed	최고 속도 {0} m/s	TOP SPEED {0} m/s	最高速度 {0} m/s
 load.st.speed.drop	투하 속도 최대 {0} m/s	DROP SPEED MAX {0} m/s	投下速度 最大 {0} m/s
 load.st.accel	가속도 {0} m/s²	ACCEL {0} m/s²	加速度 {0} m/s²
@@ -293,9 +290,9 @@ flow.btn.airframe.f	2인승	2-SEAT	複座
 flow.airframe.e	F/A-18E	F/A-18E	F/A-18E
 flow.airframe.f	F/A-18F	F/A-18F	F/A-18F
 flow.slot.num	{0}번기	NO. {0}	{0}番機
-flow.slot.rearopen	뒷자리 비어 있음 · 탑승	REAR OPEN - TAP	後席 空き・搭乗
-flow.slot.rearempty	뒷자리 비어 있음	REAR EMPTY	後席 空き
-flow.slot.rear	뒷자리: {0}	REAR: {0}	後席: {0}
+flow.slot.rearopen	후방석 비어 있음 · 탑승	REAR OPEN - TAP	後席 空き・搭乗
+flow.slot.rearempty	후방석 비어 있음	REAR EMPTY	後席 空き
+flow.slot.rear	후방석: {0}	REAR: {0}	後席: {0}
 rear.legend	<color=#FFD133>■</color> 적   <color=#FF4033>■</color> 목표   <color=#59A6FF>■</color> 아군\n<color=#59A6FF>◇</color> 항모   <color=#FFFFFF>▲</color> 내 기체	<color=#FFD133>■</color> ENEMY   <color=#FF4033>■</color> TARGET   <color=#59A6FF>■</color> FRIENDLY\n<color=#59A6FF>◇</color> CARRIER   <color=#FFFFFF>▲</color> OWN SHIP	<color=#FFD133>■</color> 敵   <color=#FF4033>■</color> 目標   <color=#59A6FF>■</color> 味方\n<color=#59A6FF>◇</color> 空母   <color=#FFFFFF>▲</color> 自機
 rear.phase	페이즈 {0}/{1}	PHASE {0}/{1}	フェーズ {0}/{1}
 rear.targets	목표 {0}/{1}	TARGETS {0}/{1}	目標 {0}/{1}
@@ -306,11 +303,11 @@ rear.freeflight	자유 비행	FREE FLIGHT	自由飛行
 rear.msl	미사일 {0}	MISSILE x{0}	ミサイル {0}
 rear.lock	락온됨	LOCKED	ロックオン
 rear.clear	위협 없음	CLEAR	脅威なし
-flow.msg.rearfull	뒷자리에 이미 사람이 있습니다	THE REAR SEAT IS TAKEN	後席にはすでに人が乗っています
+flow.msg.rearfull	후방석에 이미 사람이 있습니다	THE REAR SEAT IS TAKEN	後席にはすでに人が乗っています
 flow.msg.seatedfirst	지금 좌석에서 먼저 내리세요	GET OUT OF YOUR CURRENT SEAT FIRST	今の座席から先に降りてください
-flow.msg.rearroster	명단에 있으면 다른 기체 뒷자리에 탈 수 없습니다	ROSTER PILOTS CAN'T RIDE IN ANOTHER AIRCRAFT	名簿に入っていると他の機体の後席には乗れません
-flow.msg.rearjoin	뒷자리에서 내린 뒤 명단에 들어오세요	GET OUT OF THE REAR SEAT BEFORE JOINING THE ROSTER	後席から降りてから名簿に入ってください
-flow.msg.rearunavailable	지금은 뒷자리에 탈 수 없습니다	CAN'T BOARD THE REAR SEAT RIGHT NOW	今は後席に乗れません
+flow.msg.rearroster	명단에 있으면 다른 기체 후방석에 탈 수 없습니다	ROSTER PILOTS CAN'T RIDE IN ANOTHER AIRCRAFT	名簿に入っていると他の機体の後席には乗れません
+flow.msg.rearjoin	후방석에서 내린 뒤 명단에 들어오세요	GET OUT OF THE REAR SEAT BEFORE JOINING THE ROSTER	後席から降りてから名簿に入ってください
+flow.msg.rearunavailable	지금은 후방석에 탈 수 없습니다	CAN'T BOARD THE REAR SEAT RIGHT NOW	今は後席に乗れません
 flow.msg.airframelocked	출격 준비 완료 - 기체 형식 잠김	ALL READY - AIRCRAFT TYPE LOCKED	出撃準備完了 - 機体形式はロック中
 flow.msg.airframefail	기체 형식을 바꾸지 못했습니다 - 다시 시도하세요	COULDN'T CHANGE THE AIRCRAFT TYPE - TRY AGAIN	機体形式を変更できませんでした - もう一度試してください
 flow.msg.slotslocked	미션 진행 중 - 자리 잠김	MISSION IN PROGRESS - SLOTS LOCKED	ミッション進行中 - 枠はロック中
@@ -887,6 +884,28 @@ radio.phasesubmarine.25	놈이 가라앉았다! 비행갑판이 환호성으로 
 radio.phasesubmarine.26	보이나? 저기 평화가 떠 있다! 역사는 우리를 구원자로 기억할 거다!	Do you see it? Peace, floating right there! History will remember us as saviors!	見えるか? あそこに平和が浮かんでいる! 歴史は我々を救世主として記憶するだろう!
 radio.phasesubmarine.27	도망친 사람은 하나도 없다. 믿는다!	Nobody's running. We trust you!	逃げ出した者は一人もいない。信じているぞ!
 radio.phasesubmarine.28	천만 명을 위하여—!	For the ten million—!	一千万人のために―!
+radio.phasehydra.01	저공 고속 접촉 2기, 마하 2로 해면을 스치며 온다! 전략폭격기다, 항모로 향하고 있다!	Two contacts, low and fast, Mach two on the waves! Strategic bombers, heading for the carrier!	低空高速の目標2機、マッハ2で海面すれすれに接近！戦略爆撃機だ、空母へ向かっている！
+radio.phasehydra.02	히드라 편대, 무기 사용 자유. 오늘 항모 하나가 바다 밑으로 간다.	Hydra flight, weapons free. Today a carrier goes to the bottom.	ハイドラ編隊、兵器使用自由。今日、空母が一隻海の底へ沈む。
+radio.phasehydra.03	잘 들어라. 놈들 재밍 때문에 가까이 붙어야만 락온된다. 엔진을 노려라!	Listen up. Their jamming means you won't get a lock unless you're close. Go for the engines!	よく聞け。奴らのジャミングで、接近しないとロックオンできない。エンジンを狙え！
+radio.phasehydra.04	브루저!	Bruiser!	ブルーザー！
+radio.phasehydra.05	뱀파이어, 뱀파이어! 항모로 접근 중, 떨어뜨려라!	Vampire, vampire! Inbound on the carrier, splash them!	ヴァンパイア、ヴァンパイア！空母へ接近中、撃ち落とせ！
+radio.phasehydra.06	느려.	Too slow.	遅い。
+radio.phasehydra.07	전략폭격기가 다시 돌아온다! 선회하느라 느려진 지금 꼬리를 잡아라!	The bombers are coming around! Get on their tail while they're slow in the turn!	戦略爆撃機が戻ってくる！旋回で減速している今のうちに後ろを取れ！
+radio.phasehydra.08	엔진 손실! 편대 유지!	Lost an engine! Hold formation!	エンジン喪失！編隊を維持しろ！
+radio.phasehydra.09	엔진 파괴! 속도가 떨어진다!	Engine down! It's losing speed!	エンジン撃破！速度が落ちている！
+radio.phasehydra.10	머리 하나를 잃었군… 하지만 히드라는 머리 하나 잘린다고 죽지 않는다.	We lost a head... but a hydra doesn't die from losing one.	首を一つ失ったか……だがハイドラは首一つ落とされた程度では死なん。
+radio.phasehydra.11	전략폭격기 1기 격추! 남은 한 기에 붙어라!	One strategic bomber down! Stay on the other one!	戦略爆撃機1機撃墜！残る1機に食らいつけ！
+radio.phasehydra.12	남은 전략폭격기가 방어 시스템을 복구했다! 포탑을 조심해라!	The last bomber just brought its defenses back online! Watch the guns!	残った戦略爆撃機が防御システムを復旧させた！砲塔に気をつけろ！
+radio.phasehydra.13	폭탄창 개방. 무인기 사출.	Bay doors open. Release the drones.	爆弾倉開放。無人機射出。
+radio.phasehydra.14	폭탄창에서 무인기가 나온다!	Drones launching from the bomb bay!	爆弾倉から無人機が出てくるぞ！
+radio.phasehydra.15	디코이 파괴! 이제 본체를 노려라!	Decoy destroyed! Now go for the bomber!	デコイ撃破！今度は本体を狙え！
+radio.phasehydra.16	피격! 손상 통제반, 격납 갑판으로!	We've been hit! Damage control to the hangar deck!	被弾！ダメージコントロール班、格納甲板へ！
+radio.phasehydra.17	선체 손상 심각! 더는 버티기 힘들다!	Hull integrity critical! We can't take much more!	船体損傷が深刻だ！これ以上は持たない！
+radio.phasehydra.18	항모가 불타고 있다. 끝장내라.	The carrier's burning. Finish it.	空母が燃えている。とどめを刺せ。
+radio.phasehydra.19	히드라가… 추락한다…!	Hydra is... going down...!	ハイドラが……墜ちる……！
+radio.phasehydra.20	전략폭격기 2기 모두 격추!	Both strategic bombers splashed!	戦略爆撃機2機とも撃墜！
+radio.phasehydra.21	항모는 무사하다. 전 기체, 훌륭했다.	The carrier is safe. Outstanding work, all aircraft.	空母は無事だ。全機、見事だった。
+radio.phasehydra.22	항모를 잃었다… 전 부대, 철수하라.	The carrier is lost... All units, withdraw.	空母を失った…全部隊、撤退せよ。
 radio.phasesubmarine.29	미사일은 다 막았다. 갑판 요원, 비행갑판 정리! 격납고, 조종사들 무장 준비! 너희가 돌아올 갑판은 우리가 지킨다. 가서 저 잠수함을 사냥해!	Missiles are done. Deck crew, clear the flight deck! Hangar, load ordnance for our pilots! We'll have a deck waiting for you. Go hunt that sub!	ミサイルは全て凌いだ。甲板要員、飛行甲板を空けろ! 格納庫、パイロットの武装を用意しろ! 君たちが戻る甲板は我々が守る。あの潜水艦を狩ってこい!
 radio.phasesubmarine.30	아이아이 서! 갑판 정리 중, 무장 올립니다!	Aye aye, sir! Clearing the deck, ordnance coming up!	アイアイサー! 甲板を空けます、武装も上げます!
 radio.phasesubmarine.31	놈이 정면으로 온다. 손상 통제반, 대기! 우리 조종사들이 막아 낸다. 조타, 침로 유지!	It's coming straight for us. Damage control teams, stand by! Our pilots will stop it. Helm, hold course!	奴が正面から来る。ダメージコントロール班、待機! 我々のパイロットが止めてくれる。操舵、針路そのまま!
@@ -952,13 +971,14 @@ cic.view.title	고글 관전	GOGGLES VIEW	ゴーグル観戦
 cic.view.uav	UAV	UAV	UAV
 cic.nosignal	신호 없음	NO SIGNAL	信号なし
 prog.reward.ciconly	CIC만	CIC ONLY	CICのみ
+prog.reward.rearseat	후방석	REAR SEAT	後席
 cic.reset	고글 회수	RESET GOGGLES	ゴーグル回収
 # 조종사 기록판 · 칭호 (6-341) — 칭호 키 title.<ID>, ID는 저장값이라 바꾸지 않는다(이름은 바꿔도 된다)
 record.title	조종사 기록	PILOT RECORD	パイロット記録
-record.stats1	LV {0}    미션 성공 {1}    5페이즈 {2}    격추 {3}	LV {0}    CLEARS {1}    5-PHASE {2}    KILLS {3}	LV {0}    ミッション成功 {1}    5フェーズ {2}    撃墜 {3}
-record.stats2	비행 {0}    CIC 최고 {1}    CIC 누적 {2}	FLIGHT {0}    CIC BEST {1}    CIC TOTAL {2}	飛行 {0}    CIC最高 {1}    CIC累計 {2}
 record.equipped	장착 중: {0}	EQUIPPED: {0}	装備中: {0}
 record.none	없음	NONE	なし
+record.tab.general	일반 칭호	GENERAL	一般称号
+record.tab.boss	보스 칭호	BOSS	ボス称号
 record.s.level	레벨	LEVEL	レベル
 record.s.clears	미션 성공	CLEARS	ミッション成功
 record.s.clears5	5페이즈 성공	5-PHASE	5フェーズ成功
@@ -966,6 +986,7 @@ record.s.kills	누적 격추	KILLS	累計撃墜
 record.s.flight	비행 시간	FLIGHT	飛行時間
 record.s.cicbest	CIC 최고	CIC BEST	CIC最高
 record.s.cickills	CIC 누적	CIC TOTAL	CIC累計
+record.s.wso	후방석 격추 / 성공	REAR KILLS / CLEARS	後席 撃墜 / 成功
 record.loading	불러오는 중...	LOADING...	読み込み中...
 record.hint	얻은 칭호를 누르면 달고, 다시 누르면 뗍니다	TAP AN EARNED TITLE TO WEAR IT, TAP AGAIN TO REMOVE	獲得した称号を押すと装備、もう一度押すと外します
 title.cat.level	레벨	LEVEL	レベル
@@ -975,6 +996,8 @@ title.cat.kills	누적 격추	TOTAL KILLS	累計撃墜
 title.cat.flight	비행 시간	FLIGHT TIME	飛行時間
 title.cat.cicbest	CIC 한 미션 최고	CIC BEST IN ONE MISSION	CIC 1ミッション最高
 title.cat.cickills	CIC 누적 격추	CIC TOTAL KILLS	CIC累計撃墜
+title.cat.wso_kills	후방석 격추	REAR SEAT KILLS	後席撃墜
+title.cat.wso_clears	후방석 미션 성공	REAR SEAT CLEARS	後席ミッション成功
 title.cat.role	전문 분야	SPECIALTY	専門分野
 title.cond.role.fighter	특수 대공 강화 모두 최대	MAX ALL SPECIAL AIR-TO-AIR UPGRADES	特殊対空の強化をすべて最大
 title.cond.role.attack	특수 대지 강화 모두 최대	MAX ALL SPECIAL AIR-TO-GROUND UPGRADES	特殊対地の強化をすべて最大
@@ -997,9 +1020,11 @@ title.cond.kills	격추 {0}	{0} KILLS	撃墜 {0}
 title.cond.flight	{0}시간	{0} HOURS	{0}時間
 title.cond.cicbest	출격 없이 CIC로 한 미션 {0}기	{0} KILLS IN ONE CIC-ONLY MISSION	出撃せずCICで1ミッション {0}機
 title.cond.cickills	CIC로만 누적 {0}기	{0} CIC-ONLY KILLS	CICのみで累計 {0}機
+title.cond.wso_kills	후방석에서 격추 {0}	{0} KILLS FROM THE REAR SEAT	後席で撃墜 {0}
+title.cond.wso_clears	후방석으로 성공 {0}회	{0} CLEARS IN THE REAR SEAT	後席で成功 {0}回
 title.cond.boss.kill	페이즈 클리어	CLEAR THE PHASE	フェーズクリア
 title.cond.boss.s	S랭크(팀 무격추)로 클리어	CLEAR AT S RANK (NO TEAM LOSSES)	Sランク（チーム被撃墜なし）でクリア
-title.cond.boss.solo	S랭크 · 처음부터 혼자 출격	S RANK, FLYING SOLO FROM THE START	Sランク・最初から単独出撃
+title.cond.boss.solo	S랭크 · 처음부터 혼자 출격(후방석 없이)	S RANK, FLYING SOLO FROM THE START (NO BACK SEAT)	Sランク・最初から単独出撃（後席なし）
 title.cond.boss.party	S랭크 · 처음부터 4명 출격	S RANK, 4 PILOTS FROM THE START	Sランク・最初から4人出撃
 title.level_10	강화 입문	TUNED	チューンド
 title.level_50	개조 매니아	MODDED	改造マニア
@@ -1032,6 +1057,15 @@ title.cicbest_30	CIC 사령관	CIC COMMANDER	CIC司令
 title.cickills_50	작전 장교	OPS OFFICER	作戦将校
 title.cickills_300	함대 참모	FLEET STAFF	艦隊参謀
 title.cickills_1000	제독	ADMIRAL	提督
+title.wso_kills_30	동승자	RIDE-ALONG	同乗者
+title.wso_kills_100	샷건	RIDING SHOTGUN	ショットガン
+title.wso_kills_300	무장 관제사	WEAPONS OFFICER	兵装士官
+title.wso_kills_1000	숨은 에이스	HIDDEN ACE	隠れたエース
+title.wso_kills_3000	뒷자리의 사신	REAPER IN THE BACK	後席の死神
+title.wso_clears_1	첫 동행	FIRST RIDE	初同行
+title.wso_clears_10	믿음직한 뒷자리	TRUSTED BACKSEATER	頼れる後席
+title.wso_clears_50	베테랑 크루	VETERAN CREW	古参クルー
+title.wso_clears_100	명콤비	DYNAMIC DUO	名コンビ
 title.boss.borderless	BORDERLESS	BORDERLESS	BORDERLESS
 title.boss_borderless_kill	BORDERLESS 사냥꾼	BORDERLESS HUNTER	BORDERLESSハンター
 title.boss_borderless_s	BORDERLESS 정복자	BORDERLESS CONQUEROR	BORDERLESSの征服者
@@ -1082,3 +1116,8 @@ title.boss_caliburn_kill	칼리번 사냥꾼	CALIBURN HUNTER	カリバーンハ�
 title.boss_caliburn_s	칼리번 정복자	CALIBURN CONQUEROR	カリバーンの征服者
 title.boss_caliburn_solo	칼리번 처형인	CALIBURN EXECUTIONER	カリバーンの処刑人
 title.boss_caliburn_party	칼리번 공략대	CALIBURN STRIKE TEAM	カリバーン攻略隊
+title.boss.hydra	히드라	HYDRA	ハイドラ
+title.boss_hydra_kill	히드라 사냥꾼	HYDRA HUNTER	ハイドラハンター
+title.boss_hydra_s	히드라 정복자	HYDRA CONQUEROR	ハイドラの征服者
+title.boss_hydra_solo	히드라 처형인	HYDRA EXECUTIONER	ハイドラの処刑人
+title.boss_hydra_party	히드라 공략대	HYDRA STRIKE TEAM	ハイドラ攻略隊

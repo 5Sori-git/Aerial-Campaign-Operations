@@ -2555,6 +2555,8 @@ public static partial class ACO_PrefabBuilder
         // NPC 전투기·에이스는 공중 파괴 효과·파편을 넣는다(효과 프리팹이 있을 때 — 새로 만든 에이스에 빠져 있었다)
         if (root.GetComponent<ACO_NPCFighterAI>() != null) { ACO_FxBuilder.ApplyDeathFxTo(root); }
         ACO_SyncModeFixer.FixHierarchy(root, false);
+        // 미리 보기 격추는 모든 NPC · 표적에서 끈다(6-248) — 빌더가 붙인 SaccTarget은 SAV 기본값(켜짐)이라 다시 만들 때마다 켜져 Setup Check 경고가 났다(2026-11-24: HYDRA · 잠수함 · 레일건 · 레이저 타워)
+        foreach (SaccTarget t in root.GetComponentsInChildren<SaccTarget>(true)) { t.PredictExplosion = false; }
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
         DestroyAfterSetup(root);
         return prefab;

@@ -428,6 +428,16 @@ public partial class ACO_SetupValidator : EditorWindow
             }
         }
         Single<ACO_CombatDirector>(g, "전투 디렉터(공격 정원)", INFO, ACO_SceneBaker.CreateCombatDirector);
+        // 숨은 빌드 고아(6-360): 하이어라키에 안 보이고 빌드에서 빠지는데 표적 목록에 들어가 VRChat에서 빈 칸이 된다(기총 멈춤)
+        int orphanCount = ACO_HiddenOrphanCleaner.FindOrphans().Count;
+        if (orphanCount > 0)
+        {
+            Add(g, ERROR, $"숨은 빌드 고아 {orphanCount}개가 씬 맨 위에 있습니다(프리팹 빌드 중 남은 부품 — 하이어라키에 안 보임). 표적 목록의 빈 칸이 되어 VRChat에서 기총 등이 멈춥니다. [고치기] = 지우고 Bake(빌드 때도 자동으로 지운다).", null, () =>
+            {
+                ACO_HiddenOrphanCleaner.Clean();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
         // 루프 경계 격자 벽(6-170)
         int wall = ACO_BoundaryBuilder.Status();
         if (wall == 0) { Add(g, OK, "루프 경계 격자 벽(" + ACO_BoundaryBuilder.ObjectName + ")", ACO_BoundaryBuilder.Find()); }
@@ -485,6 +495,24 @@ public partial class ACO_SetupValidator : EditorWindow
             {
                 if (v != null && (v.Flow != flow || v.Entity == null)) { Add(g, ERROR, $"기체 형식 스위치 '{v.transform.parent.name}'에 게임 진행 · 기체 연결이 없습니다 — Bake 하세요.", v, ACO_SceneBaker.BakeNeighbors); }
             }
+        }
+        // 뒷좌석 전방 카메라(6-363): 위 작은 화면 = 기수 위 카메라(예전 비행 정보 글자는 뒷자리 시선 HUD로)
+        if (!ACO_AirframeInstaller.RearCockpitCurrent())
+        {
+            Add(g, WARN, "F형 뒷좌석 화면이 예전 판입니다(위 작은 화면이 비행 정보 글자) — [고치기]는 E형 프리팹의 뒷좌석 화면을 다시 만들고(전방 카메라) Bake 한다.", null, () =>
+            {
+                ACO_AirframeInstaller.RebuildRearCockpit();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 후방석 미사일(6-362): F형 뒷자리 전용 일반 미사일
+        if (!ACO_WsoInstaller.IsInstalled())
+        {
+            Add(g, WARN, "F형 후방석 미사일(WSO_MSL · 시선 락온)이 기체 프리팹에 없거나 설정이 다릅니다 — [고치기]는 E형 프리팹에 일반 미사일 사본과 뒷자리 입력을 넣고 Bake 한다.", null, () =>
+            {
+                ACO_WsoInstaller.InstallInEPrefab();
+                ACO_SceneBaker.BakeNeighbors();
+            });
         }
         PointCheck(g, flow, flow.BriefingPoint, "BriefingPoint(미션 뒤 귀환할 브리핑실)", "BriefingPoint");
         if (flow.HangarPoint != null) { Add(g, OK, "HangarPoint(격추·탈출 뒤 돌아올 곳 — 따로 둔 격납고)", flow.HangarPoint); }
@@ -647,10 +675,34 @@ public partial class ACO_SetupValidator : EditorWindow
         {
             Add(g, WARN, "비행 HUD의 ILS 목표점(착함 와이어)이 비어 있어 착함 유도(ICLS)가 나오지 않습니다 — Bake가 이름이 ArrestingCable로 시작하는 와이어로 채웁니다.", flightHud);
         }
+        ACO_CarrierDefense carrierDefense = FindOne<ACO_CarrierDefense>();
+        if (carrierDefense == null || carrierDefense.CarrierFire == null || carrierDefense.CarrierFire.Length == 0)
+        {
+            Add(g, WARN, "모항 방어 공용 부품(CarrierDefense — 항모 화재 · 순양함 CIWS의 SLCM 붙잡기, 6-359)이 없습니다. [고치기] 뒤 Bake.", null, ACO_PrefabBuilder.EnsureCarrierDefense);
+        }
+        else if (carrierDefense.HomeBase == null || carrierDefense.InterceptSites == null || carrierDefense.InterceptSites.Length == 0 || carrierDefense.Slcms == null || carrierDefense.Slcms.Length == 0)
+        {
+            Add(g, WARN, "모항 방어 공용 부품(CarrierDefense)의 연결(모항 · 순양함 CIWS · SLCM)이 비어 있습니다 — Bake 하세요.", carrierDefense);
+        }
         ACO_PhaseSubmarine subPhase = FindOne<ACO_PhaseSubmarine>();
-        if (subPhase != null && (subPhase.HomeBase == null || subPhase.Generator == null || subPhase.Generator.Submarine == null || subPhase.Generator.Submarine.Phase != subPhase))
+        if (subPhase != null && (subPhase.HomeBase == null || subPhase.Generator == null || subPhase.Generator.Submarine == null || subPhase.Generator.Submarine.Phase != subPhase || subPhase.Generator.Submarine.Defense == null))
         {
             Add(g, WARN, "잠수함 페이즈(6-202)의 연결이 비어 있습니다(모항 · 생성기의 잠수함 · 잠수함 ↔ 모듈) — 유닛 풀에 NPC_Submarine이 있는지 보고 Bake 하세요.", subPhase);
+        }
+        ACO_PhaseHydra hydraPhase = FindOne<ACO_PhaseHydra>();
+        if (hydraPhase != null)
+        {
+            ACO_MissionGenerator hg = hydraPhase.Generator;
+            if (hydraPhase.Slcms == null || hydraPhase.Slcms.Length < ACO_PrefabBuilder.HydraSlcmCount || hydraPhase.FxBlasts == null || hydraPhase.FxBlasts.Length == 0
+                || hydraPhase.Sync == null)
+            {
+                ACO_PhaseHydra hp = hydraPhase;
+                Add(g, WARN, "HYDRA 페이즈(6-359)에 대함 미사일 풀 · 폭발 · 동기화 보관함(ACO_HydraSync)이 없습니다 — 보관함이 없으면 다른 화면에 폭격기가 안 나온다. [고치기]가 모듈 아래 · 옆에 만듭니다. 고친 뒤 Bake.", hydraPhase, () => ACO_PrefabBuilder.EnsureHydraModuleParts(hp));
+            }
+            else if (hydraPhase.Defense == null || hydraPhase.Flow == null || hg == null || hg.Hydras == null || hg.Hydras.Length < 2 || hg.HydraSlcms == null || hg.HydraSlcms.Length == 0)
+            {
+                Add(g, WARN, "HYDRA 페이즈(6-359)의 연결이 비어 있습니다(모항 방어 · 게임 진행 · 생성기의 폭격기 2기 · 미사일 풀) — 유닛 풀에 NPC_Hydra 2기가 있는지 보고 Bake 하세요.", hydraPhase);
+            }
         }
         if (map != null && map.MapRoot != null && map.MapRoot.Find(ACO_RadarBuilder.TacticalNorthName) == null)
         {

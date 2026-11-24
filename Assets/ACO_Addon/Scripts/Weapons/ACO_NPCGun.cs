@@ -32,6 +32,8 @@ namespace ACO
         [Tooltip("탄이 쏜 기체의 속도를 물려받는다고 보고 리드를 계산할 때 쓴다. 파티클의 Inherit Velocity 설정과 맞춘다")]
         public ACO_NPCFlightController ShooterFlight;
         public bool InheritShooterVelocity = true;
+        [Tooltip("쏘는 쪽이 서버 시각으로 움직이는 보스(HYDRA, 6-359 ③)면 여기에 — 그 속도를 탄이 물려받는다고 보고 리드를 계산한다(예광탄 파티클의 Inherit Velocity와 맞춘다)")]
+        public ACO_HydraBomber ShooterPlatform;
 
         [Header("사격 조건")]
         public float MaxRange = 800f;
@@ -364,7 +366,9 @@ namespace ACO
 
         private Vector3 InheritedVelocity()
         {
-            if (!InheritShooterVelocity || !ShooterFlight) { return Vector3.zero; }
+            if (!InheritShooterVelocity) { return Vector3.zero; }
+            if (ShooterPlatform) { return ShooterPlatform.GetVelocity(); }
+            if (!ShooterFlight) { return Vector3.zero; }
             return ShooterFlight.transform.forward * ShooterFlight.Speed;
         }
     }

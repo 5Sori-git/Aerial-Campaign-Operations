@@ -33,7 +33,7 @@
   |---|---|---|---|
   | ARMOR PLATE (`armor`) | 체력 ×1.25 | 1,500 | `SaccAirVehicle.FullHealth`(강화 배수에 곱함) |
   | CM POD (`countermeasure`) | 플레어 ×1.5 | 800 | SAV `DFUNC_Flares.FullFlares` → `ReInitNumFlares()`(가득 채움, 내릴 때 원래 수로) — Bake가 기체의 플레어 기능을 `ACO_VehicleUpgrades.Flares`에 굽는다 |
-  | EXTRA AMMO (`ammo`) | 특수무장 탄수 ×1.5 | 1,200 | UpgradeFamily가 SpecialAAM/AGM/Bomb인 무장의 탄수 배수에 곱함(일반 미사일 제외). 바뀜: OTHER 무장 중 MMP·RGP도 받는다(`TakesExtraAmmo` — 16 → 24발, 강화 트리는 여전히 없음). ECM은 1회 충전식이라 제외 |
+  | EXTRA AMMO (`ammo`) | 특수무장 탄수 ×1.5 | 1,200 | UpgradeFamily가 SpecialAAM/AGM/Bomb인 무장의 탄수 배수에 곱함(일반 미사일 제외). 바뀜: OTHER 무장 중 MMP·RGP(2026-11-24부터 TLP도 — 8 → 12회)도 받는다(`TakesExtraAmmo` — MMP 16 → 24발, RGP 10 → 15발, 강화 트리는 여전히 없음). ECM은 1회 충전식이라 제외 |
   | FUEL TANK (`fuel_tank`) | 연료 용량 ×1.5 | 600 | `SaccAirVehicle.FullFuel`(남은 연료도 같은 비율 — 탑승 때 가득이면 가득) |
 
   **외형**: 기체 강화 확장(`ACO_VehicleUpgrades.ConsumableVisuals`, CONS_* 순서)에 넣은 오브젝트를 사 둔 소모품으로 탑승하면 켠다 — 조종사가 모든 클라이언트에 알리고(`NetConsumableVisuals(mask)`, 늦게 들어온 사람에게 다시), 내리면(`SFEXT_G_PilotExit`) 끈다. 이 때문에 강화 확장의 동기화 모드가 NoVariableSync(네트워크 이벤트). 격납고 전시 기체는 `ACO_Shop.ConsumablePreviewVisuals`(같은 순서) — 사 둔 것만 켠다(로컬).
@@ -244,7 +244,7 @@
 - **SCM 포드 걸이**: 앞 걸이(y 0.781) 자리는 몸통 윗면이 기수 쪽으로 내려가 TOP보다 1~1.7cm 낮아 받침이 떠 보였다. 받침 아래를 그 자리 윗면까지 내려 박았다(`aco_scm_missile.py` — 파일런 외형·비행 모델 둘 다).
 
 ### 6-126. RGP(레일건 포드) 특수무장
-- **무장**: 초고속 단발탄. 탄속 4000m/s(10km를 2.5초), 16발, 한 발 쏠 때마다 8초 재충전(슬롯 1). 공중·지상 모두(레이어 29·30). 피해 350(전투기 한 발), 범위 6m. 강화 없음(`UpgradeFamily` None), 격납고 OTHER.
+- **무장**: 초고속 단발탄. 탄속 4000m/s(10km를 2.5초), 10발(처음 16), 한 발 쏠 때마다 8초 재충전(슬롯 1). 공중·지상 모두(레이어 29·30). 피해 370(처음 350 — 전투기 한 발), 범위 6m. 출격당 최대 3,700(EXTRA AMMO 15발이면 5,550). 강화 없음(`UpgradeFamily` None), 격납고 OTHER.
 - **락온**: 좁고(2.5도) 즉시(0.05초), 10km. 락온하고 쏘면 발사 순간 탄의 기수를 표적의 예상 자리(지금 속도로 만나는 요격점 — 표적 속도는 SAV `CurrentVel`·NPC 비행값)로 돌린다(`ACO_DFUNC_Missile.SnapAimAtLaunch` → `ACO_Missile.SnapAimAtLaunch`/`AimAtIntercept`). 날아가는 동안은 리드 유도로 6도/초만 보정한다 — 급기동하면 빗나간다. 락온이 없으면 기수 정면으로 곧게(근접 신관이 곁을 지나는 적기에 터진다 — `ProximityAnyEnemy`). 플레어·채프 무시.
 - **처음 속력**: 모듈 `MuzzleSpeed`(4000)가 발사마다 탄 `LaunchSpeed`를 덮는다(0이면 프리팹 값).
 - **연출**: 소형 레일건과 같게, 공중 폭발 없이. 궤적은 연기 대신 0.5초 남는 청백색 빛줄기(가산), 날아간 거리 180m마다 진행 방향을 보는 충격파 고리(지름 36m — 소형 레일건 고리와 같은 재질·색, `Fx_RailRings`, 궤적처럼 발사마다 지운다). 명중은 청백색 섬광·불티만(불덩이·연기 끔). 포구 섬광(`RGP_Flash` — 섬광·앞으로 튀는 불티·충격파, 모듈 `LaunchFlash`가 발사마다 재생)과 발사음(포구 AudioSource, 소형 레일건 발사음). 충전 연출은 없다 — 충전 표시창·레일 안쪽 판은 늘 켜진 빛나는 재질.
@@ -882,15 +882,15 @@
 - 씬 값: Tuning `bomb-ballistics-1`(탄 프리팹 예전 값일 때만 + LGB 정의 · 기체 칸 · 씬 덮어쓰기).
 
 ### 6-357. 전술 레이저 포드 TLP (`ACO_DFUNC_Missile.LaserMode`, `ACO_SpecialWeaponCatalog.ApplyTLP`)
-- **사용자 요청(2026-11-23)**: 다음 작업으로 레이저 무기 — "공대공 · 공대지 둘 다, 탄수식(사용하면 일정 시간 켜짐), 지속 조사", 유도는 "A(조준 보정)", 거리 6km, 이름 TLP(전술 레이저 포드), 가격 50,000, 소리는 나중에.
-- **동작**: 트리거 한 번에 탄 하나 → 5초(`LaserDuration`) 동안 빔(끌 수 없음). 초당 150(`LaserDps`) — 0.1초 틱(`LaserTick`)마다 15, 한 번에 750. 4회(`MaxAmmo` · 슬롯 1), 빔이 끝난 뒤 6초 재충전(`SlotReloadTime`). 지상 · 물속에선 못 쏜다.
-- **조준 보정(A안)**: 기존 락온을 그대로 쓴다 — 락온 2°(`LockAngle`) · 즉시(`LockTime` 0) · 6km. 잡은 표적이 기수 2°(+0.5° 여유 — 락온은 눈 기준, 빔은 발사 지점) 안이면 빔이 그 표적 쪽으로, 아니면 기수 정면. 꺾이는 속도 제한 없음. HUD 락온 표시(테두리 · 마름모)가 그대로 뜬다.
+- **사용자 요청(2026-11-23)**: 다음 작업으로 레이저 무기 — "공대공 · 공대지 둘 다, 탄수식(사용하면 일정 시간 켜짐), 지속 조사", 유도는 "A(조준 보정)", 거리 6km(→ 2026-11-24 빔 10km · 조준 보정 6km), 이름 TLP(전술 레이저 포드), 가격 50,000, 소리는 나중에.
+- **동작**: 트리거 한 번에 탄 하나 → 5초(`LaserDuration`) 동안 빔(끌 수 없음). 초당 200(`LaserDps` — 처음 150, 2026-11-24 사용자 "명중이 반이나 될까" → 200, 튜닝 tlp-dps-1) — 0.1초 틱(`LaserTick`)마다 20, 한 번에 1,000. 출격당 최대 8,000(EXTRA AMMO 12회면 12,000) — 명중 50%여도 RGP(3,700 · 5,550)보다 조금 위. 4회(`MaxAmmo` · 슬롯 1), 빔이 끝난 뒤 6초 재충전(`SlotReloadTime`). 지상 · 물속에선 못 쏜다.
+- **조준 보정(A안)**: 기존 락온을 그대로 쓴다 — 락온 2°(`LockAngle`) · 즉시(`LockTime` 0) · 6km. **빔 사거리(`LaserRange`)는 10km**(2026-11-24 사용자 "레이저 사거리는 10km로 하고 락온을 6km로" — 튜닝 tlp-range-1): 6~10km는 락온 · 보정 없이 기수 정면으로 곧게(큰 표적 · 보스는 기수만 맞추면 닿는다, 전투기는 사실상 6km 안). 격납고 수치 줄 `사거리 10 km · 조준 보정 6 km`(`load.st.laser.assistr`). 잡은 표적이 기수 2°(+0.5° 여유 — 락온은 눈 기준, 빔은 발사 지점) 안이면 빔이 그 표적 쪽으로, 아니면 기수 정면. 꺾이는 속도 제한 없음. HUD 락온 표시(테두리 · 마름모)가 그대로 뜬다.
 - **판정**(`LaserTrace` — 틱마다): 지형(`ObstacleLayers`)에서 끊기고, 빔 선 반지름 4m(`LaserRadius`) `SphereCastAll`로 적 층(29 · 30 락온 마커, 17 지상 SaccTarget)에서 가장 가까운 살아 있는 SaccTarget. 내 기체 · 아군 호위 대상 · 아군 편대는 지나간다. 막힌 보스 부위(JAMMED 환풍구)는 히트박스가 꺼져 있어 맞지 않는다.
 - **피해**: 쏜 사람 화면만 `WeaponDamageTarget`(무기 종류 2 — 플레어 · CIWS와 무관). SAV가 피해 전송을 0.2초마다 묶으므로 틱을 늘려도 네트워크 부담은 같다.
 - **동기화**: 쏘면 `NetLaser`(모두) — 켜짐 시각 · 탄 소모 · 재충전 시작. 조준 보정 표적이 바뀌면 `NetLaserAim`(다른 화면). 모든 화면이 기수 + 보정 방향으로 빔을 그리고, 틱마다 같은 판정으로 길이(닿은 곳)를 맞춘다(불티). 격추 · 하차 · 리셋 · 시간 끝이면 꺼진다. 쏜 뒤 무장을 바꿔도 5초 끝까지(보정은 선택 중일 때만).
 - **연출**: 기존 `ACO_NPCLaser`(레이저 에이스 · LUNA UAV 빔 부품) 재사용 — 모듈 자식 `LaserBeam`(청백색, 굵기 1.2, 불티). 발사 지점 = 기체 미사일 발사 지점 0번. 소리: 빔이 켜진 동안 고주파 팬 루프(`Audio/SFX/ACO_TLP_Beam_Loop.wav` — ElevenLabs 효과음 `fan_a` 4초 루프 + 거리 필터 1단계: 3.2kHz 저역 통과 · 짧은 초기 반사 · 스테레오 폭 60%, 루프가 끊기지 않게 3번 이은 신호의 가운데 한 주기). 사용자는 레이저 · 빔 시안 6개를 모두 별로라 했고 "고주파 팬 소리" + "좀 멀리서 들리듯" 중 1단계를 골랐다. 모듈 자식 `LaserSound`(렌즈 자리, 3D, 조종석 최대 음량 · 1.5km까지 줄어듦, 음량 0.8) — 포드 외형 설치(`InstallTlpPods`)가 넣는다. 외형 묶음이 아니라 모듈 아래라 쏜 뒤 무장을 바꿔도 끝까지 들린다.
 - **HUD 잔탄 칸**: 켜짐 `ON 3` → 재충전 `+5` → 남은 탄 `3`.
-- **격납고**: 분류 OTHER, 강화 없음(`UpgradeFamily` None, EXTRA AMMO 없음). 수치 줄(`STAT_F_LASER`): 초당 피해 150 · 조사 5초 · 탄수 4 · 재충전 6초 / 사거리 6 km · 조준 보정 / CIWS 요격 안 됨 · 기만체 영향 없음. 아이콘 `weapon_tlp`(Tools/aco_icons.py — 포드 → 빔 → 적기). 설명 `wpn.TLP`(한 · 영 · 일).
+- **격납고**: 분류 OTHER, 강화 없음(`UpgradeFamily` None). **EXTRA AMMO는 받는다**(2026-11-24 사용자 "TLP도 엑스트라 아모 적용받게" — 8 → 12회, 출격당 최대 6,000 → 9,000. 계속 대고 있어야 하는 대신 총화력은 RGP(3,700 · EXTRA AMMO 5,550)보다 위가 되게, `TakesExtraAmmo`, Setup Check 튜닝 tlp-extra-ammo-1). 수치 줄(`STAT_F_LASER`): 초당 피해 150 · 조사 5초 · 탄수 8(처음 4 → 사용자 "레이저 8발로" — 1회 750, 출격당 최대 6,000, `ACO_SpecialWeaponCatalog.TlpAmmo` · Setup Check 튜닝 tlp-ammo-1) · 재충전 6초 / 사거리 6 km · 조준 보정 / CIWS 요격 안 됨 · 기만체 영향 없음. 아이콘 `weapon_tlp`(Tools/aco_icons.py — 포드 → 빔 → 적기). 설명 `wpn.TLP`(한 · 영 · 일).
 - **설치**: 카탈로그 예제(정의 프리팹 `SpecialWeapons/ACO_Special_TLP.prefab` — 모듈 + 빔) → Setup Check [고치기](기체에 모듈 설치, 미사일 비움) → Bake(격납고 목록 · 수치).
 - **Setup Check**: 레이저 모듈은 "탄체 프리팹이 비어 있음" 검사에서 뺀다(ECM과 같음). 대신 빔 연출(`LaserBeam`)이 없거나 다른 모듈 것이면 오류.
 

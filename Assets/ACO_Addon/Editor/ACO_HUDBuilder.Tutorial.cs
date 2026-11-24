@@ -36,7 +36,7 @@ public static partial class ACO_HUDBuilder
     private static readonly string[,] TutorialTexts =
     {
         { "tut.button", "?  튜토리얼", "?  TUTORIAL", "?  チュートリアル" },
-        { "tut.p1.title", "1 / 9   개요", "1 / 9   Overview", "1 / 9   概要" },
+        { "tut.p1.title", "1 / 10   개요", "1 / 10   Overview", "1 / 10   概要" },
         { "tut.p1.name", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS" },
         { "tut.p1.tagline", "최대 4명이 함께하는 협동 공중전", "Co-op air combat for up to 4 pilots", "最大4人で挑む協力空戦" },
         { "tut.p1.c1.title", "매번 새로운 전장", "Fresh Battlefields", "毎回新しい戦場" },
@@ -48,7 +48,7 @@ public static partial class ACO_HUDBuilder
         { "tut.p1.c4.title", "크레딧과 성장", "Credits & Upgrades", "クレジットと強化" },
         { "tut.p1.c4.body", "보상으로 다양한 특수무장을 해금하고 기체와 무장을 강화합니다. 출격 중에 부를 수 있는 지원도 있습니다", "Spend rewards to unlock special weapons and upgrade your aircraft and weapons. You can also call in support mid-sortie", "報酬で様々な特殊兵装を解放し、機体と兵装を強化します。出撃中に呼べる支援もあります" },
 
-        { "tut.p2.title", "2 / 9   출격 방법", "2 / 9   How to Sortie", "2 / 9   出撃の手順" },
+        { "tut.p2.title", "2 / 10   출격 방법", "2 / 10   How to Sortie", "2 / 10   出撃の手順" },
         { "tut.p2.s1.label", "참가", "Join", "参加" },
         { "tut.p2.s1.text", "정면 브리핑 콘솔에서 빈 칸(JOIN)을 누르세요", "Tap an open slot (JOIN) on the briefing console in front", "正面のブリーフィングコンソールで空き枠(JOIN)を押します" },
         { "tut.p2.s2.label", "무장", "Arm", "兵装" },
@@ -60,7 +60,7 @@ public static partial class ACO_HUDBuilder
         { "tut.p2.tip", "작전 콘솔 맨 위에 지금 할 일이 표시됩니다", "The top of the operations console shows what to do next", "作戦コンソールの一番上に今やることが表示されます" },
         { "tut.p2.tip2", "격추되면 로드아웃 패널의 LAUNCH로 다시 출격합니다", "If you are shot down, press LAUNCH on the LOADOUT panel to sortie again", "撃墜されたらロードアウトパネルのLAUNCHで再出撃します" },
 
-        { "tut.p3.title", "3 / 9   조종 방법", "3 / 9   How to Fly", "3 / 9   操縦方法" },
+        { "tut.p3.title", "3 / 10   조종 방법", "3 / 10   How to Fly", "3 / 10   操縦方法" },
         { "tut.p3.desktop", "데스크톱", "Desktop", "デスクトップ" },
         { "tut.p3.d1", "스로틀  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "Throttle  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "スロットル  <color=#F0FFF4><b>Shift / Ctrl</b></color>" },
         { "tut.p3.d2", "피치·롤  <color=#F0FFF4><b>W A S D</b></color>    요  <color=#F0FFF4><b>Q E</b></color>", "Pitch/Roll  <color=#F0FFF4><b>W A S D</b></color>    Yaw  <color=#F0FFF4><b>Q E</b></color>", "ピッチ・ロール  <color=#F0FFF4><b>W A S D</b></color>    ヨー  <color=#F0FFF4><b>Q E</b></color>" },
@@ -84,7 +84,7 @@ public static partial class ACO_HUDBuilder
         { "tut.p3.n3", "캐터펄트: 노란 옷 유도요원의 신호를 따라 캐터펄트에 오르고, 사출장교가 신호하면 스로틀을 끝까지(애프터버너) 올리세요. 점검이 끝나면 사출됩니다(설정에서 갑판 요원을 끄면 풀스로틀 2초)", "Catapult: follow the yellow-shirt director onto the catapult. When the shooter signals, push the throttle all the way (afterburner). You launch after the final check (with deck crew off in Settings: full throttle for 2 s)", "カタパルト：黄色い服の誘導員の合図でカタパルトに乗り、射出士官の合図でスロットルを最大(アフターバーナー)に。点検後に射出されます(設定で甲板要員をオフにすると全開2秒)" },
         { "tut.p3.n4", "착함하지 않아도 미션이 끝나면 브리핑실로 돌아옵니다", "No need to land: when the mission ends, you return to the briefing room", "着艦しなくても、ミッションが終わるとブリーフィングルームに戻ります" },
 
-        { "tut.p4.title", "4 / 9   크레딧 · 강화 · 조종사 기록", "4 / 9   Credits, Upgrades and Pilot Record", "4 / 9   クレジット・強化・パイロット記録" },
+        { "tut.p4.title", "4 / 10   크레딧 · 강화 · 조종사 기록", "4 / 10   Credits, Upgrades and Pilot Record", "4 / 10   クレジット・強化・パイロット記録" },
         { "tut.p4.r1", "미션이 끝나면 보상을 받습니다: 팀 점수의 절반 + 내 격추 점수", "Rewards are paid when a mission ends: half the team score + your kill score", "ミッション終了時に報酬を獲得：チームスコアの半分 + 自分の撃墜スコア" },
         { "tut.p4.r2", "격추되거나 함선 밖에서 조종석을 내리면 보상이 줄어듭니다", "Getting shot down or leaving the cockpit away from the ship reduces your reward", "撃墜されたり、艦の外で降機すると報酬が減ります" },
         { "tut.p4.r3", "로드아웃 패널에서 특수무장 해금, 기체와 무장 강화, 장비(미션 1회 적용), 지원 호출권(쓸 때까지 보관)", "On the LOADOUT panel: unlock special weapons, upgrade aircraft and weapons, buy equipment (lasts one mission) and support tickets (kept until used)", "ロードアウトパネルで特殊兵装の解放、機体と兵装の強化、装備(ミッション1回分)、支援要請券(使うまで保管)" },
@@ -92,11 +92,11 @@ public static partial class ACO_HUDBuilder
         { "tut.p4.r5", "강화한 단계 수를 모두 더한 값이 조종사 레벨입니다. 머리 위 이름표(칭호 · 레벨 · 콜사인)로 다른 조종사에게 보이며, 설정의 PILOT TAGS로 끌 수 있습니다",
             "Your pilot level is the total of your upgrade steps. Other pilots see it on the tag above your head (title, level, callsign); turn it off with PILOT TAGS in settings",
             "強化段階の合計がパイロットレベルです。頭上のタグ（称号・レベル・コールサイン）で他のパイロットに見え、設定のPILOT TAGSで消せます" },
-        { "tut.p4.r6", "선원실 조종사 기록판에서 내 기록(미션 성공 · 격추 · 비행 시간 등)을 보고, 기록으로 얻은 칭호를 눌러 장착합니다. 강화 분류를 모두 올리거나 보스를 잡으면 얻는 칭호도 있고, 아직 만나지 않은 보스의 칭호는 가려져 있습니다",
-            "Check your records (clears, kills, flight time and more) on the pilot record board in the crew quarters, and tap a title you have earned to wear it. Some come from maxing an upgrade category or defeating bosses; titles for bosses you have not met yet stay hidden",
-            "船員室のパイロット記録ボードで自分の記録（ミッション成功・撃墜・飛行時間など）を確認し、記録で得た称号を押して装備します。強化カテゴリーをすべて上げたりボスを倒したりして得る称号もあり、まだ出会っていないボスの称号は隠れています" },
+        { "tut.p4.r6", "선원실 조종사 기록판에서 내 기록(미션 성공 · 격추 · 비행 시간 등)을 보고, 기록으로 얻은 칭호를 눌러 장착합니다. 강화 분류를 모두 올리거나, 보스를 잡거나, F형 후방석에서 활약해 얻는 칭호도 있고, 아직 만나지 않은 보스의 칭호는 가려져 있습니다",
+            "Check your records (clears, kills, flight time and more) on the pilot record board in the crew quarters, and tap a title you have earned to wear it. Some come from maxing an upgrade category, defeating bosses or flying in the F/A-18F back seat; titles for bosses you have not met yet stay hidden",
+            "船員室のパイロット記録ボードで自分の記録（ミッション成功・撃墜・飛行時間など）を確認し、記録で得た称号を押して装備します。強化カテゴリーをすべて上げたり、ボスを倒したり、F型の後席で活躍したりして得る称号もあり、まだ出会っていないボスの称号は隠れています" },
 
-        { "tut.pk.title", "5 / 9   CIC 작전 지원", "5 / 9   CIC Operations Support", "5 / 9   CIC作戦支援" },
+        { "tut.pk.title", "5 / 10   CIC 작전 지원", "5 / 10   CIC Operations Support", "5 / 10   CIC作戦支援" },
         { "tut.pk.where", "CIC · 작전 테이블", "CIC · Operations table", "CIC · 作戦テーブル" },
         { "tut.pk.i1.title", "좌표 찍기", "Mark Coordinates", "座標の指定" },
         { "tut.pk.i1.body", "작전 중 테이블 지도를 가리키고 트리거(클릭)로 찍으면 빛기둥이 섭니다. 테이블 옆 패널에서 도구를 고릅니다", "During an operation, point at the table map and pull the trigger (click) to place a light beam. Then pick a tool on the panel beside the table", "作戦中にテーブルの地図を指してトリガー(クリック)で指定すると光の柱が立ちます。テーブル横のパネルでツールを選びます" },
@@ -108,7 +108,19 @@ public static partial class ACO_HUDBuilder
         { "tut.pk.i4.body", "책상 위 고글을 얼굴에 대면(데스크톱은 집기) UAV나 조종사 시점으로 봅니다. UAV 시점에서는 트리거로 바라보는 지점의 좌표를 찍을 수 있습니다", "Bring the goggles on the desk to your face (desktop: pick them up) to watch from the UAV or a pilot. In the UAV view, pull the trigger to mark the coordinates you are looking at", "机の上のゴーグルを顔に近づけると(デスクトップは持つだけ)UAVやパイロットの視点で見られます。UAV視点ではトリガーで見ている地点の座標を指定できます" },
         { "tut.pk.note", "비행하지 않고 CIC 도구만 써도 보상의 20%를 받습니다. 도구의 쿨타임은 모두가 함께 씁니다", "Players who only use the CIC tools without flying still get 20% of the reward. Tool cooldowns are shared by everyone", "出撃せずCICツールだけを使っても報酬の20%を受け取れます。ツールのクールタイムは全員共通です" },
 
-        { "tut.pc.title", "6 / 9   기체 꾸미기", "6 / 9   Customize Your Aircraft", "6 / 9   機体のカスタマイズ" },
+        { "tut.pw.title", "6 / 10   F/A-18F 후방석(WSO)", "6 / 10   F/A-18F Back Seat (WSO)", "6 / 10   F/A-18F 後席(WSO)" },
+        { "tut.pw.where", "브리핑실 명단 카드 · F형 후방석", "Briefing roster card · F/A-18F back seat", "ブリーフィング名簿カード · F型後席" },
+        { "tut.pw.i1.title", "2인승으로 바꾸기", "Switch to the Two-Seater", "複座に切り替え" },
+        { "tut.pw.i1.body", "명단 카드의 기체 버튼으로 내 슬롯을 2인승 F/A-18F로 바꿉니다. 무장 · 강화 · 데칼은 그대로입니다", "Use the aircraft button on your roster card to switch your slot to the two-seat F/A-18F. Weapons, upgrades and decals stay the same", "名簿カードの機体ボタンで自分のスロットを複座のF/A-18Fに切り替えます。兵装・強化・デカールはそのままです" },
+        { "tut.pw.i2.title", "후방석 타기", "Ride in the Back Seat", "後席に乗る" },
+        { "tut.pw.i2.body", "F형이 출격하면 명단에 없는 사람이 그 카드를 눌러 후방석에 탑니다(비행 중에도). 공중이나 항모 밖에서 내리면 브리핑실로 돌아옵니다", "Once an F/A-18F has launched, a player who is not on the roster can tap its card to ride in the back seat, even in flight. Leaving in the air or away from the carrier returns you to the briefing room", "F型が出撃したら、名簿に入っていない人がそのカードを押して後席に乗れます（飛行中でも）。空中や空母の外で降りるとブリーフィングルームに戻ります" },
+        { "tut.pw.i3.title", "후방석 미사일", "Back-Seat Missiles", "後席ミサイル" },
+        { "tut.pw.i3.body", "바라보는 방향으로 락온하고 오른쪽 트리거(데스크톱 스페이스)로 쏩니다. 2슬롯이고, 쏜 뒤 1초 동안은 락온 각도 밖의 표적도 쫓아갑니다. 내 일반 미사일 강화가 적용됩니다", "Lock on wherever you look and fire with the right trigger (Space on desktop). Two slots, and for 1 second after launch the missile also chases targets outside the lock angle. Your own standard missile upgrades apply", "見ている方向にロックオンし、右トリガー（デスクトップはスペース）で発射します。2スロットで、発射後1秒間はロックオン角度の外の目標も追いかけます。自分の通常ミサイル強化が適用されます" },
+        { "tut.pw.i4.title", "후방석 화면", "Back-Seat Displays", "後席の画面" },
+        { "tut.pw.i4.body", "앞을 보면 HUD가 보이고, 계기판에는 작전 지도 · RWR · 미션 상황 · 전방 카메라가 나옵니다. 후방석에 앉은 사람에게만 보입니다", "Look ahead to see the HUD. The panels show the tactical map, RWR, mission status and a forward camera. Only the back-seat rider sees them", "前を見るとHUDが見え、計器盤には作戦地図・RWR・ミッション状況・前方カメラが表示されます。後席に座った人にだけ見えます" },
+        { "tut.pw.note", "후방석만 타도 보상의 50%를 받습니다(격추 패널티 없음). 후방석 격추는 누적 격추와 후방석 칭호에 기록됩니다", "Riding only in the back seat still earns 50% of the reward, with no shoot-down penalty. Back-seat kills count toward your total kills and the back-seat titles", "後席に乗るだけでも報酬の50%を受け取れます（被撃墜ペナルティなし）。後席での撃墜は累計撃墜と後席の称号に記録されます" },
+
+        { "tut.pc.title", "7 / 10   기체 꾸미기", "7 / 10   Customize Your Aircraft", "7 / 10   機体のカスタマイズ" },
         { "tut.pc.where", "격납고 · 꾸미기 코너", "Hangar · Customization corner", "格納庫 · カスタマイズコーナー" },
         { "tut.pc.i1.title", "콜사인 · 헐넘버", "Callsign · Hull Number", "コールサイン · 機体番号" },
         { "tut.pc.i1.body", "격납고 TAC 네임 패널에서 정합니다. 콜사인(영문 · 숫자 12자)은 아군 마커와 기체 옆면에, 헐넘버(6자)는 기수와 플랩에 표시됩니다", "Set them on the TAC NAME panel in the hangar. Your callsign (12 letters or digits) shows on friendly markers and the fuselage, the hull number (6 characters) on the nose and flaps", "格納庫のTACネームパネルで設定します。コールサイン(英数字12文字)は味方マーカーと機体側面に、機体番号(6文字)は機首とフラップに表示されます" },
@@ -120,7 +132,7 @@ public static partial class ACO_HUDBuilder
         { "tut.pc.i4.body", "한 미션에서 쓰러뜨린 수의 최고 기록이 기체에 마크로 표시됩니다(자동)", "Your best kill count in a single mission appears on your aircraft as marks (automatic)", "1回のミッションで倒した数の最高記録が機体にマークで表示されます(自動)" },
         { "tut.pc.note", "꾸민 내용은 VRChat 계정에 저장되어 내가 탄 기체에 적용됩니다. 다른 사람 데칼은 HIDE OTHERS로 숨길 수 있습니다", "Your customization is saved to your VRChat account and applied to whichever jet you fly. Hide other pilots' decals with HIDE OTHERS", "カスタマイズはVRChatアカウントに保存され、搭乗した機体に適用されます。他の人のデカールはHIDE OTHERSで非表示にできます" },
 
-        { "tut.pf.title", "7 / 9   자유 비행", "7 / 9   Free Flight", "7 / 9   フリーフライト" },
+        { "tut.pf.title", "8 / 10   자유 비행", "8 / 10   Free Flight", "8 / 10   フリーフライト" },
         { "tut.pf.s1.label", "켜기", "Turn On", "オン" },
         { "tut.pf.s1.text", "작전 콘솔의 FREE FLIGHT 버튼으로 켭니다. 인스턴스 주인만 바꿀 수 있고, 버튼 아래에 바꿀 수 있는 사람이 표시됩니다", "Turn it on with the FREE FLIGHT button on the operations console. Only the instance owner can switch it, and their name is shown under the button", "作戦コンソールのFREE FLIGHTボタンでオンにします。切り替えられるのはインスタンスのオーナーだけで、ボタンの下に名前が表示されます" },
         { "tut.pf.s2.label", "타기", "Board", "搭乗" },
@@ -132,7 +144,7 @@ public static partial class ACO_HUDBuilder
         { "tut.pf.tip", "자유 비행 중에는 보상이 없습니다. 지형 새로 만들기(NEW TERRAIN)는 됩니다", "Free flight gives no rewards. You can still generate new terrain (NEW TERRAIN)", "フリーフライト中は報酬がありません。地形の再生成(NEW TERRAIN)はできます" },
         { "tut.pf.tip2", "켜고 끄는 데 10초 대기 시간이 있습니다", "There is a 10-second cooldown between switching on and off", "オン・オフの切り替えには10秒の待ち時間があります" },
 
-        { "tut.pb.title", "8 / 9   BGM", "8 / 9   BGM", "8 / 9   BGM" },
+        { "tut.pb.title", "9 / 10   BGM", "9 / 10   BGM", "9 / 10   BGM" },
         { "tut.pb.where1", "브리핑실 · BGM 패널", "Briefing · BGM panel", "ブリーフィング · BGMパネル" },
         { "tut.pb.where2", "선원실 · 영상 플레이어", "Crew quarters · Video player", "船員室 · 動画プレイヤー" },
         { "tut.pb.i1.title", "상황별 BGM", "Dynamic BGM", "ダイナミックBGM" },
@@ -145,7 +157,7 @@ public static partial class ACO_HUDBuilder
         { "tut.pb.i4.body", "TV에 영상 주소를 넣어 다 같이 보고 들을 수 있습니다(글로벌). 아래 셋톱박스 버튼으로 NEAR(선원실 안에서만) · GLOBAL(출격 중에도 어디서나)을 고릅니다(로컬 설정)", "Paste a video link into the TV to watch and listen together (global). The set-top box button below switches between NEAR (crew quarters only) and GLOBAL (everywhere, even in flight) — a local setting", "TVに動画のURLを入れて一緒に視聴できます(グローバル)。下のセットトップボックスのボタンでNEAR(船員室の中だけ)・GLOBAL(出撃中もどこでも)を切り替えます(ローカル設定)" },
         { "tut.pb.note", "영상을 GLOBAL로 들을 때는 DYNAMIC BGM을 꺼 두면 소리가 겹치지 않습니다", "When listening to the video GLOBAL, turn DYNAMIC BGM off so the two don't overlap", "動画をGLOBALで聴くときは、DYNAMIC BGMをオフにすると音が重なりません" },
 
-        { "tut.p5.title", "9 / 9   함내 지도", "9 / 9   Ship Map", "9 / 9   艦内マップ" },
+        { "tut.p5.title", "10 / 10   함내 지도", "10 / 10   Ship Map", "10 / 10   艦内マップ" },
         { "tut.p5.briefing", "브리핑실 · 지금 위치", "Briefing · You are here", "ブリーフィング · 現在地" },
         { "tut.p5.cic", "CIC · 작전 테이블 · 관전", "CIC · Ops table · Spectate", "CIC · 作戦テーブル · 観戦" },
         { "tut.p5.corridor", "복도 · 하이스코어", "Corridor · High scores", "廊下 · ハイスコア" },
@@ -429,8 +441,8 @@ public static partial class ACO_HUDBuilder
         frame.raycastTarget = true;
         frame.transform.SetAsFirstSibling();
 
-        // 쪽 순서(6-200 · 6-220 · 6-279): 개요 · 출격 방법 · 조종 방법 · 크레딧과 강화 · CIC 작전 지원 · 기체 꾸미기 · 자유 비행 · BGM · 함내 지도(참고용이라 맨 끝)
-        string[] titleKeys = { "tut.p1.title", "tut.p2.title", "tut.p3.title", "tut.p4.title", "tut.pk.title", "tut.pc.title", "tut.pf.title", "tut.pb.title", "tut.p5.title" };
+        // 쪽 순서(6-200 · 6-220 · 6-279 · 6-366): 개요 · 출격 방법 · 조종 방법 · 크레딧과 강화 · CIC 작전 지원 · F/A-18F 후방석 · 기체 꾸미기 · 자유 비행 · BGM · 함내 지도(참고용이라 맨 끝)
+        string[] titleKeys = { "tut.p1.title", "tut.p2.title", "tut.p3.title", "tut.p4.title", "tut.pk.title", "tut.pw.title", "tut.pc.title", "tut.pf.title", "tut.pb.title", "tut.p5.title" };
         var pages = new GameObject[titleKeys.Length];
         for (int i = 0; i < pages.Length; i++)
         {
@@ -445,10 +457,11 @@ public static partial class ACO_HUDBuilder
         BuildTutPage3((RectTransform)pages[2].transform, font);
         BuildTutPage4((RectTransform)pages[3].transform, font);
         BuildTutPageCic((RectTransform)pages[4].transform, font);
-        BuildTutPageCustom((RectTransform)pages[5].transform, font);
-        BuildTutPageFree((RectTransform)pages[6].transform, font);
-        BuildTutPageBgm((RectTransform)pages[7].transform, font);
-        BuildTutPage5((RectTransform)pages[8].transform, font);
+        BuildTutPageWso((RectTransform)pages[5].transform, font);
+        BuildTutPageCustom((RectTransform)pages[6].transform, font);
+        BuildTutPageFree((RectTransform)pages[7].transform, font);
+        BuildTutPageBgm((RectTransform)pages[8].transform, font);
+        BuildTutPage5((RectTransform)pages[9].transform, font);
         for (int i = 1; i < pages.Length; i++) { pages[i].SetActive(false); }
 
         // 아래 띠: X · 페이지 점 · < >
@@ -606,6 +619,9 @@ public static partial class ACO_HUDBuilder
 
     // 5 CIC 작전 지원(6-279): 기체 꾸미기 쪽과 같은 짜임 — 왼쪽 CIC 작전 테이블 · 도구 패널 사진(tut_cicops.png) + 아래 안내, 오른쪽 항목 4개
     private static void BuildTutPageCic(RectTransform p, TMP_FontAsset font) { BuildTutPagePhotoItems(p, font, "tut.pk", "cicops"); }
+
+    // 6 F/A-18F 후방석(6-366): 왼쪽 후방석 시점 사진(tut_wso.png — 플레이 중 후방석에 앉아 찍은 것) + 아래 안내, 오른쪽 항목 4개(5쪽과 같은 짜임)
+    private static void BuildTutPageWso(RectTransform p, TMP_FontAsset font) { BuildTutPagePhotoItems(p, font, "tut.pw", "wso"); }
 
     // 6 기체 꾸미기(사용자 요청): 왼쪽 격납고 꾸미기 코너 사진(tut_custom.png) + 아래 안내, 오른쪽 항목 4개(굵은 이름 + 설명)
     private static void BuildTutPageCustom(RectTransform p, TMP_FontAsset font) { BuildTutPagePhotoItems(p, font, "tut.pc", "custom"); }

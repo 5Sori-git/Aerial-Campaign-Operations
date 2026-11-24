@@ -177,6 +177,8 @@ public class ACO_DFUNC_SpecialEditor : Editor
         }
         string source = TextOf(template);
         string text = source != null && source.Contains("SP.W") ? source.Replace("SP.W", id) : id;
+        // 원본의 " - N/A"는 빈 슬롯 표시(특수무장 없음)라 복제본에는 넣지 않는다 — MFD 원본이 "SP.W - N/A"라 "TLP - N/A"가 되던 것(다른 MFD 글자 GUN · MSL처럼 이름만)
+        text = text.Replace(" - N/A", "").Replace("-N/A", "").TrimEnd();
         SetText(go, text);
         // 슬롯이 장착된 모듈 것만 켠다 — 에디터에서는 꺼 두어 원본과 겹쳐 보이지 않게
         if (go.activeSelf) { Undo.RecordObject(go, "ACO special labels"); go.SetActive(false); }

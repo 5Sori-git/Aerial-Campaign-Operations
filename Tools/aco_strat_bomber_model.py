@@ -5,7 +5,7 @@
  - StratBomber_Tip_L/R: 바깥 날개(꺾인 채 65° 아래 — 원점 = 경첩 축 위, 경첩 축 = 로컬 Z. 펴려면 로컬 Z로 되돌린다)
  - StratBomber_Canard_L/R: 카나드(원점 = 뿌리 회전축, 축 = 로컬 X — 통째로 움직이는 카나드)
  - StratBomber_Bay_L/R: 폭탄창 문(덕트 아래 가운데, 원점 = 바깥 경첩)
- - StratBomber_Glow: 노즐 안쪽 불꽃 면(엔진 빛 — Unity에서 빛나는 재질)
+ - StratBomber_GlowL / _GlowR(좌 · 우 엔진 묶음 — 묶음이 부서지면 Unity가 한쪽만 끈다): 노즐 안쪽 불꽃 면(엔진 빛 — Unity에서 빛나는 재질)
 텍스처 4096²: 윗면 투영(u 0~0.5, v 0~0.5) · 아랫면 투영(u 0.5~1, v 0~0.5) · 옆 투영(z-y, v 0.5~0.75) · 색 칸(v 0.85 줄).
  도장: 짙은 건메탈 윗면 · 옆, 밝은 회색 아랫면, 에이스 붉은 강조(기수 띠 · 카나드 끝 · 꼬리 위 띠 · 꺾인 날개 앞전 · 끝), 촘촘한 패널선 + 리벳 줄 · 조종면 · 흡입구 경고 빗금 · 노즐 둘레 그을음. 국적 마크 · 문장 · 글자 없음.
 좌표: 유니티 좌표(x 오른쪽, y 위, z 앞 = 기수), 단위 m.
@@ -34,8 +34,12 @@ PATCH = {   # 색 칸(v 0.85 줄)
     "glow": ((0.18, 0.86), (1.0, 0.62, 0.3)),
     "fan": ((0.22, 0.86), (0.3, 0.31, 0.33)),
     "plain": ((0.26, 0.86), (0.29, 0.31, 0.34)),   # 무늬 없는 몸 색(옆 투영이 덕트 옆 경고 빗금과 겹치는 면)
+    "red": ((0.30, 0.86), RED),                      # 포대 강조(Tools/aco_hydra_turrets_model.py)
+    "light": ((0.34, 0.86), BOT_COL),                # 배 쪽 포대 몸 색
+    "white": ((0.42, 0.86), WHITE),                   # 디코이 띠
 }
 PATCH_SIZE = 0.025
+STRIPE = (0.38, 0.86)   # 경고 빗금 칸 가운데(한 변 PATCH_SIZE — 포대 VLS 판 테두리가 칸 전체를 펼쳐 쓴다)
 
 
 def to_blender(p):
@@ -355,25 +359,88 @@ def fins(m):
 BOX_W = 19.5                 # 반폭(엔진 10기 × 3.9m)
 BOX_TOP, BOX_BOT = -0.5, -8.1
 BOX_FRONT_TOP, BOX_FRONT_BOT, BOX_REAR = -12.0, -21.0, -86.0
+# 뒤쪽 다듬기(사용자 "박스 부분을 엔진 노즐에 좁히거나 해서 자연스럽게 이어지게"): 덕트 상자 단면이 BOX_TAPER부터 뒤로 갈수록
+# 노즐 10개를 감싸는 모양(위아래는 노즐을 따라 물결, 양 끝은 반원)으로 바뀌어 BOX_REAR(노즐 뿌리)에서 노즐에 맞게 오므라든다
+BOX_TAPER = -66.0
+WRAP_R = 1.95          # 감싸는 반지름(노즐 덮개 1.84보다 조금 크게)
+WRAP_VALLEY = 1.25     # 노즐 사이 골의 깊이 한도(노즐 가운데 높이에서 위아래로) — 골이 너무 깊으면 노즐마다 갈라져 보인다
+WRAP_K, WRAP_S = 61, 9  # 단면 점 수(위 · 아래 변 K, 양 끝 S)
 NOZ_R, NOZ_Y = 1.72, -4.3
 NOZ_X = [-BOX_W + 1.95 + i * 3.9 for i in range(10)]
 
 
-def engine_box(m, glow):
+def engine_box(m, glows):
     bev = 0.9
     # 바깥 껍데기: 단면(앞에서 본 모양 — 아래 모서리 모따기) 을 z로 늘인다. 앞은 비스듬한 입구(위가 앞)
-    def sec(z, inset=0.0):
-        w, t, b = BOX_W - inset, BOX_TOP, BOX_BOT + inset
-        return [(-w, t, z), (w, t, z), (w, b + bev, z), (w - bev, b, z), (-w + bev, b, z), (-w, b + bev, z)]
+    def sec(z, inset=0.0, bot=None, bv=None):
+        w, t, b = BOX_W - inset, BOX_TOP, (BOX_BOT if bot is None else bot) + inset
+        e = bev if bv is None else bv
+        return [(-w, t, z), (w, t, z), (w, b + e, z), (w - e, b, z), (-w + e, b, z), (-w, b + e, z)]
     # 앞 끝은 비스듬 — 단면 점마다 z를 높이에 따라
     def front_z(y):
         t = (BOX_TOP - y) / (BOX_TOP - BOX_BOT)
         return BOX_FRONT_TOP + (BOX_FRONT_BOT - BOX_FRONT_TOP) * t
     lip = [(p[0], p[1], front_z(p[1])) for p in sec(0)]
-    rear = sec(0, 0)
-    rear = [(p[0], p[1], BOX_REAR) for p in rear]
     mid = [(p[0], p[1], -40.0) for p in sec(0)]
-    vs = m.loft([lip, mid, rear], "body", True, False)
+    taper = [(p[0], p[1], BOX_TAPER) for p in sec(0)]
+    vs = m.loft([lip, mid, taper], "body", True, False)
+    # 보트테일: 상자 단면(같은 점 수로 다시 잰 것) → 노즐을 감싸는 단면
+    xe = abs(NOZ_X[0])
+    def env(x):
+        best = WRAP_VALLEY
+        for nx in NOZ_X:
+            d = x - nx
+            if abs(d) < WRAP_R:
+                best = max(best, math.sqrt(WRAP_R * WRAP_R - d * d))
+        return best
+    def wrap_ring(z):
+        pts = []
+        for i in range(WRAP_K):                         # 위: +x → -x
+            x = xe - 2 * xe * i / (WRAP_K - 1)
+            pts.append((x, NOZ_Y + env(x), z))
+        for j in range(1, WRAP_S + 1):                  # 왼쪽 끝 반원(위 → 아래)
+            a = math.pi / 2 + math.pi * j / (WRAP_S + 1)
+            pts.append((-xe + WRAP_R * math.cos(a), NOZ_Y + WRAP_R * math.sin(a), z))
+        for i in range(WRAP_K):                         # 아래: -x → +x
+            x = -xe + 2 * xe * i / (WRAP_K - 1)
+            pts.append((x, NOZ_Y - env(x), z))
+        for j in range(1, WRAP_S + 1):                  # 오른쪽 끝 반원(아래 → 위)
+            a = -math.pi / 2 + math.pi * j / (WRAP_S + 1)
+            pts.append((xe + WRAP_R * math.cos(a), NOZ_Y + WRAP_R * math.sin(a), z))
+        return pts
+    def box_ring(z):
+        w, t, bt = BOX_W, BOX_TOP, BOX_BOT
+        pts = []
+        for i in range(WRAP_K):
+            pts.append((w - 2 * w * i / (WRAP_K - 1), t, z))
+        def side(p0, p1, p2, n):
+            # p0 → p1 → p2 꺾인 길 위 n점(양 끝 빼고, 길이 따라 고르게)
+            l1 = math.dist(p0, p1); l2 = math.dist(p1, p2); L = l1 + l2
+            out = []
+            for j in range(1, n + 1):
+                d = L * j / (n + 1)
+                if d <= l1:
+                    k = d / l1; out.append((p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, z))
+                else:
+                    k = (d - l1) / l2; out.append((p1[0] + (p2[0] - p1[0]) * k, p1[1] + (p2[1] - p1[1]) * k, z))
+            return out
+        pts += side((-w, t), (-w, bt + bev), (-w + bev, bt), WRAP_S)
+        for i in range(WRAP_K):
+            pts.append((-(w - bev) + 2 * (w - bev) * i / (WRAP_K - 1), bt, z))
+        pts += side((w - bev, bt), (w, bt + bev), (w, t), WRAP_S)
+        return pts
+    def blend(z, k):
+        k = k * k * (3 - 2 * k)
+        a, b = box_ring(z), wrap_ring(z)
+        return [(pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k, z) for pa, pb in zip(a, b)]
+    zs = [BOX_TAPER, -71.0, -76.0, -80.5, -84.0, BOX_REAR]
+    rings = [blend(z, (BOX_TAPER - z) / (BOX_TAPER - BOX_REAR)) for z in zs]
+    tail = m.loft(rings, "body", True, False, True)
+    # 뒤 끝 막이(노즐 뿌리 뒤 — 노즐 덮개가 덮는다): 가운데에서 부채꼴(단면이 가운데에서 보이는 모양)
+    c = m.verts([(0.0, NOZ_Y, BOX_REAR)])[0]
+    last = tail[-1]
+    for k in range(len(last)):
+        m.face((last[(k + 1) % len(last)], last[k], c), "hot", False)
     # 입구 립 → 안쪽 덕트(가름판 좌우 둘): 립 두께 0.5, 덕트 깊이 12m, 끝에 팬 면 5개씩
     ins = 0.5
     inner_lip = [(p[0] * (BOX_W - ins) / BOX_W, min(max(p[1], BOX_BOT + ins), BOX_TOP - ins), front_z(p[1]) - 0.2) for p in sec(0)]
@@ -417,9 +484,6 @@ def engine_box(m, glow):
         m.tube((x, NOZ_Y + 0.4, zfan), "z", 1.55, 0.0, 0.15, 20, "fan")
         cone = [[(x + r * math.cos(t), NOZ_Y + 0.4 + r * math.sin(t), zfan + 0.15 + dz) for t in [k * math.tau / 12 for k in range(12)]] for r, dz in ((0.5, 0.0), (0.05, 0.9))]
         m.loft(cone, "metal", True, True)
-    # 뒤 판(노즐 사이) — 그을린 금속
-    rv = m.verts([(p[0], p[1], BOX_REAR) for p in sec(0)])
-    m.face(list(reversed(rv)), "hot", False)
     # 노즐 10개: 바깥 덮개(꽃잎 16장 — 반지름을 번갈아) → 립 → 안쪽 벽(어두움) → 불꽃 면(_Glow)
     for x in NOZ_X:
         def ring(r, z, petal=0.0, n=16):
@@ -430,6 +494,7 @@ def engine_box(m, glow):
                "hot", True, False, False)
         m.loft([ring(NOZ_R - 0.45, BOX_REAR - 0.5), ring(0.35, BOX_REAR - 0.5)], "dark", True, False, False)
         m.tube((x, NOZ_Y, BOX_REAR - 0.5), "z", 0.35, 0.0, -1.2, 12, "dark")
+        glow = glows[0] if x < 0 else glows[1]
         g = glow.verts(ring(NOZ_R - 0.4, BOX_REAR - 0.65, 0.0, 20))
         glow.face(list(reversed(g)), "glow", False)
 
@@ -687,6 +752,11 @@ def make_texture():
     for (u, v), col in PATCH.values():
         x, y = int(u * N) - q // 2, int(v * N) - q // 2
         img[y:y + q, x:x + q, :] = col
+    # 경고 빗금 칸: 노랑 · 검정 45° 띠 4쌍
+    x0, y0 = int(STRIPE[0] * N) - q // 2, int(STRIPE[1] * N) - q // 2
+    yy, xx = np.mgrid[0:q, 0:q]
+    band = ((xx + yy) * 8 // (2 * q)) % 2 == 0
+    img[y0:y0 + q, x0:x0 + q, :] = np.where(band[..., None], np.array((0.85, 0.66, 0.08), np.float32), np.array((0.05, 0.05, 0.05), np.float32))
     out = np.ones((N, N, 4), np.float32)
     out[..., :3] = np.clip(img, 0, 1)
     im = bpy.data.images.new(NAME + "_Albedo", N, N, alpha=False)
@@ -771,14 +841,14 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     im = make_texture()
     body = Mesh()
-    glow = Mesh()
+    glows = (Mesh(), Mesh())
     fuselage(body)
     cockpit(body)
     antennas(body)
     wings(body)
     fins(body)
-    engine_box(body, glow)
-    objs = [link(body.finish(NAME + "_Body")), link(glow.finish(NAME + "_Glow"))]
+    engine_box(body, glows)
+    objs = [link(body.finish(NAME + "_Body")), link(glows[0].finish(NAME + "_GlowL")), link(glows[1].finish(NAME + "_GlowR"))]
     for side in (1, -1):
         for fn in (tip, canard, bay_door):
             me, pivot = fn(side)

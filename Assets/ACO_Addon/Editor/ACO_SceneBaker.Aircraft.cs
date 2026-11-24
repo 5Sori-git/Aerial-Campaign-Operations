@@ -143,6 +143,7 @@ public partial class ACO_SceneBaker
         var guns = new SaccFlightAndVehicles.DFUNC_Gun[n];
         var flares = new SaccFlightAndVehicles.DFUNC_Flares[n];
         var missiles = new ACO_DFUNC_Missile[n];
+        var wsoMissiles = new ACO_DFUNC_Missile[n];   // 6-363: F형 후방석 미사일(뒷자리 HUD)
         var specials = new ACO_DFUNC_Special[n];
         var supports = new ACO_DFUNC_Support[n];
         var gunSpeed = new float[n];
@@ -168,7 +169,8 @@ public partial class ACO_SceneBaker
             supports[i] = e.GetComponentInChildren<ACO_DFUNC_Support>(true);
             foreach (ACO_DFUNC_Missile m in e.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
-                if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { missiles[i] = m; break; }
+                if (m.HeadAim) { if (wsoMissiles[i] == null) { wsoMissiles[i] = m; } continue; }   // 후방석 모듈은 조종사 기본 미사일이 아니다
+                if (missiles[i] == null && m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { missiles[i] = m; }
             }
             // 기총 탄도: 데미지 파티클의 시작 속도·중력·속도 물려받기·초당 방출
             gunSpeed[i] = 900f;
@@ -212,7 +214,7 @@ public partial class ACO_SceneBaker
         }
         if (!SameRefs(hud.Vehicles, vehicles.ToArray())) { hud.Vehicles = vehicles.ToArray(); changed = true; }
         hud.Air = air; hud.Gears = gears; hud.FlapFuncs = flaps; hud.Hooks = hooks; hud.Brakes = brakes;
-        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.Specials = specials; hud.Supports = supports;
+        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.Specials = specials; hud.Supports = supports;
         hud.GunSpeed = gunSpeed; hud.GunGravity = gunGravity; hud.GunInherit = gunInherit; hud.GunRate = gunRate;
         if (!hud.HideSavHud) { hiddenParts.Clear(); }
         hud.HiddenSavHudParts = hiddenParts.ToArray();

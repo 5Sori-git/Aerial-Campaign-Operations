@@ -304,6 +304,12 @@ namespace ACO
             if (Airframe && Airframe.Flow) { Airframe.Flow.PassengerLeft(AirVehicle && !AirVehicle.Taxiing); }
         }
 
+        /// 누가 이 기체 후방석(승객석)에 앉았다(모든 화면) — 진행도에 알린다(2인 탑승이면 처형인 없음, 6-365).
+        public void SFEXT_G_PassengerEnter()
+        {
+            if (Progress) { Progress.NoteRearRider(); }
+        }
+
         public void SFEXT_G_PilotExit()
         {
             if (!Progress || !Progress.FreeFlight) { ShowConsumables(0); }
@@ -664,7 +670,7 @@ namespace ACO
                 }
                 // None(4) 등 계열 밖의 값이면 항목이 없어 모든 배수가 1이다.
                 int f = (int)w.UpgradeFamily;
-                // 탄약 증량은 특수무장(대공·대지·폭탄 계열)과 따로 켠 OTHER 무장(MMP·RGP — 강화 트리는 받지 않는다)만
+                // 탄약 증량은 특수무장(대공·대지·폭탄 계열)과 따로 켠 OTHER 무장(MMP·RGP·TLP — 강화 트리는 받지 않는다)만
                 bool special = f == ACO_PlayerProgress.FAMILY_SP_AAM || f == ACO_PlayerProgress.FAMILY_SP_AGM || f == ACO_PlayerProgress.FAMILY_SP_BOMB || w.TakesExtraAmmo;
                 w.ApplyUpgrades(
                     Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_DAMAGE),

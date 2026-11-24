@@ -49,6 +49,8 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
     [MenuItem("ACO/Bake NPC References")]
     public static void BakeNeighbors()
     {
+        // 숨은 빌드 고아(6-360)를 먼저 지운다 — 남아 있으면 아래 표적 · 요격 목록에 들어가 VRChat에서 빈 칸이 된다
+        ACO_HiddenOrphanCleaner.Clean();
         var fighters = new List<ACO_NPCFighterAI>();
         var directors = new List<ACO_CombatDirector>();
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
@@ -177,6 +179,8 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
         BakeBreakingPoint();
         BakeLandShip();
         BakeSubmarine();
+        BakeCarrierDefense();
+        BakeHydra();
         BakeTierHealth();
         BakeTacticalMaps();
         BakeHiScoreBoard();

@@ -273,6 +273,12 @@ public static class ACO_VoiceLines
             c |= Common(m, "BreakingPoint/BreakingPoint_", false);
             if (breaking.LineText != null && breaking.LineText.Length == 9) { c |= FillArray(ref breaking.LineClip, 9, "BreakingPoint/BreakingPoint_L{0:00}", 0, 9); }
         }
+        else if (m is ACO_PhaseHydra hydra)
+        {
+            // HYDRA(6-359): 성공 · 실패(시작 무전은 대사 표가 말한다 — StartText 비움) + 대사 표 20줄(Hydra_L01~20). AWACS · 항모 함장 · 적 모두 eleven_v4
+            c |= Common(m, "Hydra/Hydra_", true);
+            if (hydra.LineText != null && hydra.LineText.Length == 20) { c |= FillArray(ref hydra.LineClip, 20, "Hydra/Hydra_L{0:00}", 0, 20); }
+        }
         else if (m is ACO_PhaseLaserTower caliburn)
         {
             // 칼리번(레이저 탑, 6-331): 시작 · 성공 · 실패 + 대사 표 26줄(자동 사통 2줄을 뺀 뒤 — 줄마다 처음 28줄 때의 파일 번호)
