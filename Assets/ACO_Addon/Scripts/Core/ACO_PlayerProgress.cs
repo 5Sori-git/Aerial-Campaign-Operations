@@ -110,7 +110,9 @@ namespace ACO
         private const string KEY_STAT_WSO_BEST = "aco_stat_wso_best";       // 후방석 한 미션 최고 격추(6-365). 옛 "aco_stat_wso_clears"(후방석 성공 — 일반 성공과 겹쳐 뺐다)는 다시 쓰지 않는다
         private const string KEY_BOSS = "aco_boss_";                   // + 보스 ID + "_kills"(int) / "_flags"(int, BOSS_FLAG_*)
         // 기체 도장(6-367) — 도장 ID는 ACO_PaintCatalog(표 이름). 절대 바꾸지 않는다
-        private const string KEY_PAINT_OWN = "aco_paint_own_";   // + 도장 ID → 보유(bool)
+        // 보유는 키 하나에 비트로(2026-11-25 사용자 "비트로 하자" — 도장마다 키를 만들면 PlayerData 100KB를 빨리 먹는다):
+        // 비트 i = 도장 목록 번호 i. 목록은 끝에 붙이기만(생성기가 Tools/aco_paint_ids.lock으로 앞 순서를 검사) — 번호가 안 바뀐다
+        private const string KEY_PAINT_BITS = "aco_paint_bits";
         private const string KEY_PAINT_EQ = "aco_paint_eq";      // 장착한 도장 ID(string, "" = 원래 도장)
 
         // 기록 분류(ACO_PilotRecord와 같은 번호)
@@ -256,7 +258,7 @@ namespace ACO
         private int[] _levels = new int[UPGRADE_COUNT];
         private string _unlocked = "|";   // 해금한 무장 ID 캐시("|4AAM|UGB|") — 없으면 저장 값을 읽어 채운다
         private string _savedSpecial = "";
-        private string _paintOwned = "|";   // 가진 도장 ID 캐시("|ace_navy|") — 없으면 저장 값을 읽어 채운다
+        private byte[] _paintBits = new byte[0];   // 가진 도장 비트(불러올 때 읽고, 얻을 때만 저장)
         private string _paintEq = "";       // 장착한 도장 ID
         private ACO_VehiclePaint _paintVehicle;   // 지금 조종 중인 기체의 도장(장착을 바꾸면 다시 보낸다)
         private int _version;          // 값이 바뀔 때마다 +1(UI가 다시 그릴지 판단)
@@ -333,6 +335,8 @@ namespace ACO
             string s;
             _savedSpecial = PlayerData.TryGetString(player, KEY_SPECIAL, out s) ? s : "";
             _paintEq = PlayerData.TryGetString(player, KEY_PAINT_EQ, out s) && s != null ? s : "";
+            byte[] bits;
+            _paintBits = PlayerData.TryGetBytes(player, KEY_PAINT_BITS, out bits) && bits != null ? bits : new byte[0];
             if (!PlayerData.TryGetInt(player, KEY_VERSION, out v)) { PlayerData.SetInt(KEY_VERSION, DATA_VERSION); }
             RestoreRecords(player);
             _restored = true;
@@ -429,23 +433,40 @@ namespace ACO
         public bool HasPaint(string id)
         {
             if (string.IsNullOrEmpty(id)) { return true; }
-            if (!_restored) { return false; }
-            if (_paintOwned.Contains("|" + id + "|")) { return true; }
-            bool b;
-            if (PlayerData.TryGetBool(Networking.LocalPlayer, KEY_PAINT_OWN + id, out b) && b)
+            if (!_restored || !PaintCatalog) { return false; }
+            return HasPaintIndex(PaintCatalog.IndexOf(id));
+        }
+
+        /// 도장 목록 번호로 — 고르기 화면이 카드마다 부른다(ID 찾기 없이).
+        public bool HasPaintIndex(int idx)
+        {
+            if (!_restored || idx < 0) { return false; }
+            int b = idx >> 3;
+            if (b >= _paintBits.Length) { return false; }
+            return (_paintBits[b] & (1 << (idx & 7))) != 0;
+        }
+
+        /// 비트 하나를 켠다(저장은 부른 쪽이). 배열이 짧으면 늘린다. 켰으면 true.
+        private bool SetPaintBit(int idx)
+        {
+            if (idx < 0 || HasPaintIndex(idx)) { return false; }
+            int b = idx >> 3;
+            if (b >= _paintBits.Length)
             {
-                _paintOwned += id + "|";
-                return true;
+                byte[] grown = new byte[b + 1];
+                for (int i = 0; i < _paintBits.Length; i++) { grown[i] = _paintBits[i]; }
+                _paintBits = grown;
             }
-            return false;
+            _paintBits[b] = (byte)(_paintBits[b] | (1 << (idx & 7)));
+            return true;
         }
 
         /// 도장을 갖게 한다(가챠 · 디버그). 저장까지.
         public void UnlockPaint(string id)
         {
-            if (!_restored || string.IsNullOrEmpty(id) || HasPaint(id)) { return; }
-            _paintOwned += id + "|";
-            PlayerData.SetBool(KEY_PAINT_OWN + id, true);
+            if (!_restored || string.IsNullOrEmpty(id) || !PaintCatalog) { return; }
+            if (!SetPaintBit(PaintCatalog.IndexOf(id))) { return; }
+            PlayerData.SetBytes(KEY_PAINT_BITS, _paintBits);
             _version++;
         }
 
@@ -488,7 +509,7 @@ namespace ACO
                 if (cur >= n) { cur = -1; }
                 if (cur < -1) { cur = n - 1; }
                 if (cur < 0) { break; }
-                if (!PaintCatalog.IsHidden(cur) && HasPaint(PaintCatalog.GetId(cur))) { break; }
+                if (!PaintCatalog.IsHidden(cur) && HasPaintIndex(cur)) { break; }
             }
             EquipPaint(cur < 0 ? "" : PaintCatalog.GetId(cur));
             return GetPaintEquipped();
@@ -499,7 +520,11 @@ namespace ACO
         {
             if (!_restored || !PaintCatalog) { return; }
             int n = PaintCatalog.Count();
-            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i)) { UnlockPaint(PaintCatalog.GetId(i)); } }
+            bool any = false;
+            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i) && SetPaintBit(i)) { any = true; } }
+            if (!any) { return; }
+            PlayerData.SetBytes(KEY_PAINT_BITS, _paintBits);   // 한 번만 저장
+            _version++;
         }
 
         /// 가진 도장 수(숨긴 것 빼고) — 디버그 표시용.
@@ -508,7 +533,7 @@ namespace ACO
             if (!_restored || !PaintCatalog) { return 0; }
             int c = 0;
             int n = PaintCatalog.Count();
-            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i) && HasPaint(PaintCatalog.GetId(i))) { c++; } }
+            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i) && HasPaintIndex(i)) { c++; } }
             return c;
         }
 

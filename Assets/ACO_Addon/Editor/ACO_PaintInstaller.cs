@@ -38,6 +38,11 @@ public static class ACO_PaintInstaller
     public const string CardMatPath = "Assets/ACO_Addon/Generated/ACO_PaintCard.mat";
     private const string CardShaderPath = "Assets/ACO_Addon/Shaders/ACO_PaintCard.shader";
     private const int PlanW = 384, PlanH = 240;   // 왼쪽 반 = 위에서, 오른쪽 반 = 아래에서(기수 위)
+    // 선택한 도장 칸의 옆모습(사용자 "선택창에 옆모습도 있으면 좋겠는데"): 기체 왼쪽(+X, 조종사 왼쪽)에서 찍은 지도 · 머티리얼
+    public const string SidePosPath = MaskDir + "/PaintSidePos.asset";
+    public const string SideNrmPath = MaskDir + "/PaintSideNrm.asset";
+    public const string CardSideMatPath = "Assets/ACO_Addon/Generated/ACO_PaintCardSide.mat";
+    private const int SideW = 384, SideH = 128;
 
     [MenuItem("ACO/Airframe Variant/Install Paint In E Prefab")]
     public static void Install()
@@ -151,6 +156,7 @@ public static class ACO_PaintInstaller
             if (ReadUserData(path, "v") != MaskVersion.ToString()) { return false; }
         }
         if (AssetDatabase.LoadAssetAtPath<Texture2D>(PlanPosPath) == null || AssetDatabase.LoadAssetAtPath<Texture2D>(PlanNrmPath) == null) { return false; }
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(SidePosPath) == null || AssetDatabase.LoadAssetAtPath<Texture2D>(SideNrmPath) == null) { return false; }
         if (!CardTableCurrent()) { return false; }
         return SampleCurrent();
     }
@@ -373,6 +379,8 @@ public static class ACO_PaintInstaller
         Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(ParamPath);
         if (mat == null || tex == null || mat.GetTexture("_ParamTex") != tex) { return false; }
         if (mat.GetTexture("_PosTex") == null || mat.GetTexture("_NrmTex") == null) { return false; }
+        Material side = AssetDatabase.LoadAssetAtPath<Material>(CardSideMatPath);
+        if (side == null || side.GetTexture("_ParamTex") != tex || side.GetTexture("_PosTex") == null || side.GetTexture("_NrmTex") == null) { return false; }
         Color[] want = ParamPixels(out int w);
         if (tex.width != w || tex.height != 4) { return false; }
         Color[] have = tex.GetPixels();
@@ -445,10 +453,37 @@ public static class ACO_PaintInstaller
         Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(PlanNrmPath);
         if (pos != null) { m.SetTexture("_PosTex", pos); }
         if (nrm != null) { m.SetTexture("_NrmTex", nrm); }
+        m.SetVector("_ShadeAxis", new Vector4(0f, 0f, 1f, 0f));
         EditorUtility.SetDirty(m);
         AssetDatabase.SaveAssetIfDirty(m);
+        // 옆모습 머티리얼: 같은 셰이더 · 값 표, 지도만 옆에서 찍은 것, 옆을 본 면이 밝게
+        Material sm = AssetDatabase.LoadAssetAtPath<Material>(CardSideMatPath);
+        if (sm == null)
+        {
+            sm = new Material(sh) { name = "ACO_PaintCardSide" };
+            AssetDatabase.CreateAsset(sm, CardSideMatPath);
+        }
+        sm.shader = sh;
+        sm.SetTexture("_ParamTex", tex);
+        sm.SetFloat("_ParamWidth", w);
+        Texture2D spos = AssetDatabase.LoadAssetAtPath<Texture2D>(SidePosPath);
+        Texture2D snrm = AssetDatabase.LoadAssetAtPath<Texture2D>(SideNrmPath);
+        if (spos != null) { sm.SetTexture("_PosTex", spos); }
+        if (snrm != null) { sm.SetTexture("_NrmTex", snrm); }
+        sm.SetVector("_ShadeAxis", new Vector4(1f, 0f, 0f, 0f));
+        EditorUtility.SetDirty(sm);
+        AssetDatabase.SaveAssetIfDirty(sm);
         AssetDatabase.SaveAssetIfDirty(tex);
         return m;
+    }
+
+    /// 옆모습 머티리얼(프리팹 빌더가 부른다 — 없으면 카드 머티리얼과 같이 만든다).
+    public static Material EnsureCardSideMaterial()
+    {
+        Material m = AssetDatabase.LoadAssetAtPath<Material>(CardSideMatPath);
+        if (m != null) { return m; }
+        CardMaterial();
+        return AssetDatabase.LoadAssetAtPath<Material>(CardSideMatPath);
     }
 
     /// 카드 머티리얼(프리팹 빌더가 부른다 — 없으면 셰이더만으로 만들고, 지도 · 표는 설치가 채운다).
@@ -481,6 +516,7 @@ public static class ACO_PaintInstaller
         var scene = EditorSceneManager.NewPreviewScene();
         var posRT = new RenderTexture(PlanW, PlanH, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         var nrmRT = new RenderTexture(PlanW, PlanH, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+        RenderTexture sidePosRT = null, sideNrmRT = null;
         try
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, scene);
@@ -545,12 +581,42 @@ public static class ACO_PaintInstaller
             }
             SaveMap(posRT, PlanPosPath, TextureFormat.RGBAHalf, "ACO_PaintPlanPos");
             SaveMap(nrmRT, PlanNrmPath, TextureFormat.RGBA32, "ACO_PaintPlanNrm");
+            // 옆모습: 기체 왼쪽(+X)에서 정사영, 위 = 기체 위(+Z), 기수 왼쪽 — 기체 길이(약 18m)가 가로 384칸에 들어가게
+            sidePosRT = new RenderTexture(SideW, SideH, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            sideNrmRT = new RenderTexture(SideW, SideH, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            cam.orthographicSize = 3.15f;
+            cam.rect = new Rect(0f, 0f, 1f, 1f);
+            Vector3 left = mt.TransformDirection(Vector3.right);
+            Vector3 sideCentre = mt.TransformPoint(new Vector3(0f, -0.35f, 0.55f));
+            cam.transform.SetPositionAndRotation(sideCentre + left * 60f, Quaternion.LookRotation(-left, mt.TransformDirection(Vector3.forward)));
+            float halfH = cam.orthographicSize, halfW = halfH * SideW / (float)SideH;
+            cam.projectionMatrix = Matrix4x4.Scale(new Vector3(-1f, 1f, 1f)) * Matrix4x4.Ortho(-halfW, halfW, -halfH, halfH, cam.nearClipPlane, cam.farClipPlane);   // 좌우 뒤집어 기수가 왼쪽(보통 측면도처럼) — 지도 셰이더는 Cull Off
+            for (int pass = 0; pass < 2; pass++)
+            {
+                foreach (MeshRenderer mr in paintR)
+                {
+                    Material[] ms = mr.sharedMaterials;
+                    for (int q = 0; q < ms.Length; q++) { if (ms[q] != mOther) { ms[q] = pass == 0 ? mPos : mNrm; } }
+                    mr.sharedMaterials = ms;
+                }
+                RenderTexture rt = pass == 0 ? sidePosRT : sideNrmRT;
+                RenderTexture.active = rt;
+                GL.Clear(true, true, new Color(0f, 0f, 0f, 0f));
+                RenderTexture.active = null;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = null;
+            }
+            SaveMap(sidePosRT, SidePosPath, TextureFormat.RGBAHalf, "ACO_PaintSidePos");
+            SaveMap(sideNrmRT, SideNrmPath, TextureFormat.RGBA32, "ACO_PaintSideNrm");
         }
         finally
         {
             EditorSceneManager.ClosePreviewScene(scene);
             posRT.Release();
             nrmRT.Release();
+            if (sidePosRT != null) { sidePosRT.Release(); }
+            if (sideNrmRT != null) { sideNrmRT.Release(); }
             Object.DestroyImmediate(mPos);
             Object.DestroyImmediate(mNrm);
             Object.DestroyImmediate(mOther);

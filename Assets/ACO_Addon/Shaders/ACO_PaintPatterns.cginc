@@ -138,6 +138,29 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
     if (mode == 12) { return (wingAny > 0 && p.x > 0) ? _B : _A; }
     if (mode == 13) { return (wingAny > 0 && p.x < 0) ? _B : _A; }
     if (mode == 14) { float lineY = (ax - 2.22) * 2.8 - 0.77; return (wingAny > 0 && p.y < lineY) ? _B : _A; }
+    // 28 = 14 + 수직 꼬리 · 수평 꼬리(사용자 참고 사진 "사선날개 도장에 꼬리날개도 이렇게" → 그림 "색칠 방향이 이쪽이야, 수평꼬리날개도 칠해줘"):
+    // 수직 꼬리(양면)는 앞전 뿌리 → 뒷전 약 45% 높이 사선 위를 B(아래 뒤쪽 쐐기만 몸색), 수평 꼬리는 전체 B
+    // 29 = 사선 날개(다크)용(사용자 "어두운 버전은 좀 다르게 — 수평미익 도색을 빼고, 수직미익 전체를 도색"): 날개 사선 + 수직 꼬리 전체(양면) B, 수평 꼬리는 몸색
+    if (mode == 29)
+    {
+        // 수직 꼬리 안쪽 면(가운데를 봄)은 칠하지 않고 몸색(사용자 "수직미익 안쪽은 도색에서 빼고 검게") — 바깥 면 · 꼭대기만 B
+        if (ACO_FinMask(p, n) > 0.5)
+        {
+            float sxi = n.x * sign(p.x);
+            return (sxi < -0.2 || (sxi < 0.2 && p.z < 0.3)) ? _A : _B;
+        }
+        float lineY = (ax - 2.22) * 2.8 - 0.77;
+        return (wingAny > 0 && p.y < lineY) ? _B : _A;
+    }
+    if (mode == 28)
+    {
+        if (ACO_FinMask(p, n) > 0.5) return p.z > 0.355 * (p.y - 3.6) ? _B : _A;
+        // 수평 꼬리(재서 얻음: z 약 −0.74, 앞전 뿌리 (|x| 1.2, y 5.2), 뒷전 y 약 7.8 ~ 8.4, 끝 |x| 3.4) — 사용자 "앞쪽 뿌리에서 나와서 뒤쪽 중간쯤에 끝나게":
+        // 앞전 뿌리 → 뒷전 가운데(|x| 2.3, y 8.4) 사선의 바깥쪽을 B
+        if (p.y > 5.0 && ax > 1.15 && p.z < -0.4 && p.z > -1.0) return ax > 1.2 + (p.y - 5.2) / 2.9 ? _B : _A;
+        float lineY = (ax - 2.22) * 2.8 - 0.77;
+        return (wingAny > 0 && p.y < lineY) ? _B : _A;
+    }
     // 16 인베이전 스트라이프: 주날개(3.0~4.6m)와 날개 뒤 몸통 아래(날개 뿌리 모서리선 아래)에 C · B · C · B · C
     if (mode == 16)
     {

@@ -172,50 +172,62 @@ public partial class ACO_HUDBuilder
         MakeUiBox(page, "PreviewBack", new Vector2(px, PaintListY), new Vector2(366f, PaintListH - 4f), back);
         TextMeshProUGUI ptitle = LocLabel(MakeUiText(page, "PreviewTitle", new Vector2(px, 285f), new Vector2(340f, 40f), 28f, font, ""), "paint.selected");
         ptitle.color = dim;
-        MakeUiBox(page, "PreviewThumbFrame", new Vector2(px, 140f), new Vector2(344f, 220f), new Color(0.35f, 0.8f, 1f, 1f));
+        // 위 · 아래 평면도(카드와 같은 지도 — 가로:세로 1.6) + 그 밑에 옆모습(기체 왼쪽에서, 3:1 — 사용자 "선택창에 옆모습도 있으면 좋겠는데")
+        MakeUiBox(page, "PreviewThumbFrame", new Vector2(px, 172f), new Vector2(292f, 184f), new Color(0.35f, 0.8f, 1f, 1f));
         GameObject pt = new GameObject("PreviewThumb", typeof(RectTransform));
         RectTransform ptr = pt.GetComponent<RectTransform>();
         ptr.SetParent(page, false);
-        ptr.anchoredPosition = new Vector2(px, 140f);
-        ptr.sizeDelta = new Vector2(340f, 216f);
+        ptr.anchoredPosition = new Vector2(px, 172f);
+        ptr.sizeDelta = new Vector2(288f, 180f);
         RawImage pri = pt.AddComponent<RawImage>();
         pri.material = cardMat;
         pri.raycastTarget = false;
         pri.uvRect = new Rect(-2f, 0f, 1f, 1f);
         picker.PreviewThumb = pri;
-        picker.PreviewName = MakeUiText(page, "PreviewName", new Vector2(px, 0f), new Vector2(340f, 46f), 34f, font, "");
+        MakeUiBox(page, "PreviewSideFrame", new Vector2(px, 18f), new Vector2(344f, 118f), new Color(0.35f, 0.8f, 1f, 1f));
+        GameObject ps = new GameObject("PreviewSide", typeof(RectTransform));
+        RectTransform psr = ps.GetComponent<RectTransform>();
+        psr.SetParent(page, false);
+        psr.anchoredPosition = new Vector2(px, 18f);
+        psr.sizeDelta = new Vector2(340f, 114f);
+        RawImage psi = ps.AddComponent<RawImage>();
+        psi.material = ACO_PaintInstaller.EnsureCardSideMaterial();
+        psi.raycastTarget = false;
+        psi.uvRect = new Rect(-2f, 0f, 1f, 1f);
+        picker.PreviewSide = psi;
+        picker.PreviewName = MakeUiText(page, "PreviewName", new Vector2(px, -70f), new Vector2(340f, 46f), 34f, font, "");
         picker.PreviewName.color = light;
         picker.PreviewName.enableAutoSizing = true;
         picker.PreviewName.fontSizeMin = 22f;
         picker.PreviewName.fontSizeMax = 34f;
-        picker.PreviewColor = MakeUiText(page, "PreviewColor", new Vector2(px, -42f), new Vector2(340f, 36f), 28f, font, "");
+        picker.PreviewColor = MakeUiText(page, "PreviewColor", new Vector2(px, -108f), new Vector2(340f, 36f), 28f, font, "");
         picker.PreviewColor.color = dim;
         var sw = new Image[3];
         for (int i = 0; i < 3; i++)
         {
-            MakeUiBox(page, "SwatchEdge_" + i, new Vector2(px - 70f + i * 70f, -92f), new Vector2(64f, 38f), new Color(0f, 0f, 0f, 0.6f));
-            sw[i] = MakeUiBox(page, "Swatch_" + i, new Vector2(px - 70f + i * 70f, -92f), new Vector2(60f, 34f), Color.gray);
+            MakeUiBox(page, "SwatchEdge_" + i, new Vector2(px - 70f + i * 70f, -148f), new Vector2(64f, 38f), new Color(0f, 0f, 0f, 0.6f));
+            sw[i] = MakeUiBox(page, "Swatch_" + i, new Vector2(px - 70f + i * 70f, -148f), new Vector2(60f, 34f), Color.gray);
         }
         picker.PreviewSwatches = sw;
-        picker.PreviewState = MakeUiText(page, "PreviewState", new Vector2(px, -150f), new Vector2(350f, 40f), 28f, font, "");
+        picker.PreviewState = MakeUiText(page, "PreviewState", new Vector2(px, -195f), new Vector2(350f, 40f), 28f, font, "");
         picker.PreviewState.enableAutoSizing = true;
         picker.PreviewState.fontSizeMin = 18f;
         picker.PreviewState.fontSizeMax = 28f;
-        picker.PreviewHint = MakeUiText(page, "PreviewHint", new Vector2(px, -190f), new Vector2(350f, 32f), 22f, font, "");
+        picker.PreviewHint = MakeUiText(page, "PreviewHint", new Vector2(px, -228f), new Vector2(350f, 32f), 22f, font, "");
         picker.PreviewHint.color = dim;
         picker.PreviewHint.enableAutoSizing = true;
         picker.PreviewHint.fontSizeMin = 14f;
         picker.PreviewHint.fontSizeMax = 22f;
-        Image equip = MakeUiButton(page, "Btn_PaintEquip", new Vector2(px, -265f), new Vector2(320f, 74f), font, "", 32f);
+        Image equip = MakeUiButton(page, "Btn_PaintEquip", new Vector2(px, -290f), new Vector2(320f, 74f), font, "", 32f);
         picker.EquipLabel = equip.GetComponentInChildren<TextMeshProUGUI>(true);
         picker.EquipLabel.name = "EquipLabel";   // 스크립트가 쓴다(번역 라벨 아님)
-        Image orig = LocButton(MakeUiButton(page, "Btn_PaintOriginal", new Vector2(px, -350f), new Vector2(320f, 64f), font, "", 28f), "paint.original");
+        Image orig = LocButton(MakeUiButton(page, "Btn_PaintOriginal", new Vector2(px, -368f), new Vector2(320f, 64f), font, "", 28f), "paint.original");
         if (udon != null)
         {
             UnityEditor.Events.UnityEventTools.AddStringPersistentListener(equip.GetComponent<Button>().onClick, udon.SendCustomEvent, "Equip");
             UnityEditor.Events.UnityEventTools.AddStringPersistentListener(orig.GetComponent<Button>().onClick, udon.SendCustomEvent, "Original");
         }
-        picker.EquippedText = MakeUiText(page, "PaintEquipped", new Vector2(px, -405f), new Vector2(350f, 30f), 21f, font, "");
+        picker.EquippedText = MakeUiText(page, "PaintEquipped", new Vector2(px, -418f), new Vector2(350f, 30f), 21f, font, "");
         picker.EquippedText.color = dim;
         picker.EquippedText.enableAutoSizing = true;
         picker.EquippedText.fontSizeMin = 14f;

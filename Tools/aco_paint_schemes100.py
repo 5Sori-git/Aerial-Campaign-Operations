@@ -119,9 +119,25 @@ for grp, mode in [("chevband", 26), ("starband", 27)]:
     for k, c in [("yellow", YELLOW), ("orange", ORANGE), ("red", RED), ("blue", SKY), ("gold", GOLD)]:
         add(grp + "_" + k, mode, BANDBODY[0], BANDBODY[1], c)
 
-assert len(rows) == 150, len(rows)
+# 19 · 20줄(2026-11-25 사용자 참고 사진 "사선날개 도장에 꼬리날개도 이렇게" → "색칠 방향이 이쪽 · 수평꼬리날개도 · 수평꼬리 사선은 앞쪽 뿌리 → 뒤쪽 중간" → "이걸로 가자, 어두운 버전도"):
+# 사선 날개 + 꼬리(28) — 날개는 사선 날개(14)와 같고, 수직 꼬리 앞전 뿌리 → 뒷전 45% 사선 위 · 수평 꼬리 사선 바깥을 B. 색은 사선 날개 · 사선 날개(다크)와 같다
+for k, b in [("blue", BLUE), ("red", RED), ("yellow", YELLOW), ("orange", ORANGE), ("green", GREEN)]:
+    add("wingdiagfin_" + k, 28, GRAY, b, b)
+for k, b in [("red", RED), ("blue", SKY), ("yellow", YELLOW), ("orange", ORANGE), ("green", (0.15, 0.60, 0.25))]:
+    add("wingdiagfin_dark_" + k, 29, CHAR, b, b)   # 다크는 무늬 29(사용자 "수평미익 도색을 빼고, 수직미익 전체를 도색")
+
+assert len(rows) == 160, len(rows)
 ids = [r[0] for r in rows]
 assert len(set(ids)) == len(ids), "duplicate id"
+# 보유 저장은 목록 번호 비트(ACO_PlayerProgress aco_paint_bits) — 이미 나간 번호가 바뀌면 남의 도장이 바뀐다.
+# 잠금 파일(이미 있는 ID 순서)의 앞부분이 그대로인지 검사하고, 통과하면 새 ID를 잠금에 더한다. 빼고 싶으면 HIDDEN.
+_lock = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aco_paint_ids.lock")
+if os.path.exists(_lock):
+    with open(_lock, encoding="utf-8") as f:
+        locked = [l.strip() for l in f if l.strip()]
+    assert ids[:len(locked)] == locked, "paint order changed: existing ids must keep their order (append only, hide with HIDDEN)"
+with open(_lock, "w", encoding="utf-8", newline="\n") as f:
+    f.write("\n".join(ids) + "\n")
 here = os.path.dirname(os.path.abspath(__file__))
 out = os.path.join(here, "aco_paint_schemes100.txt")
 with open(out, "w", encoding="utf-8", newline="\n") as f:

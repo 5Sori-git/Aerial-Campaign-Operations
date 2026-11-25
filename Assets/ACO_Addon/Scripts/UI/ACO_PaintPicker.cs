@@ -49,6 +49,8 @@ namespace ACO
 
         [Header("선택한 도장 (프리팹 빌더가 넣는다)")]
         public RawImage PreviewThumb;
+        [Tooltip("옆모습(기체 왼쪽에서 — 카드와 같은 uvRect 규칙, 머티리얼만 옆모습 지도)")]
+        public RawImage PreviewSide;
         public TextMeshProUGUI PreviewName;
         public TextMeshProUGUI PreviewColor;
         public Image[] PreviewSwatches;
@@ -239,6 +241,7 @@ namespace ACO
             bool owned = !valid || Owned(idx);
             bool equipped = idx == EquippedIndex();
             if (PreviewThumb) { PreviewThumb.uvRect = new Rect(valid ? idx * 2f : -2f, 0f, 1f, 1f); }
+            if (PreviewSide) { PreviewSide.uvRect = new Rect(valid ? idx * 2f : -2f, 0f, 1f, 1f); }
             if (PreviewName) { PreviewName.text = valid ? GroupName(Catalog.GetGroup(idx)) : T("paint.originalname", "ORIGINAL"); }
             if (PreviewColor) { PreviewColor.text = valid ? ColorName(idx) : ""; }
             if (PreviewSwatches != null)
@@ -451,7 +454,7 @@ namespace ACO
         private bool Owned(int idx)
         {
             if (Progress == null || Catalog == null || !Catalog.Valid(idx)) { return false; }
-            return Progress.HasPaint(Catalog.GetId(idx));
+            return Progress.HasPaintIndex(idx);   // 보유 비트를 번호로 바로(ID 찾기 없이)
         }
 
         private string GroupName(int g)
