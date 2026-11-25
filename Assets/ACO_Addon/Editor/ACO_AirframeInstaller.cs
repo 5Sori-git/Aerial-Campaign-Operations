@@ -87,6 +87,9 @@ public static class ACO_AirframeInstaller
             PrefabUtility.UnloadPrefabContents(root);
         }
         AssetDatabase.SaveAssets();
+        // 도장(6-367)이 설치돼 있었으면 다시 굽는다 — F 몸통 · 캐노피 메시를 방금 새로 넣어 마스크가 빠졌다
+        GameObject installed = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        if (installed != null && installed.GetComponentInChildren<ACO_VehiclePaint>(true) != null) { ACO_PaintInstaller.Install(); }
     }
 
     /// 뒷좌석 화면만 다시 만든다(6-363 전방 카메라 등 — 기체 형식 전체 설치 없이). F형 부품 목록의 옛 화면을 새 것으로 바꾸고 후방석 미사일 입력도 다시 단다.
@@ -114,13 +117,19 @@ public static class ACO_AirframeInstaller
         AssetDatabase.SaveAssets();
     }
 
-    /// 뒷좌석 화면에 전방 카메라(6-363)가 있는가(Setup Check). 기체 형식이 없으면 해당 없음(true).
+    /// 뒷좌석 화면에 전방 카메라(6-363)가 있고 설정(깊이 · 거리 · 레이어)이 지금 것인가(Setup Check). 기체 형식이 없으면 해당 없음(true).
     public static bool RearCockpitCurrent()
     {
         GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
         if (asset == null) { return true; }
         ACO_RearCockpit rc = asset.GetComponentInChildren<ACO_RearCockpit>(true);
-        return rc == null || rc.ForwardCamera != null;   // 예전 화면(위 비행 정보 글자)에는 전방 카메라가 없다
+        if (rc == null) { return true; }
+        Camera cam = rc.ForwardCamera;   // 예전 화면(위 비행 정보 글자)에는 전방 카메라가 없다
+        if (cam == null) { return false; }
+        RenderTexture rt = cam.targetTexture;
+        return rt != null && rt.depth >= ACO_HUDBuilder.RearCamDepthBits   // DX11은 24를 32로 보고한다
+            && Mathf.Approximately(cam.nearClipPlane, ACO_HUDBuilder.RearCamNear) && Mathf.Approximately(cam.farClipPlane, ACO_HUDBuilder.RearCamFar)
+            && cam.cullingMask == ACO_HUDBuilder.RearCamCullingMask;
     }
 
     /// 씬의 F형 변형 기체(예전 3 · 4번기)를 E형 프리팹으로 되돌린다(계층 이름으로 맞춤 — 참조 · 덮어쓰기 그대로). 형식은 스위치로 고른다.

@@ -16,6 +16,7 @@ namespace ACO
     ///  - 지형: 프리셋(RANDOM / 큰 섬 … 분지)을 고르고 GENERATE — 그 프리셋이 나오는 씨앗을 찾아(씨앗만 동기화되므로 늦게 들어와도 같은 지형)
     ///    게임 진행(ACO_GameFlow.DebugRequestTerrain)의 리롤과 같은 흐름으로 새 지형 + 브리핑 미리 배치. 미션 중·카운트다운·기체 탑승 중이면 막힌다.
     ///  - 소유 자금: 내 크레딧을 ± (로컬, 진행도 DebugSetCredits로 저장까지).
+    ///  - 기체 도장(6-367 — 로컬, 저장까지): < > 가진 도장 중 장착(원래 도장 포함, 조종 중이면 바로 칠한다), UNLOCK ALL = 모든 도장을 갖게 한다(테스트 계정용).
     /// 표시는 0.5초마다 다시 쓴다. 버튼은 ACO_DebugButton(프리팹 빌더가 만든다).
     [UdonBehaviourSyncMode(BehaviourSyncMode.NoVariableSync)]
     public class ACO_DebugPanel : UdonSharpBehaviour
@@ -28,6 +29,8 @@ namespace ACO
         public const int ACT_WEATHER = 5;
         public const int ACT_TERRAIN_PICK = 6;
         public const int ACT_TERRAIN_GENERATE = 7;
+        public const int ACT_PAINT = 8;
+        public const int ACT_PAINT_UNLOCK = 9;
 
         [Header("연결 (Bake가 채운다)")]
         public ACO_MissionManager Manager;
@@ -55,6 +58,7 @@ namespace ACO
         public TextMeshProUGUI VeteranText;
         public TextMeshProUGUI BonusText;
         public TextMeshProUGUI CreditsText;
+        public TextMeshProUGUI PaintText;
         public TextMeshProUGUI WeatherText;
         public TextMeshProUGUI TerrainText;
         public TextMeshProUGUI MessageText;
@@ -155,6 +159,21 @@ namespace ACO
                 int target = Mathf.Max(Progress.GetCredits() + Mathf.RoundToInt(amount), 0);
                 Progress.DebugSetCredits = target;   // 진행도가 다음 프레임에 넣고 저장한다
                 SetMessage("CREDITS -> " + target.ToString("N0"));
+            }
+            else if (action == ACT_PAINT || action == ACT_PAINT_UNLOCK)
+            {
+                if (!Progress || !Progress.IsReady()) { SetMessage("<color=#FF5544>LOADING SAVE DATA...</color>"); return ACO_UiSound.KIND_DENY; }
+                if (!Progress.PaintCatalog) { SetMessage("<color=#FF5544>NO PAINT CATALOG (BAKE)</color>"); return ACO_UiSound.KIND_DENY; }
+                if (action == ACT_PAINT_UNLOCK)
+                {
+                    Progress.DebugUnlockAllPaints();
+                    SetMessage("PAINT: ALL UNLOCKED (" + Progress.CountOwnedPaints() + ")");
+                }
+                else
+                {
+                    string id = Progress.DebugPaintStep(amount >= 0f ? 1 : -1);
+                    SetMessage("PAINT -> " + (id.Length > 0 ? id : "ORIGINAL"));
+                }
             }
             _timer = 0.05f;   // 곧 다시 그린다(네트워크 이벤트가 돌아온 뒤)
             return ACO_UiSound.KIND_CLICK;
@@ -284,6 +303,16 @@ namespace ACO
                 TerrainText.text = "TERRAIN<pos=40%>" + TerrainLabel(_terrainPick) + "<pos=62%><size=80%>NOW " + now + "</size>";
             }
             if (CreditsText) { CreditsText.text = "MY CREDITS<pos=62%>" + (Progress && Progress.IsReady() ? Progress.GetCredits().ToString("N0") + " CR" : "(LOADING)"); }
+            if (PaintText)
+            {
+                if (!Progress || !Progress.IsReady()) { PaintText.text = "PAINT<pos=40%>(LOADING)"; }
+                else
+                {
+                    string eq = Progress.GetPaintEquipped();
+                    int total = Progress.PaintCatalog ? Progress.PaintCatalog.Count() : 0;
+                    PaintText.text = "PAINT<pos=25%>" + (eq.Length > 0 ? eq.ToUpperInvariant() : "ORIGINAL") + "<pos=62%><size=80%>OWNED " + Progress.CountOwnedPaints() + "/" + total + "</size>";
+                }
+            }
         }
     }
 }

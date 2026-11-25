@@ -10,7 +10,7 @@ namespace ACO
     {
         [Tooltip("같은 프리팹의 디버그 패널. 비우면 부모에서 찾는다")]
         public ACO_DebugPanel Panel;
-        [Tooltip("ACO_DebugPanel.ACT_*: 0 1페이즈 강제, 1 에이스 확률, 2 베테랑 확률, 3 보너스 페이즈 확률, 4 내 크레딧")]
+        [Tooltip("ACO_DebugPanel.ACT_*: 0 1페이즈 강제, 1 에이스 확률, 2 베테랑 확률, 3 보너스 페이즈 확률, 4 내 크레딧, 5 날씨, 6 지형 고르기, 7 지형 만들기, 8 도장 고르기, 9 도장 모두 해금")]
         public int Action;
         [Tooltip("1페이즈 강제의 모듈 번호(관리자 Modules 순서)")]
         public int Index;

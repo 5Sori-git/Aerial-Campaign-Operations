@@ -1100,11 +1100,10 @@ def i_rec_wso_kills(c):
     fill_circle(c, 82, 46, 3.5)
 
 
-def i_rec_wso_clears(c):
-    # 뒷자리 미션 성공: 앞뒤 두 사람 + 오른쪽 깃발
+def i_rec_wso_best(c):
+    # 후방석 한 미션 최고: 앞뒤 두 사람 + 오른쪽 별(CIC 최고와 같은 별)
     crew_pair(c)
-    seg(c, (80, 22), (80, 92), 6)
-    poly(c, [(80, 24), (98, 24), (92, 34), (98, 44), (80, 44)], 5, True)
+    fill_poly(c, star_pts(82, 40, 17, 7.5))
 
 
 REC_ICONS = [
@@ -1112,7 +1111,7 @@ REC_ICONS = [
     ("rec_flight", i_rec_flight), ("rec_cicbest", i_rec_cicbest), ("rec_cickills", i_rec_cickills), ("rec_boss", i_rec_boss),
     ("rec_boss_kill", i_rec_boss_kill), ("rec_boss_s", i_rec_boss_s), ("rec_boss_solo", i_rec_boss_solo), ("rec_boss_party", i_rec_boss_party),
     ("rec_role_multirole", i_rec_role_multirole), ("rec_role_arsenal", i_rec_role_arsenal),
-    ("rec_wso_kills", i_rec_wso_kills), ("rec_wso_clears", i_rec_wso_clears),
+    ("rec_wso_kills", i_rec_wso_kills), ("rec_wso_best", i_rec_wso_best),
 ]
 
 ICONS = [

@@ -142,7 +142,15 @@ public partial class ACO_SetupValidator
         }
         if (ACO_RoundelBuilder.Missing())
         {
-            Add(g, WARN, "플레이어 기체 · 격납고 샘플에 라운델 판(6-191)이 없거나 연결되지 않았습니다.", null, ACO_RoundelBuilder.Install);
+            Add(g, WARN, "플레이어 기체 · 격납고 샘플에 라운델 판(6-191 · 6-368 날개 양면 · 수직 꼬리)이 없거나 자리 비트가 연결되지 않았습니다.", null, ACO_RoundelBuilder.Install);
+        }
+        if (ACO_HUDBuilder.FinMarksMissing())
+        {
+            Add(g, WARN, "플레이어 기체 · 격납고 샘플에 수직 꼬리 끝 헐넘버 판(6-368)이 없거나 예전 크기입니다 — [고치기]는 꼬리 표면을 재서 판을 넣거나 크기 · 자리를 다시 맞추고(새 판은 기본 꺼짐) 샘플에 자리를 복사한다.", null, () =>
+            {
+                ACO_HUDBuilder.InstallFlapMarks();
+                ACO_SceneBaker.BakeNeighbors();
+            });
         }
         int nonConvex = ACO_PrefabTuning.PlayerAircraftNonConvexColliders();
         if (nonConvex > 0)

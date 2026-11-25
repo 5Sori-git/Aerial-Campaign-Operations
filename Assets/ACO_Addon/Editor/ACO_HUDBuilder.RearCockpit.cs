@@ -110,15 +110,28 @@ public partial class ACO_HUDBuilder
     public static readonly Vector3 RearCamPos = new Vector3(0f, 3.35f, 6.1f);
     public const int RearCamWidth = 384;
     public const int RearCamHeight = 352;
+    /// 깊이 24비트 · 가까운 1 m · 먼 60 km(6-363 — 16비트 · 0.4 m에선 먼 지형 · 바다가 서로 뚫고 깜빡였다)
+    public const int RearCamDepthBits = 24;
+    public const float RearCamNear = 1f;
+    public const float RearCamFar = 60000f;
+    /// 뒷자리 눈앞 표시 레이어: UI(5) · PlayerLocal(10) · UiMenu(12) · MirrorReflection(18) · InternalUI(19). 머리에 붙는 연출(FX 레이어 — 안개 돔 · 구름 · 비)은 찍는다:
+    /// 이 카메라는 뒷자리에 앉은 내 화면에서만 켜지고 머리 몇 m 앞이라 안개 속에 함께 있다(관전 카메라처럼 멀리 있지 않다)
+    public const int RearCamCullingMask = ~((1 << 5) | (1 << 10) | (1 << 12) | (1 << 18) | (1 << 19));
 
     private static Camera BuildRearForwardCamera(Transform root, Transform screens)
     {
         string rtPath = $"{GeneratedDir}/ACO_RearForwardCam.renderTexture";
         RenderTexture rt = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderTexture>(rtPath);
+        if (rt != null && rt.width == RearCamWidth && rt.height == RearCamHeight && rt.depth < RearCamDepthBits)
+        {
+            rt.Release();
+            rt.depth = RearCamDepthBits;   // 같은 에셋을 고친다(화면 머티리얼 연결 유지). DX11은 24를 32(D32 + 스텐실)로 만든다
+            UnityEditor.EditorUtility.SetDirty(rt);
+        }
         if (rt == null || rt.width != RearCamWidth || rt.height != RearCamHeight)
         {
             if (rt != null) { UnityEditor.AssetDatabase.DeleteAsset(rtPath); }
-            rt = new RenderTexture(RearCamWidth, RearCamHeight, 16, RenderTextureFormat.ARGB32) { name = "ACO_RearForwardCam", antiAliasing = 1, useMipMap = false };
+            rt = new RenderTexture(RearCamWidth, RearCamHeight, RearCamDepthBits, RenderTextureFormat.ARGB32) { name = "ACO_RearForwardCam", antiAliasing = 1, useMipMap = false };
             UnityEditor.AssetDatabase.CreateAsset(rt, rtPath);
         }
         var camGo = new GameObject("ForwardCamera");
@@ -128,15 +141,13 @@ public partial class ACO_HUDBuilder
         Camera cam = camGo.AddComponent<Camera>();
         cam.targetTexture = rt;
         cam.fieldOfView = 40f;
-        cam.nearClipPlane = 0.4f;
-        cam.farClipPlane = 30000f;
+        cam.nearClipPlane = RearCamNear;
+        cam.farClipPlane = RearCamFar;
         cam.clearFlags = CameraClearFlags.Skybox;
         cam.allowHDR = false;
         cam.allowMSAA = false;
         cam.depth = -2f;
-        // UI(5) · PlayerLocal(10) · MirrorReflection(18) 빼기 — 뒷자리 눈앞 HUD · 표적 마커가 찍히지 않게.
-        // 머리에 붙는 연출(ACO_SceneBaker.FxLayer — 안개 돔 · 물막 · 비 · 물줄기 화면)과 UiMenu(12) · InternalUI(19)도 뺀다(관전 카메라와 같은 규칙)
-        cam.cullingMask = ~((1 << 5) | (1 << 10) | (1 << 12) | (1 << 18) | (1 << 19) | (1 << ACO_SceneBaker.FxLayer));
+        cam.cullingMask = RearCamCullingMask;   // 깊이 텍스처는 ACO_RearCockpit.Start가 켠다(체적 구름 · 바다 경계)
         cam.enabled = false;
 
         Mesh quad = RearUvQuadMesh("ACO_RearCamScreen", RearTopSize.x - 0.008f, RearTopSize.y - 0.008f);

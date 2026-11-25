@@ -422,6 +422,13 @@ namespace ACO
             return player.Length > 0 ? name + "  " + player : name;
         }
 
+        /// 슬롯 이름만(기체 형식 또는 슬롯 이름 — 명단 참가자 없이). 아래 줄에 조종사를 따로 쓰는 곳(CIC 고글 관전 탭)용.
+        public string GetSlotTypeLabel(int k)
+        {
+            string type = AirframeLabel(k);
+            return type.Length > 0 ? type : SlotName(k);
+        }
+
         public int GetSelectedPhases() { return _phases; }
 
         // ───────────── 버튼 (ACO_FlowButton, ACO_MissionStartButton) ─────────────

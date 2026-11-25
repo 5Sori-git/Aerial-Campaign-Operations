@@ -28,6 +28,8 @@ namespace ACO
         public float MaxDistance = 25f;
         [Tooltip("머리 위 높이(m) — 눈높이 1.6m 아바타 기준, 아바타 크기에 비례")]
         public float HeightAboveHead = 0.64f;   // 2026-11-21 0.32 → 0.64(VRChat 이름표와 겹쳤다 — 사용자 "2배 정도")
+        [Tooltip("머리 위 높이의 최소값(m) — 작은 아바타도 이 아래로 내려가지 않는다(VRChat 이름표와 겹치지 않게). 큰 아바타는 HeightAboveHead × 크기")]
+        public float MinHeightAboveHead = 0.64f;
         [Tooltip("글자 크기 배율 — 눈높이 1.6m 아바타 기준, 아바타 크기에 비례(MinScale ~ MaxScale)")]
         public float BaseScale = 1f;
         public float MinScale = 0.4f;
@@ -225,7 +227,8 @@ namespace ACO
                 float k = eyeH > 0.05f ? eyeH / 1.6f : 1f;
                 Vector3 head = p.GetBonePosition(HumanBodyBones.Head);
                 if (head.sqrMagnitude < 0.0001f) { head = p.GetPosition() + Vector3.up * (eyeH > 0.05f ? eyeH : 1.6f); }
-                Vector3 pos = head + Vector3.up * (HeightAboveHead * k);
+                // 작은 아바타도 MinHeightAboveHead 아래로는 내리지 않는다 — VRChat 이름표는 아바타가 작아져도 크기 · 자리가 거의 그대로라 겹쳤다(2026-11-24)
+                Vector3 pos = head + Vector3.up * Mathf.Max(HeightAboveHead * k, MinHeightAboveHead);
                 Transform t = _labelT[s];
                 Vector3 look = pos - eye;
                 if (look.sqrMagnitude > 0.0001f) { t.rotation = Quaternion.LookRotation(look.normalized, Vector3.up); }

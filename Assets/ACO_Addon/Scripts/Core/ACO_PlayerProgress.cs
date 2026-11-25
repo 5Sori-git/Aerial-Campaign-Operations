@@ -107,8 +107,11 @@ namespace ACO
         private const string KEY_STAT_CIC_BEST = "aco_stat_cic_best";
         private const string KEY_STAT_CIC_KILLS = "aco_stat_cic_kills";
         private const string KEY_STAT_WSO_KILLS = "aco_stat_wso_kills";     // F형 뒷자리에 앉아 있는 동안의 격추(6-365)
-        private const string KEY_STAT_WSO_CLEARS = "aco_stat_wso_clears";   // 뒷자리에 탄 성공 미션
+        private const string KEY_STAT_WSO_BEST = "aco_stat_wso_best";       // 후방석 한 미션 최고 격추(6-365). 옛 "aco_stat_wso_clears"(후방석 성공 — 일반 성공과 겹쳐 뺐다)는 다시 쓰지 않는다
         private const string KEY_BOSS = "aco_boss_";                   // + 보스 ID + "_kills"(int) / "_flags"(int, BOSS_FLAG_*)
+        // 기체 도장(6-367) — 도장 ID는 ACO_PaintCatalog(표 이름). 절대 바꾸지 않는다
+        private const string KEY_PAINT_OWN = "aco_paint_own_";   // + 도장 ID → 보유(bool)
+        private const string KEY_PAINT_EQ = "aco_paint_eq";      // 장착한 도장 ID(string, "" = 원래 도장)
 
         // 기록 분류(ACO_PilotRecord와 같은 번호)
         public const int STAT_LEVEL = 0;
@@ -119,7 +122,7 @@ namespace ACO
         public const int STAT_CIC_BEST = 5;
         public const int STAT_CIC_KILLS = 6;
         public const int STAT_WSO_KILLS = 7;
-        public const int STAT_WSO_CLEARS = 8;
+        public const int STAT_WSO_BEST = 8;
         public const int BOSS_FLAG_S = 1;       // 보스 페이즈를 클리어한 미션이 S랭크
         public const int BOSS_FLAG_SOLO = 2;    // 위 + 출격 1명(나) + 미션 시작부터 있었음
         public const int BOSS_FLAG_PARTY = 4;   // 위 + 출격 4명 이상 + 미션 시작부터 있었음
@@ -253,6 +256,9 @@ namespace ACO
         private int[] _levels = new int[UPGRADE_COUNT];
         private string _unlocked = "|";   // 해금한 무장 ID 캐시("|4AAM|UGB|") — 없으면 저장 값을 읽어 채운다
         private string _savedSpecial = "";
+        private string _paintOwned = "|";   // 가진 도장 ID 캐시("|ace_navy|") — 없으면 저장 값을 읽어 채운다
+        private string _paintEq = "";       // 장착한 도장 ID
+        private ACO_VehiclePaint _paintVehicle;   // 지금 조종 중인 기체의 도장(장착을 바꾸면 다시 보낸다)
         private int _version;          // 값이 바뀔 때마다 +1(UI가 다시 그릴지 판단)
 
         // 이번 미션
@@ -326,6 +332,7 @@ namespace ACO
             _setEngine = PlayerData.TryGetInt(player, KEY_SET_ENGINE, out v) && v >= 0 ? v : -1;
             string s;
             _savedSpecial = PlayerData.TryGetString(player, KEY_SPECIAL, out s) ? s : "";
+            _paintEq = PlayerData.TryGetString(player, KEY_PAINT_EQ, out s) && s != null ? s : "";
             if (!PlayerData.TryGetInt(player, KEY_VERSION, out v)) { PlayerData.SetInt(KEY_VERSION, DATA_VERSION); }
             RestoreRecords(player);
             _restored = true;
@@ -364,7 +371,7 @@ namespace ACO
         private int _statCicBest;
         private int _statCicKills;
         private int _statWsoKills;
-        private int _statWsoClears;
+        private int _statWsoBest;
         private int[] _bossKills = new int[16];
         private int[] _bossFlags = new int[16];
         private string _titleId = "";
@@ -398,7 +405,7 @@ namespace ACO
             if (stat == STAT_CIC_BEST) { return _statCicBest; }
             if (stat == STAT_CIC_KILLS) { return _statCicKills; }
             if (stat == STAT_WSO_KILLS) { return _statWsoKills; }
-            if (stat == STAT_WSO_CLEARS) { return _statWsoClears; }
+            if (stat == STAT_WSO_BEST) { return _statWsoBest; }
             return 0;
         }
 
@@ -413,6 +420,98 @@ namespace ACO
             _version++;
         }
 
+        // ───────────── 기체 도장 (6-367 — 내 PlayerData, 기체에 칠하는 건 ACO_VehiclePaint) ─────────────
+
+        [Tooltip("도장 목록(Bake가 넣는다 — 같은 오브젝트)")]
+        public ACO_PaintCatalog PaintCatalog;
+
+        /// 그 도장을 가졌는가(""= 원래 도장은 늘 가짐). 불러오기 전에는 없음.
+        public bool HasPaint(string id)
+        {
+            if (string.IsNullOrEmpty(id)) { return true; }
+            if (!_restored) { return false; }
+            if (_paintOwned.Contains("|" + id + "|")) { return true; }
+            bool b;
+            if (PlayerData.TryGetBool(Networking.LocalPlayer, KEY_PAINT_OWN + id, out b) && b)
+            {
+                _paintOwned += id + "|";
+                return true;
+            }
+            return false;
+        }
+
+        /// 도장을 갖게 한다(가챠 · 디버그). 저장까지.
+        public void UnlockPaint(string id)
+        {
+            if (!_restored || string.IsNullOrEmpty(id) || HasPaint(id)) { return; }
+            _paintOwned += id + "|";
+            PlayerData.SetBool(KEY_PAINT_OWN + id, true);
+            _version++;
+        }
+
+        /// 장착한 도장 ID(""= 원래 도장). 못 가진 도장이 저장돼 있으면(디버그로 장착 후 등) 원래 도장.
+        public string GetPaintEquipped()
+        {
+            if (!_restored || !HasPaint(_paintEq)) { return ""; }
+            return _paintEq;
+        }
+
+        /// 도장 장착(""= 원래 도장). 가진 도장만. 조종 중이면 기체에 바로 다시 보낸다.
+        public bool EquipPaint(string id)
+        {
+            if (!_restored) { return false; }
+            if (id == null) { id = ""; }
+            if (!HasPaint(id)) { return false; }
+            if (id != _paintEq)
+            {
+                _paintEq = id;
+                PlayerData.SetString(KEY_PAINT_EQ, id);
+                _version++;
+            }
+            if (_paintVehicle) { _paintVehicle.LocalPilotEnter(); }
+            return true;
+        }
+
+        /// 기체 도장이 알린다: 내가 이 기체 조종석에 앉았다 / 내렸다.
+        public void SetPaintVehicle(ACO_VehiclePaint v) { _paintVehicle = v; }
+        public void ClearPaintVehicle(ACO_VehiclePaint v) { if (_paintVehicle == v) { _paintVehicle = null; } }
+
+        /// 디버그 패널: 가진 도장 중 다음/이전(원래 도장 포함)으로 장착. 장착한 ID를 돌려준다.
+        public string DebugPaintStep(int dir)
+        {
+            if (!_restored || !PaintCatalog) { return GetPaintEquipped(); }
+            int n = PaintCatalog.Count();
+            int cur = PaintCatalog.IndexOf(GetPaintEquipped());   // -1 = 원래
+            for (int k = 0; k < n + 1; k++)
+            {
+                cur += dir >= 0 ? 1 : -1;
+                if (cur >= n) { cur = -1; }
+                if (cur < -1) { cur = n - 1; }
+                if (cur < 0) { break; }
+                if (!PaintCatalog.IsHidden(cur) && HasPaint(PaintCatalog.GetId(cur))) { break; }
+            }
+            EquipPaint(cur < 0 ? "" : PaintCatalog.GetId(cur));
+            return GetPaintEquipped();
+        }
+
+        /// 디버그 패널: 숨기지 않은 도장을 모두 갖게 한다(저장까지 — 테스트 계정용).
+        public void DebugUnlockAllPaints()
+        {
+            if (!_restored || !PaintCatalog) { return; }
+            int n = PaintCatalog.Count();
+            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i)) { UnlockPaint(PaintCatalog.GetId(i)); } }
+        }
+
+        /// 가진 도장 수(숨긴 것 빼고) — 디버그 표시용.
+        public int CountOwnedPaints()
+        {
+            if (!_restored || !PaintCatalog) { return 0; }
+            int c = 0;
+            int n = PaintCatalog.Count();
+            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i) && HasPaint(PaintCatalog.GetId(i))) { c++; } }
+            return c;
+        }
+
         /// 불러오기: 저장값 + 불러오기 전에 쌓인 값(보상이 먼저 난 경우).
         private void RestoreRecords(VRCPlayerApi player)
         {
@@ -425,7 +524,8 @@ namespace ACO
             _statCicBest = Mathf.Max(_statCicBest, best);
             _statCicKills += PlayerData.TryGetInt(player, KEY_STAT_CIC_KILLS, out v) ? v : 0;
             _statWsoKills += PlayerData.TryGetInt(player, KEY_STAT_WSO_KILLS, out v) ? v : 0;
-            _statWsoClears += PlayerData.TryGetInt(player, KEY_STAT_WSO_CLEARS, out v) ? v : 0;
+            int wsoBest = PlayerData.TryGetInt(player, KEY_STAT_WSO_BEST, out v) ? v : 0;
+            _statWsoBest = Mathf.Max(_statWsoBest, wsoBest);
             for (int b = 0; b < _bossIds.Length; b++)
             {
                 _bossKills[b] += PlayerData.TryGetInt(player, KEY_BOSS + _bossIds[b] + "_kills", out v) ? v : 0;
@@ -445,7 +545,7 @@ namespace ACO
             PlayerData.SetInt(KEY_STAT_CIC_BEST, _statCicBest);
             PlayerData.SetInt(KEY_STAT_CIC_KILLS, _statCicKills);
             PlayerData.SetInt(KEY_STAT_WSO_KILLS, _statWsoKills);
-            PlayerData.SetInt(KEY_STAT_WSO_CLEARS, _statWsoClears);
+            PlayerData.SetInt(KEY_STAT_WSO_BEST, _statWsoBest);
             for (int b = 0; b < _bossIds.Length; b++)
             {
                 PlayerData.SetInt(KEY_BOSS + _bossIds[b] + "_kills", _bossKills[b]);
@@ -549,10 +649,10 @@ namespace ACO
             {
                 _statClears++;
                 if (Manager != null && Manager.GetMainPhaseCount() >= 5) { _statClears5++; }
-                if (_rearSortied) { _statWsoClears++; }
             }
             _statKills += _missionKills;   // 뒷자리 격추도 누적 격추에(6-365)
             _statWsoKills += _missionWsoKills;
+            _statWsoBest = Mathf.Max(_statWsoBest, _missionWsoKills);   // 실패한 미션도(CIC 최고와 같다) — 후방석에 앉아 있던 동안의 격추만
             if (cicOnly)
             {
                 // 뒷자리에 앉아 있는 동안의 격추는 빼고(뒷자리 미사일) — 나머지가 CIC로 낸 격추(6-365)

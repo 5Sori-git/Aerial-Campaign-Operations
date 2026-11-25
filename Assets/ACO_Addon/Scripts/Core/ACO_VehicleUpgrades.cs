@@ -55,6 +55,8 @@ namespace ACO
         public float PlayerIgnoreDistance = 1500f;
         [Tooltip("이 기체의 데칼(Bake가 만든다) — 탑승하면 내 데칼을 보내고 내리면 끈다")]
         public ACO_VehicleDecal Decal;
+        [Tooltip("이 기체의 도장(설치 도구가 달고 Bake가 넣는다, 6-367) — 탑승하면 내 장착 도장을 보낸다. 미션 모드는 내리면 지우고, 프리플라이트는 다른 사람이 탈 때까지 남긴다")]
+        public ACO_VehiclePaint Paint;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 무전 자막을 넣는다(내가/아군이 격추됨 대사)")]
         [UnityEngine.Serialization.FormerlySerializedAs("Radio")]
         public ACO_Chatter Chatter;
@@ -189,6 +191,7 @@ namespace ACO
             Apply(true);
             SendConsumableVisuals();
             if (Decal) { Decal.LocalPilotEnter(); }
+            if (Paint) { Paint.LocalPilotEnter(); }
             // 충돌 데미지는 조종사(오너) 화면에서 계산한다 — 탑승 때 SAV가 콜라이더 레이어를 바꾼 다음에 다시 건다.
             // 한 프레임에 몰지 않고 NPC 한 대씩 프레임마다 나눠 건다(끊김 방지).
             _ignoreIndex = 0;
@@ -268,6 +271,8 @@ namespace ACO
                 Apply(false);
                 if (Decal) { Decal.LocalPilotExit(); }
             }
+            // 도장: 프리플라이트는 격추돼도 남긴다(다른 사람이 탈 때까지 — 6-367)
+            if (Paint) { Paint.LocalPilotExit(Progress && Progress.FreeFlight); }
             // 스스로 내렸으면(폭발이 아니면) 내린 자리를 알린다 — 안전지대 밖이면 격추로 센다.
             if (_pilot && !_exploded && Progress && EntityControl && !EntityControl.dead)
             {

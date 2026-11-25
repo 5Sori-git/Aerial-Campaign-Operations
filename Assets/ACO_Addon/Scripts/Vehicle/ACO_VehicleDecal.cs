@@ -11,6 +11,8 @@ namespace ACO
     /// 스튜디오가 다른 사람 이미지를 시간을 두고 다시 받아(6-267) 받아지면 그때 켠다. 캐시에서 밀려난 이미지도 다시 부탁한다.
     /// 라운델(6-191): 내 라운델 이미지 URL(스튜디오 ROUNDEL)도 같이 보낸다 — 자리는 고정(기체에 붙은 판 Roundels — 동체 양옆, 왼쪽 날개 위, 오른쪽 날개 아래).
     /// 이미지가 없으면 안 보인다. 판들은 처음 켤 때 머티리얼 하나를 복제해 같이 쓴다(기체마다 따로 — 프리팹 머티리얼을 건드리지 않는다).
+    /// 라운델 자리 켜기(6-368): 판마다 자리 비트(RoundelBits — ACO_VehicleMarks.M_RND_*)가 조종사의 표시 설정(PlayerData)에 켜져 있을 때만 보인다.
+    /// 보이는 동안 2초마다 조종사 설정을 다시 읽는다(프리플라이트에서 내려 [표시] 탭을 바꾼 경우).
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class ACO_VehicleDecal : UdonSharpBehaviour
     {
@@ -23,6 +25,8 @@ namespace ACO
         public Material[] Materials;
         [Tooltip("라운델 판(고정 자리, 기체 표면에 맞춰 구운 메시 — 생성 코드가 넣는다). 비면 라운델 없음")]
         public Renderer[] Roundels;
+        [Tooltip("라운델 판마다 자리 비트(ACO_VehicleMarks.M_RND_* — 생성 코드가 넣는다). 비면 모두 켠다")]
+        public int[] RoundelBits;
 
         [UdonSynced] private VRCUrl _url = VRCUrl.Empty;    // 데칼 1
         [UdonSynced] private VRCUrl _url1 = VRCUrl.Empty;   // 데칼 2
@@ -44,6 +48,9 @@ namespace ACO
         private bool[] _texReady = new bool[3];
         private Material _roundelMat;
         private float _pollTimer;
+        private float _maskTimer;
+        private int _roundelMask = -1;   // 지금 판에 적용한 조종사 설정
+        private bool _roundelShown;
 
         void Start() { Apply(); }
 
@@ -123,7 +130,21 @@ namespace ACO
                     if (_roundelMat != null) { _roundelMat.SetTexture("_MainTex", tex); }
                 }
             }
-            for (int i = 0; i < Roundels.Length; i++) { if (Roundels[i]) { Roundels[i].enabled = show; } }
+            _roundelShown = show;
+            _roundelMask = show ? PilotMask() : -1;
+            for (int i = 0; i < Roundels.Length; i++)
+            {
+                if (!Roundels[i]) { continue; }
+                bool on = show && (RoundelBits == null || i >= RoundelBits.Length || (_roundelMask & RoundelBits[i]) != 0);
+                Roundels[i].enabled = on;
+            }
+        }
+
+        /// 라운델을 보여 주는 조종사의 표시 설정(없으면 기본).
+        private int PilotMask()
+        {
+            VRCPlayerApi p = _pilotId > 0 ? VRCPlayerApi.GetPlayerById(_pilotId) : null;
+            return ACO_VehicleMarks.ReadMask(p);
         }
 
         // 보여야 하는데 이미지가 아직이면: 받아 둔 게 있으면 바로, 없으면 스튜디오에 부탁하고 기다린다
@@ -172,6 +193,15 @@ namespace ACO
 
         void Update()
         {
+            if (_roundelShown)
+            {
+                _maskTimer -= Time.deltaTime;
+                if (_maskTimer <= 0f)
+                {
+                    _maskTimer = 2f;
+                    if (PilotMask() != _roundelMask) { Apply(); }
+                }
+            }
             if (!_waiting[0] && !_waiting[1] && !_waiting[ROUNDEL] || Studio == null) { return; }
             _pollTimer -= Time.deltaTime;
             if (_pollTimer > 0f) { return; }

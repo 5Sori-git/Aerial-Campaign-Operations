@@ -494,7 +494,7 @@ tac.none.wingman	(없음 - WINGMAN n)	(NONE - WINGMAN n)	（なし - WINGMAN n�
 tac.shownas	({0}(으)로 표시 - 같은 이름 사용 중)	(SHOWN AS {0} - SAME NAME IN USE)	（{0} と表示 - 同じ名前が使用中）
 tac.hull	내 기체 번호: {0}	YOUR HULL NUMBER: {0}	自機の機体番号：{0}
 tac.none	(없음)	(NONE)	（なし）
-decal.title	데칼 스튜디오	DECAL STUDIO	デカールスタジオ
+decal.title	기체 꾸미기	AIRCRAFT STUDIO	機体カスタマイズ
 decal.hint	이미지 URL(PNG/JPG, 최대 2048)  /  데칼 건을 잡고 샘플 기체를 겨눠 방아쇠	IMAGE URL (PNG/JPG, MAX 2048)  /  GRAB THE DECAL GUN, AIM AT THE SAMPLE AIRCRAFT, PULL TRIGGER	画像URL（PNG/JPG、最大2048）  /  デカールガンを持ち、サンプル機を狙って引き金
 decal.btn.load	불러오기	LOAD	読み込み
 decal.btn.select	데칼 1 / 2	DECAL 1 / 2	デカール 1 / 2
@@ -547,6 +547,118 @@ decal.tabhint.roundel	불러온 이미지가 고정 자리에 바로 보입니�
 decal.tabhint.decal	데칼 건을 잡고 샘플 기체를 겨눠 방아쇠를 당기세요	AIM THE DECAL GUN AT THE SAMPLE AIRCRAFT AND PULL THE TRIGGER	デカールガンでサンプル機を狙って引き金を引いてください
 decal.tab.roundel	라운델	ROUNDEL	ラウンデル
 decal.tab.decal	데칼	DECAL	デカール
+# 기체 도장 고르기(6-367 — 데칼 스튜디오 [도장] 탭). 무늬 그룹 paint.g.<키> · 색 paint.c.<키>(키 = Tools/aco_paint_schemes100.py의 도장 ID — 바꾸지 않는다)
+decal.tab.paint	도장	PAINT	塗装
+# 기체 표시 설정(6-368 — 데칼 스튜디오 [표시] 탭)
+decal.tab.marks	표시	MARKINGS	マーキング
+decal.tabhint.marks	바꾸면 샘플 기체에 바로 보입니다	CHANGES SHOW ON THE SAMPLE AIRCRAFT RIGHT AWAY	変更はサンプル機にすぐ反映されます
+mark.hdr.hull	헐넘버	HULL NUMBER	機番
+mark.hdr.roundel	라운델	ROUNDEL	ラウンデル
+mark.hdr.other	콜사인 · 킬마크	CALLSIGN · KILL MARKS	コールサイン・キルマーク
+mark.hdr.color	색	COLORS	色
+mark.col.hullnose	헐넘버 · 기수	HULL NUMBER · NOSE	機番・機首
+mark.col.hullflap	헐넘버 · 날개	HULL NUMBER · WINGS	機番・主翼
+mark.col.hullfin	헐넘버 · 꼬리	HULL NUMBER · FINS	機番・垂直尾翼
+mark.pos.hullnose	기수 양옆	NOSE SIDES	機首両側
+mark.pos.hullflap	플랩 윗면	FLAP TOPS	フラップ上面
+mark.pos.hullfin	수직 꼬리 끝	FIN TIPS	垂直尾翼上端
+mark.pos.rndfuse	동체 양옆	FUSELAGE SIDES	胴体両側
+mark.pos.rndfin	수직 꼬리	VERTICAL FINS	垂直尾翼
+mark.pos.rndwtl	왼쪽 날개 위	LEFT WING TOP	左翼上面
+mark.pos.rndwtr	오른쪽 날개 위	RIGHT WING TOP	右翼上面
+mark.pos.rndwbl	왼쪽 날개 아래	LEFT WING BOTTOM	左翼下面
+mark.pos.rndwbr	오른쪽 날개 아래	RIGHT WING BOTTOM	右翼下面
+mark.pos.callsign	콜사인	CALLSIGN	コールサイン
+mark.pos.kills	킬마크	KILL MARKS	キルマーク
+mark.state.on	켜짐	ON	オン
+mark.state.off	꺼짐	OFF	オフ
+mark.msg.hullset	헐넘버를 설정했습니다	HULL NUMBER SET	機番を設定しました
+mark.msg.hullcleared	헐넘버를 지웠습니다	HULL NUMBER CLEARED	機番を消去しました
+mark.note.roundel	라운델은 라운델 탭에서 이미지를 불러와야 보입니다	ROUNDELS NEED AN IMAGE FROM THE ROUNDEL TAB	ラウンデルはラウンデルタブで画像を読み込むと表示されます
+decal.tabhint.paint	카드를 누르면 샘플 기체에 미리 칠해집니다	TAP A CARD TO PREVIEW IT ON THE SAMPLE AIRCRAFT	カードを押すとサンプル機に試し塗りします
+paint.selected	선택한 도장	SELECTED PAINT	選択した塗装
+paint.equip	장착	EQUIP	装備
+paint.equip.locked	장착 (잠김)	EQUIP (LOCKED)	装備（ロック）
+paint.equip.done	장착 중	EQUIPPED	装備中
+paint.original	원래 도장으로	BACK TO ORIGINAL	元の塗装に戻す
+paint.originalname	원래 도장	ORIGINAL	元の塗装
+paint.state.equipped	장착 중인 도장	EQUIPPED	装備中の塗装
+paint.state.owned	보유	OWNED	所持
+paint.state.locked	잠김 — 아직 없는 도장	LOCKED — NOT OWNED YET	ロック — 未所持
+paint.state.preview	샘플 기체에 미리 칠해져 있습니다	PREVIEWING ON THE SAMPLE AIRCRAFT	サンプル機で試し塗り中
+paint.equipped	장착 중: {0}	EQUIPPED: {0}	装備中：{0}
+paint.owned	보유 {0} / {1}	OWNED {0} / {1}	所持 {0} / {1}
+paint.total	전체 보유 {0} / {1}	TOTAL OWNED {0} / {1}	合計所持 {0} / {1}
+paint.tag.equipped	✓ 장착	✓ EQUIPPED	✓ 装備
+paint.tag.locked	잠김	LOCKED	ロック
+paint.msg.equipped	{0} 장착	{0} EQUIPPED	{0}を装備
+paint.msg.locked	아직 없는 도장입니다	YOU DON'T OWN THIS PAINT YET	まだ持っていない塗装です
+paint.msg.original	원래 도장으로 돌렸습니다	BACK TO THE ORIGINAL PAINT	元の塗装に戻しました
+paint.g.blotch	얼룩 위장	BLOTCH CAMO	斑点迷彩
+paint.g.splinter	스플린터 위장	SPLINTER CAMO	スプリンター迷彩
+paint.g.digital	디지털 위장	DIGITAL CAMO	デジタル迷彩
+paint.g.dazzle	다즐	DAZZLE	ダズル
+paint.g.dazzlewide	넓은 다즐	WIDE DAZZLE	ワイドダズル
+paint.g.tiger	호랑이	TIGER	タイガー
+paint.g.checktail	꼬리 · 기수 체크	TAIL & NOSE CHECKER	尾翼・機首チェッカー
+paint.g.checkfull	전체 체크	FULL CHECKER	全面チェッカー
+paint.g.checkbig	큰 체크	BIG CHECKER	ビッグチェッカー
+paint.g.twotone	투톤	TWO-TONE	ツートン
+paint.g.wingL	왼쪽 날개	LEFT WING	左翼
+paint.g.wingR	오른쪽 날개	RIGHT WING	右翼
+paint.g.wingdiag	사선 날개	DIAGONAL WINGS	斜めウイング
+paint.g.ace	에이스	ACE	エース
+paint.g.nightband	야간 띠	NIGHT BAND	ナイトバンド
+paint.g.tips	꼬리 · 날개 끝	TAIL & WINGTIPS	尾翼・翼端
+paint.g.invasion	인베이전 스트라이프	INVASION STRIPES	インベイジョンストライプ
+paint.g.bolt	번개	LIGHTNING	ライトニング
+paint.g.grad	그라데이션	GRADIENT	グラデーション
+paint.g.hex	벌집	HONEYCOMB	ハニカム
+paint.g.checktip	체크 끝 · 위장	CHECKER TIPS CAMO	チェッカーチップ迷彩
+paint.g.wingcheck	체크 끝	CHECKER TIPS	チェッカーチップ
+paint.g.wingL_dark	왼쪽 날개 (다크)	LEFT WING (DARK)	左翼（ダーク）
+paint.g.wingR_dark	오른쪽 날개 (다크)	RIGHT WING (DARK)	右翼（ダーク）
+paint.g.wingdiag_dark	사선 날개 (다크)	DIAGONAL WINGS (DARK)	斜めウイング（ダーク）
+paint.g.tailtwo	꼬리 투톤	TWO-TONE FINS	尾翼ツートン
+paint.g.camotip	위장 · 끝 색	CAMO & TIPS	迷彩・翼端カラー
+paint.g.darkline	다크 핀스트라이프	DARK PINSTRIPE	ダーク・ピンストライプ
+paint.g.chevband	쉐브론 띠 · 검은 꼬리	CHEVRON BAND	シェブロン帯・黒尾翼
+paint.g.starband	별 띠 · 검은 꼬리	STAR BAND	スター帯・黒尾翼
+paint.c.desert	사막	DESERT	砂漠
+paint.c.jungle	정글	JUNGLE	ジャングル
+paint.c.snow	설원	SNOW	雪原
+paint.c.naval	해군	NAVAL	海軍
+paint.c.night	야간	NIGHT	夜間
+paint.c.classic	클래식	CLASSIC	クラシック
+paint.c.navyred	해군 · 빨강	NAVY RED	ネイビーレッド
+paint.c.ice	얼음	ICE	アイス
+paint.c.hornet	호넷	HORNET	ホーネット
+paint.c.orange	주황	ORANGE	オレンジ
+paint.c.yellow	노랑	YELLOW	イエロー
+paint.c.white	흰색	WHITE	ホワイト
+paint.c.red	빨강	RED	レッド
+paint.c.blue	파랑	BLUE	ブルー
+paint.c.green	초록	GREEN	グリーン
+paint.c.black	검정	BLACK	ブラック
+paint.c.navy	남색	NAVY	ネイビー
+paint.c.purple	보라	PURPLE	パープル
+paint.c.gray	회색	GRAY	グレー
+paint.c.olive	올리브	OLIVE	オリーブ
+paint.c.blackred	흑적	BLACK RED	ブラックレッド
+paint.c.bluewhite	청백	BLUE WHITE	ブルーホワイト
+paint.c.crimson	진홍	CRIMSON	クリムゾン
+paint.c.gold	금색	GOLD	ゴールド
+paint.c.cyan	청록	CYAN	シアン
+paint.c.redgold	적금	RED GOLD	レッドゴールド
+paint.c.sand	모래	SAND	サンド
+paint.c.pink	분홍	PINK	ピンク
+paint.c.sunset	노을	SUNSET	サンセット
+paint.c.ocean	바다	OCEAN	オーシャン
+paint.c.mono	흑백	MONO	モノクロ
+paint.c.flame	불꽃	FLAME	フレイム
+paint.c.aurora	오로라	AURORA	オーロラ
+paint.c.heritage	헤리티지	HERITAGE	ヘリテージ
+paint.c.dgray	짙은 회색	DARK GRAY	ダークグレー
 spec.power	전원	POWER	電源
 spec.target	대상 (자리)	TARGET (SLOT)	対象（枠）
 spec.shot	촬영	SHOT	ショット
@@ -984,9 +1096,8 @@ record.s.clears	미션 성공	CLEARS	ミッション成功
 record.s.clears5	5페이즈 성공	5-PHASE	5フェーズ成功
 record.s.kills	누적 격추	KILLS	累計撃墜
 record.s.flight	비행 시간	FLIGHT	飛行時間
-record.s.cicbest	CIC 최고	CIC BEST	CIC最高
-record.s.cickills	CIC 누적	CIC TOTAL	CIC累計
-record.s.wso	후방석 격추 / 성공	REAR KILLS / CLEARS	後席 撃墜 / 成功
+record.s.cic	CIC 최고 / 누적	CIC BEST / TOTAL	CIC 最高 / 累計
+record.s.wso	후방석 최고 / 누적	REAR BEST / TOTAL	後席 最高 / 累計
 record.loading	불러오는 중...	LOADING...	読み込み中...
 record.hint	얻은 칭호를 누르면 달고, 다시 누르면 뗍니다	TAP AN EARNED TITLE TO WEAR IT, TAP AGAIN TO REMOVE	獲得した称号を押すと装備、もう一度押すと外します
 title.cat.level	레벨	LEVEL	レベル
@@ -997,7 +1108,7 @@ title.cat.flight	비행 시간	FLIGHT TIME	飛行時間
 title.cat.cicbest	CIC 한 미션 최고	CIC BEST IN ONE MISSION	CIC 1ミッション最高
 title.cat.cickills	CIC 누적 격추	CIC TOTAL KILLS	CIC累計撃墜
 title.cat.wso_kills	후방석 격추	REAR SEAT KILLS	後席撃墜
-title.cat.wso_clears	후방석 미션 성공	REAR SEAT CLEARS	後席ミッション成功
+title.cat.wso_best	후방석 한 미션 최고	REAR SEAT BEST IN ONE MISSION	後席 1ミッション最高
 title.cat.role	전문 분야	SPECIALTY	専門分野
 title.cond.role.fighter	특수 대공 강화 모두 최대	MAX ALL SPECIAL AIR-TO-AIR UPGRADES	特殊対空の強化をすべて最大
 title.cond.role.attack	특수 대지 강화 모두 최대	MAX ALL SPECIAL AIR-TO-GROUND UPGRADES	特殊対地の強化をすべて最大
@@ -1021,7 +1132,7 @@ title.cond.flight	{0}시간	{0} HOURS	{0}時間
 title.cond.cicbest	출격 없이 CIC로 한 미션 {0}기	{0} KILLS IN ONE CIC-ONLY MISSION	出撃せずCICで1ミッション {0}機
 title.cond.cickills	CIC로만 누적 {0}기	{0} CIC-ONLY KILLS	CICのみで累計 {0}機
 title.cond.wso_kills	후방석에서 격추 {0}	{0} KILLS FROM THE REAR SEAT	後席で撃墜 {0}
-title.cond.wso_clears	후방석으로 성공 {0}회	{0} CLEARS IN THE REAR SEAT	後席で成功 {0}回
+title.cond.wso_best	후방석으로 한 미션 {0}기	{0} KILLS IN ONE MISSION FROM THE REAR SEAT	後席で1ミッション {0}機
 title.cond.boss.kill	페이즈 클리어	CLEAR THE PHASE	フェーズクリア
 title.cond.boss.s	S랭크(팀 무격추)로 클리어	CLEAR AT S RANK (NO TEAM LOSSES)	Sランク（チーム被撃墜なし）でクリア
 title.cond.boss.solo	S랭크 · 처음부터 혼자 출격(후방석 없이)	S RANK, FLYING SOLO FROM THE START (NO BACK SEAT)	Sランク・最初から単独出撃（後席なし）
@@ -1062,10 +1173,9 @@ title.wso_kills_100	샷건	RIDING SHOTGUN	ショットガン
 title.wso_kills_300	무장 관제사	WEAPONS OFFICER	兵装士官
 title.wso_kills_1000	숨은 에이스	HIDDEN ACE	隠れたエース
 title.wso_kills_3000	뒷자리의 사신	REAPER IN THE BACK	後席の死神
-title.wso_clears_1	첫 동행	FIRST RIDE	初同行
-title.wso_clears_10	믿음직한 뒷자리	TRUSTED BACKSEATER	頼れる後席
-title.wso_clears_50	베테랑 크루	VETERAN CREW	古参クルー
-title.wso_clears_100	명콤비	DYNAMIC DUO	名コンビ
+title.wso_best_10	백시트 드라이버	BACKSEAT DRIVER	バックシートドライバー
+title.wso_best_25	믿음직한 뒷자리	TRUSTED BACKSEATER	頼れる後席
+title.wso_best_50	명콤비	DYNAMIC DUO	名コンビ
 title.boss.borderless	BORDERLESS	BORDERLESS	BORDERLESS
 title.boss_borderless_kill	BORDERLESS 사냥꾼	BORDERLESS HUNTER	BORDERLESSハンター
 title.boss_borderless_s	BORDERLESS 정복자	BORDERLESS CONQUEROR	BORDERLESSの征服者

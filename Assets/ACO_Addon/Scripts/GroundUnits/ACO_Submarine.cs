@@ -240,8 +240,10 @@ namespace ACO
             if (!_spawned || Time.time - _liveAt < SPAWN_DOWN_GRACE)
             {
                 if (_pendingExplodeAt < 0f) { _pendingExplodeAt = Time.time; }   // 출현 직후 격침은 보류(6-268)
+                Debug.Log("[ACO_SHIP] 잠수함: 격침 이벤트 보류(" + (_spawned ? "스폰 뒤 " + (Time.time - _liveAt).ToString("F1") + "초" : "스폰 전") + ", 깊이 " + _depth.ToString("F0") + "m)");
                 return;
             }
+            Debug.Log("[ACO_SHIP] 잠수함: 격침(스폰 뒤 " + (Time.time - _spawnedAt).ToString("F1") + "초, 깊이 " + _depth.ToString("F0") + "m, 단계 " + (Phase != null ? Phase.GetStage().ToString() : "?") + ")");
             ApplyExplode(false);
         }
 
@@ -280,8 +282,12 @@ namespace ACO
             if (_pendingExplodeAt >= 0f)
             {
                 // 보류한 출현 직후 격침(6-268): 체력이 살아 있으면 지난 미션 값이었다 — 취소. 늦게 들어왔거나 오래 0이면 연출 없이 가라앉은 상태로.
-                if (!HullDown()) { _pendingExplodeAt = -1f; }
-                else if ((Warship != null && !Warship.MissionRevive) || Time.time - _pendingExplodeAt >= DOWN_CONFIRM) { ApplyExplode(true); }
+                if (!HullDown()) { _pendingExplodeAt = -1f; Debug.Log("[ACO_SHIP] 잠수함: 출현 직후 격침 보류 취소"); }
+                else if ((Warship != null && !Warship.MissionRevive) || Time.time - _pendingExplodeAt >= DOWN_CONFIRM)
+                {
+                    Debug.Log("[ACO_SHIP] 잠수함: 격침 상태로(연출 없이 — " + (Warship != null && !Warship.MissionRevive ? "늦게 들어옴" : "체력 0이 " + DOWN_CONFIRM + "초 이어짐") + ")");
+                    ApplyExplode(true);
+                }
             }
             if (_dead) { UpdateDeath(dt); }
             else { ApplyPose(); CheckBreach(); }

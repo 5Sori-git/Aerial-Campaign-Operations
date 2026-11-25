@@ -505,6 +505,15 @@ public partial class ACO_SetupValidator : EditorWindow
                 ACO_SceneBaker.BakeNeighbors();
             });
         }
+        // 기체 도장(6-367): 몸통 · 캐노피 마스크 메시 + ACO_Paint
+        if (!ACO_PaintInstaller.IsCurrent())
+        {
+            Add(g, WARN, "기체 도장(마스크 메시 · ACO_Paint)이 E형 프리팹에 없거나 예전 판입니다 — [고치기]는 마스크를 굽고(1분쯤) 프리팹에 넣은 뒤 Bake 한다.", null, () =>
+            {
+                ACO_PaintInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
         // 후방석 미사일(6-362): F형 뒷자리 전용 일반 미사일
         if (!ACO_WsoInstaller.IsInstalled())
         {

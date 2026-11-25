@@ -8,6 +8,8 @@ using ACO;
 /// 메시는 기체 프리팹의 스킨 메시를 쉬는 자세로 구워 CPU로 광선을 쏴서 만든다(프리팹 편집 장면에서도 된다). 같은 모델이면 메시를 같이 쓴다(Generated/Roundel).
 /// 기체: ACO_Decals(기체 기준점 자식) 아래 Roundel_*, ACO_VehicleDecal.Roundels에 잇는다. 격납고 샘플: SampleRoot 아래 ACO_Roundels, 스튜디오 PreviewRoundels.
 /// 이미지는 실행 중에 데칼처럼 받아 넣는다 — 여기서는 판(꺼진 상태)만 만든다.
+/// 6-368: 오른쪽 날개 윗면 · 왼쪽 날개 아랫면 · 수직 꼬리 양쪽(편대등 앞 위, 작게)을 더했다 — 판마다 자리 비트(ACO_VehicleMarks.M_RND_*)를
+/// ACO_VehicleDecal.RoundelBits · 스튜디오 PreviewRoundelBits에 넣어, 조종사의 표시 설정([표시] 탭)대로 켠다(새 자리는 기본 꺼짐). 판 순서 = 자리 표 순서(끝에 더하기만).
 public static class ACO_RoundelBuilder
 {
     private const string Dir = "Assets/ACO_Addon/Generated/Roundel";
@@ -23,7 +25,8 @@ public static class ACO_RoundelBuilder
         public Vector3 Up;       // 이미지 위쪽(표면에 눕힌다)
         public float Size;       // 한 변(m)
         public string Bone;      // 붙일 본(접히는 날개 — 함께 움직인다). 비면 기체 데칼 묶음 아래
-        public Spot(string n, Vector3 c, Vector3 nrm, Vector3 up, float s, string bone) { Name = n; Center = c; Normal = nrm; Up = up; Size = s; Bone = bone; }
+        public int Bit;          // 표시 설정 자리 비트(ACO_VehicleMarks.M_RND_*)
+        public Spot(string n, Vector3 c, Vector3 nrm, Vector3 up, float s, string bone, int bit) { Name = n; Center = c; Normal = nrm.normalized; Up = up; Size = s; Bone = bone; Bit = bit; }
     }
 
     // FA-18E 기준(렌더로 맞춘 자리): 동체 = 캐노피 아래 앞동체, 기수 헐넘버 뒤 · LEX 앞전 아래(실기 사진처럼 — 사용자 요청, 바뀜: 처음엔 흡입구 덕트 옆),
@@ -33,11 +36,31 @@ public static class ACO_RoundelBuilder
     private const float WingSweep = 21f;
     private static readonly Spot[] Spots =
     {
-        new Spot("FuseL", new Vector3(-0.55f, 2.05f, 4.7f), Vector3.left, Vector3.up, 0.52f, null),
-        new Spot("FuseR", new Vector3(0.55f, 2.05f, 4.7f), Vector3.right, Vector3.up, 0.52f, null),
-        new Spot("WingTopL", new Vector3(-5.43f, 2.3f, -2.75f), Vector3.up, Quaternion.AngleAxis(-WingSweep, Vector3.up) * Vector3.forward, 1.0f, "Wing.L"),
-        new Spot("WingBotR", new Vector3(5.43f, 2.2f, -2.75f), Vector3.down, Quaternion.AngleAxis(WingSweep, Vector3.up) * Vector3.forward, 1.0f, "Wing.R"),
+        new Spot("FuseL", new Vector3(-0.55f, 2.05f, 4.7f), Vector3.left, Vector3.up, 0.52f, null, ACO_VehicleMarks.M_RND_FUSE),
+        new Spot("FuseR", new Vector3(0.55f, 2.05f, 4.7f), Vector3.right, Vector3.up, 0.52f, null, ACO_VehicleMarks.M_RND_FUSE),
+        new Spot("WingTopL", new Vector3(-5.43f, 2.3f, -2.75f), Vector3.up, Quaternion.AngleAxis(-WingSweep, Vector3.up) * Vector3.forward, 1.0f, "Wing.L", ACO_VehicleMarks.M_RND_WTOP_L),
+        new Spot("WingBotR", new Vector3(5.43f, 2.2f, -2.75f), Vector3.down, Quaternion.AngleAxis(WingSweep, Vector3.up) * Vector3.forward, 1.0f, "Wing.R", ACO_VehicleMarks.M_RND_WBOT_R),
+        // 6-368: 반대쪽 날개 · 수직 꼬리(바깥면 — 편대등 앞 위, 사용자 "편대등 안 가리게 조금 앞쪽 위로 당기고 작게")
+        new Spot("WingTopR", new Vector3(5.43f, 2.3f, -2.75f), Vector3.up, Quaternion.AngleAxis(WingSweep, Vector3.up) * Vector3.forward, 1.0f, "Wing.R", ACO_VehicleMarks.M_RND_WTOP_R),
+        new Spot("WingBotL", new Vector3(-5.43f, 2.2f, -2.75f), Vector3.down, Quaternion.AngleAxis(-WingSweep, Vector3.up) * Vector3.forward, 1.0f, "Wing.L", ACO_VehicleMarks.M_RND_WBOT_L),
+        new Spot("FinL", new Vector3(-1.62f, 3.83f, -5.25f), new Vector3(-0.95f, -0.31f, 0f), Vector3.up, 0.46f, null, ACO_VehicleMarks.M_RND_FIN),
+        new Spot("FinR", new Vector3(1.62f, 3.83f, -5.25f), new Vector3(0.95f, -0.31f, 0f), Vector3.up, 0.46f, null, ACO_VehicleMarks.M_RND_FIN),
     };
+
+    /// 판 순서(자리 표)대로 자리 비트.
+    private static int[] SpotBits()
+    {
+        var b = new int[Spots.Length];
+        for (int i = 0; i < Spots.Length; i++) { b[i] = Spots[i].Bit; }
+        return b;
+    }
+
+    private static bool SameBits(int[] a, int[] b)
+    {
+        if (a == null || a.Length != b.Length) { return false; }
+        for (int i = 0; i < a.Length; i++) { if (a[i] != b[i]) { return false; } }
+        return true;
+    }
 
     private static Transform FindDeep(Transform root, string name)
     {
@@ -48,12 +71,13 @@ public static class ACO_RoundelBuilder
     /// 라운델 판이 빠졌거나 연결이 안 된 플레이어 기체 · 격납고 샘플이 있는가(Setup Check).
     public static bool Missing()
     {
+        int[] bits = SpotBits();
         foreach (ACO_VehicleDecal vd in Object.FindObjectsOfType<ACO_VehicleDecal>(true))
         {
-            if (vd.Roundels == null || vd.Roundels.Length == 0) { return true; }
+            if (vd.Roundels == null || vd.Roundels.Length < Spots.Length || !SameBits(vd.RoundelBits, bits)) { return true; }
         }
         ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
-        return studio != null && studio.SampleRoot != null && (studio.PreviewRoundels == null || studio.PreviewRoundels.Length == 0);
+        return studio != null && studio.SampleRoot != null && (studio.PreviewRoundels == null || studio.PreviewRoundels.Length < Spots.Length || !SameBits(studio.PreviewRoundelBits, bits));
     }
 
     /// roundel-1: 씬 플레이어 기체의 프리팹(또는 씬 기체)과 격납고 샘플에 라운델 판을 넣는다(빠진 것만).
@@ -83,7 +107,7 @@ public static class ACO_RoundelBuilder
                 if (changed)
                 {
                     PrefabUtility.SaveAsPrefabAsset(root, path);
-                    Debug.Log($"[ACO] 라운델 판 4장을 넣었습니다: {path} (ACO_Decals/Roundel_*)");
+                    Debug.Log($"[ACO] 라운델 판 {Spots.Length}장을 갖췄습니다: {path} (ACO_Decals · 날개 본 아래 Roundel_*)");
                 }
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
@@ -102,8 +126,10 @@ public static class ACO_RoundelBuilder
         if (vehicle == null) { return false; }
         Renderer[] plates = EnsurePlates(vehicle, vehicle, vd.transform, "Roundel_", rebuild);
         if (plates == null) { return false; }
-        if (SameArray(vd.Roundels, plates)) { return rebuild; }
+        int[] bits = SpotBits();
+        if (SameArray(vd.Roundels, plates) && SameBits(vd.RoundelBits, bits)) { return rebuild; }
         vd.Roundels = plates;
+        vd.RoundelBits = bits;
         EditorUtility.SetDirty(vd);
         return true;
     }
@@ -121,9 +147,11 @@ public static class ACO_RoundelBuilder
             holder.SetParent(studio.SampleRoot, false);
         }
         Renderer[] plates = EnsurePlates(studio.SampleRoot, studio.SampleRoot, holder, "Roundel_", rebuild);
-        if (plates == null || SameArray(studio.PreviewRoundels, plates)) { return; }
+        int[] bits = SpotBits();
+        if (plates == null || (SameArray(studio.PreviewRoundels, plates) && SameBits(studio.PreviewRoundelBits, bits))) { return; }
         Undo.RecordObject(studio, "ACO roundels");
         studio.PreviewRoundels = plates;
+        studio.PreviewRoundelBits = bits;
         PrefabUtility.RecordPrefabInstancePropertyModifications(studio);
         EditorUtility.SetDirty(studio);
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(studio.gameObject.scene);

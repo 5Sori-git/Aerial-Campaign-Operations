@@ -427,7 +427,11 @@ namespace ACO
             if (_sunkMs != 0 && !(total > 0 && Manager.GetTaggedDone() >= total)) { _sunkMs = 0; _downMs = 0; }   // 6-338: 목표가 다시 살아 있다(확정 전 오판) — 격파 대기 기록을 푼다
             if (total > 0 && Manager.GetTaggedDone() >= total)
             {
-                if (_sunkMs == 0) { _sunkMs = now; }
+                if (_sunkMs == 0)
+                {
+                    _sunkMs = now;
+                    Debug.Log("[ACO_SHIP] 잠수함 페이즈: 격침 판정(페이즈 시작 뒤 " + ((now - Manager.GetPhaseStartMs()) * 0.001f).ToString("F1") + "초, 목표 " + Manager.GetTaggedDone() + "/" + total + ", 선체 체력 " + (sub.GetHullRatio() * 100f).ToString("F0") + "%)");
+                }
                 // 다 가라앉은 뒤(잠수함 모델이 꺼진 뒤) ClearDelay — 오너 화면 기준(오너가 바뀌면 새 오너가 다시 잰다)
                 if (_downMs == 0 && sub.IsSunkDone()) { _downMs = now; }
                 bool settled = _downMs != 0 && now - _downMs >= Mathf.RoundToInt(ClearDelay * 1000f);

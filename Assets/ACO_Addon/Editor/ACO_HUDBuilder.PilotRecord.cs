@@ -34,9 +34,9 @@ public partial class ACO_HUDBuilder
         MakeUiBox(canvas, "Frame_R", new Vector2(CreditW * 0.5f - t * 0.5f, 0f), new Vector2(t, CreditH), frame);
         LocLabel(MakeUiText(canvas, "Title", new Vector2(0f, 865f), new Vector2(1180f, 100f), 64f, font, ""), "record.title");
 
-        // 기록 칸(6-341 아이콘): 2열 × 4줄 — 아이콘 · 이름(번역 라벨) · 값(스크립트). 마지막 칸 = 뒷자리 격추 / 성공(6-365)
-        string[] statIcons = { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_wso_kills" };
-        string[] statKeys = { "record.s.level", "record.s.clears", "record.s.clears5", "record.s.kills", "record.s.flight", "record.s.cicbest", "record.s.cickills", "record.s.wso" };
+        // 기록 칸(6-341 아이콘): 2열 × 4줄 — 아이콘 · 이름(번역 라벨) · 값(스크립트). CIC · 후방석 = 최고 / 누적 한 칸씩(6-365), 마지막 자리는 비움
+        string[] statIcons = { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cickills", "rec_wso_kills" };
+        string[] statKeys = { "record.s.level", "record.s.clears", "record.s.clears5", "record.s.kills", "record.s.flight", "record.s.cic", "record.s.wso" };
         var statValues = new TextMeshProUGUI[statIcons.Length];
         for (int k = 0; k < statIcons.Length; k++)
         {
@@ -64,7 +64,7 @@ public partial class ACO_HUDBuilder
         cur.fontSizeMin = 22f;
         rec.TitleText = cur;
         rec.GroupIcons = new Sprite[] { LoadIcon("rec_level"), LoadIcon("rec_clears"), LoadIcon("rec_clears5"), LoadIcon("rec_kills"), LoadIcon("rec_flight"), LoadIcon("rec_cicbest"), LoadIcon("rec_cickills"), LoadIcon("rec_boss"),
-            LoadIcon("rec_wso_kills"), LoadIcon("rec_wso_clears") };
+            LoadIcon("rec_wso_kills"), LoadIcon("rec_wso_best") };
         rec.BossKindIcons = new Sprite[] { LoadIcon("rec_boss_kill"), LoadIcon("rec_boss_s"), LoadIcon("rec_boss_solo"), LoadIcon("rec_boss_party") };
         rec.RoleIcons = new Sprite[] { LoadIcon("tab_sp_aam"), LoadIcon("tab_sp_agm"), LoadIcon("tab_sp_bomb"), LoadIcon("tab_airframe"), LoadIcon("tab_missile"), LoadIcon("rec_role_multirole"), LoadIcon("rec_role_arsenal") };
         rec.RoleHeaderIcon = LoadIcon("upgrade");

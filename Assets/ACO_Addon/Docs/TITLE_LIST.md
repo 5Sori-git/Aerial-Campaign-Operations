@@ -83,7 +83,15 @@
 | `cickills_300` | 300기 | 함대 참모 | FLEET STAFF | 艦隊参謀 |
 | `cickills_1000` | 1,000기 | 제독 | ADMIRAL | 提督 |
 
-## 후방석 격추 (6-365 — F형 후방석에 앉아 있는 동안의 격추, `aco_stat_wso_kills`)
+## 후방석 한 미션 최고 격추 (6-365 — 한 미션에서 F형 후방석에 앉아 있는 동안의 격추, 실패한 미션도, `aco_stat_wso_best`)
+
+| ID | 조건 | 한국어 | English | 日本語 |
+|---|---|---|---|---|
+| `wso_best_10` | 10기 | 백시트 드라이버 | BACKSEAT DRIVER | バックシートドライバー |
+| `wso_best_25` | 25기 | 믿음직한 뒷자리 | TRUSTED BACKSEATER | 頼れる後席 |
+| `wso_best_50` | 50기 | 명콤비 | DYNAMIC DUO | 名コンビ |
+
+## 후방석 누적 격추 (6-365 — F형 후방석에 앉아 있는 동안의 격추, `aco_stat_wso_kills`)
 
 | ID | 조건 | 한국어 | English | 日本語 |
 |---|---|---|---|---|
@@ -92,15 +100,6 @@
 | `wso_kills_300` | 300기 | 무장 관제사 | WEAPONS OFFICER | 兵装士官 |
 | `wso_kills_1000` | 1,000기 | 숨은 에이스 | HIDDEN ACE | 隠れたエース |
 | `wso_kills_3000` | 3,000기 | 뒷자리의 사신 | REAPER IN THE BACK | 後席の死神 |
-
-## 후방석 미션 성공 (6-365 — 후방석에 탄 성공 미션, `aco_stat_wso_clears`)
-
-| ID | 조건 | 한국어 | English | 日本語 |
-|---|---|---|---|---|
-| `wso_clears_1` | 1회 | 첫 동행 | FIRST RIDE | 初同行 |
-| `wso_clears_10` | 10회 | 믿음직한 뒷자리 | TRUSTED BACKSEATER | 頼れる後席 |
-| `wso_clears_50` | 50회 | 베테랑 크루 | VETERAN CREW | 古参クルー |
-| `wso_clears_100` | 100회 | 명콤비 | DYNAMIC DUO | 名コンビ |
 
 ## 보스별 (11 × 4)
 
@@ -174,4 +173,4 @@
 | `boss_hydra_solo` | 히드라 처형인 | HYDRA EXECUTIONER | ハイドラの処刑人 |
 | `boss_hydra_party` | 히드라 공략대 | HYDRA STRIKE TEAM | ハイドラ攻略隊 |
 
-총 91개(일반 47 — 전문 분야 7 · 후방석 9 포함, 보스 11 × 4 = 44).
+총 90개(일반 46 — 전문 분야 7 · 후방석 8 포함, 보스 11 × 4 = 44). 후방석 미션 성공 4개(`wso_clears_*`)는 일반 미션 성공과 겹쳐 한 미션 최고 3개로 바꿨다(2026-11-24).

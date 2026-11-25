@@ -683,6 +683,7 @@ NPC_Fighter (레이어 17)   BoxCollider(히트박스), Animator(Target.controll
 - **에이전트 디버깅(2026-11-24)**: Setup Check [고치기](Ensure)가 사고 상태를 못 고치고 다시 덮어쓸 수 있었다 — 이제 일반 미사일은 이름(DFUNC_MSL)으로 찾고, 두 프록시가 UdonBehaviour를 함께 쓰면 WSO_MSL을 버리고 새로 복제, DFUNC_MSL은 HeadAim을 끄고 자기 UdonBehaviour에 다시 쓴다. 특수무장 설치(`ACO_SpecialWeaponCatalog.FindPrimary`)도 HeadAim 모듈을 일반 미사일로 잡지 않는다(형제 순서가 바뀌어도).
 
 ### 6-363. F형 뒷자리 HUD · 전방 카메라 화면 (`ACO_FlightHud` 뒷자리 모드, `ACO_RearCockpit.ForwardCamera`)
+- **전방 카메라 안개 · 지면(2026-11-24 사용자 "후방석 카메라 안개 뚫고 보이고 … 지면이 이상하게 보여", "60km 정도로")**: 지면이 깜빡이던 원인은 거리(30km)가 아니라 렌더 텍스처 깊이 16비트 + 가까운 0.4m(5km 앞 깊이 오차 약 1km — 지형 · 바다가 서로 뚫음). 깊이 24비트(DX11은 D32 + 스텐실로 만든다 — 에셋을 그대로 고쳐 화면 머티리얼 연결 유지) · 가까운 1m · 먼 60km(`RearCamDepthBits` · `RearCamNear` · `RearCamFar`). FX 레이어(28 — 안개 돔 · 체적 구름 · 비)는 이제 찍는다: 이 카메라는 뒷자리에 앉은 내 화면에서만 켜지고 머리 몇 m 앞이라 안개 속에 함께 있다(관전 카메라처럼 멀리 있지 않다). 물안개 막(반지름 1.5m) · 캐노피 빗물은 머리 자리라 카메라 뒤 — 안 보인다. 체적 구름 · 바다 경계가 깊이 텍스처를 읽으므로 `ACO_RearCockpit.Start`가 `depthTextureMode = Depth`(관전 카메라와 같다). `RearCockpitCurrent`가 깊이 · 거리 · 레이어도 보므로 Setup Check가 옛 카메라를 다시 만든다(`RebuildRearCockpit` → Bake).
 - **전방 카메라 레이어(2026-11-24 에이전트 디버깅)**: UI(5) · PlayerLocal(10) · MirrorReflection(18)에 더해 UiMenu(12) · InternalUI(19) · FxLayer(28 — 머리에 붙는 안개 돔 · 물막 · 비 · 물줄기 화면)도 뺀다. E형 프리팹 카메라에 바로 넣었다(생성기도 같은 값).
 - **안 쓰는 코드 정리(2026-11-24)**: 위 화면이 전방 카메라로 바뀌어 남아 있던 예전 비행 정보 글자 코드(`ACO_RearCockpit.FlightText` · `UpdateFlight` · `Wso` · `AirVehicle`, `ACO_WsoWeapon.GetReadySlots/GetAmmo/IsActive`)를 지웠다. Setup Check "뒷좌석 화면이 지금 판인가"는 전방 카메라가 있는지만 본다.
 - 사용자 결정(2026-11-24): "제일 위 전방 비행 정보란 빼고 HUD" → 3안(뒷자리 시선 앞 HUD)에 "카메라랑 화면을 넣자", 해상도는 처음 안(256 × 240)보다 조금 높게.
@@ -752,4 +753,4 @@ NPC_Fighter (레이어 17)   BoxCollider(히트박스), Animator(Target.controll
 
 **실증에서 안 해 본 것**: 무장 모형 · 발사 지점 · 데칼 교체(F/A-18 미사일 · 데칼이 그대로 보였음), 원격 화면, 실제 Udon 스크립트 구현.
 
-**진행 순서(할 때)**: ① N형식 프레임워크(형식 프로필: 모델 묶음 · 위치들 · 콜라이더 · 관성 · 애니메이터 · 성능 · 이름 · 복좌 여부)로 바꾸고 E/F를 옮겨 지금과 똑같이 동작하는지 확인 → ② 시판 모델이 생기면 설치 도구로 형식 묶음을 넣고 프로필만 채운다. 상세 설계(프로필 항목 · 동기화 · 예외 표)를 먼저 보여 주고 승인 받은 뒤 구현.
+**진행 순서(할 때)**: ① N형식 프레임워크(형식 프로필: 모델 묶음 · 위치들 · 콜라이더 · 관성 · 애니메이터 · 성능 · 이름 · 복좌 여부 · 도장(6-367 — 도장 행렬 · 무늬 크기 배율 · 영역 마스크))로 바꾸고 E/F를 옮겨 지금과 똑같이 동작하는지 확인 → ② 시판 모델이 생기면 설치 도구로 형식 묶음을 넣고 프로필만 채운다. 상세 설계(프로필 항목 · 동기화 · 예외 표)를 먼저 보여 주고 승인 받은 뒤 구현.

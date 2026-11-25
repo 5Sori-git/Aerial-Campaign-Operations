@@ -15,7 +15,7 @@ public partial class ACO_HUDBuilder
         "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_boss",
         "rec_boss_kill", "rec_boss_s", "rec_boss_solo", "rec_boss_party",
         "tab_sp_aam", "tab_sp_agm", "tab_sp_bomb", "tab_airframe", "tab_missile", "rec_role_multirole", "rec_role_arsenal",   // 전문 분야
-        "rec_wso_kills", "rec_wso_clears",   // 뒷자리(6-365)
+        "rec_wso_kills", "rec_wso_best",   // 후방석(6-365)
     };
 
     /// 아틀라스 PNG + TMP 스프라이트 묶음을 (다시) 만든다. 이미 있으면 그 에셋을 고쳐 쓴다(참조가 끊기지 않게).

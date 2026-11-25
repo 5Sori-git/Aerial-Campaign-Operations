@@ -1,0 +1,49 @@
+// 이 파일은 Tools/aco_paint_schemes100.py가 만든다 — 직접 고치지 말 것(스크립트를 고치고 다시 실행).
+using UdonSharp;
+using UnityEngine;
+
+namespace ACO
+{
+    /// 기체 도장 목록(6-367). 번호 = 동기화 값, ID = 저장 키(aco_paint_own_ + ID) — 둘 다 영구라서 표 끝에 더하기만 한다.
+    /// 빼고 싶은 도장은 지우지 말고 숨긴다(IsHidden — 가챠 · 고르기 화면에 안 나오고, 이미 장착한 사람은 계속 보인다).
+    /// 색은 sRGB(머티리얼 SetColor가 선형으로 바꾼다). 무늬 번호(_Mode)는 ACO_AircraftPaint 셰이더와 같다.
+    /// 값은 코드에만 있다(직렬화하지 않음 — 표를 바꿔도 씬 · 프리팹 값이 옛것으로 남지 않는다).
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    public class ACO_PaintCatalog : UdonSharpBehaviour
+    {
+        private bool _ready;
+        private string[] _ids;
+        private int[] _modes;
+        private float[] _scales;
+        private bool[] _hidden;
+        private Color[] _colA;
+        private Color[] _colB;
+        private Color[] _colC;
+        private string[] _groupKeys;   // 무늬 그룹(고르기 화면 한 줄) — 번역 키 paint.g.<키>
+        private int[] _groups;         // 도장마다 그룹 번호
+        private string[] _colorKeys;   // 도장마다 색 키 — 번역 키 paint.c.<키>
+
+        public int Count() { Init(); return _ids.Length; }
+        public bool Valid(int i) { Init(); return i >= 0 && i < _ids.Length; }
+        public string GetId(int i) { return Valid(i) ? _ids[i] : ""; }
+        public int GetMode(int i) { return Valid(i) ? _modes[i] : 0; }
+        public float GetScale(int i) { return Valid(i) ? _scales[i] : 1f; }
+        public bool IsHidden(int i) { return !Valid(i) || _hidden[i]; }
+        public Color GetColorA(int i) { return Valid(i) ? _colA[i] : Color.gray; }
+        public Color GetColorB(int i) { return Valid(i) ? _colB[i] : Color.gray; }
+        public Color GetColorC(int i) { return Valid(i) ? _colC[i] : Color.gray; }
+
+        public int GroupCount() { Init(); return _groupKeys.Length; }
+        public string GetGroupKey(int g) { Init(); return g >= 0 && g < _groupKeys.Length ? _groupKeys[g] : ""; }
+        public int GetGroup(int i) { return Valid(i) ? _groups[i] : -1; }
+        public string GetColorKey(int i) { return Valid(i) ? _colorKeys[i] : ""; }
+
+        /// ID의 번호. 없으면(""포함) -1.
+        public int IndexOf(string id)
+        {
+            Init();
+            if (string.IsNullOrEmpty(id)) { return -1; }
+            for (int i = 0; i < _ids.Length; i++) { if (_ids[i] == id) { return i; } }
+            return -1;
+        }
+

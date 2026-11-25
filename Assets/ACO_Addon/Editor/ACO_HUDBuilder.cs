@@ -1106,7 +1106,13 @@ public static partial class ACO_HUDBuilder
             DebugButton(canvas, panel, font, labels[i], new Vector2(-480f + i * 320f, y1 - 150f), new Vector2(280f, 70f), ACO_DebugPanel.ACT_CREDITS, 0, amounts[i]);
         }
 
-        panel.MessageText = MakeUiText(canvas, "Message", new Vector2(0f, y1 - 240f), new Vector2(1700f, 60f), 34f, font, "CHANGES APPLY TO EVERYONE (PHASE 1 / CHANCES) OR ONLY YOU (CREDITS)");
+        // 기체 도장(6-367 — 로컬, 저장): < > 가진 도장 중 장착, UNLOCK ALL
+        float yp = y1 - 230f;
+        MakeUiLabel(canvas, "PaintHeader", new Vector2(0f, yp), new Vector2(1700f, 60f), 40f, font, "MY AIRCRAFT PAINT (LOCAL, SAVED)");
+        panel.PaintText = DebugValueRow(canvas, panel, font, "Paint", yp - 70f, ACO_DebugPanel.ACT_PAINT, 1f, "<", ">");
+        DebugButton(canvas, panel, font, "UNLOCK ALL PAINTS", new Vector2(0f, yp - 150f), new Vector2(640f, 70f), ACO_DebugPanel.ACT_PAINT_UNLOCK, 0, 0f);
+
+        panel.MessageText = MakeUiText(canvas, "Message", new Vector2(0f, yp - 240f), new Vector2(1700f, 60f), 34f, font, "CHANGES APPLY TO EVERYONE (PHASE 1 / CHANCES) OR ONLY YOU (CREDITS / PAINT)");
         panel.ModuleRows = rows;
         panel.ModuleTexts = texts;
 
@@ -1179,12 +1185,14 @@ public static partial class ACO_HUDBuilder
         // 고정 글자 · 버튼 글자는 번역 표 키(6-166) — 버튼 오브젝트 이름(Btn_…_영어)은 그대로
         LocLabel(MakeUiText(canvas, "Title", new Vector2(40f, 430f), new Vector2(1400f, 80f), 56f, font, ""), "decal.title");
         MakeIcon(canvas, "TitleIcon", LoadIcon("decal"), new Vector2(-250f, 430f), 84f);
-        // 탭(6-193): [데칼] [라운델] + 탭마다 다른 안내 한 줄(스크립트가 쓴다)
-        var tabButtons = new Image[2];
-        tabButtons[0] = LocButton(DecalButton(canvas, studio, font, "DECAL", new Vector2(-655f, 362f), new Vector2(230f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_DECAL, 32f), "decal.tab.decal");
-        tabButtons[1] = LocButton(DecalButton(canvas, studio, font, "ROUNDEL", new Vector2(-415f, 362f), new Vector2(230f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_ROUNDEL, 32f), "decal.tab.roundel");
+        // 탭(6-193): [데칼] [라운델] [도장](6-367) [표시](6-368) + 탭마다 다른 안내 한 줄(스크립트가 쓴다)
+        var tabButtons = new Image[4];
+        tabButtons[0] = LocButton(DecalButton(canvas, studio, font, "DECAL", new Vector2(-680f, 362f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_DECAL, 32f), "decal.tab.decal");
+        tabButtons[1] = LocButton(DecalButton(canvas, studio, font, "ROUNDEL", new Vector2(-470f, 362f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_ROUNDEL, 32f), "decal.tab.roundel");
+        tabButtons[2] = LocButton(DecalButton(canvas, studio, font, "PAINT", new Vector2(-260f, 362f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_PAINT, 32f), "decal.tab.paint");
+        tabButtons[3] = LocButton(DecalButton(canvas, studio, font, "MARKINGS", new Vector2(-50f, 362f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_MARKS, 32f), "decal.tab.marks");
         studio.TabButtons = tabButtons;
-        studio.TabHintText = MakeUiText(canvas, "TabHint", new Vector2(90f, 362f), new Vector2(720f, 50f), 26f, font, "");
+        studio.TabHintText = MakeUiText(canvas, "TabHint", new Vector2(255f, 362f), new Vector2(380f, 50f), 26f, font, "");
         // 미리보기 기체 E/F(6-347): 탭 줄 오른쪽 끝 — 아래 LOAD 버튼과 같은 열(가운데 600 · 폭 260). 글자는 스크립트가 쓴다(F/A-18E · F/A-18F)
         Image af = DecalButton(canvas, studio, font, "F/A-18E", new Vector2(600f, 362f), new Vector2(260f, 56f), ACO_DecalStudio.ACT_AIRFRAME, 1, 30f);
         AddButtonIcon(af, LoadIcon("tab_airframe"), 40f, IconColor);
@@ -1195,7 +1203,9 @@ public static partial class ACO_HUDBuilder
         studio.TabHintText.fontSizeMax = 26f;
         RectTransform decalPage = DecalTabPage(canvas, "DecalPage");
         RectTransform roundelPage = DecalTabPage(canvas, "RoundelPage");
-        studio.TabPages = new[] { decalPage.gameObject, roundelPage.gameObject };
+        RectTransform paintPage = DecalTabPage(canvas, "PaintPage");
+        RectTransform markPage = DecalTabPage(canvas, "MarkPage");
+        studio.TabPages = new[] { decalPage.gameObject, roundelPage.gameObject, paintPage.gameObject, markPage.gameObject };
 
         // URL 입력 칸(VRCUrlInputField — VRChat 키보드)
         GameObject field = new GameObject("UrlInput", typeof(RectTransform));
@@ -1243,6 +1253,12 @@ public static partial class ACO_HUDBuilder
         AddButtonIcon(LocButton(DecalButton(roundelPage, studio, font, "CLEAR ROUNDEL", new Vector2(40f, -190f), new Vector2(400f, 100f), ACO_DecalStudio.ACT_ROUNDEL_CLEAR, 1, 40f), "decal.btn.roundelclear"), LoadIcon("clear"), 60f, IconColor);
         AddButtonIcon(LocButton(DecalButton(roundelPage, studio, font, "HIDE OTHERS", new Vector2(520f, -190f), new Vector2(420f, 100f), ACO_DecalStudio.ACT_HIDE_OTHERS, 1, 40f), "decal.btn.hide"), LoadIcon("hide"), 60f, IconColor);
         roundelPage.gameObject.SetActive(false);   // 처음엔 데칼 탭
+        // 도장 탭(6-367): 고르기 스크립트 · 카드 스크롤 · 선택한 도장 칸
+        studio.Picker = BuildPaintPage(root.transform, paintPage, font);
+        paintPage.gameObject.SetActive(false);
+        // 표시 탭(6-368): 자리 켜기 · 색
+        studio.MarkPicker = BuildMarkPage(root.transform, markPage, font, studio);
+        markPage.gameObject.SetActive(false);
 
         studio.HideText = MakeUiText(canvas, "HideText", new Vector2(-180f, -300f), new Vector2(1140f, 60f), 32f, font, "OTHERS' DECALS: SHOWN");
         studio.StatusText = MakeUiText(canvas, "StatusText", new Vector2(-180f, -405f), new Vector2(1140f, 130f), 32f, font, "");
@@ -1263,6 +1279,15 @@ public static partial class ACO_HUDBuilder
         loadedImage.enabled = false;
         studio.LoadedImage = loadedImage;
         studio.LoadedEmpty = loadedEmpty.gameObject;
+        // 데칼 · 라운델 탭에서만 보이는 것(도장 탭에서 숨긴다 — 6-367)
+        var decalOnly = new System.Collections.Generic.List<GameObject> { field, studio.HideText.gameObject, studio.StatusText.gameObject, loadedEmpty.gameObject, loadedGo };
+        foreach (string n in new[] { "Btn_0_1_LOAD", "decal.loadedtitle", "LoadedFrame", "LoadedBack" })
+        {
+            Transform t = canvas.Find(n);
+            if (t != null) { decalOnly.Add(t.gameObject); }
+            else { Debug.LogWarning($"[ACO] 데칼 스튜디오: 도장 탭에서 숨길 '{n}'을 찾지 못했습니다."); }
+        }
+        studio.DecalOnlyObjects = decalOnly.ToArray();
 
         // 미리보기 프로젝터(Bake가 샘플 기체 아래로 옮긴다)
         var projectors = new Transform[2];
@@ -1633,6 +1658,7 @@ public static partial class ACO_HUDBuilder
         marks.KillFilters = kills;
         ApplyKillPreview(marks);
         EnsureFlapMarks(vehicle, marks);
+        EnsureFinMarks(vehicle, marks);
         ACO_SyncModeFixer.FixHierarchy(go, false);
     }
 
@@ -1807,6 +1833,7 @@ public static partial class ACO_HUDBuilder
             {
                 ApplyKillPreview(here.GetComponent<ACO_VehicleMarks>());
                 EnsureFlapMarks(entity.transform, here.GetComponent<ACO_VehicleMarks>());
+                EnsureFinMarks(entity.transform, here.GetComponent<ACO_VehicleMarks>());
                 LinkMarksDecal(entity.transform);
                 return;
             }
@@ -1834,6 +1861,11 @@ public static partial class ACO_HUDBuilder
                     changed = true;
                     Debug.Log($"[ACO] 플랩 헐넘버를 넣었습니다: {path} — 자리는 Armature/F-18/Flap.L · Flap.R 아래 {FlapMarkName}에서 옮기세요.");
                 }
+                if (EnsureFinMarks(e.transform, existing.GetComponent<ACO_VehicleMarks>()))
+                {
+                    changed = true;
+                    Debug.Log($"[ACO] 꼬리 헐넘버를 넣었거나 크기 · 자리를 다시 맞췄습니다(6-368): {path} — 자리는 ACO_Marks/Marks/Fin_L · Fin_R.");
+                }
                 if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); }
                 return;
             }
@@ -1856,6 +1888,7 @@ public static partial class ACO_HUDBuilder
             Debug.Log("[ACO] 격납고 샘플 기체에 기체 표시를 넣었습니다.");
         }
         ApplyKillPreview(sample.Find("ACO_Marks").GetComponent<ACO_VehicleMarks>());
+        EnsureFinMarks(sample, sample.Find("ACO_Marks").GetComponent<ACO_VehicleMarks>());
         Transform to = sample.Find("ACO_Marks/Marks");
         string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(vehicle.gameObject);
         GameObject asset = string.IsNullOrEmpty(path) ? vehicle.gameObject : AssetDatabase.LoadAssetAtPath<GameObject>(path);

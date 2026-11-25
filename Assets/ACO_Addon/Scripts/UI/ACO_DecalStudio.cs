@@ -24,6 +24,9 @@ namespace ACO
     ///  - 탭(6-193): [데칼] [라운델]. URL 칸 · LOAD · 안내 줄 · 이미지 창은 같이 쓰고, LOAD는 지금 탭에 넣는다(데칼 탭 = 고른 데칼 1/2, 라운델 탭 = 라운델).
     ///    라운델(6-191): 라운델 탭에서 LOAD하면 라운델 이미지(URL 저장소 2번 칸)가 되고, 자리는 고정이다(동체 양옆, 왼쪽 날개 위, 오른쪽 날개 아래 — 기체에 붙은 판).
     ///    라운델 지우기 = 라운델 이미지 지우기(안 보인다). 라운델 탭에서는 데칼 건을 쏴도 아무 일도 없다(분사 · 소리도 없음).
+    ///  - [도장] 탭(6-367): 고르기는 ACO_PaintPicker가 맡는다 — 탭을 바꿀 때 알려 주고, URL 칸 · LOAD · 이미지 창 · 안내 글자(DecalOnlyObjects)를 숨긴다.
+    ///    데칼 건은 데칼 탭에서만 찍는다.
+    ///  - [표시] 탭(6-368): 헐넘버 · 라운델 · 콜사인 · 킬마크 자리 켜기와 색(ACO_MarkPicker). 샘플 기체 라운델 판도 내 설정(PreviewRoundelBits)대로 켠다.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_DecalStudio : UdonSharpBehaviour
     {
@@ -36,13 +39,15 @@ namespace ACO
         public const int ACT_CLEAR = 6;
         public const int ACT_HIDE_OTHERS = 7;
         public const int ACT_RESET_GUN = 8;
-        public const int ACT_TAB = 9;              // step 0 = 데칼 탭, 1 = 라운델 탭
+        public const int ACT_TAB = 9;              // step 0 = 데칼 탭, 1 = 라운델 탭, 2 = 도장 탭, 3 = 표시 탭
         public const int ACT_ROUNDEL_CLEAR = 10;
         public const int ACT_AIRFRAME = 11;         // 미리보기 기체 E ↔ F(6-347 — 미리보기만, 실제 기체 형식은 명단 카드)
         /// 이미지 칸 2 = 라운델(URL 저장소 SLOT_DECAL + 2).
         public const int ROUNDEL = 2;
         public const int TAB_DECAL = 0;
         public const int TAB_ROUNDEL = 1;
+        public const int TAB_PAINT = 2;
+        public const int TAB_MARKS = 3;
         private const int CACHE = 16;
         private const string KEY_PREFIX = "aco_decal_";
         private const string KEY_HIDE = "aco_decal_hide_others";
@@ -86,6 +91,8 @@ namespace ACO
         public ACO_VehicleDecal[] VehicleDecals;
         [Tooltip("격납고 샘플 기체의 라운델 판(실기체와 같은 자리 — Setup Check가 만든다)")]
         public Renderer[] PreviewRoundels;
+        [Tooltip("샘플 라운델 판마다 자리 비트(ACO_VehicleMarks.M_RND_* — 생성 코드가 넣는다)")]
+        public int[] PreviewRoundelBits;
         [Header("미리보기 기체 형식 (6-347 — 설치 도구가 넣는다)")]
         [Tooltip("미리보기 E형 부품(E일 때 켠다)")]
         public GameObject[] PreviewEObjects;
@@ -94,6 +101,12 @@ namespace ACO
         [Tooltip("E/F 버튼 글자")]
         public TextMeshProUGUI AirframeText;
         private bool _previewF;
+        [Header("도장 탭 (6-367 — 프리팹 빌더가 넣는다)")]
+        public ACO_PaintPicker Picker;
+        [Tooltip("표시 탭(6-368) — 자리 켜기 · 색")]
+        public ACO_MarkPicker MarkPicker;
+        [Tooltip("데칼 · 라운델 탭에서만 보이는 것(URL 칸 · LOAD · 이미지 창 · 안내 글자) — 도장 탭에서는 숨긴다")]
+        public GameObject[] DecalOnlyObjects;
 
         [Header("값")]
         public float MinSize = 0.2f;
@@ -259,7 +272,7 @@ namespace ACO
             }
             if (action == ACT_TAB)
             {
-                _tab = step == TAB_ROUNDEL ? TAB_ROUNDEL : TAB_DECAL;
+                _tab = step == TAB_ROUNDEL ? TAB_ROUNDEL : (step == TAB_PAINT ? TAB_PAINT : (step == TAB_MARKS ? TAB_MARKS : TAB_DECAL));
                 ApplyTab();
                 ApplyLoadedImage();
                 UpdateTexts("");
@@ -332,7 +345,7 @@ namespace ACO
         public bool PlaceAt(Vector3 point, Vector3 normal, Vector3 gunUp)
         {
             if (SampleRoot == null) { return false; }
-            if (_tab == TAB_ROUNDEL) { return false; }   // 라운델 탭에선 아무 일도 없다(건도 분사하지 않는다 — IsDecalTab)
+            if (_tab != TAB_DECAL) { return false; }   // 라운델 · 도장 탭에선 아무 일도 없다(건도 분사하지 않는다 — IsDecalTab)
             Vector3 fwd = -normal;
             Vector3 up = Vector3.ProjectOnPlane(gunUp, fwd);
             if (up.sqrMagnitude < 0.0001f) { up = Vector3.ProjectOnPlane(Vector3.up, fwd); }
@@ -374,13 +387,23 @@ namespace ACO
                 }
                 if (_previewRoundelMat != null) { _previewRoundelMat.SetTexture("_MainTex", tex); }
             }
-            for (int i = 0; i < PreviewRoundels.Length; i++) { if (PreviewRoundels[i]) { PreviewRoundels[i].enabled = show; } }
+            int mask = ACO_VehicleMarks.ReadMask(Networking.LocalPlayer);   // 내 표시 설정(6-368)
+            for (int i = 0; i < PreviewRoundels.Length; i++)
+            {
+                if (!PreviewRoundels[i]) { continue; }
+                bool on = show && (PreviewRoundelBits == null || i >= PreviewRoundelBits.Length || (mask & PreviewRoundelBits[i]) != 0);
+                PreviewRoundels[i].enabled = on;
+            }
         }
+
+        /// 표시 설정을 바꿨다(ACO_MarkPicker) — 샘플 기체 라운델 판을 다시 켜고 끈다.
+        public void RefreshMarks() { ApplyPreviewRoundel(); }
 
         /// 작은 창: 받아 둔 이미지를 비율대로 보인다. 아직 없으면 지금 보이는 것을 그대로 둔다.
         private void ApplyLoadedImage()
         {
             if (!LoadedImage) { return; }
+            if (_tab == TAB_PAINT || _tab == TAB_MARKS) { return; }   // 도장 · 표시 탭: 이미지 창은 DecalOnlyObjects로 숨겨 둔다(다시 켜지 않게)
             Texture2D tex = GetTexture(GetUrl(Target()));
             if (tex == null)
             {
@@ -453,7 +476,9 @@ namespace ACO
             {
                 TabHintText.text = _tab == TAB_ROUNDEL
                     ? T("decal.tabhint.roundel", "SHOWN AT THE FIXED SPOTS RIGHT AWAY (TRANSPARENT PNG)")
-                    : T("decal.tabhint.decal", "AIM THE DECAL GUN AT THE SAMPLE AIRCRAFT AND PULL THE TRIGGER");
+                    : (_tab == TAB_PAINT ? T("decal.tabhint.paint", "TAP A CARD TO PREVIEW IT ON THE SAMPLE AIRCRAFT")
+                    : (_tab == TAB_MARKS ? T("decal.tabhint.marks", "CHANGES SHOW ON THE SAMPLE AIRCRAFT RIGHT AWAY")
+                    : T("decal.tabhint.decal", "AIM THE DECAL GUN AT THE SAMPLE AIRCRAFT AND PULL THE TRIGGER")));
             }
             if (RoundelStateText)
             {
@@ -543,6 +568,9 @@ namespace ACO
         {
             if (TabPages != null) { for (int i = 0; i < TabPages.Length; i++) { if (TabPages[i]) { TabPages[i].SetActive(i == _tab); } } }
             if (TabButtons != null) { for (int i = 0; i < TabButtons.Length; i++) { if (TabButtons[i]) { TabButtons[i].color = i == _tab ? TabOn : TabOff; } } }
+            SetObjects(DecalOnlyObjects, _tab != TAB_PAINT && _tab != TAB_MARKS);
+            if (Picker) { Picker.SetShown(_tab == TAB_PAINT); }
+            if (MarkPicker) { MarkPicker.SetShown(_tab == TAB_MARKS); }
         }
 
         private void LoadedText()

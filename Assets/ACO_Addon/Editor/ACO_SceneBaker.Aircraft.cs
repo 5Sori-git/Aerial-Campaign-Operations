@@ -36,6 +36,93 @@ public partial class ACO_SceneBaker
         }
     }
 
+    /// 기체 도장(6-367): 진행도 오브젝트에 도장 목록(ACO_PaintCatalog — 값은 코드)을 두고 진행도 · 기체 도장(ACO_Paint — 설치 도구가 단다)에 잇는다.
+    private static void BakePaints()
+    {
+        ACO_PlayerProgress progress = Object.FindObjectOfType<ACO_PlayerProgress>(true);
+        if (progress == null) { return; }
+        ACO_PaintCatalog catalog = progress.GetComponent<ACO_PaintCatalog>();
+        if (catalog == null)
+        {
+            catalog = progress.gameObject.AddUdonSharpComponent<ACO_PaintCatalog>();
+            Debug.Log("[ACO] 기체 도장: 진행도 오브젝트에 도장 목록(ACO_PaintCatalog)을 달았습니다.", progress);
+            MarkChanged(progress.gameObject);
+        }
+        // AddUdonSharpComponent는 Continuous로 붙는다 — 진행도(동기화 없음)와 같게(한 오브젝트는 한 방식으로 직렬화된다)
+        VRC.Udon.UdonBehaviour cub = UdonSharpEditorUtility.GetBackingUdonBehaviour(catalog);
+        VRC.Udon.UdonBehaviour pub = UdonSharpEditorUtility.GetBackingUdonBehaviour(progress);
+        if (cub != null && pub != null && cub.SyncMethod != pub.SyncMethod) { cub.SyncMethod = pub.SyncMethod; MarkChanged(cub); }
+        if (progress.PaintCatalog != catalog) { progress.PaintCatalog = catalog; MarkChanged(progress); }
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_VehicleUpgrades up in root.GetComponentsInChildren<ACO_VehicleUpgrades>(true))
+            {
+                SaccFlightAndVehicles.SaccEntity e = up.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+                if (e == null) { continue; }
+                Transform holder = e.transform.Find("ACO_Paint");
+                ACO_VehiclePaint vp = holder != null ? holder.GetComponent<ACO_VehiclePaint>() : null;
+                if (vp == null) { continue; }   // 설치는 ACO_PaintInstaller(Setup Check)
+                if (vp.Catalog != catalog || vp.Progress != progress || vp.Entity != e) { vp.Catalog = catalog; vp.Progress = progress; vp.Entity = e; MarkChanged(vp); }
+                if (up.Paint != vp) { up.Paint = vp; MarkChanged(up); }
+            }
+        }
+        // 도장 고르기(데칼 스튜디오 [도장] 탭): 목록 · 진행도 + 격납고 샘플 기체의 몸통 · 캐노피(E · F)와 도장 머티리얼
+        foreach (ACO_PaintPicker pk in Object.FindObjectsOfType<ACO_PaintPicker>(true))
+        {
+            bool ch = false;
+            if (pk.Catalog != catalog) { pk.Catalog = catalog; ch = true; }
+            if (pk.Progress != progress) { pk.Progress = progress; ch = true; }
+            ACO_DecalStudio studio = pk.GetComponentInParent<ACO_DecalStudio>(true);
+            if (studio == null) { studio = Object.FindObjectOfType<ACO_DecalStudio>(true); }
+            Material eBody = AssetDatabase.LoadAssetAtPath<Material>("Assets/Pit-bool/FA-18/material/E/FA-18E.mat");
+            Material fBody = AssetDatabase.LoadAssetAtPath<Material>("Assets/ACO_Addon/Generated/ACO_FA-18F.mat");
+            Material pe = AssetDatabase.LoadAssetAtPath<Material>(ACO_PaintInstaller.PaintMatE);
+            Material pf = AssetDatabase.LoadAssetAtPath<Material>(ACO_PaintInstaller.PaintMatF);
+            var rs = new List<Renderer>();
+            var sl = new List<int>();
+            var pm = new List<Material>();
+            if (studio != null && studio.SampleRoot != null)
+            {
+                foreach (SkinnedMeshRenderer s in studio.SampleRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    bool e = s.name == "Main.E" || s.name == "Canopy.E";
+                    bool f = s.name == "Main.F" || s.name == "Canopy.F";
+                    if (!e && !f) { continue; }
+                    int slot = System.Array.IndexOf(s.sharedMaterials, e ? eBody : fBody);
+                    if (slot < 0) { continue; }
+                    rs.Add(s);
+                    sl.Add(slot);
+                    pm.Add(e ? pe : pf);
+                }
+            }
+            if (!SameList(pk.SampleRenderers, rs) || !SameInts(pk.SampleSlots, sl) || !SameList(pk.SamplePaintMaterials, pm))
+            {
+                pk.SampleRenderers = rs.ToArray();
+                pk.SampleSlots = sl.ToArray();
+                pk.SamplePaintMaterials = pm.ToArray();
+                ch = true;
+            }
+            if (ch) { MarkChanged(pk); }
+        }
+        // 표시 설정 탭(6-368): 스튜디오 · 샘플 기체 표시
+        foreach (ACO_MarkPicker mp in Object.FindObjectsOfType<ACO_MarkPicker>(true))
+        {
+            ACO_DecalStudio studio = mp.GetComponentInParent<ACO_DecalStudio>(true);
+            if (studio == null) { studio = Object.FindObjectOfType<ACO_DecalStudio>(true); }
+            Transform sm = studio != null && studio.SampleRoot != null ? studio.SampleRoot.Find("ACO_Marks") : null;
+            ACO_VehicleMarks marks = sm != null ? sm.GetComponent<ACO_VehicleMarks>() : null;
+            ACO_TacName tac = Object.FindObjectOfType<ACO_TacName>(true);
+            if (mp.Studio != studio || mp.SampleMarks != marks || mp.Tac != tac) { mp.Studio = studio; mp.SampleMarks = marks; mp.Tac = tac; MarkChanged(mp); }
+        }
+    }
+
+    private static bool SameInts(int[] a, List<int> b)
+    {
+        if (a == null || a.Length != b.Count) { return false; }
+        for (int i = 0; i < a.Length; i++) { if (a[i] != b[i]) { return false; } }
+        return true;
+    }
+
     private static void BakeDecals()
     {
         ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
@@ -61,6 +148,7 @@ public partial class ACO_SceneBaker
                 decals.Add(vd);
             }
         }
+        BakePaints();
         if (studio == null) { return; }
         studio.VehicleDecals = decals.ToArray();
         MarkChanged(studio);

@@ -119,9 +119,11 @@ namespace ACO
             if (Flow == null || Flow.Aircraft == null || v >= Flow.Aircraft.Length || Flow.Aircraft[v] == null) { return label; }
             int slot = Flow.GetSlotOfAircraft(Flow.Aircraft[v]);
             if (slot >= 0) { label = Flow.GetSlotLabel(slot); }
-            if (!Flow.Aircraft[v].Occupied) { return label; }
+            if (!Flow.Aircraft[v].Occupied) { return label; }   // 빈 기체: 기종 + 명단 참가자 한 줄
             VRCPlayerApi p = Networking.GetOwner(Flow.Aircraft[v].gameObject);
             if (!Utilities.IsValid(p)) { return label; }
+            // 조종사가 있으면 윗줄은 기종만 — 이름은 아랫줄(콜사인 + 이름)에 한 번만(예전엔 명단 이름이 윗줄에도 붙어 두 번 보였다)
+            if (slot >= 0) { label = Flow.GetSlotTypeLabel(slot); }
             string call = TacNames != null ? TacNames.GetLabel(p) : "";
             return label + "\n" + (call.Length > 0 ? call + "  <size=75%>" + p.displayName + "</size>" : p.displayName);
         }

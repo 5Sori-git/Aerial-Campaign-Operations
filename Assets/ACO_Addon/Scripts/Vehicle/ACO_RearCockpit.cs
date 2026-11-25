@@ -63,6 +63,8 @@ namespace ACO
         {
             if (_started) { return; }
             _started = true;
+            // 체적 구름 · 바다 경계는 이 카메라 자신의 깊이가 있어야 한다(관전 카메라와 같다 — 그림자가 없는 고공에서도)
+            if (ForwardCamera) { ForwardCamera.depthTextureMode = DepthTextureMode.Depth; }
             if (Screens) { Screens.SetActive(false); }
             HideMarks();
         }

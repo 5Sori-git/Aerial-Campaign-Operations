@@ -63,7 +63,9 @@ namespace ACO
         public float RefreshInterval = 1f;
 
         // 분류(STAT_*) — ACO_PlayerProgress.GetStat와 같은 번호
-        // 7 · 8 = 뒷자리 격추 · 뒷자리 성공(STAT_WSO_*, 6-365). 분류 번호는 저장하지 않는다(칭호 ID만 저장)
+        // 7 · 8 = 후방석 누적 격추 · 후방석 한 미션 최고(STAT_WSO_*, 6-365). 분류 번호는 저장하지 않는다(칭호 ID만 저장)
+        private const int CELL_CIC = 5;   // 기록 칸 번호(칸 0~4는 STAT_* 번호와 같다)
+        private const int CELL_WSO = 6;
         private const int GROUP_ROLE = 9;   // 전문 분야(강화 분류 모두 최대 · 특수무장 모두 해금)
         private const int GROUP_BOSS = 10;  // 10 + 보스 번호
         private const int ROLE_FIGHTER = 0;
@@ -83,10 +85,10 @@ namespace ACO
         public const int TAB_BOSS = 1;
 
         // 일반 칭호 정의: 분류, 기준(비행 시간은 시간 단위). 순서 = 목록 순서.
-        private int[] _defGroup = new int[] { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8 };
+        private int[] _defGroup = new int[] { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 7, 7, 7, 7, 7 };
         private int[] _defThreshold = new int[] { 10, 50, 100, 200, 300, 1, 10, 50, 100, 300, 1000, 1, 10, 50, 100, 100, 500, 1000, 5000, 10000, 1, 5, 10, 50, 100, 5, 15, 30, 50, 300, 1000,
-            30, 100, 300, 1000, 3000, 1, 10, 50, 100 };
-        private string[] _groupKeys = new string[] { "level", "clears", "clears5", "kills", "flight", "cicbest", "cickills", "wso_kills", "wso_clears" };
+            10, 25, 50, 30, 100, 300, 1000, 3000 };   // 후방석: 최고 → 누적(CIC와 같은 순서)
+        private string[] _groupKeys = new string[] { "level", "clears", "clears5", "kills", "flight", "cicbest", "cickills", "wso_kills", "wso_best" };
         private string[] _kindKeys = new string[] { "kill", "s", "solo", "party" };
 
         private string[] _ids = new string[0];
@@ -313,11 +315,17 @@ namespace ACO
             }
             if (StatValues != null)
             {
-                for (int st = 0; st < StatValues.Length; st++)
+                // 칸 0~4 = 레벨 · 성공 · 5페이즈 성공 · 누적 격추 · 비행 시간, 5 = CIC 최고 / 누적, 6 = 후방석 최고 / 누적
+                for (int c = 0; c < StatValues.Length; c++)
                 {
-                    if (!StatValues[st]) { continue; }
-                    StatValues[st].text = st == ACO_PlayerProgress.STAT_FLIGHT ? FlightText(StatValue(st)) : (st == ACO_PlayerProgress.STAT_LEVEL ? Mathf.Max(Progress.GetPlayerLevel(Networking.LocalPlayer), 0).ToString()
-                        : (st == ACO_PlayerProgress.STAT_WSO_KILLS ? StatValue(st).ToString("N0") + " / " + StatValue(ACO_PlayerProgress.STAT_WSO_CLEARS).ToString("N0") : StatValue(st).ToString("N0")));   // 뒷자리 칸 = 격추 / 성공
+                    if (!StatValues[c]) { continue; }
+                    string text;
+                    if (c == CELL_CIC) { text = StatValue(ACO_PlayerProgress.STAT_CIC_BEST).ToString("N0") + " / " + StatValue(ACO_PlayerProgress.STAT_CIC_KILLS).ToString("N0"); }
+                    else if (c == CELL_WSO) { text = StatValue(ACO_PlayerProgress.STAT_WSO_BEST).ToString("N0") + " / " + StatValue(ACO_PlayerProgress.STAT_WSO_KILLS).ToString("N0"); }
+                    else if (c == ACO_PlayerProgress.STAT_FLIGHT) { text = FlightText(StatValue(c)); }
+                    else if (c == ACO_PlayerProgress.STAT_LEVEL) { text = Mathf.Max(Progress.GetPlayerLevel(Networking.LocalPlayer), 0).ToString(); }
+                    else { text = StatValue(c).ToString("N0"); }
+                    StatValues[c].text = text;
                 }
             }
             int equipped = IndexOf(Progress.GetTitleId());
@@ -379,7 +387,7 @@ namespace ACO
             if (RowBacks != null && r < RowBacks.Length && RowBacks[r]) { RowBacks[r].color = back; }
         }
 
-        private string[] _groupIconNames = new string[] { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_wso_kills", "rec_wso_clears" };
+        private string[] _groupIconNames = new string[] { "rec_level", "rec_clears", "rec_clears5", "rec_kills", "rec_flight", "rec_cicbest", "rec_cickills", "rec_wso_kills", "rec_wso_best" };
         private string[] _kindIconNames = new string[] { "rec_boss_kill", "rec_boss_s", "rec_boss_solo", "rec_boss_party" };
 
         /// 칭호 ID → 글자 안 아이콘 태그(등급 색, TMP 스프라이트 aco_rec_icons — 머리 위 이름표 · 로스터). 모르는 ID면 "".
