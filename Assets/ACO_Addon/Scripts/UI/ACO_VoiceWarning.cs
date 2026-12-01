@@ -195,7 +195,10 @@ namespace ACO
             Vector3 pos = e.transform.position;
             if (Progress != null && Progress.SafeZones != null && Progress.SafeZones.Length > 0 && Progress.IsInSafeZone(pos)) { return; }
 
-            if (air.AirSpeed < StallSpeed || (air.MaxAngleOfAttackPitch > 0f && air.AngleOfAttack > air.MaxAngleOfAttackPitch * StallAoaRatio)) { Warn(W_STALL); }
+            // 실속: F-35B 저속 모드(6-372)에서는 낮은 속도 · 큰 받음각이 정상이라 끈다(2026-11-27 사용자 — 호버에 들어가도 STALL이 계속 울렸다)
+            ACO_StovlControl stovl = FlightHud.Stovls != null && v < FlightHud.Stovls.Length ? FlightHud.Stovls[v] : null;
+            bool hovering = stovl != null && stovl.InStovl();
+            if (!hovering && (air.AirSpeed < StallSpeed || (air.MaxAngleOfAttackPitch > 0f && air.AngleOfAttack > air.MaxAngleOfAttackPitch * StallAoaRatio))) { Warn(W_STALL); }
 
             if (air.AirSpeed < MinSpeed) { return; }
             Vector3 vel = air.CurrentVel;

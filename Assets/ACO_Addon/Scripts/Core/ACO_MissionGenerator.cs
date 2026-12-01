@@ -363,7 +363,7 @@ namespace ACO
 
         [Header("실행")]
         [Tooltip("한 프레임에 적용(스폰/숨김)할 최대 유닛 수. 큰 배치와 늦게 들어온 클라이언트의 순간 끊김을 프레임에 나눈다")]
-        public int ApplyPerFrame = 25;
+        public int ApplyPerFrame = 8;   // 2026-11-30: 25 → 8(유닛마다 켜기 · 스폰 · 숙련도 · Start가 한 프레임에 몰려 출격 순간 끊겼다)
         [Tooltip("월드에 들어오면 풀 유닛을 모두 숨긴다(미션 시작 트리거 전까지 보이지 않게)")]
         public bool HidePoolOnStart = true;
 
@@ -603,6 +603,14 @@ namespace ACO
         private bool[] _groundIsTel;
         private bool[] _groundIsCity;
         private bool _partsBuilt;
+        // 유닛 체력(SaccTarget) · 부위 ACO_FortressPart — 처음 조회할 때 한 번 찾아 둔다(풀은 Bake가 채우고 게임 중엔 바뀌지 않는다).
+        // U# GetComponent는 오브젝트의 Udon을 하나씩 비교해 한 번에 10~35µs — 격파 집계 · 마커가 1초마다 수백 번 불렀다(2026-11-30 최적화).
+        private SaccTarget[] _groundHp;
+        private SaccTarget[] _hvtHp;
+        private SaccTarget[] _escortHp;
+        private SaccTarget[] _partHp;
+        private ACO_FortressPart[] _partFp;
+        private bool _hpBuilt;
         // 전체 배치 요청 대기열(오너 로컬). 요청은 하나로 합쳐지고, 지형을 기다리는 루프도 하나만 돈다.
         // 종류: 미션이 미리 배치보다 우선(미리 배치를 기다리는 중에 미션 시작이 오면 미션으로 바뀐다 — 반대는 없다).
         private const int DEPLOY_NONE = 0;
@@ -1379,7 +1387,7 @@ namespace ACO
 
         private bool IsGroundShip(int i)
         {
-            if (_groundIsShip == null || _groundIsShip.Length != (GroundUnits != null ? GroundUnits.Length : 0))
+            if (_groundIsShip == null)   // 한 번만 만든다 — 풀은 게임 중 안 바뀌고, 유닛 배열을 null과 비교하면 Udon은 배열 길이만큼 시간이 든다(2026-11-30 측정)
             {
                 int n = GroundUnits != null ? GroundUnits.Length : 0;
                 _groundIsShip = new bool[n];
@@ -1410,7 +1418,7 @@ namespace ACO
                 for (int i = 0; i < _groundUsed.Length; i++)
                 {
                     if (!IsGroundShip(i) || IsProtected(_groundTag, i)) { continue; }
-                    bool candidate = pass == 0 ? !_groundUsed[i] : (_groundUsed[i] && IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>()));
+                    bool candidate = pass == 0 ? !_groundUsed[i] : (_groundUsed[i] && IsDestroyed(TargetAt(CAT_GROUND, i)));
                     if (candidate) { outList[n] = i; n++; }
                 }
                 ShuffleRange(outList, start, n);
@@ -1488,7 +1496,7 @@ namespace ACO
         /// 도시 차량(6-270 — 전용 풀, 일반 지상 배치에 쓰지 않는다).
         public bool IsCityVehicle(int i)
         {
-            if (_groundIsCity == null || _groundIsCity.Length != (GroundUnits != null ? GroundUnits.Length : 0))
+            if (_groundIsCity == null)   // 한 번만 만든다 — 풀은 게임 중 안 바뀌고, 유닛 배열을 null과 비교하면 Udon은 배열 길이만큼 시간이 든다(2026-11-30 측정)
             {
                 int n = GroundUnits != null ? GroundUnits.Length : 0;
                 _groundIsCity = new bool[n];
@@ -1522,7 +1530,7 @@ namespace ACO
             {
                 // 보호 태그(이전 페이즈 목표)는 보지 않는다 — 배치가 시작되면 보호가 이번 태그로 넘어가 배치(CollectFreeCity)는 쓸 수 있다
                 if (!IsCityVehicle(i)) { continue; }
-                if (!_groundUsed[i] || IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>())) { n++; }
+                if (!_groundUsed[i] || IsDestroyed(TargetAt(CAT_GROUND, i))) { n++; }
             }
             return n;
         }
@@ -1530,7 +1538,7 @@ namespace ACO
         /// TEL(전용 풀 — 일반 지상 배치에 쓰지 않는다. 탄도탄을 따라 올라가므로 위치도 실제 위치를 읽는다).
         public bool IsTelUnit(int i)
         {
-            if (_groundIsTel == null || _groundIsTel.Length != (GroundUnits != null ? GroundUnits.Length : 0))
+            if (_groundIsTel == null)   // 한 번만 만든다 — 풀은 게임 중 안 바뀌고, 유닛 배열을 null과 비교하면 Udon은 배열 길이만큼 시간이 든다(2026-11-30 측정)
             {
                 int n = GroundUnits != null ? GroundUnits.Length : 0;
                 _groundIsTel = new bool[n];
@@ -1556,7 +1564,7 @@ namespace ACO
                 for (int i = 0; i < _groundUsed.Length; i++)
                 {
                     if (!IsTelUnit(i) || IsProtected(_groundTag, i)) { continue; }
-                    if (pass == 0 ? !_groundUsed[i] : IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>())) { return i; }
+                    if (pass == 0 ? !_groundUsed[i] : IsDestroyed(TargetAt(CAT_GROUND, i))) { return i; }
                 }
             }
             return -1;
@@ -1593,8 +1601,8 @@ namespace ACO
         /// 지상 풀 인덱스 → 전차 칸(풀 순서). 베이크된 배열이라 모든 클라이언트가 같다.
         private void EnsureMobileSlots()
         {
+            if (_mobileSlot != null) { return; }   // 한 번만 만든다 — 풀은 게임 중 안 바뀌고, 유닛 배열을 null과 비교하면 Udon은 배열 길이만큼 시간이 든다(2026-11-30 측정)
             int n = GroundUnits != null ? GroundUnits.Length : 0;
-            if (_mobileSlot != null && _mobileSlot.Length == n) { return; }
             _mobileSlot = new int[n];
             _mobileKind = new int[n];
             _mobileCount = 0;
@@ -1625,7 +1633,7 @@ namespace ACO
                 {
                     if (!IsMobileUnit(i) || IsProtected(_groundTag, i)) { continue; }
                     if (kind >= 0 && _mobileKind[i] != kind) { continue; }
-                    bool candidate = pass == 0 ? !_groundUsed[i] : (_groundUsed[i] && IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>()));
+                    bool candidate = pass == 0 ? !_groundUsed[i] : (_groundUsed[i] && IsDestroyed(TargetAt(CAT_GROUND, i)));
                     if (candidate) { outList[n] = i; n++; }
                 }
                 ShuffleRange(outList, start, n);
@@ -3659,7 +3667,7 @@ namespace ACO
                 for (int i = 0; i < _groundUsed.Length; i++)
                 {
                     if (!IsCityVehicle(i) || IsProtected(_groundTag, i)) { continue; }
-                    bool candidate = pass == 0 ? !_groundUsed[i] : (_groundUsed[i] && IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>()));
+                    bool candidate = pass == 0 ? !_groundUsed[i] : (_groundUsed[i] && IsDestroyed(TargetAt(CAT_GROUND, i)));
                     if (candidate) { outList[n] = i; n++; }
                 }
                 ShuffleRange(outList, start, n);
@@ -3834,7 +3842,7 @@ namespace ACO
             {
                 // 보호 태그(이전 페이즈의 시한 표적)는 보지 않는다 — 배치(FreeTel)가 쓰는 것과 같은 기준으로 센다
                 if (!IsTelUnit(i)) { continue; }
-                if (!_groundUsed[i] || IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>())) { n++; }
+                if (!_groundUsed[i] || IsDestroyed(TargetAt(CAT_GROUND, i))) { n++; }
             }
             return n >= Mathf.Min(tels, ACO_PhaseTunnel.MAX_TELS);
         }
@@ -3954,7 +3962,7 @@ namespace ACO
             {
                 int i = HydraIndex(k);
                 if (i < 0 || i >= _hvtUsed.Length) { return false; }
-                if (_hvtUsed[i] && !IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>())) { return false; }
+                if (_hvtUsed[i] && !IsDestroyed(TargetAt(CAT_HVT, i))) { return false; }
             }
             return true;
         }
@@ -4032,7 +4040,7 @@ namespace ACO
             if (Railgun == null || HighValueTargets == null) { return false; }
             for (int i = 0; i < HighValueTargets.Length && i < _hvtUsed.Length; i++)
             {
-                if (IsRailgunUnit(HighValueTargets[i])) { return !_hvtUsed[i] || IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>()); }
+                if (IsRailgunUnit(HighValueTargets[i])) { return !_hvtUsed[i] || IsDestroyed(TargetAt(CAT_HVT, i)); }
             }
             return false;
         }
@@ -4151,7 +4159,7 @@ namespace ACO
             if (LaserTower == null || HighValueTargets == null) { return false; }
             for (int i = 0; i < HighValueTargets.Length && i < _hvtUsed.Length; i++)
             {
-                if (IsLaserTowerUnit(HighValueTargets[i])) { return !_hvtUsed[i] || IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>()); }
+                if (IsLaserTowerUnit(HighValueTargets[i])) { return !_hvtUsed[i] || IsDestroyed(TargetAt(CAT_HVT, i)); }
             }
             return false;
         }
@@ -4430,8 +4438,7 @@ namespace ACO
         {
             int h = PartOwner(i);
             if (h < 0) { return false; }
-            UdonSharpBehaviour ship = UnitAt(PartOwnerCategory(i), h);
-            return ship != null && IsDestroyed(ship.GetComponent<SaccTarget>());
+            return IsDestroyed(TargetAt(PartOwnerCategory(i), h));
         }
 
         public ACO_EscortUnit GetFleetFlagship(int tag)
@@ -4493,7 +4500,7 @@ namespace ACO
         {
             EnsureArrays();
             int i = FortressIndex();
-            return i >= 0 && i < _hvtUsed.Length && (!_hvtUsed[i] || IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>()));
+            return i >= 0 && i < _hvtUsed.Length && (!_hvtUsed[i] || IsDestroyed(TargetAt(CAT_HVT, i)));
         }
 
         /// focus에서 가장 가까운 도시 자리. 없으면 -1.
@@ -4555,7 +4562,7 @@ namespace ACO
         {
             EnsureArrays();
             int i = LandShipIndex();
-            return i >= 0 && i < _hvtUsed.Length && (!_hvtUsed[i] || IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>()));
+            return i >= 0 && i < _hvtUsed.Length && (!_hvtUsed[i] || IsDestroyed(TargetAt(CAT_HVT, i)));
         }
 
         /// 육상전함 배치: 항로 출발점, 방위 = 첫 구간 방향(정수 + 0.5도). 항로 자체는 모듈이 동기화한다.
@@ -4581,7 +4588,7 @@ namespace ACO
         {
             EnsureArrays();
             int i = SubmarineIndex();
-            return i >= 0 && i < _hvtUsed.Length && (!_hvtUsed[i] || IsDestroyed(HighValueTargets[i].GetComponent<SaccTarget>()));
+            return i >= 0 && i < _hvtUsed.Length && (!_hvtUsed[i] || IsDestroyed(TargetAt(CAT_HVT, i)));
         }
 
         /// 잠수함 배치: 깊이 숨는 자리. 자세(발사 · 부상 · 완전 부상)는 모듈이 동기화한다.
@@ -5052,7 +5059,7 @@ namespace ACO
                 // 민간 도시 차량(6-270)은 적 전력이 아니다 — 세면 시가지 페이즈 내내 교착 웨이브가 막힌다
                 ACO_CityVehicle car = GetCityVehicle(i);
                 if (car != null && !car.IsEnemy) { continue; }
-                if (!IsDestroyed(GroundUnits[i].GetComponent<SaccTarget>())) { n++; }
+                if (!IsDestroyed(TargetAt(CAT_GROUND, i))) { n++; }
             }
             for (int i = 0; i < _fighterUsed.Length; i++)
             {
@@ -5104,6 +5111,13 @@ namespace ACO
             return i < _hvtUsed.Length && _hvtUsed[i];
         }
 
+        /// 이 화면에서 전투기 i의 지금 배치가 적용됐는가(MissionSpawn까지 — 적용은 프레임마다 ApplyPerFrame대씩 나눠 한다).
+        /// 적용 전에 집결 지점을 바꾸면 늦게 오는 MissionSpawn이 진입 지점으로 덮어쓴다(2026-11-30 디버깅 — 브레이킹 포인트 공역 유도).
+        public bool IsFighterApplied(int i)
+        {
+            return i >= 0 && i < _appliedFighterSerial.Length && i < _fighterSerial.Length && _appliedFighterSerial[i] == _fighterSerial[i];
+        }
+
         public int GetUnitSerial(int category, int i)
         {
             if (category == CAT_FIGHTER) { return i < _fighterSerial.Length ? _fighterSerial[i] : -1; }
@@ -5119,8 +5133,7 @@ namespace ACO
             {
                 return Fighters != null && i < Fighters.Length && Fighters[i] != null && IsDestroyed(Fighters[i].TargetHealth);
             }
-            UdonSharpBehaviour unit = UnitAt(category, i);
-            return unit != null && IsDestroyed(unit.GetComponent<SaccTarget>());
+            return IsDestroyed(TargetAt(category, i));
         }
 
         /// 페이즈 목표 태그(0 = 일반 유닛).
@@ -5190,11 +5203,11 @@ namespace ACO
             int h = PartOwner(i);
             UdonSharpBehaviour ship = UnitAt(PartOwnerCategory(i), h);
             if (ship == null) { return false; }
-            if (IsDestroyed(ship.GetComponent<SaccTarget>())) { return true; }
+            if (IsDestroyed(TargetAt(PartOwnerCategory(i), h))) { return true; }
             // 공중 요새의 엔진·랜스 포대의 냉각기·육상전함의 궤도·배기구는 드러나기 전엔 표시하지 않는다
             if (!IsFortressUnit(ship) && !IsRailgunUnit(ship) && !IsLaserTowerUnit(ship) && !IsLandShipUnit(ship) && !IsHydraUnit(ship)) { return false; }   // HYDRA: 내보내지 않은 디코이
-            UdonSharpBehaviour part = UnitAt(CAT_PART, i);
-            ACO_FortressPart fp = part != null ? part.GetComponent<ACO_FortressPart>() : null;
+            EnsureHealth();   // 위 TargetAt이 이미 불렀지만 순서에 기대지 않는다
+            ACO_FortressPart fp = (i >= 0 && i < _partFp.Length) ? _partFp[i] : null;
             // 막힘 표시(레이저 탑 환풍구 JAMMED, 6-331)는 드러나기 전에도 마커만 보인다 — 락온 · 피해는 여전히 없다
             return fp != null && !fp.Exposed && !fp.Jammed;
         }
@@ -5257,6 +5270,42 @@ namespace ACO
             return n;
         }
 
+        /// 유닛 i의 체력(SaccTarget, 없으면 null). 전투기는 Fighters[i].TargetHealth를 쓴다.
+        private SaccTarget TargetAt(int category, int i)
+        {
+            EnsureHealth();
+            if (i < 0) { return null; }
+            // 유닛 배열을 지역 변수에 담거나 null과 비교하지 않는다 — Udon은 그때 배열 길이만큼 시간이 들었다(부위 217개 64µs, 2026-11-30 측정)
+            if (category == CAT_GROUND) { return i < _groundHp.Length ? _groundHp[i] : null; }
+            if (category == CAT_HVT) { return i < _hvtHp.Length ? _hvtHp[i] : null; }
+            if (category == CAT_PART) { return i < _partHp.Length ? _partHp[i] : null; }
+            if (category == CAT_ESCORT) { return i < _escortHp.Length ? _escortHp[i] : null; }
+            return null;
+        }
+
+        private void EnsureHealth()
+        {
+            if (_hpBuilt) { return; }
+            _hpBuilt = true;
+            EnsureParts();
+            _groundHp = FindTargets(GroundUnits);
+            _hvtHp = FindTargets(HighValueTargets);
+            _partHp = FindTargets(_parts);
+            int n = EscortUnits != null ? EscortUnits.Length : 0;
+            _escortHp = new SaccTarget[n];
+            for (int k = 0; k < n; k++) { _escortHp[k] = EscortUnits[k] != null ? EscortUnits[k].GetComponent<SaccTarget>() : null; }
+            _partFp = new ACO_FortressPart[_parts.Length];
+            for (int k = 0; k < _parts.Length; k++) { _partFp[k] = _parts[k] != null ? _parts[k].GetComponent<ACO_FortressPart>() : null; }
+        }
+
+        private SaccTarget[] FindTargets(UdonSharpBehaviour[] units)
+        {
+            int n = units != null ? units.Length : 0;
+            SaccTarget[] r = new SaccTarget[n];
+            for (int k = 0; k < n; k++) { r[k] = units[k] != null ? units[k].GetComponent<SaccTarget>() : null; }
+            return r;
+        }
+
         private UdonSharpBehaviour UnitAt(int category, int i)
         {
             if (category == CAT_PART)
@@ -5265,9 +5314,11 @@ namespace ACO
                 return (i >= 0 && i < _parts.Length) ? _parts[i] : null;
             }
             if (category == CAT_ESCORT) { return GetEscort(i); }
-            UdonSharpBehaviour[] list = category == CAT_GROUND ? GroundUnits : HighValueTargets;
-            if (list == null || i < 0 || i >= list.Length) { return null; }
-            return list[i];
+            // 풀 길이는 EnsureHealth가 만든 배열 길이로 — 유닛 배열을 지역 변수에 담거나 null과 비교하지 않는다(위 TargetAt 참고)
+            EnsureHealth();
+            if (i < 0) { return null; }
+            if (category == CAT_GROUND) { return i < _groundHp.Length ? GroundUnits[i] : null; }
+            return i < _hvtHp.Length ? HighValueTargets[i] : null;
         }
 
         /// 핑거팁 대형(편대장 기준 로컬 오프셋). 2기: 편대장 + 왼쪽 뒤. 4기: 편대장, 왼쪽 뒤, 오른쪽 뒤, 오른쪽 더 뒤.

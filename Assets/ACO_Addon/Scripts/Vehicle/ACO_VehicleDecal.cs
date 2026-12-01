@@ -18,15 +18,21 @@ namespace ACO
     {
         [Tooltip("기종 — 격납고 스튜디오 DecalKey와 같으면 그 샘플에서 정한 자리를 쓴다")]
         public string DecalKey = "default";
+        [Tooltip("기체 형식마다 데칼 자리 키(6-376 — 형식 번호 순서, 비면 DecalKey). F-35B는 자기 샘플에서 정한 자리를 쓴다")]
+        public string[] TypeDecalKeys;
         [Tooltip("격납고 데칼 스튜디오(Bake가 넣는다 — 이미지 받기·내 저장 자리)")]
         public ACO_DecalStudio Studio;
-        [Tooltip("프로젝터 2개(기체 기준점 자식)와 각 머티리얼(프로젝터마다 따로 — Bake가 만든다)")]
+        [Tooltip("기체 형식 스위치(6-374) — 데칼을 지원하지 않는 형식이면 숨긴다")]
+        public ACO_AirframeVariant Airframe;
+        [Tooltip("프로젝터(기체 기준점 자식)와 각 머티리얼(프로젝터마다 따로 — Bake가 만든다). 0 · 1 데칼, 2 · 3 그 미러 사본(2026-11-27 — 없으면 미러를 안 그린다)")]
         public Transform[] Projectors;
         public Material[] Materials;
         [Tooltip("라운델 판(고정 자리, 기체 표면에 맞춰 구운 메시 — 생성 코드가 넣는다). 비면 라운델 없음")]
         public Renderer[] Roundels;
         [Tooltip("라운델 판마다 자리 비트(ACO_VehicleMarks.M_RND_* — 생성 코드가 넣는다). 비면 모두 켠다")]
         public int[] RoundelBits;
+        [Tooltip("라운델 판마다 보이는 기체 형식 비트(6-376 — 비트 t = 형식 t, 0 = 모든 형식). 비면 모두. F-35B는 자기 표면에 맞춘 판을 따로 쓴다")]
+        public int[] RoundelTypeMasks;
 
         [UdonSynced] private VRCUrl _url = VRCUrl.Empty;    // 데칼 1
         [UdonSynced] private VRCUrl _url1 = VRCUrl.Empty;   // 데칼 2
@@ -39,6 +45,8 @@ namespace ACO
         [UdonSynced] private byte _flags;   // 1 켜짐, 2 데칼1, 4 데칼2, 8 뒤집기1, 16 뒤집기2, 32 라운델, 64 조종사 사양 있음(6-194)
         [UdonSynced] private int _pilotId;  // 사양을 보낸 조종사(playerId) — 자유 비행 빈 기체의 표시(헐넘버 · 콜사인 · 킬마크)가 읽는다
         [UdonSynced] private VRCUrl _url2 = VRCUrl.Empty;   // 라운델
+        [UdonSynced] private byte _mirrorBits;   // 2026-11-27: 1 데칼1 미러, 2 데칼2 미러 — 대칭 사본은 받는 쪽이 계산(프로젝터 3 · 4)
+        [UdonSynced] private byte _decalType;    // 2026-11-29: 데칼 자리를 잰 기체 형식 — 자유 비행에서 남긴 뒤 형식이 바뀌면 데칼은 숨긴다(자리가 다른 형식 기준)
 
         private const int FLAG_ROUNDEL = 32;
         private const int FLAG_PILOT = 64;
@@ -63,17 +71,22 @@ namespace ACO
             Networking.SetOwner(me, gameObject);
             VRCUrl url0 = Studio.GetUrl(0);
             VRCUrl url1 = Studio.GetUrl(1);
-            bool on0 = Studio.HasPose(DecalKey, 0) && url0 != null && !string.IsNullOrEmpty(url0.Get());
-            bool on1 = Studio.HasPose(DecalKey, 1) && url1 != null && !string.IsNullOrEmpty(url1.Get());
+            string key = DecalKey;
+            int type = Airframe != null ? Airframe.CurrentType() : 0;
+            if (TypeDecalKeys != null && type < TypeDecalKeys.Length && !string.IsNullOrEmpty(TypeDecalKeys[type])) { key = TypeDecalKeys[type]; }
+            bool on0 = Studio.HasPose(key, 0) && url0 != null && !string.IsNullOrEmpty(url0.Get());
+            bool on1 = Studio.HasPose(key, 1) && url1 != null && !string.IsNullOrEmpty(url1.Get());
             VRCUrl url2 = Studio.GetRoundelUrl();
             bool on2 = Roundels != null && Roundels.Length > 0 && url2 != null && !string.IsNullOrEmpty(url2.Get());
             byte f = FLAG_PILOT;   // 데칼이 없어도 — 표시(ACO_VehicleMarks)가 마지막 조종사를 안다
             _pilotId = me.playerId;
+            _decalType = (byte)Mathf.Clamp(type, 0, 255);
             if (on0 || on1 || on2) { f |= 1; }
             if (on2) { f |= FLAG_ROUNDEL; }
-            if (on0) { f |= 2; _p0 = Studio.GetPos(DecalKey, 0); _r0 = Studio.GetRot(DecalKey, 0); _s0 = Studio.GetSize(DecalKey, 0); if (Studio.GetFlip(DecalKey, 0)) { f |= 8; } }
-            if (on1) { f |= 4; _p1 = Studio.GetPos(DecalKey, 1); _r1 = Studio.GetRot(DecalKey, 1); _s1 = Studio.GetSize(DecalKey, 1); if (Studio.GetFlip(DecalKey, 1)) { f |= 16; } }
+            if (on0) { f |= 2; _p0 = Studio.GetPos(key, 0); _r0 = Studio.GetRot(key, 0); _s0 = Studio.GetSize(key, 0); if (Studio.GetFlip(key, 0)) { f |= 8; } }
+            if (on1) { f |= 4; _p1 = Studio.GetPos(key, 1); _r1 = Studio.GetRot(key, 1); _s1 = Studio.GetSize(key, 1); if (Studio.GetFlip(key, 1)) { f |= 16; } }
             _flags = f;
+            _mirrorBits = (byte)((on0 && Studio.GetMirror(key, 0) ? 1 : 0) | (on1 && Studio.GetMirror(key, 1) ? 2 : 0));
             _url = on0 ? url0 : VRCUrl.Empty;
             _url1 = on1 ? url1 : VRCUrl.Empty;
             _url2 = on2 ? url2 : VRCUrl.Empty;
@@ -86,6 +99,7 @@ namespace ACO
         {
             if (!Networking.IsOwner(gameObject)) { return; }
             _flags = 0;
+            _mirrorBits = 0;
             _pilotId = 0;
             _url = VRCUrl.Empty;
             _url1 = VRCUrl.Empty;
@@ -98,19 +112,37 @@ namespace ACO
 
         private void Apply()
         {
-            bool active = (_flags & 1) != 0;
+            bool on = (_flags & 1) != 0;
             bool mine = Networking.IsOwner(gameObject);
-            if (active && !mine && Studio != null && Studio.HideOthers()) { active = false; }
+            if (on && !mine && Studio != null && Studio.HideOthers()) { on = false; }
+            // 데칼(프로젝터)은 데칼 지원 형식만, 라운델은 표시(마킹) 지원 형식만(6-376 — F-35B는 표시 먼저)
+            bool active = on && (Airframe == null || (Airframe.DecalsAllowed() && Airframe.CurrentType() == _decalType));
+            bool marksOn = on && (Airframe == null || Airframe.MarksAllowed());
             Prepare(0, _url, active && (_flags & 2) != 0);
             Prepare(1, _url1, active && (_flags & 4) != 0);
-            SetOne(0, active && (_flags & 2) != 0, _p0, _r0, _s0, (_flags & 8) != 0);
-            SetOne(1, active && (_flags & 4) != 0, _p1, _r1, _s1, (_flags & 16) != 0);
-            bool roundel = active && (_flags & FLAG_ROUNDEL) != 0;
+            bool a0 = active && (_flags & 2) != 0;
+            bool a1 = active && (_flags & 4) != 0;
+            SetOne(0, 0, a0, _p0, _r0, _s0, (_flags & 8) != 0);
+            SetOne(1, 1, a1, _p1, _r1, _s1, (_flags & 16) != 0);
+            // 미러 사본(기체 좌우 대칭 — 스튜디오 미리보기와 같은 식): 위치 x 반대, 회전 거울 반사, 좌우 뒤집기. 가운데 선 가까이면 그리지 않는다
+            float skip = Studio != null ? Studio.GetMirrorCenterSkip() : 0.05f;
+            SetOne(2, 0, a0 && (_mirrorBits & 1) != 0 && Mathf.Abs(_p0.x) >= skip, new Vector3(-_p0.x, _p0.y, _p0.z), new Quaternion(_r0.x, -_r0.y, -_r0.z, _r0.w), _s0, (_flags & 8) == 0);
+            SetOne(3, 1, a1 && (_mirrorBits & 2) != 0 && Mathf.Abs(_p1.x) >= skip, new Vector3(-_p1.x, _p1.y, _p1.z), new Quaternion(_r1.x, -_r1.y, -_r1.z, _r1.w), _s1, (_flags & 16) == 0);
+            bool roundel = marksOn && (_flags & FLAG_ROUNDEL) != 0;
             Prepare(ROUNDEL, _url2, roundel);
             SetRoundel(roundel && _texReady[ROUNDEL]);
         }
 
         private VRCUrl UrlOf(int i) { return i == 0 ? _url : (i == 1 ? _url1 : _url2); }
+
+        /// 이 기체가 지금 이 이미지를 보이려 하는가(스튜디오 캐시가 밀어내기 · 메모리 해제 전에 묻는다 — 2026-11-26).
+        public bool UsesUrl(string u)
+        {
+            if (string.IsNullOrEmpty(u) || (_flags & 1) == 0) { return false; }
+            if ((_flags & 2) != 0 && _url != null && _url.Get() == u) { return true; }
+            if ((_flags & 4) != 0 && _url1 != null && _url1.Get() == u) { return true; }
+            return (_flags & FLAG_ROUNDEL) != 0 && _url2 != null && _url2.Get() == u;
+        }
 
         /// 라운델 판을 켜고 끈다. 처음 켤 때 첫 판의 머티리얼을 복제해 모든 판에 같이 준다(기체마다 하나).
         private void SetRoundel(bool show)
@@ -132,10 +164,12 @@ namespace ACO
             }
             _roundelShown = show;
             _roundelMask = show ? PilotMask() : -1;
+            int type = Airframe != null ? Airframe.CurrentType() : 0;
             for (int i = 0; i < Roundels.Length; i++)
             {
                 if (!Roundels[i]) { continue; }
-                bool on = show && (RoundelBits == null || i >= RoundelBits.Length || (_roundelMask & RoundelBits[i]) != 0);
+                bool typeOk = RoundelTypeMasks == null || i >= RoundelTypeMasks.Length || RoundelTypeMasks[i] == 0 || (RoundelTypeMasks[i] & (1 << type)) != 0;
+                bool on = show && typeOk && (RoundelBits == null || i >= RoundelBits.Length || (_roundelMask & RoundelBits[i]) != 0);
                 Roundels[i].enabled = on;
             }
         }
@@ -157,27 +191,30 @@ namespace ACO
                 _texReady[i] = false;
                 _waiting[i] = false;
             }
-            if (!wanted || u.Length == 0 || _texReady[i] || Studio == null)
+            if (!wanted || u.Length == 0 || Studio == null)
             {
                 if (!wanted) { _waiting[i] = false; }
                 return;
             }
+            // 받아 둔 적이 있어도 스튜디오 캐시에서 내려갔으면(안 보이는 동안 메모리 해제) 다시 부탁한다 — 내려간 텍스처를 그대로 쓰지 않게
             if (Studio.GetTexture(url) != null) { _texReady[i] = true; _waiting[i] = false; }
             else
             {
+                _texReady[i] = false;
                 Studio.Request(url);   // 이미 있거나(받는 중 · 실패 포함) 대기 중이면 그대로
                 _waiting[i] = true;
             }
         }
 
-        private void SetOne(int i, bool on, Vector3 p, Quaternion r, float s, bool flip)
+        /// 프로젝터 i에 이미지 칸 src(0 · 1)의 데칼을 놓는다(미러 사본은 i = 2 · 3, src = 원본).
+        private void SetOne(int i, int src, bool on, Vector3 p, Quaternion r, float s, bool flip)
         {
             if (Projectors == null || i >= Projectors.Length || Projectors[i] == null) { return; }
             Material m = Materials != null && i < Materials.Length ? Materials[i] : null;
             Transform t = Projectors[i];
             t.localPosition = p;
             t.localRotation = r;
-            bool show = on && _texReady[i];
+            bool show = on && _texReady[src];
             // 안 보이는 프로젝터도 기체를 다시 그린다 — 오브젝트째 끈다
             t.gameObject.SetActive(show);
             if (m == null) { return; }
@@ -185,7 +222,7 @@ namespace ACO
             m.SetFloat("_Flip", flip ? 1f : 0f);
             if (show && Studio != null)
             {
-                Texture2D tex = Studio.GetTexture(UrlOf(i));
+                Texture2D tex = Studio.GetTexture(UrlOf(src));
                 if (tex != null) { m.SetTexture("_MainTex", tex); }
             }
             m.SetFloat("_Visible", show ? 1f : 0f);

@@ -125,6 +125,12 @@ public partial class ACO_SetupValidator
                 foreach (GameObject go in noIgnore) { go.AddUdonSharpComponent<ACO_AirCollisionIgnore>(); }
             });
         }
+        int noMirror = ACO_SceneBaker.DecalMirrorProjectorsMissing();
+        if (noMirror > 0)
+        {
+            Add(g, WARN, $"기체 {noMirror}대의 데칼에 미러 사본 프로젝터(Decal_3 · Decal_4)가 없습니다 — 미러를 켠 데칼이 그 기체에선 반대쪽에 안 보입니다(2026-11-27). [고치기] = 기체 프리팹에 넣고 기체마다 머티리얼을 나눕니다. 그 뒤 Bake.",
+                null, ACO_SceneBaker.InstallDecalMirrorProjectors);
+        }
         List<ACO_VehicleDecal> sharedDecals = ACO_SceneBaker.DecalsSharingMaterials();
         if (sharedDecals.Count > 0)
         {

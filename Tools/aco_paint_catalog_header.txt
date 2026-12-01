@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ACO
 {
-    /// 기체 도장 목록(6-367). 번호 = 동기화 값, ID = 저장 키(aco_paint_own_ + ID) — 둘 다 영구라서 표 끝에 더하기만 한다.
+    /// 기체 도장 목록(6-367). 번호 = 동기화 값 · 보유 비트 자리(aco_paint_bits), ID = 장착 저장 값(aco_paint_eq) — 둘 다 영구라서 표 끝에 더하기만 한다.
     /// 빼고 싶은 도장은 지우지 말고 숨긴다(IsHidden — 가챠 · 고르기 화면에 안 나오고, 이미 장착한 사람은 계속 보인다).
     /// 색은 sRGB(머티리얼 SetColor가 선형으로 바꾼다). 무늬 번호(_Mode)는 ACO_AircraftPaint 셰이더와 같다.
     /// 값은 코드에만 있다(직렬화하지 않음 — 표를 바꿔도 씬 · 프리팹 값이 옛것으로 남지 않는다).
@@ -16,6 +16,7 @@ namespace ACO
         private int[] _modes;
         private float[] _scales;
         private bool[] _hidden;
+        private int[] _tiers;          // 가챠 등급(0 = 일반 … 3 — 사용자가 고른다, 정하기 전엔 전부 0)
         private Color[] _colA;
         private Color[] _colB;
         private Color[] _colC;
@@ -29,6 +30,7 @@ namespace ACO
         public int GetMode(int i) { return Valid(i) ? _modes[i] : 0; }
         public float GetScale(int i) { return Valid(i) ? _scales[i] : 1f; }
         public bool IsHidden(int i) { return !Valid(i) || _hidden[i]; }
+        public int GetTier(int i) { return Valid(i) ? _tiers[i] : 0; }
         public Color GetColorA(int i) { return Valid(i) ? _colA[i] : Color.gray; }
         public Color GetColorB(int i) { return Valid(i) ? _colB[i] : Color.gray; }
         public Color GetColorC(int i) { return Valid(i) ? _colC[i] : Color.gray; }

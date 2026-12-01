@@ -108,6 +108,7 @@ namespace ACO
         private float _lodTimer;
         private bool _far;
         private float _farCheckTimer;
+        private const float GROUND_LOD_CAP = 5000f;
 
         private bool _falling;
         private float _fallSpeed;
@@ -138,7 +139,9 @@ namespace ACO
             {
                 _farCheckTimer = 1f;
                 VRCPlayerApi local = Networking.LocalPlayer;
-                _far = local != null && (local.GetPosition() - transform.position).sqrMagnitude > LodDistance * LodDistance;
+                // 지상 차량은 GROUND_LOD_CAP보다 멀면(2026-11-30 — LodDistance 12 km라 거의 늘 매 프레임이었다), 헬기는 LodDistance 그대로(빨라서 1초 갱신이 튄다)
+                float lod = LodDistance;   // 상한(5 km)은 되돌림(2026-11-30 검토 — 락온 거리 6 km 안의 지상 표적이 1초마다 튀었다)
+                _far = local != null && (local.GetPosition() - transform.position).sqrMagnitude > lod * lod;
             }
             if (_far)
             {
@@ -339,7 +342,8 @@ namespace ACO
             _dead = false;
             _falling = false;
             _far = false;
-            _farCheckTimer = 0f;
+            _farCheckTimer = Random.Range(0f, 1f);   // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 주기 작업이 한 프레임에 몰려 끊겼다)
+            _lodTimer = Random.Range(0f, LodInterval);
             _groundTimer = 0f;
             if (_routeCount < 2)
             {

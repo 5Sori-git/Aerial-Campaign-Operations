@@ -198,6 +198,9 @@ namespace ACO
         // CIWS 미사일 요격(런처가 넣는다 — Bake가 런처에 씬의 요격 CIWS 목록을 굽는다): 0.1초마다 이 중 나를 덮는 CIWS를 고르고(ACO_AAGunSite.CanIntercept),
         // 매 프레임 맡은 CIWS 하나에 InterceptTick — 시간이 다 차면 피해 없이 터진다(Intercept). 표적을 놓친(플레어·빗나감) 미사일은 막지 않는다.
         [System.NonSerialized] public ACO_AAGunSite[] InterceptSites;
+        // 요격 관리자(6-379 — 런처가 넣는다): 있으면 발사 때 등록하고 요격 판정은 관리자가 한다(HubSlot >= 0). 없거나 꽉 찼으면 예전처럼 직접(UpdateIntercept).
+        [System.NonSerialized] public ACO_InterceptHub InterceptHub;
+        [System.NonSerialized] public int HubSlot = -1;
         // 플레이어 ECM(NPC 런처가 넣는다): 재밍 구역 안에 ECM_BREAK초 머물면 표적을 놓친다. 0.25초마다만 묻는다.
         [System.NonSerialized] public ACO_RadarContacts EcmHub;
         // 시스키밍(LASM, 런처가 넣는다): 표적이 함선(ACO_Warship)이면 해수면(함선 기준점 높이) + SkimAltitude로 낮게 깔려 가다가(완만하게 내려가고,
@@ -376,6 +379,14 @@ namespace ACO
             _skimProbeTimer = 0f;
             _waterCheckTimer = 0f;
             _surfacing = InWater(transform.position);
+            HubLeave();   // 혹시 남아 있던 등록(회수 없이 다시 쏨)을 먼저 푼다
+            if (InterceptHub != null && InterceptSites != null && InterceptSites.Length > 0) { HubSlot = InterceptHub.Register(this); }
+            _lodTier = 0;   // 쏜 직후 LOD_CHECK 안에 다시 본다. 꽉 찬 프레임은 미사일마다 다르게(한 프레임에 몰리지 않게)
+            _lodPending = false;
+            _lodVel = _coldTimer > 0f ? _coldVelocity : (_surfacing ? Vector3.up * _speed : transform.forward * _speed);   // 첫 프레임이 건너뛰는 프레임이어도 바른 방향으로
+            _lodCheck = Random.Range(0f, LOD_CHECK);
+            _lodFrame = Random.Range(0, LOD_FRAMES);
+            _fullRateUntil = 0f;
             _explodeSurface = SURFACE_AIR;
             _explodeNormal = Vector3.up;
 
@@ -466,7 +477,34 @@ namespace ACO
         {
             if (!_flying || _exploded) { return; }
 
-            float dt = Time.deltaTime;
+            // 먼 화면 LOD(2026-11-30 — 미사일 100발이면 모든 화면에서 프레임당 약 6 ms): 이 화면이 판정하지 않고 · 내가 쏘거나 나를 노린 것도 아니고 ·
+            // LOD_DISTANCE보다 먼 미사일은 유도 · 명중 검사를 LOD_FRAMES 프레임마다(쌓인 시간으로) 한다. 위치는 매 프레임 지금 속도로 움직여 궤적이 끊기지 않고,
+            // 명중 검사는 건너뛴 구간 처음부터 본다(뚫고 지나가지 않는다). 피해 · 명중은 판정하는 화면이 매 프레임 계산하므로 그대로다.
+            // LOD_FAR_DISTANCE보다 멀면(몸체가 점보다 작다) 건너뛴 프레임엔 위치도 그대로 두고 다음 계산 때 한 번에 옮긴다 — 연기는 파티클이 자리 사이를 이어 뿌려 끊기지 않는다.
+            // 건너뛴 프레임은 할 일을 최소로(실측: 건너뛴 프레임에도 고정 비용이 커서 60발 매 프레임 +4.5 ms → 줄여도 +2.6 ms였다).
+            float moveDt = Time.deltaTime;
+            _lodCheck -= moveDt;
+            if (_lodCheck <= 0f)
+            {
+                _lodCheck += LOD_CHECK;   // 남은 만큼 이어서 — 긴 프레임 한 번에 모든 미사일의 확인이 한 프레임에 맞춰지지 않게
+                if (_lodCheck <= 0f) { _lodCheck = Random.Range(0f, LOD_CHECK); }
+                _lodTier = LodTier();
+            }
+            if (_lodTier > 0)
+            {
+                _lodFrame++;
+                if (_lodFrame % (_lodTier == 2 ? LOD_FRAMES_FAR : LOD_FRAMES) != 0)
+                {
+                    if (!_lodPending) { _lodPending = true; _lodFrom = transform.position; _lodDt = 0f; _lodMoveDt = 0f; }
+                    _lodDt += moveDt;
+                    if (_lodTier == 1) { transform.position += _lodVel * moveDt; }
+                    else { _lodMoveDt += moveDt; }
+                    return;
+                }
+            }
+            float dt = moveDt;                       // 시뮬레이션 시간(건너뛴 프레임 포함)
+            Vector3 from = transform.position;       // 명중 검사 구간의 처음(건너뛴 프레임이 있으면 그 처음 자리)
+            if (_lodPending) { _lodPending = false; dt += _lodDt; from = _lodFrom; moveDt += _lodMoveDt; }
 
             _lifeTimer -= dt;
             _lockHoldTimer -= dt;
@@ -503,7 +541,8 @@ namespace ACO
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, upright, 360f * dt);
                 _coldTimer = 0f;
                 _speed = Mathf.Min(_speed + Acceleration * dt, MaxSpeed);
-                transform.position += transform.forward * (_speed * dt);
+                _lodVel = transform.forward * _speed;
+                transform.position += _lodVel * moveDt;
                 return;
             }
 
@@ -533,14 +572,46 @@ namespace ACO
             if (UpdateIntercept(dt)) { return; }
             if (Dispenser && TryDispense()) { return; }
 
-            Vector3 from = transform.position;
-            // 콜드 런치 중엔 기수와 무관하게 탄도 속도 벡터로 이동한다. 점화 후엔 기수 방향으로 난다.
-            Vector3 step = _coldTimer > 0f ? _coldVelocity * dt : transform.forward * (_speed * dt);
-            Vector3 to = from + step;
+            // 콜드 런치 중엔 기수와 무관하게 탄도 속도 벡터로 이동한다. 점화 후엔 기수 방향으로 난다(이번 프레임만큼 — 건너뛴 프레임은 이미 움직였다).
+            _lodVel = _coldTimer > 0f ? _coldVelocity : transform.forward * _speed;   // 건너뛴 프레임에 이 속도로 움직인다
+            Vector3 step = _lodVel * moveDt;
+            Vector3 to = transform.position + step;
 
             if (CheckHit(from, to)) { return; }
 
             transform.position = to;
+        }
+
+        private const float LOD_DISTANCE = 2500f;
+        private const float LOD_FAR_DISTANCE = 6000f;
+        private const int LOD_FRAMES = 3;
+        private const int LOD_FRAMES_FAR = 4;
+        private const float LOD_CHECK = 0.25f;
+        private float _lodCheck;
+        private int _lodTier;          // 0 매 프레임, 1 먼(위치는 매 프레임), 2 아주 먼(위치도 계산 때만)
+        private int _lodFrame;
+        private bool _lodPending;
+        private Vector3 _lodFrom;
+        private float _lodDt;
+        private float _lodMoveDt;      // 아주 먼 미사일이 건너뛴 프레임에 움직이지 않은 시간
+        private Vector3 _lodVel;
+        private float _fullRateUntil;
+
+        /// 관전 카메라가 이 미사일을 찍는 동안(매 프레임 부른다) 매 프레임 계산한다 — 내가 멀리 있어도 화면에서 미사일 캠이 부드럽게.
+        public void KeepFullRate() { _fullRateUntil = Time.time + 0.5f; _lodTier = 0; }
+
+        /// 줄여 계산할 단계: 이 화면이 판정하지 않고, 내가 쏘거나 내가 탄 기체를 노린 것도 아니며, 내 자리에서 LOD_DISTANCE(1) · LOD_FAR_DISTANCE(2)보다 멀다.
+        private int LodTier()
+        {
+            if (IsShooter || _targetIsMe || Time.time < _fullRateUntil) { return 0; }
+            if (_targetFlares != null && Networking.IsOwner(_targetFlares.gameObject)) { return 0; }   // 내가 오너인 NPC의 플레어 판단이 이 미사일 위치를 본다(2026-11-30 검토)
+            if (_targetEntity != null && _targetEntity.InVehicle) { return 0; }   // 내가 탄 기체(뒷자리 포함)를 노림
+            if (IJudgeThisHit()) { return 0; }
+            VRCPlayerApi lp = Networking.LocalPlayer;
+            if (!Utilities.IsValid(lp)) { return 0; }
+            float sq = (lp.GetPosition() - transform.position).sqrMagnitude;
+            if (sq > LOD_FAR_DISTANCE * LOD_FAR_DISTANCE) { return 2; }
+            return sq > LOD_DISTANCE * LOD_DISTANCE ? 1 : 0;
         }
 
         // ───────────── 스쳐 지나가는 소리 (나를 노리고 빗나간 적 미사일) ─────────────
@@ -936,6 +1007,7 @@ namespace ACO
         private bool UpdateIntercept(float dt)
         {
             if (InterceptSites == null || InterceptSites.Length == 0) { return false; }
+            if (HubSlot >= 0) { return false; }   // 요격 관리자가 판정한다(HubIntercepted로 알려 준다)
             if (_targetLost || _decoyed || !TargetIsValid()) { _icSite = null; return false; }
 
             _icScanTimer -= dt;
@@ -972,6 +1044,30 @@ namespace ACO
             if (result != 1) { return false; }
             Intercept();
             return true;
+        }
+
+        // ───────────── 요격 관리자(6-379) ─────────────
+
+        /// 요격 대상이 될 수 있는가(날고 있고 표적을 쫓는 중 — 놓치거나 플레어에 속은 미사일은 막지 않는다).
+        public bool HubTracking() { return _flying && !_exploded && !_targetLost && !_decoyed && TargetIsValid(); }
+
+        /// 격추되지 않는가(시스키밍 — CIWS가 쏘기만 하고 붙잡혀 있다).
+        public bool HubNoKill() { return InterceptImmune(); }
+
+        /// 관리자가 요격을 알린다(그 CIWS로 — 무음 요격 판단).
+        public void HubIntercepted(ACO_AAGunSite site)
+        {
+            if (!_flying || _exploded) { return; }
+            _icSite = site;
+            Intercept();
+        }
+
+        private void HubLeave()
+        {
+            if (HubSlot < 0) { return; }
+            int slot = HubSlot;
+            HubSlot = -1;
+            if (InterceptHub != null) { InterceptHub.Unregister(slot, this); }
         }
 
         /// CIWS에 요격됐다: 피해·범위 피해 없이 그 자리에서 터진다. 쏜 사람에게 "요격됨", 나를 노린 미사일이면 "아군 CIWS가 막음" 무전.
@@ -1176,6 +1272,7 @@ namespace ACO
             if (_exploded) { return; }
             _exploded = true;
             _flying = false;
+            HubLeave();
 
             StopIncomingWarning();
             if (_targetFlares) { _targetFlares.UnregisterIncoming(this); }
@@ -1438,6 +1535,7 @@ namespace ACO
 
         public void MoveBackToPool()
         {
+            HubLeave();
             // 폭발 경로를 거치지 않고 회수되는 경우에도 경고가 남지 않게 한다.
             StopIncomingWarning();
             if (_targetFlares) { _targetFlares.UnregisterIncoming(this); }

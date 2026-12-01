@@ -233,8 +233,19 @@ namespace ACO
             Count++;
         }
 
+        private bool _sliceOn;
+        private int _slicePos;
+
         void Update()
         {
+            // 접촉 갱신: RefreshInterval에 한 바퀴, 매 프레임 조금씩(2026-11-30 — 0.5초마다 접촉 약 200개를 한 프레임에 갱신해 끊겼다)
+            if (_sliceOn && Count > 0)
+            {
+                int step = Mathf.Clamp(Mathf.CeilToInt(Count * Time.deltaTime / Mathf.Max(RefreshInterval, 0.05f)), 1, Count);
+                int end = Mathf.Min(_slicePos + step, Count);
+                for (int k = _slicePos; k < end; k++) { RefreshContact(k); }
+                _slicePos = end >= Count ? 0 : end;
+            }
             _timer -= Time.deltaTime;
             if (_timer > 0f) { return; }
             _timer = RefreshInterval;
@@ -262,8 +273,14 @@ namespace ACO
                     else { EcmSound.Stop(); }
                 }
             }
-            if (LocalVehicle == null && Time.time > _wakeUntil) { return; }
-            for (int k = 0; k < Count; k++) { RefreshContact(k); }
+            if (LocalVehicle == null && Time.time > _wakeUntil) { _sliceOn = false; return; }
+            if (!_sliceOn)
+            {
+                // 막 켜졌다(탑승 · 깨우기) — 첫 바퀴는 한 번에(예전처럼 바로 보이게), 그다음부터 나눠서
+                for (int k = 0; k < Count; k++) { RefreshContact(k); }
+                _slicePos = 0;
+                _sliceOn = true;
+            }
             PruneMissiles();
         }
 

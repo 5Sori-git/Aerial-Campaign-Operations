@@ -210,7 +210,17 @@ namespace ACO
         private ACO_CityVehicle[] _unitCity;   // 도시 차량(6-270) — 식별 전 회색 ?, 식별된 민간 초록 CIV(목표처럼 멀리서도 보인다)
         private ACO_FortressPart[] _unitPart;   // 막힘 표시가 있는 부위(레이저 탑 환풍구 JAMMED, 6-331) — 글자가 단계에 따라 바뀐다
         private int _unitCount;
-        private float _objectiveTimer;
+        // 프레임 비용(2026-11-30 — 미션 중 프레임 드랍): 목표 갱신은 매 프레임 조금씩, 거리 글자는 DIST_TEXT_INTERVAL마다, 머리 뒤 유닛은 마커를 놓지 않는다
+        private const float DIST_TEXT_INTERVAL = 0.2f;
+        private const float BEHIND_DOT = -0.17f;   // 시선과 100°보다 더 뒤 — 고개를 돌려도 다음 프레임에 다시 그린다(락온 표적은 늘 그린다)
+        private int _objCursor;
+        private float _dtNext;
+        private bool _dtTick;
+        private string[] _dtKey = new string[8];
+        private string[] _dtText = new string[8];
+        private string[] _infoText;
+        private int[] _infoShownUnit;
+        private ACO_TelUnit[] _unitTel;
 
         // 마커별 현재 상태(바뀔 때만 SetActive/머티리얼을 건드린다)
         private bool[] _markerOn;
@@ -250,6 +260,7 @@ namespace ACO
         void Start()
         {
             BuildUnitList();
+            if (Generator != null) { RefreshObjectives(); }   // 첫 바퀴는 한 번에(매 프레임 나눠 하기 전 — 물속 잠수함 · 숨은 부위가 잠깐 보이지 않게)
             int n = Markers != null ? Markers.Length : 0;
             _markerOn = new bool[n];
             _markerKind = new int[n];
@@ -259,8 +270,11 @@ namespace ACO
             _markerText = new string[n];
             _infoUnitFor = new int[n];
             _infoDistFor = new float[n];
+            _infoText = new string[n];
+            _infoShownUnit = new int[n];
             for (int i = 0; i < n; i++)
             {
+                _infoShownUnit[i] = -1;
                 _markerKind[i] = -1;
                 _markerBarLevel[i] = -1;
                 if (Markers[i]) { Markers[i].gameObject.SetActive(false); }
@@ -306,7 +320,9 @@ namespace ACO
             _unitFriendly = new bool[total];
             _unitCity = new ACO_CityVehicle[total];
             _unitPart = new ACO_FortressPart[total];
+            _unitTel = new ACO_TelUnit[total];
             _unitCount = 0;
+            _objCursor = 0;
 
             for (int i = 0; i < fighters; i++)
             {
@@ -333,6 +349,7 @@ namespace ACO
                 ACO_MobileUnit tank = g.GetComponent<ACO_MobileUnit>();
                 int kind = tank != null && tank.Kind == ACO_MobileUnit.KIND_HELICOPTER ? KIND_AIR : KIND_GROUND;
                 AddUnit(g.transform, g.GetComponent<SaccTarget>(), kind, ReadLabel(g, "GND"), null, ACO_MissionGenerator.CAT_GROUND, i);
+                _unitTel[_unitCount - 1] = g.GetComponent<ACO_TelUnit>();   // 목표 갱신마다 찾지 않게
             }
             for (int i = 0; i < hvts; i++)
             {
@@ -396,14 +413,18 @@ namespace ACO
             _unitIdx[_unitCount] = index;
             _unitCity[_unitCount] = category == ACO_MissionGenerator.CAT_GROUND ? Generator.GetCityVehicle(index) : null;
             _unitPart[_unitCount] = null;
+            _unitTel[_unitCount] = null;
             _unitCount++;
         }
 
         /// 목표 여부: 관리자가 있으면 지금 목표 태그와 같은 유닛, 없으면 고가치 표적 전부.
-        private void RefreshObjectives()
+        private void RefreshObjectives() { RefreshObjectiveRange(0, _unitCount); }
+
+        /// from ≤ u < to만 갱신한다(PostLateUpdate가 ObjectiveRefreshInterval에 한 바퀴 돌도록 매 프레임 조금씩 부른다).
+        private void RefreshObjectiveRange(int from, int to)
         {
             int tag = Manager != null ? Manager.GetActiveObjectiveTag() : 0;
-            for (int u = 0; u < _unitCount; u++)
+            for (int u = from; u < to; u++)
             {
                 _unitHidden[u] = _unitCat[u] == ACO_MissionGenerator.CAT_PART && Generator.IsUnitSuppressed(_unitCat[u], _unitIdx[u]);
                 // 물속의 잠수함 선체(같은 번호의 SLCM · 소나는 따로 켜지고 꺼진다)
@@ -413,7 +434,7 @@ namespace ACO
                 {
                     bool airborne = Generator.IsTelAirborne(_unitIdx[u]);
                     _unitKind[u] = airborne ? KIND_AIR : KIND_GROUND;
-                    ACO_TelUnit tel = Generator.GroundUnits[_unitIdx[u]].GetComponent<ACO_TelUnit>();
+                    ACO_TelUnit tel = _unitTel[u];
                     if (tel != null) { _unitLabel[u] = airborne ? tel.MissileLabel : tel.MarkerLabel; }
                 }
                 // 도시 차량: 식별 전에는 이름을 숨긴다(초점 · 락온 정보 줄도 ?)
@@ -470,12 +491,16 @@ namespace ACO
             }
             _clearedInside = false;
 
-            _objectiveTimer -= Time.deltaTime;
-            if (_objectiveTimer <= 0f && Generator != null)
+            // 목표 · 숨김 · 이름: ObjectiveRefreshInterval에 한 바퀴, 매 프레임 조금씩(예전엔 0.5초마다 유닛 전부를 한 프레임에 — 끊김)
+            if (Generator != null && _unitCount > 0)
             {
-                _objectiveTimer = ObjectiveRefreshInterval;
-                RefreshObjectives();
+                int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / Mathf.Max(ObjectiveRefreshInterval, 0.05f)), 1, _unitCount);
+                int end = Mathf.Min(_objCursor + step, _unitCount);
+                RefreshObjectiveRange(_objCursor, end);
+                _objCursor = end >= _unitCount ? 0 : end;
             }
+            _dtTick = Time.time >= _dtNext;
+            if (_dtTick) { _dtNext = Time.time + DIST_TEXT_INTERVAL; }
 
             float maxSq = MaxDistance * MaxDistance;
             float objectiveMaxSq = Mathf.Max(ObjectiveMaxDistance, MaxDistance);
@@ -531,6 +556,7 @@ namespace ACO
 
                 float dist = Mathf.Sqrt(sq);
                 Vector3 dir = d / dist;
+                if (lockK < 0 && Vector3.Dot(headFwd, dir) < BEHIND_DOT) { continue; }   // 머리 뒤 — 보이지 않는다
                 int kind = _unitKind[u];
                 if (friendly) { kind = kind == KIND_AIR ? KIND_FRIENDLY_AIR : KIND_FRIENDLY_GROUND; }
                 else if (unknown) { kind = KIND_UNKNOWN; }
@@ -923,7 +949,7 @@ namespace ACO
             float size = baseSize * ObjectiveScale;
             m.localScale = new Vector3(size, size, size);
             if (_markerKind[used] != KIND_HOME) { SetMarkerKind(used, KIND_HOME); }
-            SetTopText(used, HomeLabel + " " + FormatDistance(dist));
+            SetTopText(used, DistText(HomeLabel, dist));
             return used + 1;
         }
 
@@ -955,7 +981,7 @@ namespace ACO
                 float size = baseSize * (isDest ? ObjectiveScale : WaypointScale);
                 m.localScale = new Vector3(size, size, size);
                 if (_markerKind[used] != kind) { SetMarkerKind(used, kind); }
-                SetTopText(used, isDest ? "DEST " + FormatDistance(dist) : "WP" + k);
+                SetTopText(used, isDest ? DistText("DEST", dist) : "WP" + k);
                 used++;
             }
             return used;
@@ -975,11 +1001,25 @@ namespace ACO
             float size = baseSize * scale;
             m.localScale = new Vector3(size, size, size);
             if (_markerKind[used] != kind) { SetMarkerKind(used, kind); }
-            SetTopText(used, label + " " + FormatDistance(dist));
+            SetTopText(used, DistText(label, dist));
             return used + 1;
         }
 
         /// 마커 위 글자(TGT/아군 이름/항로) — 바뀔 때만 TMP에 넣는다.
+        /// "이름 거리" 글자 — DIST_TEXT_INTERVAL마다만 다시 만든다(거리가 매 프레임 바뀌어 TMP가 매 프레임 다시 그려졌다). 이름별로 기억(최대 8개).
+        private string DistText(string label, float dist)
+        {
+            int slot = -1;
+            for (int i = 0; i < _dtKey.Length; i++) { if (_dtKey[i] == label) { slot = i; break; } }
+            if (slot < 0)
+            {
+                for (int i = 0; i < _dtKey.Length; i++) { if (_dtKey[i] == null) { slot = i; _dtKey[i] = label; _dtText[i] = null; break; } }
+            }
+            if (slot < 0) { return label + " " + FormatDistance(dist); }
+            if (_dtTick || _dtText[slot] == null) { _dtText[slot] = label + " " + FormatDistance(dist); }
+            return _dtText[slot];
+        }
+
         private void SetTopText(int i, string text)
         {
             if (TgtLabels == null || i >= TgtLabels.Length || !TgtLabels[i]) { return; }
@@ -1097,7 +1137,14 @@ namespace ACO
                     _markerInfoOn[i] = on;
                     if (i < InfoLabels.Length && InfoLabels[i]) { InfoLabels[i].gameObject.SetActive(on); }
                 }
-                if (on && i < InfoLabels.Length && InfoLabels[i]) { InfoLabels[i].text = UnitLabel(u) + "  " + FormatDistance(_infoDistFor[i]); }
+                if (!on) { _infoShownUnit[i] = -1; continue; }
+                // 거리는 DIST_TEXT_INTERVAL마다, 유닛이 바뀌면 바로 — 같은 글자면 TMP에 넣지 않는다
+                if (i < InfoLabels.Length && InfoLabels[i] && (_dtTick || _infoShownUnit[i] != u))
+                {
+                    _infoShownUnit[i] = u;
+                    string s = UnitLabel(u) + "  " + FormatDistance(_infoDistFor[i]);
+                    if (s != _infoText[i]) { _infoText[i] = s; InfoLabels[i].text = s; }
+                }
             }
             UpdateHealthBar(focusMarker, focusUnit);
         }

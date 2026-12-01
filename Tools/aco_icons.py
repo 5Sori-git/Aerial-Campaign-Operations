@@ -863,6 +863,28 @@ def i_decal(c):
         fill_circle(c, x, y, r)
 
 
+def i_crate(c):
+    # 보급 상자(6-367 가챠): 둥근 운반 케이스 — 몸통 · 뚜껑 경계선 · 위 손잡이 · 앞 걸쇠 두 개
+    rrect(c, 10, 34, 90, 86, 9)
+    seg(c, (10, 52), (90, 52), 5)
+    rrect(c, 36, 22, 64, 34, 4, 5)
+    for x in (30, 70):
+        fill_poly(c, [(x - 5, 46), (x + 5, 46), (x + 5, 62), (x - 5, 62)])
+
+
+def i_mileage(c):
+    # 마일리지(6-367 가챠): 동전 + 가운데 별 + 오른쪽 위 더하기
+    circle(c, 44, 56, 32)
+    pts = []
+    for k in range(10):
+        r = 18 if k % 2 == 0 else 7.5
+        a = math.radians(-90 + k * 36)
+        pts.append((44 + r * math.cos(a), 56 + r * math.sin(a)))
+    fill_poly(c, pts)
+    seg(c, (84, 8), (84, 32), 6)
+    seg(c, (72, 20), (96, 20), 6)
+
+
 def i_download(c):
     # 불러오기: 받침으로 내려오는 화살표
     seg(c, (50, 10), (50, 56), 8)
@@ -1132,7 +1154,7 @@ ICONS = [
     ("hangar", i_hangar), ("upgrade", i_upgrade), ("roster", i_roster), ("ready", i_ready), ("launch", i_launch),
     ("operation", i_operation), ("phases", i_phases), ("terrain", i_terrain), ("reroll", i_reroll), ("leave", i_leave),
     ("power", i_power), ("screen", i_screen), ("target", i_target), ("camera", i_camera), ("score", i_score),
-    ("decal", i_decal), ("download", i_download), ("swap", i_swap), ("size", i_size), ("rotate", i_rotate), ("flip", i_flip),
+    ("decal", i_decal), ("crate", i_crate), ("mileage", i_mileage), ("download", i_download), ("swap", i_swap), ("size", i_size), ("rotate", i_rotate), ("flip", i_flip),
     ("mirror", i_mirror), ("clear", i_clear), ("hide", i_hide), ("gun_reset", i_gun_reset), ("gun_ammo", i_gun_ammo),
     ("phase_1", i_phase_1), ("phase_2", i_phase_2), ("phase_3", i_phase_3), ("phase_4", i_phase_4), ("phase_5", i_phase_5),
 ]

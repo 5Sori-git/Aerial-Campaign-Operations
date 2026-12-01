@@ -496,6 +496,49 @@ public partial class ACO_SetupValidator : EditorWindow
                 if (v != null && (v.Flow != flow || v.Entity == null)) { Add(g, ERROR, $"기체 형식 스위치 '{v.transform.parent.name}'에 게임 진행 · 기체 연결이 없습니다 — Bake 하세요.", v, ACO_SceneBaker.BakeNeighbors); }
             }
         }
+        // 기체 형식 N종 틀(6-373): E/F 두 묶음 → 형식 프로필. 옮겨도 겉으로 바뀌는 것 없음
+        if (!ACO_AirframeInstaller.ProfilesInstalled())
+        {
+            Add(g, WARN, "기체 형식 스위치가 옛 방식(E/F 두 묶음)입니다 — [고치기]는 E형 프리팹의 형식을 프로필(Profile_E · Profile_F)로 옮기고 Bake 한다(겉으로 바뀌는 것 없음).", null, () =>
+            {
+                ACO_AirframeInstaller.MigrateToProfiles();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        foreach (string pr in ACO_AirframeInstaller.ProfileProblems()) { Add(g, ERROR, "기체 형식 프로필: " + pr, null); }
+        if (ACO_AirframeInstaller.InheritingProfiles() > 0)
+        {
+            Add(g, WARN, "E · F 프로필이 아직 SAV 값을 물려받습니다 — [고치기]는 지금 SAV 값을 E · F 프로필에 옮기고(F는 추력 × " + ACO_AirframeInstaller.FThrustMul + " · 기동 × " + ACO_AirframeInstaller.FManeuverMul + ") Bake 한다.", null, () =>
+            {
+                ACO_AirframeInstaller.MigrateToProfiles();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        foreach (string dw in ACO_AirframeInstaller.PerfDriftWarnings()) { Add(g, WARN, "기체 형식 프로필: " + dw + " — SAV를 직접 고쳤다면 형식을 바꿀 때 프로필 값으로 덮입니다. E 성능은 Profile_E에서 고치세요.", null); }
+        if (!ACO_F35BInstaller.Installed())
+        {
+            Add(g, WARN, "F-35B 모델(Assets/HHI)이 있는데 E형 프리팹에 F-35B 형식(6-374)이 없습니다 — [고치기]는 F-35B 프로필을 넣고 Bake 한다.", null, () =>
+            {
+                ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (!ACO_F35BInstaller.WeaponVisCurrent())
+        {
+            Add(g, WARN, "F-35B 전용 무장 모형(WeaponVis_F35B — E 특수무장 모형 복사본, 6-380)이 지금 E 무장 모형과 다릅니다(무장 모형을 다시 만들었거나 예전 판 설치) — [고치기]는 F-35B 설치를 다시 하고 Bake 한다.", null, () =>
+            {
+                ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (!ACO_F35BInstaller.LaunchPointsOk())
+        {
+            Add(g, WARN, "F-35B 무장 발사 지점(무장 모형 아래)이 비었습니다 — 무장 모형을 다시 만들면 지워집니다(지금은 예전 공용 지점에서 쏜다). [고치기]는 F-35B 설치를 다시 하고 Bake 한다.", null, () =>
+            {
+                ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
         // 뒷좌석 전방 카메라(6-363): 위 작은 화면 = 기수 위 카메라(예전 비행 정보 글자는 뒷자리 시선 HUD로)
         if (!ACO_AirframeInstaller.RearCockpitCurrent())
         {
@@ -511,6 +554,35 @@ public partial class ACO_SetupValidator : EditorWindow
             Add(g, WARN, "기체 도장(마스크 메시 · ACO_Paint)이 E형 프리팹에 없거나 예전 판입니다 — [고치기]는 마스크를 굽고(1분쯤) 프리팹에 넣은 뒤 Bake 한다.", null, () =>
             {
                 ACO_PaintInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // Optimize Mesh Data가 켜져 있으면 빌드에서 마스크 메시의 정점 색(마스크 · 기체 좌표 법선)이 지워진다 — 기본 머티리얼(Standard)이 안 써서.
+        // 도장 머티리얼은 실행 중에 바꿔 끼우므로 빌드가 모른다 → 인게임에서만 법선을 쓰는 무늬(별 띠 · 투톤 등)가 사라졌다(2026-11-26).
+        // 도장 설치가 메시마다 도장 머티리얼 렌더러(지킴이 ACO_PaintMeshKeep — 시작할 때 꺼진다)를 둬서 그 메시만 데이터를 남긴다. 설정을 끈 프로젝트면 지킴이 없이도 된다
+        if (PlayerSettings.stripUnusedMeshComponents && !ACO_PaintInstaller.MeshKeepCurrent())
+        {
+            Add(g, ERROR, "Optimize Mesh Data가 켜져 있는데 기체 도장 메시 지킴이(ACO_PaintMeshKeep)가 없거나 모자랍니다 — 업로드한 월드에서 일부 무늬(별 띠 · 투톤 등)가 안 보입니다(에디터 · ClientSim에선 멀쩡). [고치기] = 도장 설치(1분쯤) + Bake.", null, () =>
+            {
+                ACO_PaintInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 보급 상자(6-367 — 도장 가챠): 씬에 놓기 · 미니 기체(도장 마스크가 있어야 한다)
+        if (ACO_SupplyCrateInstaller.Find() == null)
+        {
+            Add(g, WARN, "격납고 보급 상자(도장 가챠)가 씬에 없습니다 — [고치기]는 데칼 스튜디오 옆에 놓고 미니 기체를 넣은 뒤 Bake 한다(자리는 옮겨도 된다).", null, () =>
+            {
+                ACO_SupplyCrateInstaller.Place();
+                if (ACO_PaintInstaller.IsCurrent()) { ACO_SupplyCrateInstaller.InstallModel(); }
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (ACO_PaintInstaller.IsCurrent() && !ACO_SupplyCrateInstaller.ModelCurrent())
+        {
+            Add(g, WARN, "보급 상자의 미니 기체(연출용 — 도장 마스크 메시를 구운 것)가 없거나 예전 판입니다 — [고치기]는 다시 굽는다.", ACO_SupplyCrateInstaller.Find(), () =>
+            {
+                ACO_SupplyCrateInstaller.InstallModel();
                 ACO_SceneBaker.BakeNeighbors();
             });
         }
@@ -647,6 +719,26 @@ public partial class ACO_SetupValidator : EditorWindow
         if (rgpMissing > 0)
         {
             Add(g, WARN, $"RGP 모듈 {rgpMissing}개의 포구 발사 지점이나 포드 재질이 비어 있습니다 — [고치기]로 레일건 포드 포구에 발사 지점(발사음·섬광)을 만들고 재질을 넣습니다.", null, ACO_PrefabBuilder.InstallRgpLaunchPoints);
+        }
+        int rgpdMissing = ACO_PrefabBuilder.RgpdPodsMissing();
+        if (rgpdMissing > 0)
+        {
+            Add(g, WARN, $"RGP-D(듀얼 레일건 — 프레스티지 ★1) 모듈 {rgpdMissing}개에 포드 외형 · 포구가 없습니다 — [고치기]로 가운데 파일런 양쪽 레일건 · 바깥 작은 파일런 양쪽 축전기 포드와 포구 둘을 기체 프리팹에 넣습니다(그 뒤 기체 도장 [고치기]로 새 파일런도 칠하게).", null, ACO_PrefabBuilder.InstallRgpdPods);
+        }
+        // 프레스티지 무장(가격 0)은 격납고 SpecialPrestige 칸이 없으면 모두에게 공짜로 열린다 — Bake가 채운다
+        int prestigeShort = 0;
+        foreach (ACO_Loadout lo in FindAll<ACO_Loadout>())
+        {
+            if (lo.SpecialIds != null && (lo.SpecialPrestige == null || lo.SpecialPrestige.Length != lo.SpecialIds.Length)) { prestigeShort++; }
+        }
+        if (prestigeShort > 0)
+        {
+            Add(g, ERROR, $"격납고 패널 {prestigeShort}개의 프레스티지 칸(SpecialPrestige)이 무장 목록과 길이가 다릅니다 — 이대로면 프레스티지 무장(RGP-D)이 모두에게 열립니다. [고치기] = Bake.", null, ACO_SceneBaker.BakeNeighbors);
+        }
+        int labelsMissing = ACO_SpecialWeaponCatalog.CountMissingLabels();
+        if (labelsMissing > 0)
+        {
+            Add(g, WARN, $"특수무장 모듈 {labelsMissing}개에 HUD · MFD 탄종 글자가 없거나 빈 슬롯 표시 \"N/A\"가 남아 있습니다(고르면 HUD · MFD 무장 이름이 안 바뀌거나 MFD에 N/A가 보인다) — [고치기]로 기체 프리팹에 글자를 다시 만듭니다.", null, ACO_SpecialWeaponCatalog.BuildMissingLabels);
         }
         int tlpMissing = ACO_PrefabBuilder.TlpPodsMissing();
         if (tlpMissing > 0)

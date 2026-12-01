@@ -325,6 +325,9 @@ namespace ACO
         {
             if (!Networking.IsOwner(gameObject) || Generator == null) { return; }
 
+            // 격추 집계: PollInterval에 한 바퀴, 매 프레임 조금씩(2026-11-30 — 1초마다 유닛 약 200개를 한 프레임에 훑어 방장 화면이 끊겼다)
+            // (나눠 세기는 되돌림 — 페이즈 판정이 격추를 최대 1초 늦게 알아 제한 시간 경계에서 결과가 바뀔 수 있었다. 2026-11-30 검토)
+
             _pollTimer -= Time.deltaTime;
             if (_pollTimer > 0f) { return; }
             _pollTimer = PollInterval;
@@ -407,6 +410,9 @@ namespace ACO
             _nextPhaseMs = now + Mathf.RoundToInt(FirstPhaseDelay * 1000f);
 
             ResetKillTracking();
+            _killCat = 0;
+            _killPos = 0;
+            _killChanged = false;
             Publish();
 
             Debug.Log("[ACO] 미션 시작: " + _phaseCount + "페이즈, 적 전력 " + _initialStrength);
@@ -611,8 +617,15 @@ namespace ACO
             return m != null && m.HoldsResult();
         }
 
+        /// 격추 집계를 지금 한 번에 끝낸다(KillSlice가 아직 못 본 유닛 — 태그를 놓기 · 모듈을 끝내기 전에. 놓으면 IsUnitUsed가 false라 영영 안 센다 — 2026-11-30 검토).
+        private void FlushKills()
+        {
+            if (UpdateKills()) { _killChanged = true; }
+        }
+
         private void EndModulePhase()
         {
+            FlushKills();
             ACO_PhaseModule m = GetModule(GetCurrentPhaseType());
             if (m != null) { m.End(); }
         }
@@ -629,6 +642,7 @@ namespace ACO
             if (bonus && r == ACO_PhaseModule.RESULT_FAIL)
             {
                 Debug.Log("[ACO] 보너스 페이즈 " + m.GetName() + ": 시간 초과 — 물러남");
+                FlushKills();
                 if (_activeTag != 0) { Generator.RequestReleaseTag(_activeTag); }
                 m.End();
                 EndPhase(now, false, true, 0);
@@ -684,7 +698,8 @@ namespace ACO
         private void Tick()
         {
             int now = Networking.GetServerTimeInMilliseconds();
-            bool changed = UpdateKills();
+            bool changed = UpdateKills() || _killChanged;   // 예전처럼 Tick마다 한 번에(FlushKills가 바꾼 것도)
+            _killChanged = false;
 
             // 실패: 제한 시간 초과
             int limitMs = GetTimeLimitMs();
@@ -823,6 +838,7 @@ namespace ACO
             EndModulePhase();
             _phaseBlocked |= TypeBit(failedType);
             _phaseAttempt++;
+            FlushKills();
             if (_activeTag != 0) { Generator.RequestReleaseTag(_activeTag); }
             int prev = _phaseIndex > 0 ? _phaseTypes[_phaseIndex - 1] : PHASE_NONE;
             int type = PickPhaseType(_phaseIndex, prev, _phaseBlocked, _phaseFocus);
@@ -1083,11 +1099,64 @@ namespace ACO
             return _teamScore != before;
         }
 
+        private int _killCat;
+        private int _killPos;
+        private bool _killChanged;
+
+        /// UpdateKills를 나눠서: 한 프레임에 PollInterval 동안 한 바퀴가 되도록 몇 개씩(분류 5개를 차례로).
+        private void KillSlice()
+        {
+            if (_killCat == 0 && _killPos == 0)
+            {
+                // 한 바퀴 시작 — 풀 크기가 바뀌었거나 오너가 막 넘어왔으면 기록을 새로 만든다(UpdateKills와 같은 검사)
+                if (_aliveSerialF.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_FIGHTER)
+                    || _aliveSerialG.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_GROUND)
+                    || _aliveSerialH.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_HVT)
+                    || _aliveSerialP.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_PART)
+                    || _aliveSerialE.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_ESCORT))
+                {
+                    ResetKillTracking();
+                }
+            }
+            int total = _aliveSerialF.Length + _aliveSerialG.Length + _aliveSerialH.Length + _aliveSerialP.Length + _aliveSerialE.Length;
+            if (total <= 0) { return; }
+            int budget = Mathf.Clamp(Mathf.CeilToInt(total * Time.deltaTime / Mathf.Max(PollInterval, 0.1f)), 1, total);
+            int now = Networking.GetServerTimeInMilliseconds();
+            int before = _teamScore;
+            for (int guard = 0; guard < 6 && budget > 0; guard++)
+            {
+                int cat; int[] alive; int[] counted; int[] since; int[] dserial;
+                if (_killCat == 0) { cat = ACO_MissionGenerator.CAT_FIGHTER; alive = _aliveSerialF; counted = _countedSerialF; since = _deadSinceF; dserial = _deadSerialF; }
+                else if (_killCat == 1) { cat = ACO_MissionGenerator.CAT_GROUND; alive = _aliveSerialG; counted = _countedSerialG; since = _deadSinceG; dserial = _deadSerialG; }
+                else if (_killCat == 2) { cat = ACO_MissionGenerator.CAT_HVT; alive = _aliveSerialH; counted = _countedSerialH; since = _deadSinceH; dserial = _deadSerialH; }
+                else if (_killCat == 3) { cat = ACO_MissionGenerator.CAT_PART; alive = _aliveSerialP; counted = _countedSerialP; since = _deadSinceP; dserial = _deadSerialP; }
+                else { cat = ACO_MissionGenerator.CAT_ESCORT; alive = _aliveSerialE; counted = _countedSerialE; since = _deadSinceE; dserial = _deadSerialE; }
+                int len = alive.Length;
+                if (_killPos > len) { _killPos = len; }
+                int end = Mathf.Min(_killPos + budget, len);
+                ScanCategoryRange(cat, alive, counted, since, dserial, now, _killPos, end);
+                budget -= end - _killPos;
+                _killPos = end;
+                if (_killPos >= len)
+                {
+                    _killPos = 0;
+                    _killCat++;
+                    if (_killCat >= 5) { _killCat = 0; break; }
+                }
+            }
+            if (_teamScore != before) { _killChanged = true; }
+        }
+
         /// 유닛마다: 살아 있으면 "봤다"(배치 번호) · 죽음 기록 지움, 죽었으면 처음 본 시각 기록(격파 확정 — 6-338). 그다음 점수.
         /// 점수는 기다리지 않는다(살아 있는 걸 본 뒤의 0이면 바로 — 미루면 그 사이 거둬지거나 다시 쓰여 점수가 사라진다. 늦게 온 0은 풀 복귀 로컬 채우기가 막는다).
         private void ScanCategory(int category, int[] aliveSerial, int[] countedSerial, int[] deadSince, int[] deadSerial, int now)
         {
-            for (int i = 0; i < aliveSerial.Length; i++)
+            ScanCategoryRange(category, aliveSerial, countedSerial, deadSince, deadSerial, now, 0, aliveSerial.Length);
+        }
+
+        private void ScanCategoryRange(int category, int[] aliveSerial, int[] countedSerial, int[] deadSince, int[] deadSerial, int now, int from, int to)
+        {
+            for (int i = from; i < to; i++)
             {
                 if (!Generator.IsUnitUsed(category, i)) { if (i < deadSince.Length) { deadSince[i] = 0; } continue; }
                 int serial = Generator.GetUnitSerial(category, i);

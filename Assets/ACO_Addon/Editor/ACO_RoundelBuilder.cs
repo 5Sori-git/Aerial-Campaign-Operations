@@ -55,6 +55,14 @@ public static class ACO_RoundelBuilder
         return b;
     }
 
+    /// a가 b로 시작하는가(뒤에 F-35B 판이 더 붙어 있어도 — 6-376).
+    private static bool SamePrefix(int[] a, int[] b)
+    {
+        if (a == null || a.Length < b.Length) { return false; }
+        for (int i = 0; i < b.Length; i++) { if (a[i] != b[i]) { return false; } }
+        return true;
+    }
+
     private static bool SameBits(int[] a, int[] b)
     {
         if (a == null || a.Length != b.Length) { return false; }
@@ -74,10 +82,10 @@ public static class ACO_RoundelBuilder
         int[] bits = SpotBits();
         foreach (ACO_VehicleDecal vd in Object.FindObjectsOfType<ACO_VehicleDecal>(true))
         {
-            if (vd.Roundels == null || vd.Roundels.Length < Spots.Length || !SameBits(vd.RoundelBits, bits)) { return true; }
+            if (vd.Roundels == null || vd.Roundels.Length < Spots.Length || !SamePrefix(vd.RoundelBits, bits)) { return true; }
         }
         ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
-        return studio != null && studio.SampleRoot != null && (studio.PreviewRoundels == null || studio.PreviewRoundels.Length < Spots.Length || !SameBits(studio.PreviewRoundelBits, bits));
+        return studio != null && studio.SampleRoot != null && (studio.PreviewRoundels == null || studio.PreviewRoundels.Length < Spots.Length || !SamePrefix(studio.PreviewRoundelBits, bits));
     }
 
     /// roundel-1: 씬 플레이어 기체의 프리팹(또는 씬 기체)과 격납고 샘플에 라운델 판을 넣는다(빠진 것만).
@@ -127,9 +135,28 @@ public static class ACO_RoundelBuilder
         Renderer[] plates = EnsurePlates(vehicle, vehicle, vd.transform, "Roundel_", rebuild);
         if (plates == null) { return false; }
         int[] bits = SpotBits();
-        if (SameArray(vd.Roundels, plates) && SameBits(vd.RoundelBits, bits)) { return rebuild; }
-        vd.Roundels = plates;
-        vd.RoundelBits = bits;
+        // F-35B 판(이름 끝 .F35B — ACO_F35BMarks, 6-376)은 뒤에 그대로 남긴다
+        var keepR = new List<Renderer>(); var keepB = new List<int>(); var keepM = new List<int>();
+        if (vd.Roundels != null)
+        {
+            for (int i = 0; i < vd.Roundels.Length; i++)
+            {
+                Renderer r = vd.Roundels[i];
+                if (r == null || !r.name.EndsWith(ACO_F35BMarks.Suffix)) { continue; }
+                keepR.Add(r);
+                keepB.Add(vd.RoundelBits != null && i < vd.RoundelBits.Length ? vd.RoundelBits[i] : 0);
+                keepM.Add(vd.RoundelTypeMasks != null && i < vd.RoundelTypeMasks.Length ? vd.RoundelTypeMasks[i] : 0);
+            }
+        }
+        var allR = new List<Renderer>(plates); allR.AddRange(keepR);
+        var allB = new List<int>(bits); allB.AddRange(keepB);
+        var allM = new List<int>();
+        for (int i = 0; i < plates.Length; i++) { allM.Add(keepR.Count > 0 ? ACO_F35BMarks.EfMask : 0); }
+        allM.AddRange(keepM);
+        if (SameArray(vd.Roundels, allR.ToArray()) && SameBits(vd.RoundelBits, allB.ToArray()) && SameBits(vd.RoundelTypeMasks, allM.ToArray())) { return rebuild; }
+        vd.Roundels = allR.ToArray();
+        vd.RoundelBits = allB.ToArray();
+        vd.RoundelTypeMasks = allM.ToArray();
         EditorUtility.SetDirty(vd);
         return true;
     }
@@ -147,11 +174,24 @@ public static class ACO_RoundelBuilder
             holder.SetParent(studio.SampleRoot, false);
         }
         Renderer[] plates = EnsurePlates(studio.SampleRoot, studio.SampleRoot, holder, "Roundel_", rebuild);
-        int[] bits = SpotBits();
-        if (plates == null || (SameArray(studio.PreviewRoundels, plates) && SameBits(studio.PreviewRoundelBits, bits))) { return; }
+        if (plates == null) { return; }
+        // F-35B 미리보기 판(이름 끝 .F35B — ACO_F35BStudio, 6-376 4d)은 뒤에 그대로 남긴다
+        var allR = new List<Renderer>(plates);
+        var allB = new List<int>(SpotBits());
+        if (studio.PreviewRoundels != null)
+        {
+            for (int i = 0; i < studio.PreviewRoundels.Length; i++)
+            {
+                Renderer r = studio.PreviewRoundels[i];
+                if (r == null || !r.name.EndsWith(ACO_F35BMarks.Suffix)) { continue; }
+                allR.Add(r);
+                allB.Add(studio.PreviewRoundelBits != null && i < studio.PreviewRoundelBits.Length ? studio.PreviewRoundelBits[i] : 0);
+            }
+        }
+        if (SameArray(studio.PreviewRoundels, allR.ToArray()) && SameBits(studio.PreviewRoundelBits, allB.ToArray())) { return; }
         Undo.RecordObject(studio, "ACO roundels");
-        studio.PreviewRoundels = plates;
-        studio.PreviewRoundelBits = bits;
+        studio.PreviewRoundels = allR.ToArray();
+        studio.PreviewRoundelBits = allB.ToArray();
         PrefabUtility.RecordPrefabInstancePropertyModifications(studio);
         EditorUtility.SetDirty(studio);
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(studio.gameObject.scene);
@@ -283,7 +323,15 @@ public static class ACO_RoundelBuilder
     }
 
     /// 자리 하나의 판 메시(판 좌표)와 판의 자세(frame 좌표).
-    private static Mesh BuildMesh(List<Vector3> tris, Spot s, out Pose pose)
+    /// F-35B 판(6-376): 자리를 받아 같은 방식으로 굽고 dir에 저장한다.
+    internal static Mesh BuildPlate(List<Vector3> tris, string name, Vector3 center, Vector3 normal, Vector3 up, float size, string dir, out Pose pose)
+    {
+        return BuildMesh(tris, new Spot(name, center, normal, up, size, null, 0), out pose, dir);
+    }
+
+    private static Mesh BuildMesh(List<Vector3> tris, Spot s, out Pose pose) { return BuildMesh(tris, s, out pose, Dir); }
+
+    private static Mesh BuildMesh(List<Vector3> tris, Spot s, out Pose pose, string dir)
     {
         pose = new Pose(s.Center, Quaternion.identity);
         // 이 자리 근처 삼각형만
@@ -336,13 +384,16 @@ public static class ACO_RoundelBuilder
             mesh.RecalculateNormals();
         }
         mesh.RecalculateBounds();
-        return SaveMesh(mesh);
+        return SaveMesh(mesh, dir);
     }
 
-    private static Mesh SaveMesh(Mesh mesh)
+    internal static Material RoundelMaterial() { return EnsureMaterial(); }
+
+    private static Mesh SaveMesh(Mesh mesh, string dir)
     {
-        if (!AssetDatabase.IsValidFolder(Dir)) { AssetDatabase.CreateFolder("Assets/ACO_Addon/Generated", "Roundel"); }
-        string path = $"{Dir}/{mesh.name}.asset";
+        if (dir == Dir && !AssetDatabase.IsValidFolder(Dir)) { AssetDatabase.CreateFolder("Assets/ACO_Addon/Generated", "Roundel"); }
+        else if (!AssetDatabase.IsValidFolder(dir)) { ACO_PaintInstaller.EnsureFolderPublic(dir); }
+        string path = $"{dir}/{mesh.name}.asset";
         Mesh old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
         if (old == null)
         {
@@ -350,6 +401,8 @@ public static class ACO_RoundelBuilder
             return mesh;
         }
         EditorUtility.CopySerialized(mesh, old);
+        old.vertices = mesh.vertices;   // GPU 쪽도 다시 올린다(CopySerialized만으로는 에디터 화면에 옛 메시 — 6-376)
+        old.RecalculateBounds();
         Object.DestroyImmediate(mesh);
         EditorUtility.SetDirty(old);
         return old;

@@ -121,6 +121,9 @@ namespace ACO
 
         private bool _pilot;
         private bool _exploded;   // 이번 탑승 중 폭발했다(SAV가 폭발 뒤 조종사를 내린다 — 그 내림은 따로 세지 않는다)
+        // 이 화면의 내가 미션 중 안전지대 밖에서 내린 기체(6-377): 폭발 · 회수 · 순간이동되면 그때 한 번 격추로 세고 지운다. 다시 타면 지운다.
+        private bool _abandoned;
+        private int _abandonMission;
         private bool _applied;
         private bool _baseSet;
         private float _baseHealth;
@@ -186,6 +189,12 @@ namespace ACO
         {
             _pilot = true;
             _exploded = false;
+            // 버린 기체에 다시 앉았다(좌석이 잠깐 풀렸다 돌아온 경우 — 다시 출격은 앉기 전 순간이동 때 이미 셌다)
+            if (_abandoned)
+            {
+                _abandoned = false;
+                Debug.Log("[ACO] 버린 기체에 다시 탔습니다 — 격추로 세지 않습니다");
+            }
             if (Progress) { Progress.ReportPiloting(true); Progress.ReportFlightVehicle(AirVehicle); }
             _applied = false;   // 자유 비행에서 남겨 둔 사양도 지금 조종사 값으로 다시 맞춘다
             Apply(true);
@@ -273,10 +282,14 @@ namespace ACO
             }
             // 도장: 프리플라이트는 격추돼도 남긴다(다른 사람이 탈 때까지 — 6-367)
             if (Paint) { Paint.LocalPilotExit(Progress && Progress.FreeFlight); }
-            // 스스로 내렸으면(폭발이 아니면) 내린 자리를 알린다 — 안전지대 밖이면 격추로 센다.
+            // 스스로 내렸으면(폭발이 아니면) 내린 자리를 알린다 — 안전지대 밖이면 버린 기체로 표시하고, 기체를 잃을 때 한 번 격추로 센다(6-377).
             if (_pilot && !_exploded && Progress && EntityControl && !EntityControl.dead)
             {
-                Progress.ReportPilotExit(EntityControl.transform.position);
+                if (Progress.ReportPilotExit(EntityControl.transform.position))
+                {
+                    _abandoned = true;
+                    _abandonMission = Progress.GetMissionToken();
+                }
             }
             _pilot = false;
             if (Progress) { Progress.ReportPiloting(false); Progress.ReportFlightVehicle(null); }
@@ -315,13 +328,30 @@ namespace ACO
             if (Progress) { Progress.NoteRearRider(); }
         }
 
+        /// 누가 조종석에 앉았다(모든 화면). 내가 버린 기체에 다른 사람이 앉았으면 그 뒤 일은 그 사람 몫 — 표시를 지운다(6-377).
+        public void SFEXT_G_PilotEnter()
+        {
+            if (!_pilot && _abandoned && EntityControl && !EntityControl.Piloting) { _abandoned = false; }
+        }
+
         public void SFEXT_G_PilotExit()
         {
             if (!Progress || !Progress.FreeFlight) { ShowConsumables(0); }
         }
 
-        public void SFEXT_G_RespawnButton() { ClearKeptSpec(); }
-        public void SFEXT_G_ReAppear() { ClearKeptSpec(); }
+        public void SFEXT_G_RespawnButton() { ResolveAbandon("회수"); ClearKeptSpec(); }
+        public void SFEXT_G_ReAppear() { ResolveAbandon("회수"); ClearKeptSpec(); }
+
+        /// 이 화면이 기체를 옮겼다(LAUNCH가 보낸다 — 앉기 전). 버린 기체를 다시 불러왔으면 그 기체는 잃은 것으로 센다.
+        public void SFEXT_O_VehicleTeleported() { ResolveAbandon("순간이동"); }
+
+        /// 버린 기체를 잃었다: 한 번만 세고 표시를 지운다(6-377).
+        private void ResolveAbandon(string reason)
+        {
+            if (!_abandoned || _pilot) { return; }
+            _abandoned = false;
+            if (Progress) { Progress.ReportAbandonedLost(_abandonMission, reason); }
+        }
 
         /// 빈 기체가 회수됐다: 자유 비행에서 남겨 둔 사양을 지운다.
         private void ClearKeptSpec()
@@ -393,6 +423,7 @@ namespace ACO
             if (!_pilot && Airframe && Airframe.IsLocalPassenger()) { Airframe.ForceExitPassengers(); }
             if (!_pilot)
             {
+                ResolveAbandon("폭발");   // 내가 버린 기체가 떨어지거나 맞아 터졌다(6-377)
                 // 다른 사람이 조종하던 기체가 터졌다 — 아군 격추 대사(이름 = 조종사)
                 if (Chatter && EntityControl && EntityControl.Occupied)
                 {
@@ -686,6 +717,39 @@ namespace ACO
                     Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_SEEKER),
                     Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_BLAST),
                     Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_RELOAD));
+            }
+        }
+
+        /// 기체 형식이 SAV 성능 값을 바꾼 뒤(6-373 — ACO_AirframeVariant) 강화 기준값을 다시 잡게 한다.
+        /// 형식은 조종석이 빈 때만 바뀌어 보통 강화가 꺼져 있다(다음 탑승 때 새 값을 기준으로 잡는다).
+        /// 혹시 켜져 있으면 새 값을 기준으로 다시 잡아 끄고 켠다 — 형식이 넣지 않는 값(실속각 등)은 강화된 채 기준이 될 수 있어 드문 경우만 대비한다.
+        public void _ResetBase()
+        {
+            _baseSet = false;
+            if (_applied)
+            {
+                Apply(false);
+                Apply(true);
+            }
+        }
+
+        private bool _suspended;
+
+        /// 기체 형식 전환 직전(ACO_AirframeVariant): 걸린 강화를 풀어 SAV를 맨 값으로 되돌린다(지금 기준값으로). 실속각처럼 형식이 다시 쓰지 않는 값도 원래대로.
+        public void _SuspendForSwitch()
+        {
+            _suspended = _applied;
+            if (_applied) { Apply(false); }
+        }
+
+        /// 전환 뒤: 새 맨 값을 기준으로 다시 잡고, 풀어 뒀던 강화를 다시 건다.
+        public void _ResumeAfterSwitch()
+        {
+            _baseSet = false;
+            if (_suspended)
+            {
+                _suspended = false;
+                Apply(true);
             }
         }
     }

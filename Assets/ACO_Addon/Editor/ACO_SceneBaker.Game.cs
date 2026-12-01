@@ -189,6 +189,26 @@ public partial class ACO_SceneBaker
         }
         flow.CountdownOverlays = overlays.ToArray();
         flow.CountdownTexts = overlayTexts.ToArray();
+        // 기체 선택 창(6-375): 콘솔마다 하나
+        var pickers = new List<GameObject>();
+        var pickTitles = new List<TMPro.TextMeshProUGUI>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (RectTransform r in root.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (r.name != ACO_HUDBuilder.FlowAirframePickName) { continue; }
+                pickers.Add(r.gameObject);
+                Transform tt = null;
+                foreach (Transform c in r.GetComponentsInChildren<Transform>(true)) { if (c.name == ACO_HUDBuilder.FlowAirframePickTitleName) { tt = c; break; } }
+                pickTitles.Add(tt != null ? tt.GetComponent<TMPro.TextMeshProUGUI>() : null);
+            }
+        }
+        flow.AirframePickers = pickers.ToArray();
+        flow.AirframePickTitles = pickTitles.ToArray();
+        // 기종 탭(2026-11-28): 명단 카드 형식 버튼이 모든 로드아웃 패널의 기종 탭을 연다
+        var shops = new List<ACO_Shop>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects()) { shops.AddRange(root.GetComponentsInChildren<ACO_Shop>(true)); }
+        flow.Shops = shops.ToArray();
         // 격납고·상점: 출격 카운트다운 중 무장 변경·구매를 막는다
         ACO_SupportManager support = Object.FindObjectOfType<ACO_SupportManager>(true);
         Transform home = HomeBase();

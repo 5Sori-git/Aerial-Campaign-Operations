@@ -96,6 +96,8 @@ namespace ACO
         public float SlotReloadTime = 4f;
         [Tooltip("슬롯별 발사 지점. 슬롯 i는 LaunchPoints[i % 길이]를 쓴다(좌우 파일런을 번갈아)")]
         public Transform[] LaunchPoints;
+        [Tooltip("켜면 탄을 발사 지점 방향이 아니라 기체 방향으로 낸다(자리만 발사 지점). 기체 형식 스위치가 형식마다 켜고 끈다 — F-35B 문에 붙어 같이 도는 무장(2026-11-28)")]
+        public bool LaunchVehicleForward;
 
         [Header("미사일 성능 (강화 가능 — 발사 시 미사일에 넣는다)")]
         public float Damage = 100f;
@@ -127,6 +129,8 @@ namespace ACO
         public ACO_SpectatorCam Spectator;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 미사일 요격 CIWS(ACO_AAGunSite, InterceptProtectLayers가 있는 것)를 넣는다 — 발사한 미사일이 이 중 자기를 덮는 CIWS에 요격될 수 있다")]
         public ACO_AAGunSite[] InterceptSites;
+        [Tooltip("CIWS 요격 관리자(6-379) — Bake가 넣는다. 미사일에 넘긴다")]
+        public ACO_InterceptHub InterceptHub;
         [Tooltip("락온 진행 표시를 마름모 대신 십자로 그린다(특수무장 — 특수무장 슬롯 안의 모듈이면 Bake가 켠다)")]
         public bool CrossLockIndicator = false;
 
@@ -162,6 +166,8 @@ namespace ACO
         public bool HeadAim = false;
         [Tooltip("발사마다 재생하는 포구 섬광(선택 — 모든 클라이언트)")]
         public ParticleSystem LaunchFlash;
+        [Tooltip("발사 지점마다 포구 섬광(LaunchPoints와 같은 순서 — 듀얼 레일건처럼 좌우 포구가 다를 때). 비우면 LaunchFlash 하나")]
+        public ParticleSystem[] LaunchFlashes;
         [Tooltip("시커 범위 기본값(도). 0 = 미사일 프리팹 값(ACO_Missile.MaxTrackingAngle). 강화 SEEKER CONE이 이 값을 키운다(최대 180 = 전방위)")]
         public float SeekerAngle = 0f;
         [Tooltip("발사 후 락 유지(초): 이 시간 동안 미사일이 시커 범위를 벗어나거나 노칭을 당해도 표적을 놓치지 않는다. 플레어·채프는 막지 않는다. "
@@ -413,6 +419,8 @@ namespace ACO
             _targetGates = new ACO_LockGate[Targets.Length];
             _targetLooked = new bool[Targets.Length];
             _hiddenUntil = new float[Targets.Length];
+            _candIdx = new int[Targets.Length];
+            _candAng = new float[Targets.Length];
             for (int i = 0; i < Targets.Length; i++) { LookUpTarget(i); }
 
             if (Missile && !EcmMode && !LaserMode)
@@ -452,12 +460,16 @@ namespace ACO
             StopLaser();
             // 후방석 모듈: 조종사가 내리면 모듈이 꺼진다 — 락온 · 락온음(조종석 공용 소리)을 먼저 끈다. 조종사가 다시 타면 ACO_WsoWeapon이 다시 켠다
             if (HeadAim && (_pilot || _selected)) { _pilot = false; _salvoCount = 0; _salvoNext = 0; Deselect(); }
+            // 조종사가 내리면 모든 화면에서 고른 상태를 끈다(문 · 포드가 열린 채 남지 않게)
+            _selSent = false;
+            SetSelGlobal(false);
             gameObject.SetActive(false);
         }
 
         public void DFUNC_Selected()
         {
             _selected = true;
+            SendSel(true);
             // 선택하는 순간 쥐고 있던 트리거로 바로 발사하지 않는다.
             _triggerLastFrame = true;
             if (TargetIndicator) { TargetIndicator.gameObject.SetActive(true); }
@@ -469,6 +481,7 @@ namespace ACO
         private void Deselect()
         {
             _selected = false;
+            SendSel(false);
             ClearLock();
             SetSounds(false, false, false);
             _ccipValid = false;
@@ -513,6 +526,59 @@ namespace ACO
 
         /// 후방석 모듈이 지금 켜져 있는가(격추 · 조종사 하차로 꺼졌으면 ACO_WsoWeapon이 다시 켠다).
         public bool IsWsoActive() { return _pilot && _selected; }
+        /// 이 화면의 조종사가 이 무장을 골라 둔 상태인가(F-35B 무장창 문 — ACO_AnimatorMirror, 6-374).
+        public bool IsSelectedLocal() { return _selected; }
+
+        // ── 선택 동기화(6-374, 2026-11-27 사용자): 고르고 놓을 때 모든 화면에 알리고, 적어 둔 애니메이터 bool을 켜고 끈다 — 무장창 문 · 포드 등 어디서나 ──
+        [Header("선택 동기화")]
+        [Tooltip("켜면 고르고 놓을 때 모든 화면에 알린다(IsSelectedGlobal). 늦게 들어온 사람에게는 조종사 화면이 다시 보낸다")]
+        public bool SyncSelected;
+        [Tooltip("고른 동안 모든 화면에서 켤 애니메이터 bool(애니메이터 · 이름을 비우면 안 씀)")]
+        public Animator SelectedAnimator;
+        public string SelectedBool = "";
+        [Tooltip("고른 상태가 바뀌면 알릴 F-35B 애니메이터 복사(무장창 문 — 매 프레임 묻지 않게, 6-380). 설치 도구가 넣는다")]
+        public ACO_AnimatorMirror BayMirror;
+        private bool _selGlobal;
+        private bool _selSent;
+
+        /// 모든 화면에서: 조종사가 이 무장을 골라 둔 상태인가(SyncSelected일 때만 갱신).
+        public bool IsSelectedGlobal() { return _selGlobal; }
+
+        public void NetSelOn() { if (FromPilot()) { SetSelGlobal(true); } }
+        public void NetSelOff() { if (FromPilot()) { SetSelGlobal(false); } }
+
+        /// 무장창 선택 이벤트는 그 기체 조종사(또는 기체 오너)가 보낸 것만 받는다 — 아무나 모든 화면의 문을 여닫지 못하게(2026-11-29 검토).
+        private bool FromPilot()
+        {
+            if (!NetworkCalling.InNetworkCall) { return true; }
+            VRCPlayerApi c = NetworkCalling.CallingPlayer;
+            if (!Utilities.IsValid(c) || EntityControl == null) { return false; }
+            if (Networking.IsOwner(c, EntityControl.gameObject)) { return true; }
+            int[] seated = EntityControl.SeatedPlayers;
+            int ps = EntityControl.PilotSeat;
+            return seated != null && ps >= 0 && ps < seated.Length && seated[ps] == c.playerId;
+        }
+
+        private void SetSelGlobal(bool on)
+        {
+            _selGlobal = on;
+            if (SelectedAnimator != null && !string.IsNullOrEmpty(SelectedBool)) { SelectedAnimator.SetBool(SelectedBool, on); }
+            if (BayMirror != null) { BayMirror._BayDirty(); }
+        }
+
+        /// 조종사 화면: 바뀔 때만 모든 화면에 보낸다(후방석 모듈은 보내지 않는다).
+        private void SendSel(bool on)
+        {
+            if (!SyncSelected || HeadAim || on == _selSent) { return; }
+            _selSent = on;
+            SendCustomNetworkEvent(NetworkEventTarget.All, on ? nameof(NetSelOn) : nameof(NetSelOff));
+        }
+
+        public override void OnPlayerJoined(VRCPlayerApi player)
+        {
+            // 늦게 들어온 사람: 지금 골라 둔 상태를 다시 보낸다(조종사 화면만)
+            if (SyncSelected && _selSent && _pilot && !HeadAim) { SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetSelOn)); }
+        }
 
         /// 후방석(HeadAim) 모듈: 이 화면의 내가 뒷자리에 앉으면 켜고(락온 · 발사 · 락온 표시), 내리면 끈다 — ACO_WsoWeapon이 부른다(로컬).
         public void SetWso(bool on)
@@ -866,12 +932,47 @@ namespace ACO
 
         /// 칸마다: 잡고 있는 표적이 아직 각도 안이면 유지하고(락온이 흔들리지 않게), 빈 칸은 아직 안 잡은 표적 중
         /// 기준 방향에 가장 가까운 것으로 채운다. 칸이 하나(일반 미사일)면 가운데에 더 가까운 표적이 생길 때 그쪽으로 옮긴다(CenterSwitchMargin).
+        // 후보 목록(2026-11-30 — 미션 중 프레임 드랍): 예전엔 빈 칸마다 · 다시 고를 때마다(PICK_TRIES) 표적 131~395개 전부를 다시 훑었다.
+        // 이제 한 번 훑어 후보(켜짐 · 살아 있음 · 사거리 안)와 각도를 모아 두고 칸 채우기 · 가운데 옮기기는 후보만 본다.
+        private int[] _candIdx;
+        private float[] _candAng;
+        private int _candCount;
+        private const int LOOKUP_PER_SCAN = 24;   // 처음 켜진 표적의 부모 찾기(GetComponentInParent 두 번)를 한 번 훑을 때 이만큼만 — 미션 시작 때 한 프레임에 몰리지 않게
+
+        private void CollectCandidates(Vector3 origin, Vector3 fwd, float rangeSq)
+        {
+            _candCount = 0;
+            if (_candIdx == null || _candIdx.Length != Targets.Length) { _candIdx = new int[Targets.Length]; _candAng = new float[Targets.Length]; }
+            int lookups = 0;
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                GameObject g = Targets[i];
+                if (!g || !g.activeInHierarchy) { continue; }
+                if (!_targetLooked[i])
+                {
+                    if (lookups >= LOOKUP_PER_SCAN) { continue; }   // 다음 훑기에서
+                    lookups++;
+                    LookUpTarget(i);
+                }
+                SaccEntity e = _targetEntities[i];
+                if (e && (e.dead || e == EntityControl)) { continue; }
+                ACO_LockGate gate = _targetGates[i];
+                if (gate != null && gate.Active && gate.Mode == ACO_LockGate.MODE_BLOCK) { continue; }
+                Vector3 d = g.transform.position - origin;
+                if (d.sqrMagnitude > rangeSq) { continue; }
+                _candIdx[_candCount] = i;
+                _candAng[_candCount] = Vector3.Angle(fwd, d);
+                _candCount++;
+            }
+        }
+
         private void ScanTargets()
         {
             EnsureLockSlots();
             Vector3 origin = GetEyePosition();
             Vector3 fwd = LockForward(origin);
             float rangeSq = LockRange * LockRange;
+            CollectCandidates(origin, fwd, rangeSq);
 
             for (int k = 0; k < _lockIdx.Length; k++)
             {
@@ -888,11 +989,11 @@ namespace ACO
                 float margin = Mathf.Max(CenterSwitchMargin, curAngle * 0.25f);
                 int better = -1;
                 float betterAngle = curAngle - margin;
-                for (int i = 0; i < Targets.Length; i++)
+                for (int c = 0; c < _candCount; c++)
                 {
-                    if (i == cur || IsSkipped(i) || !IsCandidate(i, origin, rangeSq)) { continue; }
-                    float angle = Vector3.Angle(fwd, Targets[i].transform.position - origin);
-                    if (angle >= betterAngle) { continue; }
+                    int i = _candIdx[c];
+                    float angle = _candAng[c];
+                    if (i == cur || angle >= betterAngle || IsSkipped(i)) { continue; }
                     betterAngle = angle;
                     better = i;
                 }
@@ -920,11 +1021,12 @@ namespace ACO
                 {
                     best = -1;
                     float bestAngle = LockAngle;
-                    for (int i = 0; i < Targets.Length; i++)
+                    for (int c = 0; c < _candCount; c++)
                     {
-                        if (IsHeld(i) || IsSkipped(i) || !IsCandidate(i, origin, rangeSq)) { continue; }
-                        float angle = Vector3.Angle(fwd, Targets[i].transform.position - origin);
+                        float angle = _candAng[c];
                         if (angle > bestAngle) { continue; }
+                        int i = _candIdx[c];
+                        if (IsHeld(i) || IsSkipped(i)) { continue; }
                         bestAngle = angle;
                         best = i;
                     }
@@ -1416,7 +1518,7 @@ namespace ACO
             UpdateAmmoVisuals();
 
             if (LaunchSound && LaunchSound.clip) { LaunchSound.PlayOneShot(LaunchSound.clip); }
-            if (LaunchFlash) { LaunchFlash.Play(); }
+            PlayLaunchFlash(slot);
             if (WeaponAnimator && AnimFiredTriggerName != string.Empty) { WeaponAnimator.SetTrigger(AnimFiredTriggerName); }
             if (!Missile) { return; }
 
@@ -1424,7 +1526,7 @@ namespace ACO
             GameObject m = TakeFromPool();
             if (WorldParent) { m.transform.SetParent(WorldParent); }
             else { m.transform.SetParent(null); }
-            m.transform.SetPositionAndRotation(launchPoint.position, launchPoint.rotation);
+            m.transform.SetPositionAndRotation(launchPoint.position, LaunchVehicleForward && _vehicleTransform ? _vehicleTransform.rotation : launchPoint.rotation);
 
             ACO_Ordnance ordnance = m.GetComponent<ACO_Ordnance>();
             if (!ordnance) { m.SetActive(false); return; }
@@ -1543,7 +1645,7 @@ namespace ACO
             UpdateAmmoVisuals();
 
             if (LaunchSound && LaunchSound.clip) { LaunchSound.PlayOneShot(LaunchSound.clip); }
-            if (LaunchFlash) { LaunchFlash.Play(); }
+            PlayLaunchFlash(slot);
             if (WeaponAnimator && AnimFiredTriggerName != string.Empty) { WeaponAnimator.SetTrigger(AnimFiredTriggerName); }
             if (!Missile) { return; }
 
@@ -1551,7 +1653,7 @@ namespace ACO
             GameObject m = TakeFromPool();
             if (WorldParent) { m.transform.SetParent(WorldParent); }
             else { m.transform.SetParent(null); }
-            m.transform.SetPositionAndRotation(launchPoint.position, launchPoint.rotation);
+            m.transform.SetPositionAndRotation(launchPoint.position, LaunchVehicleForward && _vehicleTransform ? _vehicleTransform.rotation : launchPoint.rotation);
 
             ACO_Missile missile = m.GetComponent<ACO_Missile>();
             if (missile)
@@ -1583,6 +1685,7 @@ namespace ACO
                 missile.RetargetPool = AutoTargetNearest ? Targets : null;
                 missile.RetargetRange = LockRange;
                 missile.InterceptSites = InterceptSites;
+                missile.InterceptHub = InterceptHub;
                 missile.SeaSkim = SeaSkim;
                 missile.SkimAltitude = SkimAltitude;
                 missile.SkimTerminalDistance = SkimTerminalDistance;
@@ -1616,6 +1719,17 @@ namespace ACO
                 missile.EnableWeapon();
                 if (Spectator) { Spectator.NotifyMissile(missile); }   // 관전 패널(꺼져 있으면 바로 돌아온다)
             }
+        }
+
+        /// 포구 섬광: 발사 지점마다 섬광이 있으면 그 슬롯 자리의 것, 없으면 LaunchFlash 하나.
+        private void PlayLaunchFlash(int slot)
+        {
+            if (LaunchFlashes != null && LaunchFlashes.Length > 0)
+            {
+                ParticleSystem f = LaunchFlashes[slot % LaunchFlashes.Length];
+                if (f) { f.Play(); return; }
+            }
+            if (LaunchFlash) { LaunchFlash.Play(); }
         }
 
         private Transform GetLaunchPoint(int slot)

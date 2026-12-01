@@ -241,21 +241,33 @@ public partial class ACO_SceneBaker
             }
         }
         ACO_AAGunSite[] list = sites.ToArray();
+        // 요격 관리자(6-379 — 씬에 하나, ACO → Create Intercept Hub): CIWS 목록을 넣고 무장 · 런처가 미사일에 넘기게 잇는다. 없으면 미사일이 예전 방식으로 직접 판정한다
+        ACO_InterceptHub hub = null;
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (hub == null) { hub = root.GetComponentInChildren<ACO_InterceptHub>(true); }
+        }
+        if (hub != null && !SameSites(hub.Sites, list)) { hub.Sites = list; MarkChanged(hub); }
+        if (hub == null && list.Length > 0) { Debug.LogWarning("[ACO] 미사일 요격: 요격 관리자(ACO_InterceptHub)가 없습니다 — ACO → Create Intercept Hub(없으면 미사일이 직접 판정해 함대전에서 무겁다)."); }
         int linked = 0;
+        int hubLinked = 0;
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_DFUNC_Missile c in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
+                if (c.InterceptHub != hub) { c.InterceptHub = hub; MarkChanged(c); hubLinked++; }
                 if (SameSites(c.InterceptSites, list)) { continue; }
                 c.InterceptSites = list; MarkChanged(c); linked++;
             }
             foreach (ACO_MissileLauncher c in root.GetComponentsInChildren<ACO_MissileLauncher>(true))
             {
+                if (c.InterceptHub != hub) { c.InterceptHub = hub; MarkChanged(c); hubLinked++; }
                 if (SameSites(c.InterceptSites, list)) { continue; }
                 c.InterceptSites = list; MarkChanged(c); linked++;
             }
         }
         if (linked > 0) { Debug.Log($"[ACO] 미사일 요격: 요격 CIWS {list.Length}문을 무장·런처 {linked}곳에 연결했습니다."); }
+        if (hubLinked > 0) { Debug.Log($"[ACO] 미사일 요격: 요격 관리자를 무장·런처 {hubLinked}곳에 연결했습니다."); }
     }
 
     private static bool SameSites(ACO_AAGunSite[] a, ACO_AAGunSite[] b)

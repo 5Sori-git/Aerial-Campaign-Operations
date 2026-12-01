@@ -689,6 +689,9 @@ namespace ACO
         {
             Init();
             ResetMotionCore();
+            _viewerTimer = Random.Range(0f, VIEWER_CHECK_INTERVAL);   // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 주기 작업이 한 프레임에 몰려 끊겼다)
+            _ownerCheckTimer = Random.Range(0f, OWNER_CHECK_INTERVAL);
+            _handoffTimer = Random.Range(0f, HANDOFF_CHECK_INTERVAL);
         }
 
         private void ResetMotionCore()

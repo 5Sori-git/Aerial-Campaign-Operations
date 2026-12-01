@@ -101,7 +101,7 @@ Shader "ACO/PaintCard"
                     }
                     else { col = P.a > 0.5 ? fixed3(0.25, 0.25, 0.27) : fixed3(0.42, 0.45, 0.5); }
                     col *= shade;
-                    if (flags > 0.5) { col = lerp(_Back.rgb, col * 0.45, 0.85); }   // 잠김: 어둡게
+                    if (flags > 0.5) { col = lerp(col, dot(col, fixed3(0.3, 0.59, 0.11)).xxx, 0.6); col = lerp(_Back.rgb, col * 0.25, 0.9); }   // 잠김: 채도 60% 빼고 밝기 약 25%(사용자 "미소유 도장은 좀 어둡게")
                 }
                 fixed4 o = fixed4(col, 1) * i.color;
                 #ifdef UNITY_UI_CLIP_RECT

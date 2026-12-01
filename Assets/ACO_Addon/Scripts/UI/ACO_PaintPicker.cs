@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using VRC.SDKBase;
+using VRC.SDK3.UdonNetworkCalling;
 
 namespace ACO
 {
@@ -31,6 +32,8 @@ namespace ACO
         public Renderer[] SampleRenderers;
         public int[] SampleSlots;
         public Material[] SamplePaintMaterials;
+        [Tooltip("빌드 메시 데이터 지킴이(도장 설치가 샘플 아래 만들고 Bake가 잇는다) — 시작할 때 끈다")]
+        public GameObject SampleMeshKeep;
 
         [Header("목록 (프리팹 빌더가 넣는다)")]
         public ScrollRect Scroll;
@@ -46,6 +49,14 @@ namespace ACO
         public RawImage[] CardThumbs;
         public TextMeshProUGUI[] CardNames;
         public TextMeshProUGUI[] CardTags;
+        [Tooltip("카드 오른쪽 위 등급 점(레어 보라 · 레전드 금 — 일반은 숨김)")]
+        public Image[] CardTierDots;
+        [Tooltip("카드 오른쪽 위 자물쇠(가지지 않은 도장 — LOCKED 글자 대신). 교환할 만큼 마일리지가 있으면 LockReady 색")]
+        public Image[] CardLocks;
+        public Color LockColor = new Color(0.55f, 0.62f, 0.58f, 1f);
+        public Color LockReady = new Color(1f, 0.78f, 0.25f, 1f);
+        [Tooltip("등급 색(0 일반 · 1 레어 · 2 레전드 — 보급 상자와 같게)")]
+        public Color[] TierColors = { new Color(0.55f, 0.85f, 1f, 1f), new Color(0.75f, 0.35f, 1f, 1f), new Color(1f, 0.75f, 0.2f, 1f) };
 
         [Header("선택한 도장 (프리팹 빌더가 넣는다)")]
         public RawImage PreviewThumb;
@@ -60,11 +71,17 @@ namespace ACO
         public TextMeshProUGUI EquippedText;
         public TextMeshProUGUI TotalText;
         public TextMeshProUGUI MessageText;
+        [Tooltip("보유만 필터 버튼(아래 줄) — 켜면 가진 도장만")]
+        public Image FilterButton;
+        public Color FilterOn = new Color(0.35f, 0.8f, 1f, 1f);
+        public Color FilterOff = new Color(0.12f, 0.45f, 0.22f, 1f);
 
         [Header("색")]
         public Color FrameNormal = new Color(0.18f, 0.48f, 0.27f, 1f);
         public Color FrameEquipped = new Color(0.9f, 1f, 0.92f, 1f);
         public Color FrameSelected = new Color(0.35f, 0.8f, 1f, 1f);
+        [Tooltip("못 가진 도장 카드 테두리(사용자 \"미소유 도장은 좀 어둡게\")")]
+        public Color FrameLocked = new Color(0.12f, 0.2f, 0.15f, 1f);
         public Color TextOn = new Color(0.85f, 1f, 0.88f, 1f);
         public Color TextDim = new Color(0.45f, 0.55f, 0.47f, 1f);
 
@@ -75,8 +92,11 @@ namespace ACO
         private int[] _rowLen;      // 줄의 칸 수
         private bool[] _rowHead;    // 그룹 첫 줄
         private int _rowCount;
+        private int _orderCount;    // 목록에 든 도장 수(필터 후)
         private int[] _groupFirst;  // 그룹의 _order 시작
         private int[] _groupLen;
+        private int[] _groupTotal;  // 그룹의 숨기지 않은 도장 수(필터와 상관없이)
+        private bool _ownedOnly;    // 보유만 필터(로컬 — 스튜디오를 다시 열어도 남는다, 저장 안 함)
         private int[] _cardScheme = new int[ROWS * COLS];
 
         private bool _shown;
@@ -92,9 +112,13 @@ namespace ACO
         private string _msgEn = "";
         private string _msgArg = "";
         private bool _msgRed;
+        private int _exchangeArm = -1;   // 교환 확인을 기다리는 도장(한 번 더 누르면 교환 — 마일리지는 되돌릴 수 없다)
+        private float _exchangeUntil;
 
         void Start()
         {
+            if (SampleMeshKeep) { SampleMeshKeep.SetActive(false); }
+            RefreshFilter();
             Build();
             Layout(true);
             RefreshPreview();
@@ -109,9 +133,10 @@ namespace ACO
             _built = true;
             int n = Catalog.Count();
             int groups = Catalog.GroupCount();
-            _order = new int[n];
+            if (_order == null || _order.Length != n) { _order = new int[n]; }
             _groupFirst = new int[groups];
             _groupLen = new int[groups];
+            _groupTotal = new int[groups];
             int k = 0;
             int rows = 0;
             for (int g = 0; g < groups; g++)
@@ -120,6 +145,8 @@ namespace ACO
                 for (int i = 0; i < n; i++)
                 {
                     if (Catalog.GetGroup(i) != g || Catalog.IsHidden(i)) { continue; }
+                    _groupTotal[g]++;
+                    if (_ownedOnly && !Owned(i)) { continue; }
                     _order[k] = i;
                     k++;
                 }
@@ -143,10 +170,57 @@ namespace ACO
                 }
             }
             _rowCount = rows;
+            _orderCount = k;
             if (Content) { Content.sizeDelta = new Vector2(Content.sizeDelta.x, rows * RowHeight + 12f); }
         }
 
+        /// 목록을 다시 만든다(필터를 바꿨거나 필터 중에 보유가 바뀌었을 때).
+        private int _filterOwned = -1;   // [보유만] 목록을 만들 때의 보유 수
+        private int _eqIdx = -1;         // Layout 한 번 동안의 장착 번호(카드마다 200칸 문자열 검색을 두 번 하던 것)
+
+        private void Rebuild()
+        {
+            _filterOwned = Progress != null ? Progress.CountOwnedPaints() : -1;
+            _built = false;
+            Build();
+            _firstRow = -1;
+        }
+
+        /// 아래 줄 [보유만]: 켜면 가진 도장만 보인다(없는 그룹은 줄째 빠진다).
+        public void ToggleOwnedOnly()
+        {
+            _ownedOnly = !_ownedOnly;
+            Rebuild();
+            ScrollToScheme(_selected >= 0 ? _selected : EquippedIndex());
+            _lastY = -99999f;
+            Layout(true);
+            RefreshFilter();
+            if (_ownedOnly && _orderCount == 0) { Message("paint.msg.noowned", "NO PAINTS OWNED YET — GET THEM FROM THE SUPPLY CRATE IN THE HANGAR", "", false); }
+            else if (_ownedOnly && Progress != null && Progress.GetPaintMiles() >= MinExchangeCost()) { Message("paint.msg.filterexchange", "TURN THE FILTER OFF TO EXCHANGE MILEAGE FOR A LOCKED PAINT", "", false); }
+            else { _msgKey = ""; RefreshPreview(); }
+            Play(ACO_UiSound.KIND_CLICK);
+        }
+
+        private void RefreshFilter()
+        {
+            if (FilterButton) { FilterButton.color = _ownedOnly ? FilterOn : FilterOff; }
+        }
+
         // ───────────── 표시 ─────────────
+
+        // 근처일 때만 다시 그린다(2026-11-30 — 비행 중에도 저장 버전이 오를 때마다(비행 시간 · 지원 쿨다운 · 크레딧) 격납고 패널들이 한 프레임에 한꺼번에
+        // 다시 그려 끊겼다). 멀리 있는 동안 바뀐 것은 돌아와 NEAR_DISTANCE 안에 들면(1초 안에) 그린다.
+        private const float NEAR_DISTANCE = 40f;
+        private float _nearCheckAt = -1f;
+        private bool _near = true;
+        private bool Near()
+        {
+            if (Time.time < _nearCheckAt) { return _near; }
+            _nearCheckAt = Time.time + 1f;
+            VRC.SDKBase.VRCPlayerApi lp = VRC.SDKBase.Networking.LocalPlayer;
+            _near = lp == null || (lp.GetPosition() - transform.position).sqrMagnitude < NEAR_DISTANCE * NEAR_DISTANCE;
+            return _near;
+        }
 
         void Update()
         {
@@ -156,10 +230,16 @@ namespace ACO
                 _timer = 0.5f;
                 // 장착 · 보유가 바뀌었다(다른 곳에서 장착 · 해금 · 저장 복원)
                 int v = Progress != null ? Progress.GetVersion() : 0;
-                if (v != _seenVersion)
+                if (v != _seenVersion && Near())
                 {
                     _seenVersion = v;
                     ApplySample();
+                    // [보유만] 목록은 보유 수가 바뀔 때만 다시 만든다 — 저장 버전은 비행 시간 · 크레딧마다 올라 매번 200 × 40 순회가 걸렸다(2026-11-26 디버깅)
+                    if (_ownedOnly && Progress != null)
+                    {
+                        int oc = Progress.CountOwnedPaints();
+                        if (oc != _filterOwned) { Rebuild(); }
+                    }
                     if (_shown) { Layout(true); RefreshPreview(); }
                 }
             }
@@ -176,6 +256,7 @@ namespace ACO
             int first = Mathf.Clamp(Mathf.FloorToInt(y / Mathf.Max(RowHeight, 1f)), 0, Mathf.Max(_rowCount - 1, 0));
             if (!force && first == _firstRow) { return; }
             _firstRow = first;
+            _eqIdx = EquippedIndex();
             for (int k = 0; k < Rows.Length && k < ROWS; k++)
             {
                 int r = first + k;
@@ -199,7 +280,7 @@ namespace ACO
                 {
                     int own = 0;
                     for (int j = 0; j < _groupLen[g]; j++) { if (Owned(_order[_groupFirst[g] + j])) { own++; } }
-                    RowOwned[k].text = T2("paint.owned", "OWNED {0} / {1}", own.ToString(), _groupLen[g].ToString());
+                    RowOwned[k].text = T2("paint.owned", "OWNED {0} / {1}", own.ToString(), _groupTotal[g].ToString());
                 }
             }
             for (int c = 0; c < COLS; c++)
@@ -215,8 +296,15 @@ namespace ACO
 
         private void FillCard(int slot, int idx)
         {
+            if (CardTierDots != null && slot < CardTierDots.Length && CardTierDots[slot])
+            {
+                int tier = Catalog != null ? Catalog.GetTier(idx) : 0;
+                bool dot = tier > 0;
+                if (CardTierDots[slot].gameObject.activeSelf != dot) { CardTierDots[slot].gameObject.SetActive(dot); }
+                if (dot) { CardTierDots[slot].color = TierColor(tier); }
+            }
             bool owned = Owned(idx);
-            bool equipped = idx == EquippedIndex();
+            bool equipped = idx == _eqIdx;
             if (CardThumbs != null && slot < CardThumbs.Length && CardThumbs[slot]) { CardThumbs[slot].uvRect = new Rect(idx * 2f, owned ? 0f : 2f, 1f, 1f); }
             if (CardNames != null && slot < CardNames.Length && CardNames[slot])
             {
@@ -225,11 +313,17 @@ namespace ACO
             }
             if (CardTags != null && slot < CardTags.Length && CardTags[slot])
             {
-                CardTags[slot].text = equipped ? T("paint.tag.equipped", "✓ EQUIPPED") : (owned ? "" : T("paint.tag.locked", "LOCKED"));
+                CardTags[slot].text = equipped ? T("paint.tag.equipped", "✓ EQUIPPED") : "";
+            }
+            if (CardLocks != null && slot < CardLocks.Length && CardLocks[slot])
+            {
+                bool locked = !owned;
+                if (CardLocks[slot].gameObject.activeSelf != locked) { CardLocks[slot].gameObject.SetActive(locked); }
+                if (locked) { CardLocks[slot].color = CanExchange(idx) ? LockReady : LockColor; }
             }
             if (CardFrames != null && slot < CardFrames.Length && CardFrames[slot])
             {
-                CardFrames[slot].color = idx == _selected ? FrameSelected : (equipped ? FrameEquipped : FrameNormal);
+                CardFrames[slot].color = idx == _selected ? FrameSelected : (equipped ? FrameEquipped : (owned ? FrameNormal : FrameLocked));
             }
         }
 
@@ -243,7 +337,11 @@ namespace ACO
             if (PreviewThumb) { PreviewThumb.uvRect = new Rect(valid ? idx * 2f : -2f, 0f, 1f, 1f); }
             if (PreviewSide) { PreviewSide.uvRect = new Rect(valid ? idx * 2f : -2f, 0f, 1f, 1f); }
             if (PreviewName) { PreviewName.text = valid ? GroupName(Catalog.GetGroup(idx)) : T("paint.originalname", "ORIGINAL"); }
-            if (PreviewColor) { PreviewColor.text = valid ? ColorName(idx) : ""; }
+            if (PreviewColor)
+            {
+                int tier = valid ? Catalog.GetTier(idx) : 0;
+                PreviewColor.text = valid ? ColorName(idx) + "  <color=#" + Hex(TierColor(tier)) + ">" + TierName(tier) + "</color>" : "";
+            }
             if (PreviewSwatches != null)
             {
                 for (int i = 0; i < PreviewSwatches.Length; i++)
@@ -262,16 +360,26 @@ namespace ACO
             if (PreviewHint) { PreviewHint.text = T("paint.state.preview", "PREVIEWING ON THE SAMPLE AIRCRAFT"); }
             if (EquipLabel)
             {
-                EquipLabel.text = equipped ? T("paint.equip.done", "EQUIPPED") : (owned ? T("paint.equip", "EQUIP") : T("paint.equip.locked", "EQUIP (LOCKED)"));
+                EquipLabel.text = equipped ? T("paint.equip.done", "EQUIPPED") : (owned ? T("paint.equip", "EQUIP") : (CanExchange(idx) ? T1("paint.equip.exchange", "EXCHANGE ({0} MILEAGE)", Cost(idx).ToString())
+                    : (valid ? T2("paint.equip.need", "LOCKED — MILEAGE {0} / {1}", (Progress != null ? Progress.GetPaintMiles() : 0).ToString(), Cost(idx).ToString()) : T("paint.equip.locked", "EQUIP (LOCKED)"))));
             }
             int eq = EquippedIndex();
             if (EquippedText) { EquippedText.text = T1("paint.equipped", "EQUIPPED: {0}", eq >= 0 ? FullName(eq) : T("paint.originalname", "ORIGINAL")); }
             if (TotalText)
             {
+                // 필터와 상관없이 숨기지 않은 도장 전체 기준
                 int own = 0;
-                int total = _order != null ? _order.Length : 0;
-                for (int i = 0; i < total; i++) { if (Owned(_order[i])) { own++; } }
-                TotalText.text = T2("paint.total", "TOTAL OWNED {0} / {1}", own.ToString(), total.ToString());
+                int total = 0;
+                int n = Catalog != null ? Catalog.Count() : 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (Catalog.IsHidden(i)) { continue; }
+                    total++;
+                    if (Owned(i)) { own++; }
+                }
+                int miles = Progress != null ? Progress.GetPaintMiles() : 0;
+                TotalText.text = T2("paint.total", "TOTAL OWNED {0} / {1}", own.ToString(), total.ToString())
+                    + "    " + T1("paint.miles", "MILEAGE {0}", miles.ToString());
             }
             if (MessageText)
             {
@@ -330,6 +438,7 @@ namespace ACO
         {
             if (slot < 0 || slot >= _cardScheme.Length || _cardScheme[slot] < 0) { return; }
             _selected = _cardScheme[slot];
+            _exchangeArm = -1;
             _msgKey = "";
             Layout(true);
             RefreshPreview();
@@ -337,10 +446,50 @@ namespace ACO
             Play(ACO_UiSound.KIND_CLICK);
         }
 
+        /// 다른 곳(보급 상자 단말 [장착])에서 이 도장을 보여 달라고 한다: 선택 · 오른쪽 칸 · 샘플 기체를 그 도장으로, 탭이 열려 있으면 그 줄로 스크롤.
+        public void ShowScheme(int idx)
+        {
+            if (Catalog == null || !Catalog.Valid(idx)) { return; }
+            if (_ownedOnly) { Rebuild(); }   // 방금 얻은 도장이 필터 목록에 들어가게
+            _selected = idx;
+            _exchangeArm = -1;
+            _msgKey = "";
+            if (Progress != null) { _seenVersion = Progress.GetVersion(); }
+            if (_shown)
+            {
+                ScrollToScheme(idx);
+                _lastY = -99999f;
+                Layout(true);
+            }
+            RefreshPreview();
+            ApplySample();
+        }
+
         public void Equip()
         {
+            if (NetworkCalling.InNetworkCall) { return; }   // 버튼 전용 — 네트워크 호출(개조 클라이언트의 SendCustomNetworkEvent)은 무시 (2026-11-26 업로드 전 점검)
             if (Progress == null || !Progress.IsReady()) { Message("common.loadingsave", "LOADING SAVE DATA...", "", true); Play(ACO_UiSound.KIND_DENY); return; }
             string id = Catalog != null && Catalog.Valid(_selected) ? Catalog.GetId(_selected) : "";
+            if (!Progress.HasPaint(id) && CanExchange(_selected))
+            {
+                if (_exchangeArm != _selected || Time.time > _exchangeUntil)
+                {
+                    _exchangeArm = _selected;
+                    _exchangeUntil = Time.time + 4f;
+                    Message("paint.msg.exchange.confirm", "PRESS AGAIN TO SPEND {0} MILEAGE ON THIS PAINT", Cost(_selected).ToString(), false);
+                    Play(ACO_UiSound.KIND_CLICK);
+                    return;
+                }
+                _exchangeArm = -1;
+                if (!Progress.ExchangePaint(_selected)) { Message("paint.msg.locked", "YOU DON'T OWN THIS PAINT YET", "", true); Play(ACO_UiSound.KIND_DENY); return; }
+                Message("paint.msg.exchanged", "{0} UNLOCKED WITH MILEAGE — PRESS EQUIP", FullName(_selected), false);
+                _seenVersion = Progress.GetVersion();
+                if (_ownedOnly) { Rebuild(); }   // [보유만] 목록에 방금 얻은 도장을 넣는다(2026-11-26 디버깅)
+                Layout(true);
+                RefreshPreview();
+                Play(ACO_UiSound.KIND_CONFIRM);
+                return;
+            }
             if (!Progress.HasPaint(id)) { Message("paint.msg.locked", "YOU DON'T OWN THIS PAINT YET", "", true); Play(ACO_UiSound.KIND_DENY); return; }
             Progress.EquipPaint(id);
             if (id.Length > 0) { Message("paint.msg.equipped", "{0} EQUIPPED", FullName(_selected), false); }
@@ -409,7 +558,7 @@ namespace ACO
             int want = _shown ? _selected : EquippedIndex();
             if (!Catalog.Valid(want)) { want = -1; }
             if (want == _sampleShown) { return; }
-            if (_sampleOrig == null)
+            if (_sampleOrig == null || _sampleOrig.Length != SampleRenderers.Length)   // 길이도 본다(편집기 사본이 빈 배열로 남아 원래 재질로 못 돌리던 것)
             {
                 _sampleOrig = new Material[SampleRenderers.Length];
                 for (int i = 0; i < SampleRenderers.Length; i++)
@@ -444,6 +593,37 @@ namespace ACO
         }
 
         // ───────────── 도움 ─────────────
+
+        /// 마일리지로 바꿀 수 있는 도장인가(못 가졌고 숨기지 않았고 마일리지 20 이상).
+        private bool CanExchange(int idx)
+        {
+            if (Progress == null || Catalog == null || !Catalog.Valid(idx) || Catalog.IsHidden(idx)) { return false; }
+            return !Owned(idx) && Progress.GetPaintMiles() >= Cost(idx);
+        }
+
+        private int Cost(int idx) { return Progress != null ? Progress.GetExchangeCost(idx) : 20; }
+
+        private int MinExchangeCost()
+        {
+            if (Progress == null || Progress.PaintExchangeCosts == null || Progress.PaintExchangeCosts.Length == 0) { return 20; }
+            int m = 999999;
+            for (int i = 0; i < Progress.PaintExchangeCosts.Length; i++) { if (Progress.PaintExchangeCosts[i] < m) { m = Progress.PaintExchangeCosts[i]; } }
+            return m;
+        }
+
+        private Color TierColor(int tier)
+        {
+            if (TierColors == null || TierColors.Length == 0) { return Color.white; }
+            return TierColors[Mathf.Clamp(tier, 0, TierColors.Length - 1)];
+        }
+
+        private string TierName(int tier) { return tier >= 2 ? T("gacha.tier.2", "LEGENDARY") : (tier == 1 ? T("gacha.tier.1", "RARE") : T("gacha.tier.0", "COMMON")); }
+
+        private string Hex(Color c)
+        {
+            return Mathf.RoundToInt(Mathf.Clamp01(c.r) * 255f).ToString("X2") + Mathf.RoundToInt(Mathf.Clamp01(c.g) * 255f).ToString("X2")
+                + Mathf.RoundToInt(Mathf.Clamp01(c.b) * 255f).ToString("X2");
+        }
 
         private int EquippedIndex()
         {

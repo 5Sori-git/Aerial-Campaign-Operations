@@ -119,6 +119,7 @@ namespace ACO
         private Vector3[] _v;
         private Color[] _c;
         private int _n;
+        private int _prevN = 100000;   // 지난 재구성에서 쓴 칸 수(처음엔 전부 접는다)
 
         // 지형 메시(프레임마다 나눠서)
         private bool _building;
@@ -276,7 +277,11 @@ namespace ACO
                 Tri(mp, bearing, s * SelfScale, SelfColor);
             }
 
-            for (int v = _n * 4; v < _v.Length; v++) { _v[v] = Vector3.zero; }
+            // 남은 칸은 접는다 — 지난번에 쓴 칸까지만(2026-11-30: 매번 1280칸 전부를 0으로 채웠다)
+            int clearEnd = Mathf.Min(_prevN * 4, _v.Length);
+            Vector3 zero = Vector3.zero;
+            for (int v = _n * 4; v < clearEnd; v++) { _v[v] = zero; }
+            _prevN = _n;
             _blipMesh.vertices = _v;
             _blipMesh.colors = _c;
             _blipMesh.RecalculateBounds();

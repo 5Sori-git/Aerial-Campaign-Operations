@@ -263,6 +263,7 @@ namespace ACO
                 if (!Generator.IsUnitUsed(ACO_MissionGenerator.CAT_FIGHTER, i) || Generator.IsUnitDestroyed(ACO_MissionGenerator.CAT_FIGHTER, i)) { continue; }
                 int serial = Generator.GetUnitSerial(ACO_MissionGenerator.CAT_FIGHTER, i);
                 if (serial == _redirSerial[i]) { continue; }
+                if (!Generator.IsFighterApplied(i)) { continue; }   // 배치 적용(MissionSpawn) 전 — 다음 확인 때(1초 뒤) 다시
                 _redirSerial[i] = serial;
                 f.SetMissionHold(_zone);
             }

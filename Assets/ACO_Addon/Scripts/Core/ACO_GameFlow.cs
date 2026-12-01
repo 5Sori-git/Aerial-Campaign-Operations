@@ -60,9 +60,13 @@ namespace ACO
         public const int ACTION_LEAVE = 8;
         /// 자유 비행 켜기/끄기(인스턴스 오너).
         public const int ACTION_FREE_FLIGHT = 9;
-        public const int ACTION_AIRFRAME = 10;   // 기체 형식 E ↔ F(6-343 — 그 슬롯을 채운 사람만)
+        public const int ACTION_AIRFRAME = 10;   // 기체 형식 — 누르면 기체 선택 창(6-343 · 6-375 — 그 슬롯을 채운 사람만)
+        /// 기체 선택 창 카드(ACO_FlowButton.Slot = 형식 번호) · 닫기(6-375 — 창은 로컬).
+        public const int ACTION_AIRFRAME_PICK = 11;
+        public const int ACTION_AIRFRAME_CLOSE = 12;
         private const int MAX_SLOTS = 8;
         private const float MESSAGE_TIME = 6f;
+        private int _pickSlot = -1;   // 기체 선택 창을 연 칸(6-375, 로컬 — -1 = 닫힘)
 
         [Header("참조")]
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 미션 관리자를 넣는다")]
@@ -163,6 +167,14 @@ namespace ACO
         public GameObject[] CountdownOverlays;
         [Tooltip("카운트다운 판의 큰 글자(CountdownOverlays와 같은 순서)")]
         public TextMeshProUGUI[] CountdownTexts;
+        [Tooltip("기체 선택 창(6-375 — 콘솔마다 하나, Bake가 모은다. 로컬: 연 사람 화면에만)")]
+        public GameObject[] AirframePickers;
+        [Tooltip("기체 선택 창 제목(AirframePickers와 같은 순서)")]
+        public TextMeshProUGUI[] AirframePickTitles;
+        [Tooltip("기체 선택 창에서 지금 형식 카드 배경")]
+        public Color PickCurrentColor = new Color(0.32f, 0.26f, 0.05f, 1f);
+        [Tooltip("로드아웃 상점(격납고 · 브리핑실 — Bake가 넣는다). 명단 카드 기체 버튼이 기종 탭을 연다(2026-11-28)")]
+        public ACO_Shop[] Shops;
 
         [Header("소리 (선택)")]
         [Tooltip("모두 READY해 출격 카운트다운이 시작되는 순간 한 번(모든 클라이언트 각자). 2D 권장")]
@@ -460,15 +472,31 @@ namespace ACO
                 SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(NetToggleFreeFlight));
                 return true;
             }
+            if (action == ACTION_AIRFRAME_CLOSE)
+            {
+                ClosePicker();
+                return true;
+            }
+            if (action == ACTION_AIRFRAME_PICK)
+            {
+                // 기체 선택 창 카드(6-375): slot = 형식 번호. 창을 연 칸에 같은 조건을 다시 확인하고 바꾼 뒤 닫는다
+                int k = _pickSlot;
+                if (!AirframeAllowed(k)) { ClosePicker(); return false; }
+                if (slot == Airframes[k].CurrentType()) { ClosePicker(); return true; }
+                bool changed = Airframes[k].RequestSet(slot);
+                ClosePicker();
+                return changed;
+            }
             if (action == ACTION_AIRFRAME)
             {
-                // 기체 형식 E ↔ F(6-343): 로스터에서 그 슬롯을 채운 사람만, 조종석이 비었을 때. 뒷자리 승객은 강제로 내려 브리핑실로
-                if (slot < 0 || slot >= SlotCount() || Airframes == null || slot >= Airframes.Length || Airframes[slot] == null) { return false; }
-                if (LocalSlot() != slot) { return Deny("flow.msg.airframeowner", "ONLY THIS SLOT'S PILOT CAN CHANGE THE AIRCRAFT TYPE"); }
-                if (IsLoadoutLocked()) { return Deny("flow.msg.airframelocked", "ALL READY - AIRCRAFT TYPE LOCKED"); }
-                if (Aircraft[slot] && Aircraft[slot].dead) { return Deny("flow.msg.respawning", "AIRCRAFT RESPAWNING - TRY AGAIN SHORTLY"); }
-                if (Aircraft[slot] && Aircraft[slot].Occupied) { return Deny("flow.msg.thatinuse", "THAT AIRCRAFT IS STILL IN USE"); }
-                return Airframes[slot].RequestToggle();
+                // 기체 형식(6-343 · 6-375 → 2026-11-28): 누르면 로드아웃 패널의 기종 탭을 연다(선택 창 팝업은 없앴다 — 고르기 · 구매는 기종 탭에서). 로컬
+                if (!AirframeAllowed(slot)) { return false; }
+                if (Shops != null)
+                {
+                    for (int i = 0; i < Shops.Length; i++) { if (Shops[i]) { Shops[i].OpenAircraftTab(); } }
+                }
+                SetMessage1("flow.msg.pickinloadout", "PICK THE AIRCRAFT TYPE IN THE AIRCRAFT TAB ON THE LOADOUT PANEL", "");
+                return true;
             }
             if (action == ACTION_PHASES_DOWN || action == ACTION_PHASES_UP)
             {
@@ -1344,6 +1372,8 @@ namespace ACO
             bool running = IsRunning();
             bool starting = IsStarting();
             int mySlot = LocalSlot();
+            ApplyPreferredAircraft(mySlot);
+            RevertUnownedAircraft();
 
             // 글자는 번역 표(flow.*)에서 — 6-166. 값은 문장 틀에 끼운다
             string mission = _phases == 1 ? T("flow.roster.mission1", "MISSION: 1 PHASE") : T1("flow.roster.mission", "MISSION: {0} PHASES", _phases.ToString());
@@ -1475,6 +1505,7 @@ namespace ACO
                     else if (b.Action == ACTION_AIRFRAME) { RefreshAirframeButton(b, mySlot); }
                 }
             }
+            RefreshPicker(mySlot);
             if (PhaseButtons != null)
             {
                 for (int i = 0; i < PhaseButtons.Length; i++)
@@ -1501,23 +1532,216 @@ namespace ACO
             return Utilities.IsValid(p) ? p.displayName : "";
         }
 
-        /// 기체 형식 버튼(6-343): 지금 형식 글자, 그 슬롯 주인이고 조종석이 비었을 때만 누를 수 있다.
+        /// 기체 형식 버튼(6-343): 지금 형식 글자, 그 슬롯 주인이고 조종석이 비었을 때만 누를 수 있다(고를 형식이 하나뿐이면 회색).
         private void RefreshAirframeButton(ACO_FlowButton b, int mySlot)
         {
             int k = b.Slot;
             bool exists = k >= 0 && k < SlotCount() && Airframes != null && k < Airframes.Length && Airframes[k] != null;
             if (b.gameObject.activeSelf != exists) { b.gameObject.SetActive(exists); }
             if (!exists) { return; }
-            string seats = Airframes[k].IsTwoSeat() ? T("flow.btn.airframe.f", "2-SEAT") : T("flow.btn.airframe.e", "1-SEAT");
+            string seats = T(Airframes[k].SeatKey(), Airframes[k].SeatFallback());   // 형식 프로필의 좌석 수(6-373)
             bool busy = Aircraft[k] && (Aircraft[k].Occupied || Aircraft[k].dead);
-            b.SetState(AirframeLabel(k) + "\n<size=70%>" + seats + "</size>", k == mySlot && !busy && !IsLoadoutLocked());
+            b.SetState(AirframeLabel(k) + "\n<size=70%>" + seats + "</size>", k == mySlot && !busy && !IsLoadoutLocked() && Airframes[k].AvailableCount() > 1);
         }
 
-        /// 슬롯의 기체 형식 이름(F/A-18E · F/A-18F).
+        /// 기체 형식을 바꿀 수 있는가(버튼 · 선택 창 카드 공통 — 안 되면 이유 안내).
+        private bool AirframeAllowed(int slot)
+        {
+            if (slot < 0 || slot >= SlotCount() || Airframes == null || slot >= Airframes.Length || Airframes[slot] == null) { return false; }
+            if (LocalSlot() != slot) { return Deny("flow.msg.airframeowner", "ONLY THIS SLOT'S PILOT CAN CHANGE THE AIRCRAFT TYPE"); }
+            if (IsLoadoutLocked()) { return Deny("flow.msg.airframelocked", "ALL READY - AIRCRAFT TYPE LOCKED"); }
+            if (Aircraft[slot] && Aircraft[slot].dead) { return Deny("flow.msg.respawning", "AIRCRAFT RESPAWNING - TRY AGAIN SHORTLY"); }
+            if (Aircraft[slot] && Aircraft[slot].Occupied) { return Deny("flow.msg.thatinuse", "THAT AIRCRAFT IS STILL IN USE"); }
+            return true;
+        }
+
+        // ───────────── 로드아웃 기종 탭(2026-11-28) ─────────────
+
+        /// 기종 탭이 묻는다: 내 명단 칸의 기체를 지금 바꿀 수 있나. 0 = 바꿀 수 있음, 1 = 명단 칸 없음, 2 = 모두 준비 완료, 3 = 탑승 중 · 재출현 중. (안내는 하지 않는다)
+        public int AircraftChangeBlock()
+        {
+            int slot = LocalSlot();
+            if (slot < 0 || slot >= SlotCount() || Airframes == null || slot >= Airframes.Length || Airframes[slot] == null) { return 1; }
+            if (IsLoadoutLocked()) { return 2; }
+            if (Aircraft[slot] && (Aircraft[slot].dead || Aircraft[slot].Occupied)) { return 3; }
+            // 주기장(홈 자리) 밖에 있는 빈 기체는 바꾸지 않는다 — 바퀴 · 콜라이더가 바뀌어 그 자리에서 튀거나 묻힌다(2026-11-29 검토). 회수돼 돌아오면 바꾼다
+            if (!AircraftAtHome(slot)) { return 3; }
+            return 0;
+        }
+
+        /// 그 칸 기체가 주기장(홈 자리 HomeTolerance 안)에 있나.
+        private bool AircraftAtHome(int k)
+        {
+            if (k < 0 || k >= SlotCount() || !Aircraft[k] || _homePos == null || k >= _homePos.Length) { return true; }
+            return Vector3.Distance(Aircraft[k].transform.position, _homePos[k]) < HomeTolerance;
+        }
+
+        /// 내 명단 칸의 지금 기종 번호(-1 = 명단 칸 없음).
+        public int MyAircraftType()
+        {
+            int slot = LocalSlot();
+            if (slot < 0 || Airframes == null || slot >= Airframes.Length || Airframes[slot] == null) { return -1; }
+            return Airframes[slot].CurrentType();
+        }
+
+        /// 기종 카드 · 그래프용 스위치(칸마다 같은 프로필 — 첫 칸).
+        public ACO_AirframeVariant AnyAirframe()
+        {
+            if (Airframes == null) { return null; }
+            for (int i = 0; i < Airframes.Length; i++) { if (Airframes[i]) { return Airframes[i]; } }
+            return null;
+        }
+
+        /// 기종을 보유했나(가격 없는 형식은 늘 보유). 진행도를 아직 못 읽었으면 false.
+        public bool AircraftOwned(int t)
+        {
+            ACO_AirframeVariant v = AnyAirframe();
+            ACO_AirframeProfile p = v != null ? v.ProfileAt(t) : null;
+            if (p == null || p.Price <= 0) { return true; }
+            return Progress != null && Progress.IsAircraftOwned(p.UnlockId, p.Price);
+        }
+
+        /// 기종 탭 카드의 선택: 내 칸 기체를 t로. 1 = 바꿈, 0 = 이미 그 기종, 2 = 명단 칸이 없어 선호 기종으로 저장, -2 = 모두 준비 완료, -3 = 탑승 · 재출현 중,
+        /// -4 = 쓸 수 없는 기종 · 미보유, -5 = 실패. 바꾸거나 이미 그 기종이면 선호 기종도 t로(2026-11-28 — 명단 칸에 들어가면 선호 기종으로 바뀐다).
+        /// 인자가 있어 네트워크로 부를 수 없다. 후방석 승객이 있으면 지금처럼 강제 하차 뒤 전환(RequestSet).
+        public int PickAircraftType(int t)
+        {
+            ACO_AirframeVariant any = AnyAirframe();
+            if (any == null || t < 0 || t >= any.TypeCount() || !any.ProfileAvailable(t) || !AircraftOwned(t)) { return -4; }
+            int block = AircraftChangeBlock();
+            if (block == 1)
+            {
+                if (Progress == null || !Progress.IsReady()) { return -5; }
+                Progress.SetPreferredAircraft(t);
+                return 2;
+            }
+            if (block != 0) { return -block; }
+            int slot = LocalSlot();
+            ACO_AirframeVariant v = Airframes[slot];
+            if (t == v.CurrentType()) { if (Progress) { Progress.SetPreferredAircraft(t); } _prefSlot = slot; return 0; }
+            if (!v.RequestSet(t)) { return -5; }
+            if (Progress) { Progress.SetPreferredAircraft(t); }
+            _prefSlot = slot;
+            return 1;
+        }
+
+        /// 선호 기종(로컬 — 명단 칸이 없을 때 기종 탭에서 고른 것). 진행도를 못 읽었으면 -1.
+        public int PreferredAircraft() { return Progress != null && Progress.IsReady() ? Progress.GetPreferredAircraft() : -1; }
+
+        private int _prefSlot = -1;     // 선호 기종을 이미 맞춘 내 칸(-1 = 아직 — 칸에 들어가면 한 번 맞춘다)
+        private float _prefRetryAt;     // 바꿀 수 없을 때(누가 탐 · 재출현 · 잠김) 다시 볼 시각
+        private int _prefAskSlot = -1;  // 전환을 요청한 칸(후방석 승객이 내리기를 기다리는 중일 수 있다 — 한 칸에 한 번만 요청)
+
+        /// 명단 칸에 들어가면(옮기면) 그 칸 기체를 선호 기종으로 한 번 맞춘다. 바꿀 수 없으면 그 칸에 있는 동안 1초마다 다시 본다.
+        /// 선호가 없으면(-1 — 고른 적 없음) 칸 기체를 그대로 둔다. 선호 기종을 더 보유하지 않으면(디버그 잠금 등) 선호를 지우고 맞추지 않는다(미보유 칸 기체는 RevertUnownedAircraft가 E로).
+        private void ApplyPreferredAircraft(int mySlot)
+        {
+            if (mySlot < 0) { _prefSlot = -1; _prefAskSlot = -1; return; }
+            if (mySlot == _prefSlot || Progress == null || !Progress.IsReady() || Time.time < _prefRetryAt) { return; }
+            if (Airframes == null || mySlot >= Airframes.Length || Airframes[mySlot] == null) { _prefSlot = mySlot; return; }
+            ACO_AirframeVariant v = Airframes[mySlot];
+            int t = Progress.GetPreferredAircraft();
+            if (t < 0) { _prefSlot = mySlot; return; }
+            if (t >= v.TypeCount() || !v.ProfileAvailable(t) || !AircraftOwned(t))
+            {
+                Progress.SetPreferredAircraft(-1);
+                _prefSlot = mySlot;
+                return;
+            }
+            if (v.IsSwitching()) { _prefRetryAt = Time.time + 0.5f; return; }   // 후방석 승객이 내리기를 기다리는 중(2026-11-28 검토 — 그동안 다시 요청하지 않는다)
+            if (t == v.CurrentType())
+            {
+                _prefSlot = mySlot;
+                if (_prefAskSlot == mySlot)
+                {
+                    // 요청한 전환이 실제로 됐을 때만 알린다(승객 대기 중에 '바꿨다'가 먼저 뜨지 않게)
+                    _prefAskSlot = -1;
+                    ACO_AirframeProfile p = v.ProfileAt(t);
+                    SetMessage1("flow.msg.prefapplied", "SWITCHED TO YOUR PREFERRED AIRCRAFT: {0}", p != null ? T(p.NameKey, p.NameFallback) : "");
+                }
+                return;
+            }
+            if (_prefAskSlot == mySlot) { _prefSlot = mySlot; _prefAskSlot = -1; return; }   // 한 번 요청했는데 안 바뀜(승객이 안 내림 · 실패) — 이 칸에서는 그만
+            if (AircraftChangeBlock() != 0) { _prefRetryAt = Time.time + 1f; return; }
+            _prefRetryAt = Time.time + 0.5f;
+            if (v.RequestSet(t)) { _prefAskSlot = mySlot; }
+        }
+
+        private float _revertAt;   // 미보유 기종 되돌리기 — 다시 시도할 시각(로컬)
+
+        /// 내 칸이 보유하지 않은 기종이면(다른 사람이 바꿔 두고 나간 칸을 맡음 등) 바꿀 수 있을 때 E(0번)로 되돌린다.
+        private void RevertUnownedAircraft()
+        {
+            if (Progress == null || !Progress.IsReady() || Time.time < _revertAt) { return; }
+            int t = MyAircraftType();
+            if (t <= 0 || AircraftOwned(t) || AircraftChangeBlock() != 0) { return; }
+            _revertAt = Time.time + 3f;
+            if (Airframes[LocalSlot()].IsSwitching()) { return; }   // 승객 대기 중 — 강제 하차 이벤트를 3초마다 다시 보내지 않는다(2026-11-28 검토)
+            if (Airframes[LocalSlot()].RequestSet(0)) { SetMessage1("flow.msg.aircraftreverted", "THIS AIRCRAFT TYPE ISN'T OWNED - SWITCHED TO F/A-18E", ""); }
+        }
+
+        private void ClosePicker()
+        {
+            if (_pickSlot < 0) { return; }
+            _pickSlot = -1;
+            Refresh();
+        }
+
+        /// 기체 선택 창(6-375, 로컬): 연 칸을 더 바꿀 수 없게 되면(슬롯을 나감 · 출격 고정 · 누가 탐 · 파괴) 조용히 닫는다.
+        private void RefreshPicker(int mySlot)
+        {
+            int k = _pickSlot;
+            if (k >= 0)
+            {
+                bool ok = k == mySlot && k < SlotCount() && Airframes != null && k < Airframes.Length && Airframes[k] != null && !IsLoadoutLocked()
+                    && !(Aircraft[k] && (Aircraft[k].Occupied || Aircraft[k].dead));
+                if (!ok) { _pickSlot = -1; k = -1; }
+            }
+            bool open = k >= 0;
+            if (AirframePickers != null)
+            {
+                for (int i = 0; i < AirframePickers.Length; i++)
+                {
+                    if (AirframePickers[i] && AirframePickers[i].activeSelf != open) { AirframePickers[i].SetActive(open); }
+                }
+            }
+            if (!open) { return; }
+            if (AirframePickTitles != null)
+            {
+                string title = T1("flow.pick.title", "AIRCRAFT {0} - SELECT TYPE", (k + 1).ToString());
+                for (int i = 0; i < AirframePickTitles.Length; i++)
+                {
+                    if (AirframePickTitles[i] && AirframePickTitles[i].text != title) { AirframePickTitles[i].text = title; }
+                }
+            }
+            if (Buttons == null) { return; }
+            ACO_AirframeVariant v = Airframes[k];
+            int cur = v.CurrentType();
+            for (int i = 0; i < Buttons.Length; i++)
+            {
+                ACO_FlowButton b = Buttons[i];
+                if (!b) { continue; }
+                if (b.Action == ACTION_AIRFRAME_CLOSE) { b.SetState(T("flow.btn.close", "CLOSE"), true); continue; }
+                if (b.Action != ACTION_AIRFRAME_PICK) { continue; }
+                int t = b.Slot;
+                bool show = t >= 0 && t < v.TypeCount() && v.ProfileAvailable(t);
+                if (b.gameObject.activeSelf != show) { b.gameObject.SetActive(show); }
+                if (!show) { continue; }
+                ACO_AirframeProfile p = v.ProfileAt(t);
+                string name = p != null ? T(p.NameKey, p.NameFallback) : (t == 1 ? "F/A-18F" : "F/A-18E");
+                string seats = p != null ? T(p.SeatKey, p.SeatFallback) : (t == 1 ? T("flow.btn.airframe.f", "2-SEAT") : T("flow.btn.airframe.e", "1-SEAT"));
+                string trait = p != null ? T(p.TraitKey, p.TraitFallback) : "";
+                string label = "<b>" + name + "</b>\n<size=70%>" + seats + "</size>\n<size=60%><color=#BFE8C8>" + trait + "</color></size>";
+                if (t == cur) { b.SetStyle(label + "\n<size=55%><color=#FFD24D>" + T("flow.pick.current", "CURRENT") + "</color></size>", PickCurrentColor); }
+                else { b.SetState(label, true); }
+            }
+        }
+
+        /// 슬롯의 기체 형식 이름(F/A-18E · F/A-18F … — 프로필).
         private string AirframeLabel(int k)
         {
             if (Airframes == null || k < 0 || k >= Airframes.Length || Airframes[k] == null) { return ""; }
-            return Airframes[k].IsTwoSeat() ? T("flow.airframe.f", "F/A-18F") : T("flow.airframe.e", "F/A-18E");
+            return T(Airframes[k].NameKey(), Airframes[k].NameFallback());   // 형식 프로필의 이름(6-373)
         }
 
         private string SlotName(int k)

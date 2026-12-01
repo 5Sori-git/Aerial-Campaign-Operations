@@ -65,6 +65,8 @@ namespace ACO
         // 사출이 시작됐다(모든 클라이언트) — Launching은 오너 쪽에만 있다
         [System.NonSerializedAttribute] public bool LaunchStarted = false;
         [System.NonSerializedAttribute] public Transform CatapultTransform;
+        // 캐터펄트를 쓰지 않는 기체 형식(F-35B — 6-372): ACO_StovlControl이 켠다. 켜져 있으면 캐터펄트에 걸리지 않는다
+        [System.NonSerializedAttribute] public bool Blocked;
 
         private bool TriggerLastFrame;
         private bool Selected;
@@ -238,7 +240,7 @@ namespace ACO
 
         private void OnTriggerEnter(Collider other)
         {
-            if (EntityControl._dead) { return; }
+            if (EntityControl._dead || Blocked) { return; }
             if (Piloting)
             {
                 if (OnCatapult || !other || other.gameObject.layer != CatapultLayer || !FindCatapultAnimator(other.gameObject)) { return; }

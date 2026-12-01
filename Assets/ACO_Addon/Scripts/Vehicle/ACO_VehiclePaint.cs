@@ -27,6 +27,8 @@ namespace ACO
         public int[] Slots;
         [Tooltip("렌더러마다 도장 머티리얼(ACO/AircraftPaint — 그 형식의 기체 텍스처)")]
         public Material[] PaintMaterials;
+        [Tooltip("빌드 메시 데이터 지킴이(설치 도구가 넣는다 — Optimize Mesh Data가 도장 정점 데이터를 지우지 않게 도장 머티리얼을 단 렌더러들). 시작할 때 끈다")]
+        public GameObject MeshKeep;
 
         [UdonSynced] private short _scheme = -1;   // 도장 번호(-1 = 원래 도장)
         [UdonSynced] private int _pilotId;          // 칠한 조종사(playerId)
@@ -39,6 +41,7 @@ namespace ACO
 
         void Start()
         {
+            if (MeshKeep) { MeshKeep.SetActive(false); }
             Capture();
             Apply();
         }
@@ -151,6 +154,14 @@ namespace ACO
                 _mpb.SetColor("_ColC", Catalog.GetColorC(want));
                 r.SetPropertyBlock(_mpb);
             }
+        }
+
+        /// 도장을 다시 칠한다(2026-11-28): 형식 모델(F-35B)이 꺼졌다 켜지면 그 애니메이터가 다시 묶이면서 렌더러 프로퍼티 블록을 자기 값(발광색)만 남기고
+        /// 덮어 도장 색 · 무늬가 0이 됐다(머티리얼은 도장 그대로라 무늬 없는 단색) — ACO_AnimatorMirror가 켜질 때 몇 프레임 뒤 부른다.
+        public void _Reapply()
+        {
+            _shown = -2;
+            Apply();
         }
 
         /// 지금 보이는 도장 번호(-1 = 원래) — 디버그 표시용.

@@ -108,6 +108,11 @@ namespace ACO
 
         private bool _initialized;
         private bool _active;
+        private const float FAR_DISTANCE = 6000f;
+        private const int FAR_FRAMES = 3;
+        private float _farCheck;
+        private bool _far;
+        private int _farFrame;
         private bool _dead;
         private Vector3[] _route = new Vector3[MAX_ROUTE_POINTS];
         private int _routeCount;
@@ -164,6 +169,15 @@ namespace ACO
             if (!_active) { return; }
             if (_dead) { UpdateCrash(Time.deltaTime); return; }
             float s = GetDistanceTravelled();
+            // 먼 화면 LOD(2026-11-30 — 미션 중 프레임 드랍): 로컬 플레이어가 FAR_DISTANCE 밖이면 자세를 FAR_FRAMES 프레임마다(항로는 시간 함수라 건너뛰어도 자리가 맞다)
+            _farCheck -= Time.deltaTime;
+            if (_farCheck <= 0f)
+            {
+                _farCheck = 1f + Random.Range(0f, 0.2f);
+                VRCPlayerApi lp = Networking.LocalPlayer;
+                _far = lp != null && (lp.GetPosition() - transform.position).sqrMagnitude > FAR_DISTANCE * FAR_DISTANCE;
+            }
+            // 건너뛰지 않는다(2026-11-30 검토 — 지면 따라가기가 한 프레임 시간을 쓰고, 오너 화면의 표적 속도 추정이 0 · 0 · 3배로 튀었다). _far는 계산만 남겨 둔다
             ApplyPose(s);
             if (_arrival == ARRIVE_DROP && !_dropped && s >= _totalLength) { PlayDrop(); }
             if (_dropped && !_dropDetached && _dropTime > 0f && Time.time - _dropTime >= DropDetachDelay) { DetachDrops(); }

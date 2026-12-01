@@ -100,7 +100,16 @@ public static class ACO_MarkSurfaceFit
         int fitted = 0;
         foreach (var kv in targets)
         {
-            TextMeshPro tmp = kv.Value;
+            if (FitPlate(vehicle, tris, kv.Key, kv.Value, baseMat, Dir)) { fitted++; }
+        }
+        return fitted;
+    }
+
+    /// 판 하나를 tris(vehicle 좌표 삼각형) 곡면에 맞춘다 — 머티리얼은 matDir/ACO_MarkText_Fit_{key}(F-35B는 HHI 폴더 — 6-376).
+    public static bool FitPlate(Transform vehicle, List<Vector3> tris, string key, TextMeshPro tmp, Material baseMat, string matDir)
+    {
+        {
+            var kv = new KeyValuePair<string, TextMeshPro>(key, tmp);
             Transform t = tmp.transform;
             // 맞출 영역 = 가장 긴 헐넘버(6자)의 글자 자리(+5%) — 판 위아래 빈 여백은 빼야 둥근 곳에서 덜 어긋난다. 짧은 글자는 이 안에 놓인다.
             string keep = tmp.text;
@@ -135,14 +144,14 @@ public static class ACO_MarkSurfaceFit
                     X.Add(lp.x); Y.Add(lp.y); Z.Add(hl.z);
                 }
             }
-            if (X.Count < 12) { Debug.LogWarning($"[ACO] 표시 곡면 맞춤: '{vehicle.name}'의 {kv.Key} 아래 표면을 충분히 찾지 못했습니다({X.Count}점) — 평판 그대로."); continue; }
+            if (X.Count < 12) { Debug.LogWarning($"[ACO] 표시 곡면 맞춤: '{vehicle.name}'의 {kv.Key} 아래 표면을 충분히 찾지 못했습니다({X.Count}점) — 평판 그대로."); return false; }
             double[] c = FitCubic(X, Y, Z);
             float err = 0f;
             for (int k = 0; k < X.Count; k++)
             {
                 err = Mathf.Max(err, Mathf.Abs(Z[k] - (float)Eval(c, X[k], Y[k])));
             }
-            Material mat = EnsureMaterial(kv.Key, baseMat);
+            Material mat = EnsureMaterial(kv.Key, baseMat, matDir);
             // 바깥 = -Z — 표면에서 Lift만큼 바깥으로
             mat.SetVector("_BendA", new Vector4((float)c[0] - Lift, (float)c[1], (float)c[2], 0f));
             mat.SetVector("_BendB", new Vector4((float)c[3], (float)c[4], (float)c[5], 0f));
@@ -155,16 +164,18 @@ public static class ACO_MarkSurfaceFit
                 EditorUtility.SetDirty(tmp);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(tmp);
             }
-            fitted++;
             Debug.Log($"[ACO] 표시 곡면 맞춤: '{vehicle.name}' {kv.Key} — 표면 {X.Count}점, 맞춘 뒤 최대 어긋남 {err * 100f:0.0}cm.");
+            return true;
         }
-        return fitted;
     }
 
-    private static Material EnsureMaterial(string key, Material baseMat)
+    public const string BaseMaterialPath = BasePath;
+
+    private static Material EnsureMaterial(string key, Material baseMat, string dir)
     {
-        if (!AssetDatabase.IsValidFolder(Dir)) { AssetDatabase.CreateFolder("Assets/ACO_Addon/Generated", "Marks"); }
-        string path = $"{Dir}/{Prefix}{key}.mat";
+        if (dir == Dir && !AssetDatabase.IsValidFolder(Dir)) { AssetDatabase.CreateFolder("Assets/ACO_Addon/Generated", "Marks"); }
+        else if (!AssetDatabase.IsValidFolder(dir)) { ACO_PaintInstaller.EnsureFolderPublic(dir); }
+        string path = $"{dir}/{Prefix}{key}.mat";
         Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m == null)
         {

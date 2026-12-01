@@ -277,12 +277,42 @@ namespace ACO
             bool engageable = TargetIsEngageable();
             if (engageable) { UpdateTargetVelocity(dt); }
 
-            AimTurret(engageable, dt);
+            // 먼 화면 LOD(2026-11-30 — 미션 중 프레임 드랍): 로컬 플레이어가 LOD_DISTANCE 밖이고 이 화면이 판정하지 않으면 포탑 조준만 LOD_FRAMES 프레임마다(쌓인 시간으로).
+            // 명중 판정은 포신 방향(NPCGun.LeadAngle)을 쓰므로 판정하는 화면(표적 오너 — 방장이 오너인 아군 폭격기 등)에선 매 프레임 · 사격(GunTick)은 늘 매 프레임(2026-11-30 검토)
+            _lodCheck -= dt;
+            if (_lodCheck <= 0f)
+            {
+                _lodCheck = 0.5f + Random.Range(0f, 0.2f);
+                VRCPlayerApi lp = Networking.LocalPlayer;
+                _lodFar = lp != null && (lp.GetPosition() - transform.position).sqrMagnitude > LOD_DISTANCE * LOD_DISTANCE;
+            }
+            float aimDt = dt;
+            bool aimNow = true;
+            if (_lodFar && !(Gun != null && Gun.JudgesTarget()))
+            {
+                _lodDt += dt;
+                _lodFrame++;
+                aimNow = _lodFrame % LOD_FRAMES == 0;
+                aimDt = _lodDt;
+            }
+            else if (_lodDt > 0f) { aimDt = _lodDt + dt; }   // 판정을 맡게 됐다 — 밀린 시간만큼 바로 따라잡는다
+            if (aimNow)
+            {
+                _lodDt = 0f;
+                AimTurret(engageable, aimDt);
+            }
 
             // 발포(시각)는 모든 클라이언트가 로컬로, 데미지는 기총 안에서 타겟 오너만 계산한다.
             // 기총에는 "현재" 속도를 넘긴다 — 포탑은 늦은 속도로 조준하므로, 급기동하면 판정 리드와 포신이 어긋난다.
             if (Gun) { Gun.GunTick(engageable ? _targetIdx : -1, _targetVel, dt); }
         }
+
+        private const float LOD_DISTANCE = 4500f;   // 탐지 2.5 km · 놓침 3 km보다 넉넉히
+        private const int LOD_FRAMES = 4;
+        private float _lodCheck;
+        private bool _lodFar;
+        private float _lodDt;
+        private int _lodFrame;
 
         // ───────────── 소형 레일건이 읽는다 ─────────────
 
@@ -751,6 +781,52 @@ namespace ACO
             return 1;
         }
 
+        // ───────────── 요격 관리자(ACO_InterceptHub — 6-379) ─────────────
+        // 관리자가 있으면 미사일 대신 관리자가 짝짓기 · 진행을 부른다. 규칙은 InterceptTick과 같다(관리자는 누가 비었는지를 직접 기억해 바쁜 CIWS에 묻지 않는다).
+
+        /// 요격에 쓸 수 있는가(지키는 레이어가 있고 살아 있고 켜져 있다).
+        public bool HubAlive()
+        {
+            if (InterceptProtectLayers.value == 0 || _disabled || !gameObject.activeInHierarchy) { return false; }
+            return !(TargetHealth && TargetHealth.Health <= 0f);
+        }
+
+        /// 이 미사일을 맡는다(InterceptTick의 새 미사일 부분과 같다 — 쉬다가 처음이면 반응 시간, 자기/남 배율, 재머, 잠든 포대 깨우기).
+        public void HubAssign(ACO_Missile missile, Transform target)
+        {
+            Init();
+            float now = Time.time;
+            bool idle = now - _icLastTick > IC_IDLE;
+            bool own = _defendedRoot && target != null && target.IsChildOf(_defendedRoot);
+            _icMissile = missile;
+            _icProgress = 0f;
+            _icNeed = ((idle ? InterceptReactionTime : 0f) + InterceptKillTime) * (own ? 1f : Mathf.Max(OtherDefenseFactor, 0.01f));
+            if (_ecmJammed) { _icNeed *= EcmInterceptFactor; }
+            if (_sleeping) { _sleeping = false; _sleepTimer = SleepCheckInterval; }
+            _icLastTick = now;
+        }
+
+        /// 맡은 미사일에 시간을 더한다. 1 = 요격(재사용 대기 시작, 짝 풀림), 0 = 쏘는 중.
+        public int HubAdvance(float dt, bool noKill)
+        {
+            float now = Time.time;
+            _icLastTick = now;
+            _icProgress += dt;
+            if (noKill || _icProgress < _icNeed) { return 0; }
+            _icMissile = null;
+            _icBusyUntil = now + InterceptCooldown;
+            return 1;
+        }
+
+        /// 관리자 밖(예전 방식 — 등록 칸이 꽉 찬 미사일)에서 쏘는 중이거나 그 재사용 대기 중.
+        public bool HubBusy() { return IsIntercepting() || Time.time < _icBusyUntil; }
+
+        /// 짝이 풀렸다(미사일이 터짐 · 표적을 놓침 · 사거리 · 각도 밖).
+        public void HubRelease(ACO_Missile missile)
+        {
+            if (_icMissile == missile) { _icMissile = null; }
+        }
+
         // ───────────── 네트워크 / 격추 / 부활 ─────────────
 
         public override void OnDeserialization()
@@ -815,13 +891,15 @@ namespace ACO
         {
             Init();
             transform.SetPositionAndRotation(MissionSpawnPosition, MissionSpawnRotation);
-            if (MissionRevive) { NetRespawn(); return; }
+            // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 탐색이 한 프레임에 몰려 끊겼다). NetRespawn · BindTarget이 0으로 되돌리므로 그 뒤에
+            if (MissionRevive) { NetRespawn(); _scanTimer = Random.Range(0f, ScanInterval); return; }
 
             // 부활 없이 받는 경우(늦게 들어온 클라이언트): 풀 숨김(MissionDespawn)으로 꺼진 상태를 실제 생사에 맞춰 되돌리고,
             // 지워 둔 타겟을 동기화 값으로 다시 잇는다. 대공포 데미지는 피격자 화면에서 계산하므로, 멈춰 있으면 이 플레이어는 맞지 않는다.
             _disabled = TargetHealth != null && TargetHealth.Health <= 0f;
             BindTarget(_syncTargetIdx);
             WakeUp();
+            _scanTimer = Random.Range(0f, ScanInterval);
         }
 
         /// 이번 미션에 쓰지 않는다. 생성기가 곧 오브젝트를 끈다.

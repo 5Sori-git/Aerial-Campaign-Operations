@@ -93,10 +93,12 @@ namespace ACO
         public const string KEY_BEST_REWARD = "aco_best_reward";
         private const string KEY_UPGRADE = "aco_up_";        // + 강화 ID → 산 단계(int)
         private const string KEY_UNLOCK = "aco_unlock_";     // + 무장 ID(격납고 SpecialIds) → 해금(bool)
+        private const string KEY_AIRCRAFT = "aco_aircraft_"; // + 기종 UnlockId(프로필) → 보유(bool) — 로드아웃 기종 탭(2026-11-28, F-35B "f35b")
         private const string KEY_SPECIAL = "aco_special_id"; // 마지막으로 고른 무장 ID(string)
         private const string KEY_CONSUMABLE = "aco_cons_";   // + 소모품 ID → 보유(int 1/0)
         private const string KEY_CALL = "aco_call_";         // + 호출권 ID → 장수(int)
         private const string KEY_CALL_PICK = "aco_call_pick"; // 격납고에서 고른 지원(int: 0 없음, 1 + CALL_*)
+        private const string KEY_PREF_AIRCRAFT = "aco_pref_aircraft"; // 선호 기종(int — 기종 번호 = 프로필 순서, 0 E · 1 F · 2 F-35B). 명단 칸에 들어가면 이 기종으로(2026-11-28)
         private const string KEY_SET_MOBILITY = "aco_set_mobility"; // 기동성 적용 단계(int: -1 = 최대(구매 따라감), 0~ = 고정 — 6-345)
         private const string KEY_SET_ENGINE = "aco_set_engine";     // 출력 적용 단계(같은 규칙)
         // 조종사 기록(6-341) — 절대 바꾸지 않는다
@@ -114,6 +116,7 @@ namespace ACO
         // 비트 i = 도장 목록 번호 i. 목록은 끝에 붙이기만(생성기가 Tools/aco_paint_ids.lock으로 앞 순서를 검사) — 번호가 안 바뀐다
         private const string KEY_PAINT_BITS = "aco_paint_bits";
         private const string KEY_PAINT_EQ = "aco_paint_eq";      // 장착한 도장 ID(string, "" = 원래 도장)
+        private const string KEY_PAINT_MILES = "aco_paint_miles"; // 가챠 마일리지(int — 중복마다 +1, 교환에 등급별 10 · 20 · 40)
 
         // 기록 분류(ACO_PilotRecord와 같은 번호)
         public const int STAT_LEVEL = 0;
@@ -331,12 +334,15 @@ namespace ACO
             }
             _callPick = PlayerData.TryGetInt(player, KEY_CALL_PICK, out v) && v >= 1 && v <= CALL_COUNT ? v - 1 : CALL_NONE;
             _setMobility = PlayerData.TryGetInt(player, KEY_SET_MOBILITY, out v) && v >= 0 ? v : -1;
+            _prefAircraft = PlayerData.TryGetInt(player, KEY_PREF_AIRCRAFT, out v) && v >= 0 ? v : -1;
             _setEngine = PlayerData.TryGetInt(player, KEY_SET_ENGINE, out v) && v >= 0 ? v : -1;
             string s;
             _savedSpecial = PlayerData.TryGetString(player, KEY_SPECIAL, out s) ? s : "";
             _paintEq = PlayerData.TryGetString(player, KEY_PAINT_EQ, out s) && s != null ? s : "";
             byte[] bits;
             _paintBits = PlayerData.TryGetBytes(player, KEY_PAINT_BITS, out bits) && bits != null ? bits : new byte[0];
+            _paintMiles = PlayerData.TryGetInt(player, KEY_PAINT_MILES, out v) && v > 0 ? v : 0;
+            _prestige = PlayerData.TryGetInt(player, KEY_PRESTIGE, out v) && v > 0 ? v : 0;
             if (!PlayerData.TryGetInt(player, KEY_VERSION, out v)) { PlayerData.SetInt(KEY_VERSION, DATA_VERSION); }
             RestoreRecords(player);
             _restored = true;
@@ -349,6 +355,8 @@ namespace ACO
             }
             PlayerData.SetInt(KEY_CREDITS, _credits);
             _version++;
+            // 저장을 불러오기 전에 탔으면 원래 도장(-1)을 보냈다 — 불러온 장착 도장을 다시 보낸다(2026-11-26 디버깅)
+            if (_paintVehicle) { _paintVehicle.LocalPilotEnter(); }
         }
 
         private void SaveCredits()
@@ -401,7 +409,8 @@ namespace ACO
         /// 기록 값(STAT_*). 레벨은 내 강화 단계 합.
         public int GetStat(int stat)
         {
-            if (stat == STAT_LEVEL) { return Mathf.Max(GetPlayerLevel(Networking.LocalPlayer), 0); }
+            // 레벨 칭호는 프레스티지로 되돌린 단계까지 친다(프레스티지해도 레벨 칭호를 잃지 않게)
+            if (stat == STAT_LEVEL) { return Mathf.Max(GetPlayerLevel(Networking.LocalPlayer), 0) + GetPrestige() * GetPlayerLevelMax(); }
             if (stat == STAT_CLEARS) { return _statClears; }
             if (stat == STAT_CLEARS5) { return _statClears5; }
             if (stat == STAT_KILLS) { return _statKills; }
@@ -524,6 +533,146 @@ namespace ACO
             for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i) && SetPaintBit(i)) { any = true; } }
             if (!any) { return; }
             PlayerData.SetBytes(KEY_PAINT_BITS, _paintBits);   // 한 번만 저장
+            _version++;
+        }
+
+        // ───────────── 도장 가챠 (6-367 — 격납고 보급 상자 ACO_SupplyCrate가 부른다) ─────────────
+
+        public const int PAINT_MILES_BAR = 40;    // 마일리지 막대 한 칸 끝(가장 비싼 교환 — 레전드)
+        public const int DRAW_NOT_READY = -1;     // 저장 값을 아직 못 불러옴
+        public const int DRAW_NO_CREDITS = -2;
+        public const int DRAW_ALL_OWNED = -3;     // 숨기지 않은 도장을 다 가짐(뽑아도 중복뿐이라 막는다)
+        public const int DRAW_EMPTY = -4;         // 목록이 없다
+        private int _paintMiles;
+        private bool _lastDrawDup;
+
+        [Tooltip("등급별 교환 마일리지(0 일반 · 1 레어 · 2 레전드 — 2026-11-26 사용자 \"80은 가혹\" → 10 · 20 · 40)")]
+        public int[] PaintExchangeCosts = { 10, 20, 40 };
+        [Tooltip("중복 때 얻는 마일리지(등급별 — 2026-11-26 사용자 \"일반 1 · 레어 2 · 레전드 3\")")]
+        public int[] PaintDupMiles = { 1, 2, 3 };
+
+        /// 이 등급의 도장이 중복으로 나왔을 때 얻는 마일리지.
+        public int GetDupMiles(int tier)
+        {
+            if (PaintDupMiles == null || PaintDupMiles.Length == 0) { return 1; }
+            return Mathf.Max(0, PaintDupMiles[Mathf.Clamp(tier, 0, PaintDupMiles.Length - 1)]);
+        }
+
+        /// 이 도장을 마일리지로 바꾸는 값(등급별).
+        public int GetExchangeCost(int idx)
+        {
+            int tier = PaintCatalog ? PaintCatalog.GetTier(idx) : 0;
+            if (PaintExchangeCosts == null || PaintExchangeCosts.Length == 0) { return 20; }
+            return Mathf.Max(1, PaintExchangeCosts[Mathf.Clamp(tier, 0, PaintExchangeCosts.Length - 1)]);
+        }
+
+        /// 마일리지(중복으로 쌓인 수).
+        public int GetPaintMiles() { return _restored ? _paintMiles : 0; }
+
+        /// 마지막 DrawPaint 결과가 중복이었나.
+        public bool LastDrawDuplicate() { return _lastDrawDup; }
+
+        /// 숨기지 않은 도장을 다 가졌나.
+        public bool OwnsAllPaints()
+        {
+            if (!_restored || !PaintCatalog) { return false; }
+            int n = PaintCatalog.Count();
+            for (int i = 0; i < n; i++) { if (!PaintCatalog.IsHidden(i) && !HasPaintIndex(i)) { return false; } }
+            return true;
+        }
+
+        /// 뽑기 한 번: 크레딧을 빼고 등급을 먼저 고른 뒤(tierChance[등급] — 등급 합계 확률, 도장이 없는 등급은 빼고 나머지로 나눈다)
+        /// 그 등급의 숨기지 않은 도장 중 하나를 균등하게 고른다. 등급이 하나도 없으면(chance 없음) 전체 균등.
+        /// 새 도장이면 보유 비트를, 중복이면 마일리지(등급별 GetDupMiles)를 바로 저장한다(연출 전에 — 중간에 나가도 남는다).
+        /// 반환 = 도장 번호(0 이상) 또는 DRAW_*. 중복 여부는 LastDrawDuplicate().
+        public int DrawPaint(int price, int[] tierChance)
+        {
+            if (!_restored) { return DRAW_NOT_READY; }
+            if (!PaintCatalog || PaintCatalog.Count() == 0) { return DRAW_EMPTY; }
+            if (OwnsAllPaints()) { return DRAW_ALL_OWNED; }
+            if (_credits < price) { return DRAW_NO_CREDITS; }
+            int n = PaintCatalog.Count();
+            int tiers = tierChance != null && tierChance.Length > 0 ? tierChance.Length : 1;
+            int[] count = new int[tiers];
+            for (int i = 0; i < n; i++)
+            {
+                if (PaintCatalog.IsHidden(i)) { continue; }
+                count[Mathf.Clamp(PaintCatalog.GetTier(i), 0, tiers - 1)]++;
+            }
+            int sum = 0;
+            for (int t = 0; t < tiers; t++) { if (count[t] > 0) { sum += TierChance(tierChance, t); } }
+            if (sum <= 0) { return DRAW_EMPTY; }
+            int roll = Random.Range(0, sum);
+            int tier = 0;
+            for (int t = 0; t < tiers; t++)
+            {
+                if (count[t] <= 0) { continue; }
+                roll -= TierChance(tierChance, t);
+                if (roll < 0) { tier = t; break; }
+            }
+            int pick = Random.Range(0, count[tier]);
+            int idx = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (PaintCatalog.IsHidden(i) || Mathf.Clamp(PaintCatalog.GetTier(i), 0, tiers - 1) != tier) { continue; }
+                if (pick == 0) { idx = i; break; }
+                pick--;
+            }
+            if (idx < 0) { return DRAW_EMPTY; }
+            _credits -= price;
+            SaveCredits();
+            _lastDrawDup = HasPaintIndex(idx);
+            if (_lastDrawDup)
+            {
+                _paintMiles += GetDupMiles(PaintCatalog.GetTier(idx));
+                PlayerData.SetInt(KEY_PAINT_MILES, _paintMiles);
+            }
+            else
+            {
+                SetPaintBit(idx);
+                PlayerData.SetBytes(KEY_PAINT_BITS, _paintBits);
+            }
+            _version++;
+            return idx;
+        }
+
+        private int TierChance(int[] c, int tier)
+        {
+            if (c == null || tier < 0 || tier >= c.Length) { return 1; }
+            return Mathf.Max(0, c[tier]);
+        }
+
+        /// 마일리지로 못 가진 도장 하나와 교환(값 = 등급별 GetExchangeCost — 숨긴 도장 · 이미 가진 도장은 안 됨). 저장까지.
+        public bool ExchangePaint(int idx)
+        {
+            if (!_restored || !PaintCatalog || !PaintCatalog.Valid(idx) || PaintCatalog.IsHidden(idx)) { return false; }
+            int cost = GetExchangeCost(idx);
+            if (HasPaintIndex(idx) || _paintMiles < cost) { return false; }
+            _paintMiles -= cost;
+            SetPaintBit(idx);
+            PlayerData.SetBytes(KEY_PAINT_BITS, _paintBits);
+            PlayerData.SetInt(KEY_PAINT_MILES, _paintMiles);
+            _version++;
+            return true;
+        }
+
+        /// 디버그 패널 지급(관리자 → 이 플레이어, 2026-11-26): 크레딧 더하기. 0 = 넣고 저장, 1 = 저장 로딩 전이라 로딩 뒤 넣기로 미룸, -1 = 잘못된 값.
+        public int GiftCredits(int n)
+        {
+            if (n <= 0) { return -1; }
+            if (!_restored) { _pendingCredits += n; return 1; }
+            _credits = _credits > int.MaxValue - n ? int.MaxValue : _credits + n;
+            SaveCredits();
+            _version++;
+            return 0;
+        }
+
+        /// 디버그 패널: 마일리지 더하기(교환 시험용 — 저장까지).
+        public void DebugAddPaintMiles(int n)
+        {
+            if (!_restored) { return; }
+            _paintMiles = Mathf.Max(0, _paintMiles + n);
+            PlayerData.SetInt(KEY_PAINT_MILES, _paintMiles);
             _version++;
         }
 
@@ -709,6 +858,8 @@ namespace ACO
 
         /// 고른 칭호 ID(string, 빈 값 = 없음). 표시 글자는 번역 표 "title." + ID. 절대 바꾸지 않는다.
         public const string KEY_TITLE = "aco_title";
+        /// 프레스티지 횟수(int — 2026-11-26). 모든 강화 10단계에서 강화를 0으로 되돌릴 때마다 +1. 절대 바꾸지 않는다.
+        public const string KEY_PRESTIGE = "aco_prestige";
 
         /// 그 플레이어의 레벨 = 강화 단계 합(0 ~ 항목 수 × 최대 단계). 그 사람의 저장값이 아직 오지 않았으면 -1.
         public int GetPlayerLevel(VRCPlayerApi p)
@@ -728,6 +879,114 @@ namespace ACO
 
         /// 가장 높은 레벨(모든 강화 최대).
         public int GetPlayerLevelMax() { return UPGRADE_COUNT * GetMaxLevel(); }
+
+        // ───────────── 프레스티지 (2026-11-26 — 강화만 0으로, 크레딧 · 무기 · 도장 · 칭호는 그대로) ─────────────
+
+        private int _prestige;
+
+        /// 지금 미션이 진행 중인가(프레스티지가 막는다). _inMission은 "이번 미션을 봤다" 표시라 미션이 끝나도 안 꺼진다 — 관리자 상태로 본다(2026-11-26 디버깅).
+        public bool IsInMission()
+        {
+            return Manager != null && Manager.GetState() == ACO_MissionManager.STATE_RUNNING;
+        }
+
+        /// 기체 조종석에 앉아 있는가(강화 값은 탑승할 때 기체에 들어가므로 앉은 채 프레스티지하면 내릴 때까지 옛 값).
+        public bool IsPiloting() { return _piloting; }
+
+        /// 후방석(WSO)에 앉아 있는가 — 후방석 미사일은 저장이 바뀌면 바로 강화를 다시 넣으므로 앉은 채 프레스티지하면 비행 중에 탄이 줄어든다.
+        public bool IsRearSeated() { return _rearSeated; }
+
+        /// 내 프레스티지 횟수.
+        public int GetPrestige() { return _restored ? _prestige : 0; }
+
+        /// 그 플레이어의 프레스티지(이름표 — 그 사람의 PlayerData). 저장값이 없으면 0.
+        public int GetPlayerPrestige(VRCPlayerApi p)
+        {
+            if (!Utilities.IsValid(p)) { return 0; }
+            if (p.isLocal) { return GetPrestige(); }
+            int v;
+            return PlayerData.TryGetInt(p, KEY_PRESTIGE, out v) && v > 0 ? v : 0;
+        }
+
+        /// 저장 ID가 있는 강화 항목 수(프레스티지 조건의 분모).
+        public int CountUpgradeSlots()
+        {
+            int n = 0;
+            for (int i = 0; i < UPGRADE_COUNT; i++) { if (UpgradeKey(i) != "") { n++; } }
+            return n;
+        }
+
+        /// 최대 단계인 강화 항목 수.
+        public int CountMaxedUpgrades()
+        {
+            int n = 0;
+            int max = GetMaxLevel();
+            for (int i = 0; i < UPGRADE_COUNT; i++) { if (UpgradeKey(i) != "" && _levels[i] >= max) { n++; } }
+            return n;
+        }
+
+        /// 강화 단계 합(최대를 넘는 값은 최대로) — 프레스티지 버튼 "합 / 최대 합".
+        public int SumUpgradeLevels()
+        {
+            int n = 0;
+            int max = GetMaxLevel();
+            for (int i = 0; i < UPGRADE_COUNT; i++) { if (UpgradeKey(i) != "") { n += Mathf.Min(_levels[i], max); } }
+            return n;
+        }
+
+        /// 프레스티지할 수 있나(저장값을 불러왔고 모든 강화가 최대 단계).
+        public bool CanPrestige()
+        {
+            if (!_restored) { return false; }
+            int slots = CountUpgradeSlots();
+            return slots > 0 && CountMaxedUpgrades() >= slots;
+        }
+
+        /// 프레스티지: 강화를 모두 0단계로(저장까지) · 횟수 +1. 크레딧 · 무기 · 도장 · 칭호 · 기록은 그대로. 미션 중인지는 부르는 쪽(격납고)이 본다.
+        public bool DoPrestige()
+        {
+            if (!CanPrestige()) { return false; }
+            // 프레스티지 +1을 먼저 저장한다 — 저장 도중 끊겨도 "강화만 0이 되고 ★는 그대로"가 아니라 "★는 올랐는데 강화가 남음"(손해 없는 쪽)이 되게(2026-11-26)
+            _prestige++;
+            PlayerData.SetInt(KEY_PRESTIGE, _prestige);
+            for (int i = 0; i < UPGRADE_COUNT; i++)
+            {
+                _levels[i] = 0;
+                string key = UpgradeKey(i);
+                if (key != "") { PlayerData.SetInt(key, 0); }
+            }
+            // 기동성 · 엔진 적용 단계 설정도 "최대(구매를 따라감)"로 — 다시 사 올라가는 대로 적용된다(2026-11-26 사용자)
+            _setMobility = -1;
+            _setEngine = -1;
+            PlayerData.SetInt(KEY_SET_MOBILITY, -1);
+            PlayerData.SetInt(KEY_SET_ENGINE, -1);
+            _version++;
+            return true;
+        }
+
+        /// 디버그 패널: 모든 강화를 최대 단계로(저장까지 — 프레스티지 시험용).
+        public void DebugMaxAllUpgrades()
+        {
+            if (!_restored) { return; }
+            int max = GetMaxLevel();
+            for (int i = 0; i < UPGRADE_COUNT; i++)
+            {
+                string key = UpgradeKey(i);
+                if (key == "") { continue; }
+                _levels[i] = max;
+                PlayerData.SetInt(key, max);
+            }
+            _version++;
+        }
+
+        /// 디버그 패널: 프레스티지 횟수 더하기(0 아래로는 안 내려간다 — 강화는 그대로).
+        public void DebugAddPrestige(int n)
+        {
+            if (!_restored) { return; }
+            _prestige = Mathf.Max(0, _prestige + n);
+            PlayerData.SetInt(KEY_PRESTIGE, _prestige);
+            _version++;
+        }
 
         /// 그 플레이어가 고른 칭호 ID("" = 없음).
         public string GetPlayerTitleId(VRCPlayerApi p)
@@ -749,6 +1008,31 @@ namespace ACO
         }
 
         /// "Lv 87"(번역 표 pilot.lv 문장 틀). lv < 0이면 "".
+        /// 프레스티지 횟수를 로마 숫자로(2026-11-27 사용자 "별 + 로마 숫자 + 하이픈 + 레벨" — ★II-148). 0 이하는 "", 4000 이상은 아라비아 숫자.
+        public string Roman(int n)
+        {
+            if (n <= 0) { return ""; }
+            if (n >= 4000) { return n.ToString(); }
+            string s = "";
+            while (n >= 1000) { s += "M"; n -= 1000; }
+            if (n >= 900) { s += "CM"; n -= 900; }
+            if (n >= 500) { s += "D"; n -= 500; }
+            if (n >= 400) { s += "CD"; n -= 400; }
+            while (n >= 100) { s += "C"; n -= 100; }
+            if (n >= 90) { s += "XC"; n -= 90; }
+            if (n >= 50) { s += "L"; n -= 50; }
+            if (n >= 40) { s += "XL"; n -= 40; }
+            while (n >= 10) { s += "X"; n -= 10; }
+            if (n >= 9) { s += "IX"; n -= 9; }
+            if (n >= 5) { s += "V"; n -= 5; }
+            if (n >= 4) { s += "IV"; n -= 4; }
+            while (n >= 1) { s += "I"; n -= 1; }
+            return s;
+        }
+
+        /// 레벨 앞에 붙는 프레스티지 표시 "★II-"(금색). 프레스티지 0이면 "" — 레벨만.
+        public string PrestigePrefix(int prestige) { return prestige > 0 ? "<color=#FFD24D>★" + Roman(prestige) + "-</color>" : ""; }
+
         public string FormatLevel(int lv)
         {
             if (lv < 0) { return ""; }
@@ -1078,6 +1362,9 @@ namespace ACO
             for (int c = 0; c < CALL_COUNT; c++) { _callReadyAt[c] = 0f; }
         }
 
+        /// 프레스티지 무장(필요 횟수 > 0)을 쓸 수 있나 — 사지 않고 프레스티지로 열린다.
+        public bool IsPrestigeUnlocked(int required) { return required <= 0 || GetPrestige() >= required; }
+
         public bool BuySpecial(string id, int price)
         {
             if (!_restored || string.IsNullOrEmpty(id)) { return false; }
@@ -1089,6 +1376,63 @@ namespace ACO
             SaveCredits();
             _version++;
             return true;
+        }
+
+        // ───────────── 기종(로드아웃 기종 탭 — 2026-11-28) ─────────────
+
+        private string _ownedAircraft = "|";   // 읽어 둔 보유 기종 ID(|id|id|)
+
+        /// 기종을 보유했는가. 가격이 0 이하면 처음부터 보유. 불러오기 전에는 미보유.
+        public bool IsAircraftOwned(string id, int price)
+        {
+            if (price <= 0) { return true; }
+            if (string.IsNullOrEmpty(id) || !_restored) { return false; }
+            if (_ownedAircraft.Contains("|" + id + "|")) { return true; }
+            bool b;
+            if (PlayerData.TryGetBool(Networking.LocalPlayer, KEY_AIRCRAFT + id, out b) && b)
+            {
+                _ownedAircraft += id + "|";
+                return true;
+            }
+            return false;
+        }
+
+        /// 기종을 산다. 1 = 샀다, 0 = 크레딧 부족, -1 = 이미 보유, -2 = 불러오는 중.
+        public int BuyAircraft(string id, int price)
+        {
+            if (!_restored) { return -2; }
+            if (string.IsNullOrEmpty(id) || IsAircraftOwned(id, price)) { return -1; }
+            if (_credits < price) { return 0; }
+            _credits -= price;
+            _ownedAircraft += id + "|";
+            PlayerData.SetBool(KEY_AIRCRAFT + id, true);
+            SaveCredits();
+            _version++;
+            return 1;
+        }
+
+        private int _prefAircraft = -1;   // 선호 기종 번호(-1 = 고른 적 없음 — 칸 기체를 바꾸지 않는다. 로컬 · 저장 — 프레스티지에도 남는다)
+
+        /// 선호 기종 번호(-1 = 없음 · 불러오기 전).
+        public int GetPreferredAircraft() { return _restored ? _prefAircraft : -1; }
+
+        /// 선호 기종을 저장한다(-1 = 지움 · 보유 확인은 부르는 쪽 — ACO_GameFlow).
+        public void SetPreferredAircraft(int t)
+        {
+            if (!_restored || t < -1 || t == _prefAircraft) { return; }
+            _prefAircraft = t;
+            PlayerData.SetInt(KEY_PREF_AIRCRAFT, t);
+            _version++;
+        }
+
+        /// 디버그 패널(시험용): 기종 보유를 켜고 끈다.
+        public void DebugSetAircraftOwned(string id, bool owned)
+        {
+            if (!_restored || string.IsNullOrEmpty(id)) { return; }
+            if (owned) { if (!_ownedAircraft.Contains("|" + id + "|")) { _ownedAircraft += id + "|"; } }
+            else { _ownedAircraft = _ownedAircraft.Replace("|" + id + "|", "|"); }
+            PlayerData.SetBool(KEY_AIRCRAFT + id, owned);
+            _version++;
         }
 
         public void SaveSelectedSpecial(string id)
@@ -1125,19 +1469,42 @@ namespace ACO
         /// 조종 중인 기체가 폭발했다(격추·추락, ACO_VehicleUpgrades).
         public void ReportShotDown()
         {
-            if (!_inMission || _rewarded || Manager == null || Manager.GetState() != ACO_MissionManager.STATE_RUNNING) { return; }
+            if (!CanCountLoss()) { return; }
             _deaths++;
             _version++;
             Manager.ReportPilotDown();   // 팀 격추 수 · 작전 기록판 손실 칸(6-297)
         }
 
-        /// 조종석에서 내렸다(폭발로 내려진 경우는 빼고, ACO_VehicleUpgrades). 미션 중 안전지대 밖이면 격추로 센다.
-        public void ReportPilotExit(Vector3 vehiclePosition)
+        /// 지금 격추를 셀 수 있는가(보상 전, 미션 진행 중).
+        private bool CanCountLoss()
         {
-            if (IsInSafeZone(vehiclePosition)) { return; }
+            return _inMission && !_rewarded && Manager != null && Manager.GetState() == ACO_MissionManager.STATE_RUNNING;
+        }
+
+        /// 지금 미션 표시(버린 기체가 어느 미션에서 버려졌는지 — 다른 미션에서 사라지면 세지 않는다).
+        public int GetMissionToken() { return _missionStart; }
+
+        /// 조종석에서 내렸다(폭발로 내려진 경우는 빼고, ACO_VehicleUpgrades — 6-377). 바로 세지 않는다:
+        /// 미션 중 안전지대 밖이면 true(= 버린 기체로 표시 — 땅에 착륙해 멈춘 채 내려도 같다, 2026-11-29 사용자) — 그 기체가 폭발 · 회수(빈 기체 30초) · 순간이동되면
+        /// ReportAbandonedLost가 한 번 센다.
+        public bool ReportPilotExit(Vector3 vehiclePosition)
+        {
+            if (IsInSafeZone(vehiclePosition) || !CanCountLoss()) { return false; }
+            Debug.Log("[ACO] 안전지대 밖에서 내림 — 버린 기체로 표시합니다(기체를 잃으면 격추로 셉니다)");
+            return true;
+        }
+
+        /// 버린 기체를 잃었다(폭발 · 회수 · 순간이동). 버린 미션이 아직 진행 중일 때만 격추로 센다.
+        public void ReportAbandonedLost(int missionToken, string reason)
+        {
+            if (missionToken != _missionStart || !CanCountLoss())
+            {
+                Debug.Log("[ACO] 버린 기체 " + reason + " — 그 미션이 끝나 격추로 세지 않습니다");
+                return;
+            }
             int before = _deaths;
             ReportShotDown();
-            if (_deaths != before) { Debug.Log("[ACO] 안전지대 밖에서 내림 — 격추로 셉니다(" + _deaths + "회)"); }
+            if (_deaths != before) { Debug.Log("[ACO] 버린 기체 " + reason + " — 격추로 셉니다(" + _deaths + "회)"); }
         }
 
         /// 안전지대 안인가. 안전지대를 하나도 정하지 않았으면 어디든 안전.

@@ -38,6 +38,8 @@ namespace ACO
         public ACO_DFUNC_Special[] Specials;
         [Tooltip("SUPPORT 다이얼(지원 호출 — BB/TNK 줄, 6-142)")]
         public ACO_DFUNC_Support[] Supports;
+        [Tooltip("F-35B 저속 모드 제어(6-372 — Vehicles와 같은 순서, 없으면 빈칸). 저속 모드면 STOVL · 노즐 각도 · 상승/하강 속도를 보이고, 후크 없는 형식이면 HOOK 줄을 숨긴다")]
+        public ACO_StovlControl[] Stovls;
         [Tooltip("기총 탄속(m/s)·중력 배수·기체 속도 물려받기(0~1)·초당 발사 수(잔탄 = 남은 초 × 이것) — Bake가 기총 파티클에서 읽는다")]
         public float[] GunSpeed;
         public float[] GunGravity;
@@ -124,6 +126,8 @@ namespace ACO
         public Transform IlsGs;
         [Tooltip("가운데 아래 \"ICLS 거리\"")]
         public TextMeshPro IlsText;
+        [Tooltip("F-35B 저속 모드 표시(가운데 아래, 노란색 — 들어가고 나오는 중에는 깜빡임). HUD 색 설정을 따르지 않는다")]
+        public TextMeshPro StovlText;
         [Tooltip("HUD 그늘 메시(Canvas 자식, ACO/RadarVertexColor · ZTest Always · 렌더 큐 3990 — HUD 선 · 글자 뒤). 스크립트가 크기별 메시를 만든다(6-302)")]
         public MeshFilter ShadeFilter;
         public MeshRenderer ShadeRenderer;
@@ -279,7 +283,7 @@ namespace ACO
             UpdateLadder(inv, fwd, vt.up, scale);
             UpdateVelocityMarker(inv, vel, scale);
             UpdateIls(v, air, vt.position);
-            UpdateThrottle(air);
+            UpdateThrottle(v, air);
             UpdateSelection(v);
             UpdatePipper(v, inv, head, vt, vel, scale);
             UpdateSlotBars();
@@ -810,7 +814,7 @@ namespace ACO
 
         // ───────────── 스로틀·전파고도 ─────────────
 
-        private void UpdateThrottle(SaccAirVehicle air)
+        private void UpdateThrottle(int v, SaccAirVehicle air)
         {
             if (air == null) { return; }
             if (ThrottleFill)
@@ -830,7 +834,9 @@ namespace ACO
                 // 스로틀 입력은 조종사 쪽에만 있다
                 SetActive(ThrottleTarget.gameObject, air.Piloting);
                 Vector3 p = ThrottleTarget.localPosition;
-                p.y = Mathf.Clamp01(air.ThrottleInput) * ThrottleHeight;
+                // 저속 모드(6-372)에서는 ThrottleInput이 제어가 쓰는 호버 값이라 조종사 스로틀(PlayerThrottle)을 따라간다(2026-11-28 사용자 — 셰브론이 스로틀을 안 따라옴)
+                ACO_StovlControl st = Stovls != null && v >= 0 && v < Stovls.Length ? Stovls[v] : null;
+                p.y = Mathf.Clamp01(st != null && st.InStovl() ? air.PlayerThrottle : air.ThrottleInput) * ThrottleHeight;
                 ThrottleTarget.localPosition = p;
             }
         }
@@ -1041,14 +1047,34 @@ namespace ACO
                     SetActive(AoaText.gameObject, gearDown);
                     if (gearDown) { AoaText.text = "AOA " + (_passenger ? Mathf.Abs(air.AngleOfAttack) : DisplayAoa(air)).ToString("0.0"); }
                 }
-                if (ThrottleText) { SetActive(ThrottleText.gameObject, !_passenger); if (!_passenger) { ThrottleText.text = air.AfterburnerOn ? "AB" : "THR " + Mathf.RoundToInt(Mathf.Clamp01(air.ThrottleInput) * 100f); } }
+                if (ThrottleText)
+                {
+                    SetActive(ThrottleText.gameObject, !_passenger);
+                    if (!_passenger)
+                    {
+                        // 저속 모드(6-372)에서는 ThrottleInput이 제어가 쓰는 호버 값이라 조종사 입력(0~100% — 애프터버너가 막혀 최대가 AB 지점)을 보인다(2026-11-27 사용자)
+                        ACO_StovlControl st = Stovls != null && v < Stovls.Length ? Stovls[v] : null;
+                        float thr = st != null && st.InStovl() ? air.PlayerThrottle / Mathf.Max(air.ThrottleAfterburnerPoint, 0.01f) : air.ThrottleInput;
+                        ThrottleText.text = air.AfterburnerOn ? "AB" : "THR " + Mathf.RoundToInt(Mathf.Clamp01(thr) * 100f);
+                    }
+                }
             }
             if (StatusText)
             {
                 string s = "";
                 if (gear != null) { s += Lit(gearDown, gearDown ? "GEAR DN" : "GEAR UP") + "\n"; }
                 if (flaps != null) { s += Lit(flaps.Flaps, flaps.Flaps ? "FLAP ON" : "FLAP OFF") + "\n"; }
-                if (hook != null) { s += Lit(hook.HookDown, hook.HookDown ? "HOOK ON" : "HOOK OFF") + "\n"; }
+                ACO_StovlControl stovl = Stovls != null && v < Stovls.Length ? Stovls[v] : null;
+                if (hook != null && (stovl == null || !stovl.HookBlocked())) { s += Lit(hook.HookDown, hook.HookDown ? "HOOK ON" : "HOOK OFF") + "\n"; }
+                bool stovlOn = stovl != null && !_passenger && stovl.InStovl();
+                bool stovlBlink = stovl != null && !_passenger && stovl.Transitioning();
+                if (stovlOn)
+                {
+                    // 저속 모드(6-372): 노즐 각도 · 상승(+)/하강(-) 속도 — 단위는 다른 HUD 글자처럼 m/s 그대로. "STOVL" 자체는 가운데 아래 노란 글자(StovlText)
+                    float vs = stovl.HudVertSpeed;
+                    s += "NOZ " + Mathf.RoundToInt(stovl.NozzleDegrees()) + "\n" + "VS " + (vs >= 0f ? "+" : "") + vs.ToString("0.0") + "\n";
+                }
+                if (StovlText) { SetActive(StovlText.gameObject, (stovlOn || stovlBlink) && (!stovlBlink || Time.time % 0.6f < 0.35f)); }
                 bool airborne = air != null && !air.Taxiing;
                 if (brake != null && airborne && brake.BrakeInput > 0.1f)
                 {

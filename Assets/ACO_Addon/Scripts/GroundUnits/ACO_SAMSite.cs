@@ -145,8 +145,16 @@ namespace ACO
             if (_isOwner) { OwnerTick(dt); }
 
             // 포탑은 모든 클라이언트가 동기화된 타겟 위치로 로컬 계산한다 — 추가 트래픽이 없다.
+            // 먼 거리 LOD는 되돌림(2026-11-30 검토 — 미사일이 포탑 발사 지점 방향으로 나가 판정하는 화면의 궤적이 바뀔 수 있다)
             AimTurret(dt);
         }
+
+        private const float LOD_DISTANCE = 7000f;   // 탐지 4 km · 놓침 5 km보다 넉넉히
+        private const int LOD_FRAMES = 4;
+        private float _lodCheck;
+        private bool _lodFar;
+        private float _lodDt;
+        private int _lodFrame;
 
         private void OwnerTick(float dt)
         {
@@ -527,6 +535,7 @@ namespace ACO
         public void MissionSpawn()
         {
             Init();
+            _scanTimer = Random.Range(0f, ScanInterval);   // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 주기 작업이 한 프레임에 몰려 끊겼다)
             transform.SetPositionAndRotation(MissionSpawnPosition, MissionSpawnRotation);
             if (MissionRevive) { NetRespawn(); return; }
 

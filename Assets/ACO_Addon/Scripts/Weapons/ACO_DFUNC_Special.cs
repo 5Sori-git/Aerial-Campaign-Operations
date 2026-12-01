@@ -28,6 +28,9 @@ namespace ACO
         [Header("모듈별 표시 (Modules와 같은 순서 — 장착된 모듈 것만 켜고 나머지는 끈다, 비워도 된다)")]
         [Tooltip("모듈별 기체 외형(파일런에 달린 미사일 모델 등). 여러 개면 빈 부모로 묶어 부모를 넣는다")]
         public GameObject[] ModuleVisuals;
+        [Tooltip("ModuleVisuals 묶음 밖에 따로 놓인 조각(같은 칸 ModuleAttachedOf = 모듈 번호). 기체 형식이 바꿔 낀다(ACO_AirframeVariant — 프로필 SpecialExtra, 6-380). 원래 묶음은 비어 있다")]
+        public GameObject[] ModuleAttached;
+        public int[] ModuleAttachedOf;
         [Tooltip("모듈별 HUD 탄종 표시(\"4AAM\" 글자·아이콘 오브젝트 등)")]
         public GameObject[] ModuleHudLabels;
         [Tooltip("모듈별 MFD 탄종 표시(무장 페이지의 이름·그림 오브젝트 등)")]
@@ -80,6 +83,14 @@ namespace ACO
             // 표시 오브젝트는 모두 끄고 시작한다(씬에 켜 둔 채여도 장착된 모듈 것만 남게)
             int count = Mathf.Max(Modules.Length, MaxLength());
             for (int i = 0; i < count; i++) { SetModuleShown(i, false); }
+            // 기체 형식이 이 Start보다 먼저 묶음을 바꿔 끼웠으면(늦게 들어온 화면 — Start 순서는 정해져 있지 않다) 원래 묶음도 끈다(2026-11-30 디버깅)
+            if (_origSet && _origVisuals != ModuleVisuals)
+            {
+                int no = _origVisuals != null ? _origVisuals.Length : 0;
+                for (int i = 0; i < no; i++) { SetShown(_origVisuals, i, false); }
+                int na = _origAttached != null ? _origAttached.Length : 0;
+                for (int i = 0; i < na; i++) { SetShown(_origAttached, i, false); }
+            }
             _current = -1;
             SetEmptyShown(true);
             Equip(0);
@@ -194,10 +205,42 @@ namespace ACO
             }
         }
 
+        private GameObject[] _origVisuals;
+        private GameObject[] _origAttached;
+        private int[] _origAttachedOf;
+        private bool _origSet;
+
+        /// 기체 형식이 바뀌었다(ACO_AirframeVariant): 특수무장 모형 묶음을 그 형식 것으로(null = 원래 WeaponVis). 장착 중인 무장은 옛 묶음에서 끄고 새 묶음에서 켠다 —
+        /// 새 묶음의 다른 무장은 모두 끈다(6-380 — 기종별 무장 모형). HUD · MFD 표시 · 다이얼 아이콘은 형식과 상관없어 그대로.
+        public void SetVisualSet(GameObject[] visuals, GameObject[] attached, int[] attachedOf)
+        {
+            if (!_origSet) { _origSet = true; _origVisuals = ModuleVisuals; _origAttached = ModuleAttached; _origAttachedOf = ModuleAttachedOf; }
+            if (visuals == null) { visuals = _origVisuals; attached = _origAttached; attachedOf = _origAttachedOf; }
+            if (visuals == ModuleVisuals && attached == ModuleAttached) { return; }
+            if (_current >= 0) { SetVisualShown(_current, false); }
+            ModuleVisuals = visuals;
+            ModuleAttached = attached;
+            ModuleAttachedOf = attachedOf;
+            int n = ModuleVisuals != null ? ModuleVisuals.Length : 0;
+            for (int i = 0; i < n; i++) { if (i != _current) { SetVisualShown(i, false); } }
+            if (_current >= 0) { SetVisualShown(_current, true); }
+        }
+
+        private void SetVisualShown(int index, bool on)
+        {
+            SetShown(ModuleVisuals, index, on);
+            // 묶음 밖에 따로 놓인 조각도 같이(F-35B 무장창 문 뼈 · 레일 받침에 붙은 것)
+            if (ModuleAttached != null && ModuleAttachedOf != null)
+            {
+                int na = Mathf.Min(ModuleAttached.Length, ModuleAttachedOf.Length);
+                for (int i = 0; i < na; i++) { if (ModuleAttachedOf[i] == index) { SetShown(ModuleAttached, i, on); } }
+            }
+        }
+
         private void SetModuleShown(int index, bool on)
         {
             if (index < 0) { return; }
-            SetShown(ModuleVisuals, index, on);
+            SetVisualShown(index, on);
             SetShown(ModuleHudLabels, index, on);
             SetShown(ModuleMfdLabels, index, on);
             SetShown(ModuleDialIcons, index, on);

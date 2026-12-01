@@ -199,12 +199,17 @@ namespace ACO
                 {
                     string title = Progress.GetPlayerTitleText(p);
                     if (title.Length > 0) { text = "<size=70%><color=" + _titleColorHex + ">" + title + "</color></size>\n"; }
+                    int pr = Progress.GetPlayerPrestige(p);
                     int lv = Progress.GetPlayerLevel(p);
                     if (lv >= 0)
                     {
+                        // 프레스티지가 있으면 "★II-148"(2026-11-27 사용자 "별 + 로마 숫자 + 하이픈 + 레벨"), 없으면 "Lv 148"
                         string hex = maxLv > 0 && lv >= maxLv ? _maxColorHex : _lvColorHex;
-                        text += "<color=" + hex + ">" + Progress.FormatLevel(lv) + "</color>  ";
+                        text += pr > 0
+                            ? Progress.PrestigePrefix(pr) + "<color=" + hex + ">" + lv + "</color>  "
+                            : "<color=" + hex + ">" + Progress.FormatLevel(lv) + "</color>  ";
                     }
+                    else if (pr > 0) { text += "<color=#FFD24D>★" + Progress.Roman(pr) + "</color>  "; }
                 }
                 text += name;
                 if (text == _shownText[s]) { continue; }

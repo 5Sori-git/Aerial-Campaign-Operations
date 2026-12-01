@@ -71,6 +71,9 @@ public partial class ACO_HUDBuilder
         var thumbs = new RawImage[rows * cols];
         var names = new TextMeshProUGUI[rows * cols];
         var tags = new TextMeshProUGUI[rows * cols];
+        var dots = new Image[rows * cols];
+        var locks = new Image[rows * cols];
+        Sprite knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
         var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(picker);
         float cardX0 = -(cols - 1) * 0.5f * PaintCardStep - 17f;   // 스크롤바 몫만큼 왼쪽
         for (int r = 0; r < rows; r++)
@@ -113,11 +116,28 @@ public partial class ACO_HUDBuilder
                 tag.alignment = TextAlignmentOptions.Right;
                 tag.color = gold;
                 if (udon != null) { UnityEditor.Events.UnityEventTools.AddStringPersistentListener(frame.GetComponent<Button>().onClick, udon.SendCustomEvent, "Card" + slot.ToString("00")); }
+                // 끌기 흡수(내용 없는 ScrollRect — 아무것도 안 움직인다): 목록 ScrollRect가 끌기를 가져가면 클릭이 취소된다.
+                // ClientSim은 끌기 문턱이 0픽셀이고 클릭 위치가 매 프레임 미세하게 흔들려 카드 클릭이 거의 안 먹었다(VR 레이저 흔들림도 같다).
+                ScrollRect dragSink = frame.gameObject.AddComponent<ScrollRect>();
+                dragSink.content = null;
+                dragSink.horizontal = false;
+                dragSink.vertical = false;
+                dragSink.inertia = false;
                 cards[slot] = frame.gameObject;
                 frames[slot] = frame;
                 thumbs[slot] = ri;
                 names[slot] = nm;
                 tags[slot] = tag;
+                // 등급 점(왼쪽 위 — 레어 보라 · 레전드 금, 일반은 숨김. 색은 스크립트가)
+                Image dot = MakeUiBox(frame.rectTransform, "TierDot", new Vector2(-88f, 56f), new Vector2(20f, 20f), Color.white);
+                dot.sprite = knob;
+                dot.gameObject.SetActive(false);
+                dots[slot] = dot;
+                // 잠금 자물쇠(오른쪽 위 — "LOCKED" 글자 대신, 2026-11-26). 교환할 만큼 마일리지가 있으면 금색(스크립트가)
+                Image lk = MakeIcon(frame.rectTransform, "Lock", LoadIcon("lock"), new Vector2(86f, 56f), 26f);
+                lk.raycastTarget = false;
+                lk.gameObject.SetActive(false);
+                locks[slot] = lk;
             }
         }
         // 스크롤바
@@ -152,10 +172,13 @@ public partial class ACO_HUDBuilder
         picker.TotalText = MakeUiText(page, "PaintTotal", new Vector2(-560f, -467f), new Vector2(420f, 44f), 30f, font, "");
         picker.TotalText.alignment = TextAlignmentOptions.Left;
         picker.TotalText.color = new Color(0.35f, 1f, 0.45f, 1f);
-        picker.MessageText = MakeUiText(page, "PaintMessage", new Vector2(-70f, -467f), new Vector2(560f, 44f), 24f, font, "");
+        picker.MessageText = MakeUiText(page, "PaintMessage", new Vector2(-150f, -467f), new Vector2(400f, 44f), 24f, font, "");
         picker.MessageText.enableAutoSizing = true;
         picker.MessageText.fontSizeMin = 16f;
         picker.MessageText.fontSizeMax = 24f;
+        // 보유만 필터(켜면 가진 도장만 — 색으로 켜짐 표시)
+        Image filter = LocButton(MakeUiButton(page, "Btn_PaintOwnedOnly", new Vector2(145f, -467f), new Vector2(170f, 44f), font, "OWNED ONLY", 22f), "paint.filter.owned");
+        picker.FilterButton = filter;
         Image down = MakeUiButton(page, "Btn_PaintDown", new Vector2(PaintListX + PaintListW * 0.5f - 120f, -467f), new Vector2(70f, 44f), font, "", 28f);
         MakeIcon(down.rectTransform, "Icon", LoadIcon("chevron_down"), Vector2.zero, 36f);
         Image up = MakeUiButton(page, "Btn_PaintUp", new Vector2(PaintListX + PaintListW * 0.5f - 42f, -467f), new Vector2(70f, 44f), font, "", 28f);
@@ -164,6 +187,7 @@ public partial class ACO_HUDBuilder
         {
             UnityEditor.Events.UnityEventTools.AddStringPersistentListener(down.GetComponent<Button>().onClick, udon.SendCustomEvent, "ScrollDown");
             UnityEditor.Events.UnityEventTools.AddStringPersistentListener(up.GetComponent<Button>().onClick, udon.SendCustomEvent, "ScrollUp");
+            UnityEditor.Events.UnityEventTools.AddStringPersistentListener(filter.GetComponent<Button>().onClick, udon.SendCustomEvent, "ToggleOwnedOnly");
         }
 
         // ── 오른쪽 '선택한 도장' 칸
@@ -243,6 +267,8 @@ public partial class ACO_HUDBuilder
         picker.CardThumbs = thumbs;
         picker.CardNames = names;
         picker.CardTags = tags;
+        picker.CardTierDots = dots;
+        picker.CardLocks = locks;
         return picker;
     }
 }

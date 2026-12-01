@@ -221,7 +221,9 @@ public static partial class ACO_PrefabBuilder
                 var pods = new List<MeshFilter>();
                 foreach (MeshFilter mf in entity.GetComponentsInChildren<MeshFilter>(true))
                 {
-                    if (mf.sharedMesh != null && mf.sharedMesh.name == MmpMeshName) { pods.Add(mf); }
+                    // 형식별 무장 모형 사본(ACO_Airframe/Profile_X 아래 — F-35B WeaponVis 6-380)은 뺀다: 그 형식의 발사 지점은 프로필이 따로 갖는다.
+                    // 세면 E 모듈 발사 지점에 F-35B 사본 셀이 섞인다(2026-11-30 디버깅)
+                    if (mf.sharedMesh != null && mf.sharedMesh.name == MmpMeshName && mf.GetComponentInParent<ACO_AirframeProfile>(true) == null) { pods.Add(mf); }
                 }
                 sites.Add(new MmpSite { Module = module, Entity = entity, Pods = pods });
             }

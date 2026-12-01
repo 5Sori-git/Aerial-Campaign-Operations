@@ -50,7 +50,7 @@ namespace ACO
             if (i == 1) { return new Color(0.92f, 0.92f, 0.92f, 1f); }
             if (i == 2) { return new Color(0.55f, 0.57f, 0.6f, 1f); }
             if (i == 3) { return new Color(0.25f, 0.26f, 0.28f, 1f); }
-            if (i == 4) { return new Color(0.75f, 0.08f, 0.08f, 1f); }
+            if (i == 4) { return new Color(0.5f, 0.05f, 0.05f, 1f); }   // 짙은 빨강(2026-11-26 사용자 "너무 밝다" — 0.75 → 0.5)
             if (i == 5) { return new Color(0.95f, 0.8f, 0.12f, 1f); }
             if (i == 6) { return new Color(0.95f, 0.5f, 0.1f, 1f); }
             if (i == 7) { return new Color(0.1f, 0.3f, 0.8f, 1f); }
@@ -83,11 +83,17 @@ namespace ACO
         public SaccEntity EntityControl;
         [Tooltip("같은 기체의 데칼(ACO_Decals) — 자유 비행에서 빈 기체에도 마지막 조종사의 표시를 남긴다(6-194). 생성 코드가 넣는다")]
         public ACO_VehicleDecal Decal;
+        [Tooltip("기체 형식 스위치(6-374) — 마킹을 지원하지 않는 형식이면 숨긴다")]
+        public ACO_AirframeVariant Airframe;
         [Tooltip("글자 묶음 — 보이지 않을 때 이것만 끈다")]
         public GameObject Root;
         public TextMeshPro[] HullTexts;
         [Tooltip("뒷전 플랩 윗면의 헐넘버(6-190) — 플랩 본 아래에 붙어 플랩과 함께 움직인다. 글자 묶음(Root) 밖이라 따로 켜고 끈다")]
         public TextMeshPro[] FlapTexts;
+        [Tooltip("플랩 판마다 보이는 기체 형식 비트(6-376 — FlapTexts와 같은 순서, 비트 t = 형식 t, 0 = 모든 형식). 비면 모두")]
+        public int[] FlapTypeMasks;
+        [Tooltip("형식마다 글자 묶음(6-376 — 형식 번호 순서, 칸이 비면 Root). 지금 형식의 묶음만 켠다 — F-35B는 자기 표면에 맞춘 판 묶음")]
+        public GameObject[] TypeRoots;
         [Tooltip("수직 꼬리 끝의 헐넘버(6-368 — 꼬리 바깥면, Marks 아래)")]
         public TextMeshPro[] FinTexts;
         public TextMeshPro[] NameTexts;
@@ -120,6 +126,18 @@ namespace ACO
         private int _colFin = -1;
         private int _colName = -1;
         private int _colKill = -1;
+        private int _type = -1;          // 지금 묶음을 맞춘 기체 형식(6-376)
+        private bool _typeDirty;
+        private int _previewType;        // 격납고 샘플(Airframe 없음): 데칼 스튜디오가 고른 미리보기 형식(6-376 4d)
+
+        /// 격납고 샘플 전용: 미리보기 기체 형식(0 E · 1 F · 2 F-35B — ACO_DecalStudio가 부른다). 실기체는 Airframe을 따른다.
+        public void SetPreviewType(int type)
+        {
+            if (type < 0) { type = 0; }
+            if (type == _previewType) { return; }
+            _previewType = type;
+            Refresh();
+        }
 
         void Update()
         {
@@ -151,6 +169,9 @@ namespace ACO
                 }
             }
             if (!Utilities.IsValid(pilot)) { show = false; }
+            if (Airframe != null && !Airframe.MarksAllowed()) { show = false; }   // 마킹을 지원하지 않는 기체 형식(6-374)
+            int type = Airframe != null ? Airframe.CurrentType() : _previewType;
+            if (type != _type) { _type = type; _typeDirty = true; }
             SetShown(show);
             if (!show) { return; }
 
@@ -240,15 +261,39 @@ namespace ACO
         {
             if (FlapTexts == null) { return; }
             bool on = _shown && (_mask < 0 || (_mask & M_HULL_FLAP) != 0);
-            for (int i = 0; i < FlapTexts.Length; i++) { if (FlapTexts[i] && FlapTexts[i].gameObject.activeSelf != on) { FlapTexts[i].gameObject.SetActive(on); } }
+            for (int i = 0; i < FlapTexts.Length; i++)
+            {
+                if (!FlapTexts[i]) { continue; }
+                bool mine = FlapTypeMasks == null || i >= FlapTypeMasks.Length || FlapTypeMasks[i] == 0 || (FlapTypeMasks[i] & (1 << _type)) != 0;   // 다른 형식의 플랩 판(뼈대에 붙어 있다)은 끈다
+                bool want = on && mine;
+                if (FlapTexts[i].gameObject.activeSelf != want) { FlapTexts[i].gameObject.SetActive(want); }
+            }
         }
 
         private void SetShown(bool on)
         {
-            if (on == _shown) { return; }
+            if (on == _shown && !_typeDirty) { return; }
             _shown = on;
-            if (Root) { Root.SetActive(on); }
+            _typeDirty = false;
+            ApplyRoots();
             ApplyFlapShown();
+        }
+
+        /// 지금 형식의 글자 묶음만 켠다(6-376 — TypeRoots가 비면 Root 하나).
+        private void ApplyRoots()
+        {
+            GameObject cur = Root;
+            if (TypeRoots != null && _type >= 0 && _type < TypeRoots.Length && TypeRoots[_type]) { cur = TypeRoots[_type]; }
+            if (TypeRoots != null)
+            {
+                for (int i = 0; i < TypeRoots.Length; i++)
+                {
+                    GameObject g = TypeRoots[i];
+                    if (g && g != cur && g.activeSelf) { g.SetActive(false); }
+                }
+            }
+            if (Root && Root != cur && Root.activeSelf) { Root.SetActive(false); }
+            if (cur && cur.activeSelf != _shown) { cur.SetActive(_shown); }
         }
 
         private void SetAll(TextMeshPro[] texts, string value)

@@ -175,10 +175,28 @@ namespace ACO
             string lang = Loc != null ? Loc.Get("record.none") : "";
             int ver = Progress.GetVersion();
             if (ver == _shownVersion && lang == _shownLang) { return; }
+            // 장착 칭호 검사는 이름표(동기화)에 걸리므로 멀리 있어도 한다 — 그리기만 근처에서(2026-11-30 검토)
+            if (ver != _validatedVersion) { _validatedVersion = ver; ValidateEquipped(); }
+            if (!Near()) { return; }
             _shownVersion = ver;
             _shownLang = lang;
             ValidateEquipped();
             Refresh();
+        }
+
+        // 근처일 때만 다시 그린다(2026-11-30 — 비행 중에도 저장 버전이 오를 때마다(비행 시간 · 지원 쿨다운 · 크레딧) 격납고 패널들이 한 프레임에 한꺼번에
+        // 다시 그려 끊겼다). 멀리 있는 동안 바뀐 것은 돌아와 NEAR_DISTANCE 안에 들면(1초 안에) 그린다.
+        private const float NEAR_DISTANCE = 40f;
+        private int _validatedVersion = -1;
+        private float _nearCheckAt = -1f;
+        private bool _near = true;
+        private bool Near()
+        {
+            if (Time.time < _nearCheckAt) { return _near; }
+            _nearCheckAt = Time.time + 1f;
+            VRC.SDKBase.VRCPlayerApi lp = VRC.SDKBase.Networking.LocalPlayer;
+            _near = lp == null || (lp.GetPosition() - transform.position).sqrMagnitude < NEAR_DISTANCE * NEAR_DISTANCE;
+            return _near;
         }
 
         // ───────────── 판정 ─────────────
@@ -216,6 +234,7 @@ namespace ACO
                 {
                     string id = Loadout.SpecialIds[w];
                     if (string.IsNullOrEmpty(id)) { continue; }
+                    if (Loadout.GetPrestigeReq(w) > 0) { continue; }   // 프레스티지 무장은 무기고 칭호 조건에서 뺀다
                     need++;
                     int price = Loadout.SpecialPrices != null && w < Loadout.SpecialPrices.Length ? Loadout.SpecialPrices[w] : 0;
                     if (Progress.IsSpecialUnlocked(id, price)) { have++; }
@@ -232,6 +251,8 @@ namespace ACO
                 have += Progress.GetCategoryLevelSum(ACO_PlayerProgress.CAT_SP_AGM);
                 need += Progress.GetCategoryLevelMax(ACO_PlayerProgress.CAT_SP_AGM);
             }
+            // 프레스티지(모든 강화를 최대로 올린 뒤 0단계로)를 한 번이라도 했으면 분야 칭호는 이미 다 땄다 — 0단계로 돌아가도 잃지 않는다(2026-11-26 디버깅)
+            if (Progress.GetPrestige() > 0) { have = need; }
             _roleHave = have; _roleNeed = need;
         }
 
@@ -323,7 +344,11 @@ namespace ACO
                     if (c == CELL_CIC) { text = StatValue(ACO_PlayerProgress.STAT_CIC_BEST).ToString("N0") + " / " + StatValue(ACO_PlayerProgress.STAT_CIC_KILLS).ToString("N0"); }
                     else if (c == CELL_WSO) { text = StatValue(ACO_PlayerProgress.STAT_WSO_BEST).ToString("N0") + " / " + StatValue(ACO_PlayerProgress.STAT_WSO_KILLS).ToString("N0"); }
                     else if (c == ACO_PlayerProgress.STAT_FLIGHT) { text = FlightText(StatValue(c)); }
-                    else if (c == ACO_PlayerProgress.STAT_LEVEL) { text = Mathf.Max(Progress.GetPlayerLevel(Networking.LocalPlayer), 0).ToString(); }
+                    else if (c == ACO_PlayerProgress.STAT_LEVEL)
+                    {
+                        // 맨 위 레벨 칸 = "★II-지금 레벨"(사용자 "누적값 말고 일반값", 2026-11-26 · "별 + 로마 숫자 + 하이픈 + 레벨", 2026-11-27)
+                        text = Progress.PrestigePrefix(Progress.GetPrestige()) + Mathf.Max(Progress.GetPlayerLevel(Networking.LocalPlayer), 0);
+                    }
                     else { text = StatValue(c).ToString("N0"); }
                     StatValues[c].text = text;
                 }

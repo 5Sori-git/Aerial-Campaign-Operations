@@ -176,9 +176,12 @@ public class ACO_DFUNC_SpecialEditor : Editor
             made++;
         }
         string source = TextOf(template);
-        string text = source != null && source.Contains("SP.W") ? source.Replace("SP.W", id) : id;
+        string shown = LabelText(id);
+        string text = source != null && source.Contains("SP.W") ? source.Replace("SP.W", shown) : shown;
         // 원본의 " - N/A"는 빈 슬롯 표시(특수무장 없음)라 복제본에는 넣지 않는다 — MFD 원본이 "SP.W - N/A"라 "TLP - N/A"가 되던 것(다른 MFD 글자 GUN · MSL처럼 이름만)
-        text = text.Replace(" - N/A", "").Replace("-N/A", "").TrimEnd();
+        // MFD 원본은 실제로 "SP.W(공백)(줄바꿈)N/A" 두 줄이라 위 두 경우에 안 걸려 "RGP(줄바꿈)N/A"가 MFD에 그대로 보였다(2026-11-27 사용자 "mfd 특수무장에 n/a") —
+        // 줄바꿈 뒤 N/A도 지우고, 줄 끝 공백을 걷어 MSL 글자처럼 이름 + 빈 둘째 줄로 둔다
+        text = text.Replace(" - N/A", "").Replace("-N/A", "").Replace("N/A", "").Replace(" \n", "\n").TrimEnd(' ');
         SetText(go, text);
         // 슬롯이 장착된 모듈 것만 켠다 — 에디터에서는 꺼 두어 원본과 겹쳐 보이지 않게
         if (go.activeSelf) { Undo.RecordObject(go, "ACO special labels"); go.SetActive(false); }
@@ -210,6 +213,35 @@ public class ACO_DFUNC_SpecialEditor : Editor
             t.text = text;
             EditorUtility.SetDirty(t);
         }
+    }
+
+    /// HUD · MFD에 보일 무장 이름(대개 ID 그대로 — ID에 못 넣는 하이픈만 바꾼다).
+    public static string LabelText(string id) { return id == "RGPD" ? "RGP-D" : id; }
+
+    /// HUD · MFD 탄종 글자가 빠진 모듈 수(원본 글자가 있는 기체만 — 2026-11-26: 카탈로그 설치가 새 모듈의 글자 칸을 비워 두던 것).
+    public static int CountMissingLabels(ACO_DFUNC_Special special)
+    {
+        if (special == null || special.Modules == null) { return 0; }
+        bool hud = FindInVehicle(special, HudTemplateName) != null, mfd = FindInVehicle(special, MfdTemplateName) != null;
+        int n = 0;
+        for (int i = 0; i < special.Modules.Length; i++)
+        {
+            if (special.Modules[i] == null) { continue; }
+            bool noHud = hud && (special.ModuleHudLabels == null || i >= special.ModuleHudLabels.Length || special.ModuleHudLabels[i] == null);
+            bool noMfd = mfd && (special.ModuleMfdLabels == null || i >= special.ModuleMfdLabels.Length || special.ModuleMfdLabels[i] == null);
+            // 예전에 만든 글자에 빈 슬롯 표시 "N/A"가 남은 것도 다시 만든다(2026-11-27)
+            bool staleHud = !noHud && special.ModuleHudLabels != null && i < special.ModuleHudLabels.Length && HasNA(special.ModuleHudLabels[i]);
+            bool staleMfd = !noMfd && special.ModuleMfdLabels != null && i < special.ModuleMfdLabels.Length && HasNA(special.ModuleMfdLabels[i]);
+            if (noHud || noMfd || staleHud || staleMfd) { n++; }
+        }
+        return n;
+    }
+
+    private static bool HasNA(GameObject label)
+    {
+        if (label == null) { return false; }
+        string t = TextOf(label);
+        return t != null && t.Contains("N/A");
     }
 
     /// 슬롯이 있는 기체(SaccEntity) 안에서 이름이 정확히 같은 오브젝트(비활성 포함).

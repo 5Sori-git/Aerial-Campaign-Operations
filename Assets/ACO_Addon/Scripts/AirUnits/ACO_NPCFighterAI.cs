@@ -580,6 +580,9 @@ namespace ACO
             _extendTimer = 0f;
             _engageTimer = 0f;
             _yieldTimer = 0f;
+            _retargetTimer = Random.Range(0f, RetargetInterval);   // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 주기 작업이 한 프레임에 몰려 끊겼다)
+            _neighborTimer = Random.Range(0f, NeighborCheckInterval);
+            if (Flight) { Flight.JitterProbe(); }
             if (Flares) { Flares.ResetSalvos(); }
             SetDeathVisuals(false);
             if (Ace != null && Ace.Wreck != null) { Ace.Wreck.Clear(); }
@@ -727,6 +730,17 @@ namespace ACO
                 && gameObject.activeInHierarchy;
         }
 
+        /// CombatDirector 집계용 — IsAttacking · IsWaitingOn을 한 번의 호출로(2026-11-30 프레임 드랍): -1 = 세지 않음,
+        /// 아니면 표적 * 4 + 1(공격 중 — 보스 에이스 제외) / 2(바로 투입 가능한 대기).
+        [System.NonSerialized] public int DirectorSlot = -1;
+        public int GetDirectorState()
+        {
+            if (!_alive || _targetIdx < 0 || !gameObject.activeInHierarchy) { return -1; }
+            if (_mode == MODE_PURSUIT || _mode == MODE_EXTEND) { return IsBossAce() ? -1 : _targetIdx * 4 + 1; }
+            if (_mode == MODE_WAIT && _yieldTimer <= 0f) { return _targetIdx * 4 + 2; }
+            return -1;
+        }
+
         /// 이 타겟을 기다리며 바로 투입될 수 있는지. 교대 직후 쿨다운 중인 NPC는 세지 않는다 —
         /// 세면 공격 중인 NPC가 자리를 넘겨도 아무도 받지 못해 공격이 비는 구간이 생긴다.
         /// (쿨다운은 동기화하지 않으므로 다른 오너의 NPC는 항상 투입 가능으로 본다.)
@@ -860,6 +874,8 @@ namespace ACO
 
         private Vector3 ComputeSeparation()
         {
+            // 적 NPC: 지휘가 0.2초마다 한 번 읽은 위치를 같이 쓴다(2026-11-30 — NPC마다 51기를 직접 읽던 비용). 아군 편대(지휘 없음)는 예전대로
+            if (Director) { return Director.SeparationFor(this, transform.position, SeparationRadius); }
             Vector3 sum = Vector3.zero;
             if (Neighbors == null) { return sum; }
 
@@ -1302,6 +1318,7 @@ namespace ACO
         private void MarkNetDirty()
         {
             if (Net) { Net.MarkStateDirty(); }
+            if (Director) { Director.MarkDirty(); }   // 공격 · 대기 집계를 다음 질문 때 다시 센다
         }
 
         // ───────────── 플레어 (ACO_FlareDispenser) ─────────────
@@ -1334,6 +1351,7 @@ namespace ACO
         /// 원격: 오너가 보낸 AI 상태를 적용한다.
         public void ApplyNetState(byte mode, int waypoint, int targetIdx)
         {
+            if (_mode != mode && Director) { Director.MarkDirty(); }
             _mode = mode;
             _waypointIdx = waypoint;
             if (targetIdx != _targetIdx) { BindTarget(targetIdx); }

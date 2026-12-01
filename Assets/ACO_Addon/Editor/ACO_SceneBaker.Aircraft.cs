@@ -67,6 +67,32 @@ public partial class ACO_SceneBaker
             }
         }
         // 도장 고르기(데칼 스튜디오 [도장] 탭): 목록 · 진행도 + 격납고 샘플 기체의 몸통 · 캐노피(E · F)와 도장 머티리얼
+        // 보급 상자(도장 가챠): 진행도 · 목록 · UI 소리(번역 장치는 번역 Bake가 Loc 필드로 잇는다). 씬 설치 · 미니 기체는 Setup Check
+        ACO_UiSound crateSound = Object.FindObjectOfType<ACO_UiSound>(true);
+        ACO_PaintPicker cratePicker = Object.FindObjectOfType<ACO_PaintPicker>(true);
+        foreach (ACO_SupplyCrate sc in Object.FindObjectsOfType<ACO_SupplyCrate>(true))
+        {
+            if (sc.Progress != progress || sc.Catalog != catalog || sc.Sound != crateSound || sc.Picker != cratePicker)
+            {
+                sc.Picker = cratePicker;
+                sc.Progress = progress;
+                sc.Catalog = catalog;
+                sc.Sound = crateSound;
+                MarkChanged(sc);
+            }
+        }
+        // 프레스티지(격납고 패널 — 2026-11-26): 진행도 · 게임 진행 · UI 소리(번역은 번역 Bake가)
+        ACO_GameFlow prestigeFlow = Object.FindObjectOfType<ACO_GameFlow>(true);
+        foreach (ACO_Prestige pz in Object.FindObjectsOfType<ACO_Prestige>(true))
+        {
+            if (pz.Progress != progress || pz.Flow != prestigeFlow || pz.Sound != crateSound)
+            {
+                pz.Progress = progress;
+                pz.Flow = prestigeFlow;
+                pz.Sound = crateSound;
+                MarkChanged(pz);
+            }
+        }
         foreach (ACO_PaintPicker pk in Object.FindObjectsOfType<ACO_PaintPicker>(true))
         {
             bool ch = false;
@@ -94,7 +120,26 @@ public partial class ACO_SceneBaker
                     sl.Add(slot);
                     pm.Add(e ? pe : pf);
                 }
+                // 파일런 · 장갑판(도장 설치가 칠하는 사본을 넣어 둔 것만)
+                foreach (MeshFilter mf in studio.SampleRoot.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (!ACO_PaintInstaller.IsPaintPart(mf.sharedMesh) || ACO_PaintInstaller.InMeshKeep(mf.transform)) { continue; }
+                    MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+                    if (mr == null) { continue; }
+                    Material[] ms = mr.sharedMaterials;
+                    int slot = System.Array.FindIndex(ms, x => x != null);
+                    Material ppm = slot >= 0 ? ACO_PaintInstaller.PartPaintMaterialFor(ms[slot]) : null;
+                    if (ppm == null) { continue; }
+                    rs.Add(mr);
+                    sl.Add(slot);
+                    pm.Add(ppm);
+                }
+                ACO_F35BStudio.SampleTargets(studio.SampleRoot, rs, sl, pm);   // 스튜디오 F-35B 미리보기(6-376 4c)
             }
+            // 빌드 메시 데이터 지킴이(도장 설치가 샘플 아래 만든다 — 고르기 화면이 시작할 때 끈다)
+            Transform keepT = studio != null && studio.SampleRoot != null ? studio.SampleRoot.Find(ACO_PaintInstaller.MeshKeepName) : null;
+            GameObject keepGo = keepT != null ? keepT.gameObject : null;
+            if (pk.SampleMeshKeep != keepGo) { pk.SampleMeshKeep = keepGo; ch = true; }
             if (!SameList(pk.SampleRenderers, rs) || !SameInts(pk.SampleSlots, sl) || !SameList(pk.SamplePaintMaterials, pm))
             {
                 pk.SampleRenderers = rs.ToArray();
@@ -113,6 +158,7 @@ public partial class ACO_SceneBaker
             ACO_VehicleMarks marks = sm != null ? sm.GetComponent<ACO_VehicleMarks>() : null;
             ACO_TacName tac = Object.FindObjectOfType<ACO_TacName>(true);
             if (mp.Studio != studio || mp.SampleMarks != marks || mp.Tac != tac) { mp.Studio = studio; mp.SampleMarks = marks; mp.Tac = tac; MarkChanged(mp); }
+            if (studio != null && studio.PreviewMarks != marks) { studio.PreviewMarks = marks; MarkChanged(studio); }   // 미리보기 형식을 샘플 표시에(6-376 4d)
         }
     }
 
@@ -234,6 +280,7 @@ public partial class ACO_SceneBaker
         var wsoMissiles = new ACO_DFUNC_Missile[n];   // 6-363: F형 후방석 미사일(뒷자리 HUD)
         var specials = new ACO_DFUNC_Special[n];
         var supports = new ACO_DFUNC_Support[n];
+        var stovls = new ACO_StovlControl[n];   // F-35B 저속 모드(6-372) — 없으면 빈칸
         var gunSpeed = new float[n];
         var gunGravity = new float[n];
         var gunInherit = new float[n];
@@ -255,6 +302,7 @@ public partial class ACO_SceneBaker
             flares[i] = e.GetComponentInChildren<SaccFlightAndVehicles.DFUNC_Flares>(true);
             specials[i] = e.GetComponentInChildren<ACO_DFUNC_Special>(true);
             supports[i] = e.GetComponentInChildren<ACO_DFUNC_Support>(true);
+            stovls[i] = e.GetComponentInChildren<ACO_StovlControl>(true);
             foreach (ACO_DFUNC_Missile m in e.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
                 if (m.HeadAim) { if (wsoMissiles[i] == null) { wsoMissiles[i] = m; } continue; }   // 후방석 모듈은 조종사 기본 미사일이 아니다
@@ -302,7 +350,7 @@ public partial class ACO_SceneBaker
         }
         if (!SameRefs(hud.Vehicles, vehicles.ToArray())) { hud.Vehicles = vehicles.ToArray(); changed = true; }
         hud.Air = air; hud.Gears = gears; hud.FlapFuncs = flaps; hud.Hooks = hooks; hud.Brakes = brakes;
-        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.Specials = specials; hud.Supports = supports;
+        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.Specials = specials; hud.Supports = supports; hud.Stovls = stovls;
         hud.GunSpeed = gunSpeed; hud.GunGravity = gunGravity; hud.GunInherit = gunInherit; hud.GunRate = gunRate;
         if (!hud.HideSavHud) { hiddenParts.Clear(); }
         hud.HiddenSavHudParts = hiddenParts.ToArray();
@@ -1289,7 +1337,7 @@ public partial class ACO_SceneBaker
         return true;
     }
 
-    /// 기체에 데칼(기준점 ACO_Decals + 프로젝터 2개)을 단다. 머티리얼 번호는 씬의 데칼 수로 정한다.
+    /// 기체에 데칼(기준점 ACO_Decals + 프로젝터 4개 — 0 · 1 데칼, 2 · 3 미러 사본)을 단다. 머티리얼 번호는 씬의 데칼 수로 정한다.
     private static void InstallDecal(SaccFlightAndVehicles.SaccEntity entity, ACO_DecalStudio studio)
     {
         int index = Object.FindObjectsOfType<ACO_VehicleDecal>(true).Length;
@@ -1297,13 +1345,14 @@ public partial class ACO_SceneBaker
         Undo.RegisterCreatedObjectUndo(go, "ACO decals");
         go.transform.SetParent(entity.transform, false);
         ACO_VehicleDecal vd = go.AddUdonSharpComponent<ACO_VehicleDecal>();
-        var pr = new Transform[2];
-        var mats = new Material[2];
-        for (int i = 0; i < 2; i++)
+        var pr = new Transform[DecalProjectorCount];
+        var mats = new Material[DecalProjectorCount];
+        for (int i = 0; i < DecalProjectorCount; i++)
         {
             Material m;
             // 기체 기준점 자식(ACO_Decals는 원점) — 저장된 자리가 곧 기준점 기준 상대값
             pr[i] = ACO_HUDBuilder.CreateDecalProjector(go.transform, "Decal_" + (i + 1), "ACO_Decal_V" + index + "_" + i, out m);
+            if (i >= 2) { pr[i].gameObject.SetActive(false); }
             mats[i] = m;
         }
         vd.Projectors = pr;
@@ -1312,7 +1361,85 @@ public partial class ACO_SceneBaker
         ACO_RoundelBuilder.Ensure(vd);   // 라운델 판(6-191)
         ACO_HUDBuilder.LinkMarksDecal(entity.transform);   // 자유 비행 빈 기체 표시(6-194)
         MarkChanged(vd);
-        Debug.Log($"[ACO] 데칼: '{entity.name}'에 데칼(프로젝터 2개)을 달았습니다.", go);
+        Debug.Log($"[ACO] 데칼: '{entity.name}'에 데칼(프로젝터 {DecalProjectorCount}개)을 달았습니다.", go);
+    }
+
+    /// 기체 데칼 프로젝터 수: 0 · 1 데칼, 2 · 3 그 미러 사본(2026-11-27).
+    public const int DecalProjectorCount = 4;
+
+    /// Setup Check: 미러 사본 프로젝터(3 · 4번)가 없는 기체 데칼 수.
+    public static int DecalMirrorProjectorsMissing()
+    {
+        int n = 0;
+        foreach (ACO_VehicleDecal vd in SceneDecals()) { if (vd.Projectors == null || vd.Projectors.Length < DecalProjectorCount) { n++; } }
+        return n;
+    }
+
+    /// [고치기]: 기체 데칼에 미러 사본 프로젝터(Decal_3 · Decal_4)를 더한다 — 데칼이 기체 프리팹 안이면 프리팹 파일에(기체 편집은 E 프리팹), 아니면 씬에.
+    /// 그 뒤 기체마다 따로 머티리얼(SplitDecalMaterials — 프리팹에서 더한 칸은 모든 기체가 같은 머티리얼이다).
+    public static void InstallDecalMirrorProjectors()
+    {
+        var prefabs = new List<string>();
+        foreach (ACO_VehicleDecal vd in SceneDecals())
+        {
+            if (vd.Projectors != null && vd.Projectors.Length >= DecalProjectorCount) { continue; }
+            if (PrefabUtility.IsPartOfPrefabInstance(vd))
+            {
+                string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(vd.gameObject);
+                if (!string.IsNullOrEmpty(path) && !prefabs.Contains(path)) { prefabs.Add(path); }
+                continue;
+            }
+            Undo.RecordObject(vd, "ACO decal mirror projectors");
+            if (AddDecalMirrorProjectors(vd, true)) { MarkChanged(vd); }
+        }
+        foreach (string path in prefabs)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                int changed = 0;
+                foreach (ACO_VehicleDecal vd in root.GetComponentsInChildren<ACO_VehicleDecal>(true)) { if (AddDecalMirrorProjectors(vd, false)) { changed++; } }
+                if (changed > 0)
+                {
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                    Debug.Log($"[ACO] 데칼 미러 프로젝터: 기체 프리팹 '{path}'에 Decal_3 · Decal_4를 더했습니다.");
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        SplitDecalMaterials();
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+    }
+
+    private static bool AddDecalMirrorProjectors(ACO_VehicleDecal vd, bool undo)
+    {
+        int have = vd.Projectors != null ? vd.Projectors.Length : 0;
+        if (have >= DecalProjectorCount) { return false; }
+        var pr = new Transform[DecalProjectorCount];
+        var mats = new Material[DecalProjectorCount];
+        for (int i = 0; i < DecalProjectorCount; i++)
+        {
+            if (i < have) { pr[i] = vd.Projectors[i]; }
+            if (vd.Materials != null && i < vd.Materials.Length) { mats[i] = vd.Materials[i]; }
+        }
+        for (int i = have; i < DecalProjectorCount; i++)
+        {
+            Transform existing = vd.transform.Find("Decal_" + (i + 1));
+            if (existing != null && existing.GetComponent<Projector>() != null)
+            {
+                pr[i] = existing;
+                if (mats[i] == null) { mats[i] = existing.GetComponent<Projector>().material; }
+                continue;
+            }
+            Material m;
+            pr[i] = ACO_HUDBuilder.CreateDecalProjector(vd.transform, "Decal_" + (i + 1), "ACO_Decal_V0_" + i, out m);
+            pr[i].gameObject.SetActive(false);   // 미러를 켠 조종사가 탈 때만 켠다(ACO_VehicleDecal.Apply)
+            if (undo) { Undo.RegisterCreatedObjectUndo(pr[i].gameObject, "ACO decal mirror projectors"); }
+            mats[i] = m;
+        }
+        vd.Projectors = pr;
+        vd.Materials = mats;
+        return true;
     }
 
     /// 다른 기체와 데칼 머티리얼을 같이 쓰는 기체 데칼. 머티리얼에 이미지·크기·켜짐을 넣으므로, 같이 쓰면 한 기체의 데칼이 다른 기체에도 보인다
@@ -1324,7 +1451,7 @@ public partial class ACO_SceneBaker
         foreach (ACO_VehicleDecal vd in SceneDecals())
         {
             bool dup = false;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < DecalSlots(vd); i++)
             {
                 Material m = DecalMaterialOf(vd, i);
                 if (m == null) { continue; }
@@ -1341,7 +1468,8 @@ public partial class ACO_SceneBaker
         var used = new HashSet<Material>();
         foreach (ACO_VehicleDecal vd in SceneDecals())
         {
-            for (int i = 0; i < 2; i++)
+            int slots = DecalSlots(vd);
+            for (int i = 0; i < slots; i++)
             {
                 Material m = DecalMaterialOf(vd, i);
                 if (m != null && !used.Contains(m)) { used.Add(m); continue; }
@@ -1362,10 +1490,10 @@ public partial class ACO_SceneBaker
                     PrefabUtility.RecordPrefabInstancePropertyModifications(p);
                 }
                 Undo.RecordObject(vd, "ACO decal material");
-                if (vd.Materials == null || vd.Materials.Length < 2)
+                if (vd.Materials == null || vd.Materials.Length < slots)
                 {
-                    var arr = new Material[2];
-                    if (vd.Materials != null) { for (int k = 0; k < vd.Materials.Length && k < 2; k++) { arr[k] = vd.Materials[k]; } }
+                    var arr = new Material[slots];
+                    if (vd.Materials != null) { for (int k = 0; k < vd.Materials.Length && k < slots; k++) { arr[k] = vd.Materials[k]; } }
                     vd.Materials = arr;
                 }
                 vd.Materials[i] = fresh;
@@ -1374,6 +1502,9 @@ public partial class ACO_SceneBaker
             }
         }
     }
+
+    /// 데칼 칸 수(프로젝터 수 — 예전 기체는 2, 미러를 더하면 4).
+    private static int DecalSlots(ACO_VehicleDecal vd) { return Mathf.Max(2, vd.Projectors != null ? vd.Projectors.Length : 0); }
 
     private static List<ACO_VehicleDecal> SceneDecals()
     {
@@ -1412,9 +1543,14 @@ public partial class ACO_SceneBaker
     private static bool DecalSampleNeedsCollider(MeshFilter mf, Transform root)
     {
         if (mf.sharedMesh == null || mf.GetComponent<Collider>() != null) { return false; }
+        // 표시 판(라운델 판 · 헐넘버 TMP 글자 — 6-368)도 뺀다: 기체 표면 위 얇은 판이라 콜라이더를 달면 데칼 건이 기체 대신 판을 맞힌다.
+        if (mf.GetComponent<TMPro.TMP_Text>() != null || mf.name.StartsWith("Roundel_")) { return false; }
         for (Transform t = mf.transform; t != null && t != root; t = t.parent)
         {
-            if (t.name == "WeaponVis") { return false; }
+            // ACO_PaintMeshKeep = 빌드 메시 데이터 지킴이(도장 설치 — 시작할 때 꺼지는 아주 작은 렌더러, 콜라이더 달면 안 된다)
+            if (t.name == "WeaponVis" || t.name == "ACO_Roundels" || t.name == "ACO_Marks" || t.name == ACO_PaintInstaller.MeshKeepName) { return false; }
+            // F-35B 미리보기는 스튜디오 설치가 조준용 겉면에만 콜라이더를 단다(무장 · 실내 · 등화는 일부러 없음 — 달면 데칼 건이 그걸 맞힌다, 2026-11-30 디버깅)
+            if (t.name == ACO_F35BStudio.HolderName) { return false; }
         }
         return true;
     }

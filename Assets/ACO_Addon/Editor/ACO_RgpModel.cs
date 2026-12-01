@@ -222,7 +222,10 @@ public static partial class ACO_PrefabBuilder
                 if (module == null || entity == null) { continue; }
                 var rails = new List<MeshFilter>();
                 var parts = new List<MeshFilter>();
-                foreach (MeshFilter mf in entity.GetComponentsInChildren<MeshFilter>(true))
+                // 그 모듈의 외형 묶음 안에서만 찾는다(RGP-D 묶음의 레일건 포드가 섞이지 않게). 묶음이 없으면 기체 전체(예전처럼)
+                GameObject visGroup = special.ModuleVisuals != null && k < special.ModuleVisuals.Length ? special.ModuleVisuals[k] : null;
+                Transform scope = visGroup != null ? visGroup.transform : entity.transform;
+                foreach (MeshFilter mf in scope.GetComponentsInChildren<MeshFilter>(true))
                 {
                     if (mf.sharedMesh == null || !mf.sharedMesh.name.StartsWith("ACO_RGP_")) { continue; }
                     parts.Add(mf);

@@ -1,3 +1,63 @@
+<size=120%><b></b></size>
+
+<b>IMPROVEMENTS</b>
+• Reduced frame drops during missions. Lighter work when many NPC fighters, AA guns, SAMs and escort units are active, and work that used to run all at once every 0.5 or 1 second is now spread over frames, so the periodic stutter is reduced
+• Reduced the load when many missiles are in the air. Other players' and NPC missiles far from you are updated less often (your own missiles and missiles aimed at you are unchanged)
+• Made missile smoke and explosion effects lighter
+• Made target markers, the radar and missile lock-on search lighter
+• Hangar panels (shop, loadout, paint and more) no longer redraw while you fly, and update as soon as you come back
+• Reduced the load when many F-35Bs are around. Weapon bay doors and swing-rail weapons now move by animation, cutting most of the per-aircraft work
+• Fixed the F-35B refueling probe not extending during aerial refueling, with the hose connecting to the wrong spot
+• The F-35B support-strike aiming laser now comes from the EOTS under the nose (it used to come from an invisible pod position)
+• Fixed some E wing missiles disappearing after switching airframe types several times
+• Fixed a shot-down F-35B staying intact, and E weapons floating where the wreck was
+• Fixed some enemy fighters not coming to the zone in Breaking Point
+• Fixed a decal adjustment not being saved when you switched the preview aircraft right after moving a slider in the Decal Studio
+• Made target markers, the tactical map and kill checks lighter in missions with many ships and ground units (looking up a unit's state now takes up to 1/20 of the time)
+
+<size=120%><b>2026-11-29 Hotfix</b></size>
+
+<b>FIXES</b>
+• Fixed F-35B gun rounds being blocked by the aircraft itself in flight. Rounds now clear the aircraft on other players' screens too
+• Fixed some faces of the F-35B weapon bay swing rail parts being flipped and showing as holes or black faces
+• Fixed the top of the F-35B swing rails poking out toward the intakes. Weapon positions and sizes are unchanged
+• Fixed weapons on the F-35B swing rails floating away from the rail and its clamps
+• Fixed the size slider on the decal gun panel not being grabbable
+
+<size=120%><b>2026-11-29</b></size>
+
+<b>NEW</b>
+• Added a new aircraft, the F-35B. It has about the same top speed as the F/A-18E with better acceleration and maneuverability, but armor x0.85. Special weapons come out of the fuselage weapon bays, and paint, hull numbers, kill marks and decals all work on it
+• Slow the F-35B down with the landing gear down and it switches to low-speed mode (STOVL) for hovering and vertical takeoff and landing; speed up and it returns to normal flight. To see how it works, press the ? next to "VTOL" on the F-35B card in [AIRCRAFT]
+• The F-35B can be bought for 1,000,000 CR from prestige ★1. Prestiging resets your upgrades, but a purchased F-35B stays yours
+• The loadout panel now has [UPGRADES] and [AIRCRAFT] tabs at the top right. In [AIRCRAFT] you can compare the F/A-18E, F/A-18F and F-35B by silhouette, performance graph (speed, acceleration, maneuver, armor) and traits, then pick or buy one
+• You can pick an aircraft before joining the roster. It is saved as your preferred aircraft, and your slot switches to it when you join
+• Changing aircraft has moved to the [AIRCRAFT] tab of the loadout panel. You can no longer switch aircraft on the roster card
+• Picking up the decal gun now shows a small panel above it. It stays after you put the gun down and goes away when you press [RESET GUN]. Use the size, rotate, left/right and up/down sliders to fine-tune a placed decal right away, and switch between decal 1 / 2 or toggle the mirror from there too
+• Mirror no longer uses the decal 2 slot. Turn on [MIRROR] for a decal and the same decal also appears at the matching spot on the other side of the aircraft, so with both decals mirrored you can show up to 4
+• Changed how prestige levels are shown. Nameplates, the high score board and the pilot record show a star, a Roman numeral, a hyphen and the level (e.g. ★II-148)
+
+<b>BALANCE</b>
+• F/A-18F: armor x1.2, slightly lower thrust and maneuverability (the price of rear-seat weapons)
+
+<b>FIXES</b>
+• Fewer false shoot-downs: leaving the cockpit outside a safe zone now counts once, only when that aircraft is actually destroyed or recalled. If the seat lets go for a moment and you get back into the same aircraft, it no longer counts
+• Fixed the prestige mark overlapping the level and score on the high score board
+• Fixed the MFD special weapon slot showing "N/A" under the weapon name
+
+<size=120%><b>2026-11-26</b></size>
+
+<b>NEW</b>
+• Added 200 aircraft paint schemes. Pick a paint you own in the [PAINT] tab of the Aircraft Studio and equip it; other players see it too. Pylons and armor plates follow the aircraft's pattern
+• A supply crate now sits next to the Aircraft Studio in the hangar. Spend credits to draw a paint (Common, Rare, Legendary), and everyone in the room watches the crate open together. Duplicates earn mileage, which you can exchange for the paint you want
+• Added a [MARKINGS] tab to the Aircraft Studio. Turn the hull number (nose, flaps, fin tip), roundels (fuselage, wings, tail), callsign and kill marks on or off by position, and choose colors for the hull number, callsign and kill marks
+• Added Prestige ★1. Max out every upgrade and the Prestige button at the top of the hangar lights up. Prestiging resets all upgrade levels to 0 (credits, purchased weapons, paints and titles stay), and a ★ appears on your nameplate and pilot record
+• The ★1 reward unlocks the prestige-only special weapon RGP-D (Dual Rail Gun Pod). Two rail guns, one on each wing, fire in turn. It cannot be bought
+
+<b>FIXES</b>
+• Fixed decals breaking into blank white plates, and memory use growing, after changing decal images many times
+• Fixed letters being typed into the input fields when walking with WASD on desktop after entering a TAC name
+
 <size=120%><b>2026-11-24</b></size>
 
 <b>NEW</b>

@@ -76,6 +76,7 @@ public partial class ACO_HUDBuilder
             }
             list.Add(tmp);
         }
+        if (marks.FinTexts != null) { foreach (TextMeshPro x in marks.FinTexts) { if (x != null && x.name.EndsWith(ACO_F35BMarks.Suffix)) { list.Add(x); } } }   // F-35B 판은 남긴다(6-376)
         bool same = marks.FinTexts != null && marks.FinTexts.Length == list.Count;
         for (int i = 0; same && i < list.Count; i++) { same = marks.FinTexts[i] == list[i]; }
         if (!same)
@@ -123,6 +124,8 @@ public partial class ACO_HUDBuilder
         fbg.color = new Color(0.05f, 0.14f, 0.08f, 1f);
         InputField input = field.AddComponent<InputField>();
         input.characterLimit = maxLen;
+        // 키보드 이동(Navigation) 끔 — Automatic이면 입력을 마친 칸이 선택된 채 남아 WASD(UI 이동)로 옆 칸이 선택되고 켜져 걷는 키가 글자로 들어갔다(사용자 "헐넘버에 wasdwds")
+        input.navigation = new Navigation { mode = Navigation.Mode.None };
         input.lineType = InputField.LineType.SingleLine;
         Text txt = NewLegacyText(fr, "Text", legacy, "", new Color(0.35f, 1f, 0.45f, 1f));
         txt.fontSize = 30;

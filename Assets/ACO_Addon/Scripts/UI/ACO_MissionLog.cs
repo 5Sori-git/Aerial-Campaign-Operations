@@ -55,6 +55,8 @@ namespace ACO
         public int MaxPilots = 12;
         [Tooltip("조종사 이름 최대 글자 수")]
         public int NameLength = 14;
+        [Tooltip("하이스코어판 이름 최대 글자 수(2026-11-27 — 이름 칸 52%까지)")]
+        public int BestNameLength = 12;
         [Tooltip("최고 획득 순위에 보일 인원")]
         public int MaxBestRows = 8;
         [Tooltip("최고 획득 순위를 다시 읽는 주기(초)")]
@@ -268,7 +270,10 @@ namespace ACO
                 VRCPlayerApi p = _bestPlayers[best];
                 int lv = Progress != null ? Progress.GetPlayerLevel(p) : -1;   // 6-340: 조종사 레벨(강화 단계 합)
                 string lvText = lv < 0 ? "-" : (maxLv > 0 && lv >= maxLv ? "<color=#FFCC33>" + lv + "</color>" : lv.ToString());
-                string line = (k + 1) + ". " + Shorten(p.displayName) + "<pos=47%>" + lvText + "<pos=62%>" + _bestValues[best].ToString("N0");
+                int pr = Progress != null ? Progress.GetPlayerPrestige(p) : 0;
+                // 프레스티지(이름표와 같게): ★n을 작게 + 조금 띄워(2026-11-27 — "★1310"처럼 붙어 점수 칸까지 밀려 겹쳤다). 칸은 이름 0~52% · LV 52~75% · 점수 75%~(판 오른쪽 여백을 써서 긴 이름도 LV 칸을 덜 침범)
+                if (pr > 0 && Progress != null) { lvText = "<size=85%>" + Progress.PrestigePrefix(pr) + "</size>" + lvText; }   // ★II-310(2026-11-27 — 로마 숫자 + 하이픈)
+                string line = (k + 1) + ". " + ShortenTo(p.displayName, BestNameLength) + "<pos=52%>" + lvText + "<pos=75%>" + _bestValues[best].ToString("N0");
                 string color = p.isLocal ? "#FFD24D" : (k == 0 ? "#FFE9A8" : (k == 1 ? "#D5DDE0" : (k == 2 ? "#E0A878" : "")));
                 s += "\n" + (color != "" ? "<color=" + color + ">" + line + "</color>" : line);
                 _bestValues[best] = 0;
@@ -309,10 +314,18 @@ namespace ACO
                 _bestTimer = BestRefreshInterval;
                 RefreshBest();
             }
+            // 격추 훑기: 미션 중엔 PollInterval에 한 바퀴, 매 프레임 조금씩(2026-11-30 — 0.5초마다 유닛 전부를 한 프레임에 훑어 끊겼다)
+            if (_scanRunning && Generator != null && _unitCount > 0)
+            {
+                int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / Mathf.Max(PollInterval, 0.05f)), 1, _unitCount);
+                int end = Mathf.Min(_scanPos + step, _unitCount);
+                ScanRange(_scanPos, end);
+                _scanPos = end >= _unitCount ? 0 : end;
+            }
             _pollTimer -= Time.deltaTime;
             if (_pollTimer > 0f) { return; }
             _pollTimer = PollInterval;
-            if (Manager == null || Generator == null) { return; }
+            if (Manager == null || Generator == null) { _scanRunning = false; return; }
 
             int state = Manager.GetState();
             if (state != ACO_MissionManager.STATE_IDLE)
@@ -326,10 +339,8 @@ namespace ACO
                 }
             }
 
-            if (state == ACO_MissionManager.STATE_RUNNING)
-            {
-                Scan();
-            }
+            _scanRunning = state == ACO_MissionManager.STATE_RUNNING;
+            if (_scanRunning) { }   // 훑기는 위에서 매 프레임 조금씩
             else if (state != ACO_MissionManager.STATE_IDLE && !_finalScanned)
             {
                 // 끝나는 순간 한 번 더 본다(마지막 목표 격추가 상태 변경과 같이 들어오는 경우). 그 뒤 격추는 점수가 없으니 기록하지 않는다.
@@ -343,9 +354,14 @@ namespace ACO
             if (_bodyDirty) { RefreshBody(); }
         }
 
-        private void Scan()
+        private bool _scanRunning;
+        private int _scanPos;
+
+        private void Scan() { ScanRange(0, _unitCount); }
+
+        private void ScanRange(int from, int to)
         {
-            for (int u = 0; u < _unitCount; u++)
+            for (int u = from; u < to; u++)
             {
                 int category = _unitCategory[u];
                 int i = _unitIndex[u];
@@ -673,12 +689,14 @@ namespace ACO
             return label + "-" + keypad;
         }
 
-        private string Shorten(string name)
+        private string Shorten(string name) { return ShortenTo(name, NameLength); }
+
+        private string ShortenTo(string name, int length)
         {
             if (string.IsNullOrEmpty(name)) { return "[[log.unknown]]"; }
             // TMP 태그로 해석되지 않게 꺾쇠를 바꾼다. 번역 토큰([[ ]])으로 읽히지 않게 겹대괄호도 끊는다
             name = name.Replace("<", "(").Replace(">", ")").Replace("[[", "[ [").Replace("]]", "] ]");
-            return name.Length > NameLength ? name.Substring(0, NameLength) : name;
+            return name.Length > length ? name.Substring(0, length) : name;
         }
 
         private string FormatTime(float seconds)

@@ -26,7 +26,7 @@ public static class ACO_PaintInstaller
     private const string EBodyMat = "Assets/Pit-bool/FA-18/material/E/FA-18E.mat";
     private const string AcoFBodyMat = "Assets/ACO_Addon/Generated/ACO_FA-18F.mat";
     /// 마스크 굽는 방식이 바뀌면 올린다(Setup Check가 다시 굽게 알린다)
-    public const int MaskVersion = 1;
+    public const int MaskVersion = 3;   // 2: UV3(꼬리 좌표) 0을 넣음(6-376), 3: F-35B UV4(실제 좌표) · 뿌리 이음(6-376)
     private const int RayCount = 160;          // 구 전체 방향 수(법선 쪽 반구 ≈ 80)
     private const float EscapeRatio = 0.10f;   // 이만큼 넘게 빠져나가면 바깥
     private const float RayLength = 60f;
@@ -43,6 +43,12 @@ public static class ACO_PaintInstaller
     public const string SideNrmPath = MaskDir + "/PaintSideNrm.asset";
     public const string CardSideMatPath = "Assets/ACO_Addon/Generated/ACO_PaintCardSide.mat";
     private const int SideW = 384, SideH = 128;
+    // 파일런 · 장갑판(2026-11-25 사용자 "파일런도 같이 칠할 수 없어?" · "파일런이랑 장갑판" → 색 규칙 "A로 해줘" — 기체 무늬를 그 자리에서 이어서):
+    // 부품 메시마다, 붙은 자리(Main.E 기준)별로 기체 좌표 · 법선을 넣은 사본(PaintPart_*, MaskDir — 파일런은 유료 모델 파생)을 만들고
+    // 원래 머티리얼마다 도장 머티리얼(Generated/ACO_Paint_Part_<머티리얼 이름>)을 둔다. 발사 레일 · 어댑터 · 무장 · 포드는 칠하지 않는다.
+    public const int PartVersion = 2;   // 2: UV3 0(6-376)
+    private static readonly string[] PartMeshNames = { "pyron", "pyron.002", "Tank_Pilon", "ACO_ArmorKit_FA18E" };
+    private const string PartPrefix = "PaintPart_";
 
     [MenuItem("ACO/Airframe Variant/Install Paint In E Prefab")]
     public static void Install()
@@ -71,11 +77,15 @@ public static class ACO_PaintInstaller
             if (!BakeMasks(asset, type, masks, log)) { return; }
         }
 
+        ACO_F35BRoundelErase.Apply();   // F-35B 몸체 텍스처 라운델 지운 복사본(도장 머티리얼이 복사해 간다)
+        var f35Masks = ACO_F35BPaint.Bake(asset, log);   // F-35B(6-376 — 있으면)
+
         // 2) 도장 머티리얼
         Material pe = PaintMaterial(PaintMatE, shader, eBody);
         Material pf = PaintMaterial(PaintMatF, shader, fBody);
 
         // 3) 프리팹
+        var partCache = new Dictionary<string, Mesh>();
         GameObject root = PrefabUtility.LoadPrefabContents(ACO_AirframeInstaller.EPath);
         try
         {
@@ -101,6 +111,12 @@ public static class ACO_PaintInstaller
                     mats.Add(type == "E" ? pe : pf);
                 }
             }
+            // 파일런 · 장갑판(무장 세트마다 있는 복사본까지 — 꺼져 있어도)
+            SkinnedMeshRenderer eMainSmr = FindSmr(entity.transform, "Main.E");
+            int partN = AddParts(entity.transform, eMainSmr.transform, partCache, shader, renderers, slots, mats);
+            log.Add($"파일런 · 장갑판: 렌더러 {partN}개 · 자리별 메시 {partCache.Count}개");
+            int f35N = ACO_F35BPaint.Attach(root.transform, f35Masks, shader, renderers, slots, mats);
+            if (f35N > 0) { log.Add($"F-35B: 렌더러 {f35N}개"); }
             Transform holder = entity.transform.Find("ACO_Paint");
             if (holder == null) { holder = new GameObject("ACO_Paint").transform; holder.SetParent(entity.transform, false); }
             ACO_VehiclePaint vp = holder.GetComponent<ACO_VehiclePaint>();
@@ -109,6 +125,7 @@ public static class ACO_PaintInstaller
             vp.Renderers = renderers.ToArray();
             vp.Slots = slots.ToArray();
             vp.PaintMaterials = mats.ToArray();
+            vp.MeshKeep = BuildMeshKeep(holder, renderers, mats, false);
             UdonSharpEditorUtility.CopyProxyToUdon(vp);
             // AddUdonSharpComponent는 Continuous로 붙는다 — 수동 동기화(탈 때 한 번 보낸다)
             VRC.Udon.UdonBehaviour vub = UdonSharpEditorUtility.GetBackingUdonBehaviour(vp);
@@ -126,8 +143,10 @@ public static class ACO_PaintInstaller
         BakePlanMaps(asset);
         CardMaterial();
         InstallSample(masks);
+        InstallSampleParts(partCache, shader);
+        InstallSampleKeep();
         AssetDatabase.SaveAssets();
-        Debug.Log("[ACO] 기체 도장을 E형 프리팹에 넣었습니다(마스크 메시 4개 · 도장 머티리얼 E/F · ACO_Paint · 고르기 카드 지도 · 샘플 기체). Bake 하세요.\n" + string.Join("\n", log));
+        Debug.Log("[ACO] 기체 도장을 E형 프리팹에 넣었습니다(마스크 메시 4개 · 파일런 · 장갑판 · 도장 머티리얼 · ACO_Paint · 고르기 카드 지도 · 샘플 기체). Bake 하세요.\n" + string.Join("\n", log));
     }
 
     /// 도장 값 표 · 카드 머티리얼만 다시(도장 목록을 바꿨을 때 — 마스크는 그대로).
@@ -139,22 +158,48 @@ public static class ACO_PaintInstaller
         Debug.Log("[ACO] 기체 도장: 고르기 카드 값 표를 다시 만들었습니다.");
     }
 
+    /// 미리보기 복사본에서 형식 t의 부품만 켠다(6-373 — 프로필이든 옛 E/F 묶음이든).
+    public static void ShowAirframe(ACO_AirframeVariant v, int t)
+    {
+        if (v == null) { return; }
+        int n = Mathf.Max(v.ProfileCount(), 2);
+        for (int i = 0; i < n; i++) { if (i != t) { SetObjs(v.ObjectsOf(i), false); } }
+        SetObjs(v.ObjectsOf(t), true);
+    }
+
+    private static void SetObjs(GameObject[] list, bool on)
+    {
+        if (list == null) { return; }
+        foreach (GameObject o in list) { if (o) { o.SetActive(on); } }
+    }
+
     /// E형 프리팹의 도장 설치가 지금 것인가(Setup Check): ACO_Paint가 있고, 칠하는 렌더러 4개의 메시가 지금 판 마스크다.
     public static bool IsCurrent()
     {
         GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_AirframeInstaller.EPath);
         if (asset == null || asset.GetComponentInChildren<ACO_AirframeVariant>(true) == null) { return true; }   // 기체 형식이 없으면 해당 없음
         ACO_VehiclePaint vp = asset.GetComponentInChildren<ACO_VehiclePaint>(true);
-        if (vp == null || vp.Renderers == null || vp.Renderers.Length != 4 || vp.PaintMaterials == null || vp.PaintMaterials.Length != 4) { return false; }
+        // 몸통 · 캐노피 4 + 프리팹 안의 파일런 · 장갑판 전부
+        int parts = 0;
+        foreach (MeshFilter mf in asset.GetComponentsInChildren<MeshFilter>(true)) { if (IsPartMesh(mf.sharedMesh) && !InMeshKeep(mf.transform)) { parts++; } }
+        int f35 = ACO_F35BPaint.ExpectedCount(asset);   // F-35B 몸체 · 문 · 조종면(6-376)
+        int want = 4 + parts + f35;
+        if (vp == null || vp.Renderers == null || vp.Renderers.Length != want || vp.PaintMaterials == null || vp.PaintMaterials.Length != want) { return false; }
         VRC.Udon.UdonBehaviour vub = UdonSharpEditorUtility.GetBackingUdonBehaviour(vp);
         if (vub == null || vub.programSource == null || vub.SyncMethod != VRC.SDKBase.Networking.SyncType.Manual) { return false; }
+        int smrN = 0;
         foreach (Renderer r in vp.Renderers)
         {
-            if (!(r is SkinnedMeshRenderer smr) || smr.sharedMesh == null) { return false; }
-            string path = AssetDatabase.GetAssetPath(smr.sharedMesh);
-            if (!path.StartsWith(MaskDir)) { return false; }
-            if (ReadUserData(path, "v") != MaskVersion.ToString()) { return false; }
+            Mesh mesh = null;
+            if (r is SkinnedMeshRenderer smr) { mesh = smr.sharedMesh; smrN++; }
+            else if (r != null) { MeshFilter mf = r.GetComponent<MeshFilter>(); mesh = mf != null ? mf.sharedMesh : null; }
+            if (mesh == null) { return false; }
+            string path = AssetDatabase.GetAssetPath(mesh);
+            if (!path.StartsWith(MaskDir) && !path.StartsWith(ACO_F35BPaint.Dir)) { return false; }
+            if (ReadUserData(path, "v") != (r is SkinnedMeshRenderer ? MaskVersion : PartVersion).ToString()) { return false; }
         }
+        if (smrN < 4) { return false; }
+        if (!KeepCovers(vp.MeshKeep, vp.Renderers)) { return false; }
         if (AssetDatabase.LoadAssetAtPath<Texture2D>(PlanPosPath) == null || AssetDatabase.LoadAssetAtPath<Texture2D>(PlanNrmPath) == null) { return false; }
         if (AssetDatabase.LoadAssetAtPath<Texture2D>(SidePosPath) == null || AssetDatabase.LoadAssetAtPath<Texture2D>(SideNrmPath) == null) { return false; }
         if (!CardTableCurrent()) { return false; }
@@ -171,8 +216,7 @@ public static class ACO_PaintInstaller
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, scene);
             var v = go.GetComponentInChildren<ACO_AirframeVariant>(true);
-            if (v.EObjects != null) { foreach (GameObject o in v.EObjects) { if (o) { o.SetActive(type == "E"); } } }
-            if (v.FObjects != null) { foreach (GameObject o in v.FObjects) { if (o) { o.SetActive(type == "F"); } } }
+            ShowAirframe(v, type == "F" ? ACO_AirframeVariant.TYPE_F : ACO_AirframeVariant.TYPE_E);
             GearUpCanopyClosed(go);
             Transform eModelMain = FindSmr(go.transform, "Main.E") != null ? FindSmr(go.transform, "Main.E").transform : null;
             if (eModelMain == null) { Debug.LogError("[ACO] 기체 도장: Main.E를 찾지 못했습니다."); return false; }
@@ -262,6 +306,7 @@ public static class ACO_PaintInstaller
                 copy.name = "PaintMask_" + n;
                 copy.colors = cols;
                 copy.SetUVs(2, pos);
+                copy.SetUVs(3, new List<Vector4>(new Vector4[pos.Count]));   // 꼬리 좌표 없음(0) — 비워 두면 셰이더가 다른 값을 읽어 F-35B 별 격자로 빠졌다(6-376)
                 masks[n] = SaveMask(copy, source[n], n);
                 log.Add($"{n}: 칠함 {ext}면 · 안쪽 {inn}면(노즐 {noz})");
             }
@@ -285,6 +330,7 @@ public static class ACO_PaintInstaller
         {
             EditorUtility.CopySerialized(copy, existing);
             existing.name = "PaintMask_" + name;
+            ReuploadPaintData(existing, copy);
             EditorUtility.SetDirty(existing);
             AssetDatabase.SaveAssetIfDirty(existing);
             Object.DestroyImmediate(copy);
@@ -369,7 +415,296 @@ public static class ACO_PaintInstaller
             if (s == null) { continue; }
             if (s.sharedMesh == null || !AssetDatabase.GetAssetPath(s.sharedMesh).StartsWith(MaskDir)) { return false; }
         }
+        // 샘플 기체의 파일런 · 장갑판도 칠하는 사본이어야 한다
+        foreach (MeshFilter mf in studio.SampleRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (IsPartMesh(mf.sharedMesh) && !IsPaintPart(mf.sharedMesh)) { return false; }
+        }
+        SampleTargets(studio.SampleRoot, out List<Renderer> rs, out List<Material> _);
+        Transform keep = studio.SampleRoot.Find(MeshKeepName);
+        return rs.Count == 0 || KeepCovers(keep != null ? keep.gameObject : null, rs.ToArray());
+    }
+
+    // ───────────── 빌드 메시 데이터 지킴이(2026-11-26) ─────────────
+    // Player Settings의 Optimize Mesh Data는 빌드 때 메시마다 "그 메시를 쓰는 렌더러의 머티리얼"이 안 쓰는 정점 데이터를 지운다.
+    // 기체 몸통 · 파일런은 평소 Standard이고 도장 머티리얼은 실행 중에 바꿔 끼우므로, 빌드가 마스크 메시의 정점 색(마스크 · 기체 좌표 법선)을 지워
+    // 업로드한 월드에서만 법선을 쓰는 무늬(별 띠 등)가 사라졌다. → 도장 메시마다 도장 머티리얼을 단 렌더러를 하나씩 둔다(빌드가 이것을 보고 데이터를 남긴다).
+    // 게임이 시작되면 ACO_VehiclePaint · ACO_PaintPicker가 끈다(화면 · 비용 없음). 에디터에서 겹쳐 보이지 않게 아주 작게 줄여 둔다.
+    public const string MeshKeepName = "ACO_PaintMeshKeep";
+
+    /// 지킴이 안의 오브젝트인가(부품 찾기 · 고르기 연결에서 뺀다).
+    public static bool InMeshKeep(Transform t)
+    {
+        for (; t != null; t = t.parent) { if (t.name == MeshKeepName) { return true; } }
+        return false;
+    }
+
+    private static Mesh MeshOf(Renderer r)
+    {
+        if (r is SkinnedMeshRenderer s) { return s.sharedMesh; }
+        MeshFilter mf = r != null ? r.GetComponent<MeshFilter>() : null;
+        return mf != null ? mf.sharedMesh : null;
+    }
+
+    /// parent 아래 지킴이를 새로 만든다(있던 것은 지운다). 렌더러마다 메시 하나에 렌더러 하나(같은 메시는 한 번).
+    private static GameObject BuildMeshKeep(Transform parent, List<Renderer> rs, List<Material> ms, bool inScene)
+    {
+        Transform old = parent.Find(MeshKeepName);
+        if (old != null)
+        {
+            if (inScene) { Undo.DestroyObjectImmediate(old.gameObject); } else { Object.DestroyImmediate(old.gameObject); }
+        }
+        var keep = new GameObject(MeshKeepName);
+        if (inScene) { Undo.RegisterCreatedObjectUndo(keep, "ACO paint mesh keep"); }
+        keep.transform.SetParent(parent, false);
+        keep.transform.localScale = Vector3.one * 0.001f;
+        var done = new HashSet<Mesh>();
+        for (int i = 0; i < rs.Count && i < ms.Count; i++)
+        {
+            Mesh m = MeshOf(rs[i]);
+            if (m == null || ms[i] == null || !done.Add(m)) { continue; }
+            var g = new GameObject(m.name);
+            g.transform.SetParent(keep.transform, false);
+            g.AddComponent<MeshFilter>().sharedMesh = m;
+            var mr = g.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { ms[i] };
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+        return keep;
+    }
+
+    /// 지킴이가 렌더러들의 메시를 모두 도장 셰이더 렌더러(켜짐)로 덮는가.
+    private static bool KeepCovers(GameObject keep, Renderer[] rs)
+    {
+        if (keep == null || rs == null) { return false; }
+        var have = new HashSet<Mesh>();
+        foreach (MeshRenderer mr in keep.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (!mr.enabled || mr.sharedMaterial == null || mr.sharedMaterial.shader == null || !mr.sharedMaterial.shader.name.Contains("AircraftPaint")) { continue; }
+            MeshFilter mf = mr.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null) { have.Add(mf.sharedMesh); }
+        }
+        foreach (Renderer r in rs)
+        {
+            Mesh m = MeshOf(r);
+            if (m != null && !have.Contains(m)) { return false; }
+        }
         return true;
+    }
+
+    /// 샘플 기체에서 칠하는 렌더러와 그 도장 머티리얼(Bake의 고르기 연결과 같은 규칙).
+    private static void SampleTargets(Transform sampleRoot, out List<Renderer> rs, out List<Material> ms)
+    {
+        rs = new List<Renderer>();
+        ms = new List<Material>();
+        Material pe = AssetDatabase.LoadAssetAtPath<Material>(PaintMatE), pf = AssetDatabase.LoadAssetAtPath<Material>(PaintMatF);
+        foreach (SkinnedMeshRenderer s in sampleRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            bool e = s.name == "Main.E" || s.name == "Canopy.E";
+            bool f = s.name == "Main.F" || s.name == "Canopy.F";
+            if ((!e && !f) || s.sharedMesh == null || !AssetDatabase.GetAssetPath(s.sharedMesh).StartsWith(MaskDir)) { continue; }
+            rs.Add(s);
+            ms.Add(e ? pe : pf);
+        }
+        foreach (MeshFilter mf in sampleRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (!IsPaintPart(mf.sharedMesh) || InMeshKeep(mf.transform)) { continue; }
+            MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+            int slot = mr != null ? FirstMaterialSlot(mr) : -1;
+            Material pm = slot >= 0 ? PartPaintMaterialFor(mr.sharedMaterials[slot]) : null;
+            if (pm == null) { continue; }
+            rs.Add(mr);
+            ms.Add(pm);
+        }
+        ACO_F35BStudio.SampleTargets(sampleRoot, rs, null, ms);   // 스튜디오 F-35B 미리보기(6-376 4c)
+    }
+
+    /// 격납고 샘플 기체(씬)에도 지킴이(고르기 화면이 끈다 — 연결은 Bake).
+    private static void InstallSampleKeep()
+    {
+        ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
+        if (studio == null || studio.SampleRoot == null) { return; }
+        SampleTargets(studio.SampleRoot, out List<Renderer> rs, out List<Material> ms);
+        if (rs.Count == 0) { return; }
+        BuildMeshKeep(studio.SampleRoot, rs, ms, true);
+        EditorSceneManager.MarkSceneDirty(studio.gameObject.scene);
+    }
+
+    /// 빌드 메시 데이터 지킴이가 E형 프리팹 · 샘플 기체 모두에 있나(Setup Check — Optimize Mesh Data가 켜져 있을 때 필수).
+    public static bool MeshKeepCurrent()
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_AirframeInstaller.EPath);
+        ACO_VehiclePaint vp = asset != null ? asset.GetComponentInChildren<ACO_VehiclePaint>(true) : null;
+        if (vp != null && !KeepCovers(vp.MeshKeep, vp.Renderers)) { return false; }
+        ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
+        if (studio == null || studio.SampleRoot == null) { return true; }
+        SampleTargets(studio.SampleRoot, out List<Renderer> rs, out List<Material> _);
+        Transform keep = studio.SampleRoot.Find(MeshKeepName);
+        return rs.Count == 0 || KeepCovers(keep != null ? keep.gameObject : null, rs.ToArray());
+    }
+
+    // ───────────── 파일런 · 장갑판 ─────────────
+
+    /// 칠하는 부품 메시인가(원래 메시 이름이거나 이미 만든 사본).
+    public static bool IsPartMesh(Mesh m)
+    {
+        if (m == null) { return false; }
+        return IsPaintPart(m) || System.Array.IndexOf(PartMeshNames, m.name) >= 0;
+    }
+
+    public static bool IsPaintPart(Mesh m)
+    {
+        return m != null && AssetDatabase.GetAssetPath(m).StartsWith(MaskDir + "/" + PartPrefix);
+    }
+
+    /// 부품의 원래 머티리얼에 맞는 도장 머티리얼(만들지 않는다 — Bake용). 없으면 null.
+    public static Material PartPaintMaterialFor(Material body)
+    {
+        return body == null ? null : AssetDatabase.LoadAssetAtPath<Material>(PartMatPath(body));
+    }
+
+    private static string PartMatPath(Material body)
+    {
+        string n = body.name;
+        foreach (char c in System.IO.Path.GetInvalidFileNameChars()) { n = n.Replace(c, '_'); }
+        return "Assets/ACO_Addon/Generated/ACO_Paint_Part_" + n + ".mat";
+    }
+
+    /// root 아래 칠하는 부품의 메시를 자리별 사본으로 바꾸고 렌더러 · 칸 · 도장 머티리얼을 목록에 더한다. 더한 렌더러 수.
+    private static int AddParts(Transform root, Transform eMain, Dictionary<string, Mesh> cache, Shader shader,
+        List<Renderer> renderers, List<int> slots, List<Material> mats)
+    {
+        int n = 0;
+        var paintMats = new Dictionary<Material, Material>();
+        foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (!IsPartMesh(mf.sharedMesh) || InMeshKeep(mf.transform)) { continue; }
+            MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+            if (mr == null) { continue; }
+            int slot = FirstMaterialSlot(mr);
+            if (slot < 0) { continue; }
+            Material body = mr.sharedMaterials[slot];
+            if (!paintMats.TryGetValue(body, out Material pm)) { pm = PaintMaterial(PartMatPath(body), shader, body); paintMats[body] = pm; }
+            Mesh baked = BakePart(mf, eMain, cache);
+            if (baked == null) { continue; }
+            mf.sharedMesh = baked;
+            renderers.Add(mr);
+            slots.Add(slot);
+            mats.Add(pm);
+            n++;
+        }
+        return n;
+    }
+
+    private static int FirstMaterialSlot(Renderer r)
+    {
+        Material[] ms = r.sharedMaterials;
+        for (int i = 0; i < ms.Length; i++) { if (ms[i] != null) { return i; } }
+        return -1;
+    }
+
+    /// 부품 하나의 칠하는 사본(같은 원래 메시 · 같은 자리면 하나를 같이 쓴다): COLOR.r 1(전부 칠함) · COLOR.gba 기체 좌표 법선 · UV2 기체 좌표.
+    private static Mesh BakePart(MeshFilter mf, Transform eMain, Dictionary<string, Mesh> cache)
+    {
+        Mesh src = SourceOf(mf.sharedMesh);
+        if (src == null) { Debug.LogWarning($"[ACO] 기체 도장: '{mf.name}' 부품의 원래 메시를 찾지 못했습니다(사본 .meta의 src).", mf); return null; }
+        Transform t = mf.transform;
+        Vector3 lp = eMain.InverseTransformPoint(t.position);
+        Vector3 lf = eMain.InverseTransformDirection(t.forward), lu = eMain.InverseTransformDirection(t.up);
+        Vector3 ls = new Vector3(t.lossyScale.x / eMain.lossyScale.x, t.lossyScale.y / eMain.lossyScale.y, t.lossyScale.z / eMain.lossyScale.z);
+        string key = src.name + "|" + V3(lp, 1000f) + "|" + V3(lf, 1000f) + "|" + V3(lu, 1000f) + "|" + V3(ls, 1000f);
+        if (cache.TryGetValue(key, out Mesh done)) { return done; }
+        Vector3[] v = src.vertices;
+        Vector3[] nr = src.normals;
+        var cols = new Color[v.Length];
+        var pos = new List<Vector3>(v.Length);
+        for (int i = 0; i < v.Length; i++)
+        {
+            Vector3 wn = t.rotation * (nr != null && i < nr.Length ? nr[i] : Vector3.up);
+            Vector3 ln = eMain.InverseTransformDirection(wn).normalized;
+            cols[i] = new Color(1f, ln.x * 0.5f + 0.5f, ln.y * 0.5f + 0.5f, ln.z * 0.5f + 0.5f);
+            pos.Add(eMain.InverseTransformPoint(t.TransformPoint(v[i])));
+        }
+        Mesh copy = Object.Instantiate(src);
+        string file = PartPrefix + Safe(src.name) + "_" + Fnv(key).ToString("x8");
+        copy.name = file;
+        copy.colors = cols;
+        copy.SetUVs(2, pos);
+        copy.SetUVs(3, new List<Vector4>(new Vector4[pos.Count]));   // 꼬리 좌표 없음(0 — 6-376)
+        Mesh saved = SavePart(copy, src, file);
+        cache[key] = saved;
+        return saved;
+    }
+
+    private static string V3(Vector3 v, float k) { return Mathf.RoundToInt(v.x * k) + "," + Mathf.RoundToInt(v.y * k) + "," + Mathf.RoundToInt(v.z * k); }
+
+    private static string Safe(string s)
+    {
+        foreach (char c in System.IO.Path.GetInvalidFileNameChars()) { s = s.Replace(c, '_'); }
+        return s.Replace('.', '_').Replace(' ', '_');
+    }
+
+    private static uint Fnv(string s)
+    {
+        uint h = 2166136261;
+        foreach (char c in s) { h ^= c; h *= 16777619; }
+        return h;
+    }
+
+    /// 부품 사본 저장(있으면 내용만 바꿔 GUID를 지킨다). .meta userData에 원래 메시 · 판 번호.
+    private static Mesh SavePart(Mesh copy, Mesh source, string file)
+    {
+        string path = $"{MaskDir}/{file}.asset";
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        Mesh result;
+        if (existing != null)
+        {
+            EditorUtility.CopySerialized(copy, existing);
+            existing.name = file;
+            ReuploadPaintData(existing, copy);
+            EditorUtility.SetDirty(existing);
+            AssetDatabase.SaveAssetIfDirty(existing);
+            Object.DestroyImmediate(copy);
+            result = existing;
+        }
+        else
+        {
+            AssetDatabase.CreateAsset(copy, path);
+            result = copy;
+        }
+        AssetImporter imp = AssetImporter.GetAtPath(path);
+        string ud = "src=" + GlobalObjectId.GetGlobalObjectIdSlow(source) + ";v=" + PartVersion;
+        if (imp != null && imp.userData != ud) { imp.userData = ud; imp.SaveAndReimport(); }
+        return AssetDatabase.LoadAssetAtPath<Mesh>(path) ?? result;
+    }
+
+    /// 격납고 샘플 기체(씬)의 파일런 · 장갑판에도 칠하는 사본을 넣는다(고르기 연결은 Bake).
+    private static void InstallSampleParts(Dictionary<string, Mesh> cache, Shader shader)
+    {
+        ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
+        if (studio == null || studio.SampleRoot == null) { return; }
+        SkinnedMeshRenderer eMain = FindSmr(studio.SampleRoot, "Main.E");
+        if (eMain == null) { return; }
+        int n = 0;
+        foreach (MeshFilter mf in studio.SampleRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (!IsPartMesh(mf.sharedMesh) || InMeshKeep(mf.transform)) { continue; }
+            MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+            int slot = mr != null ? FirstMaterialSlot(mr) : -1;
+            if (slot < 0) { continue; }
+            Material body = mr.sharedMaterials[slot];
+            if (PartPaintMaterialFor(body) == null) { PaintMaterial(PartMatPath(body), shader, body); }
+            Mesh baked = BakePart(mf, eMain.transform, cache);
+            if (baked == null || mf.sharedMesh == baked) { continue; }
+            Undo.RecordObject(mf, "ACO paint sample part");
+            mf.sharedMesh = baked;
+            EditorUtility.SetDirty(mf);
+            n++;
+        }
+        if (n > 0) { EditorSceneManager.MarkSceneDirty(studio.gameObject.scene); }
     }
 
     /// 도장 값 표가 지금 목록과 같은가(목록 · 색을 바꾸면 다시 만들어야 한다).
@@ -521,8 +856,7 @@ public static class ACO_PaintInstaller
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, scene);
             var v = go.GetComponentInChildren<ACO_AirframeVariant>(true);
-            if (v.EObjects != null) { foreach (GameObject o in v.EObjects) { if (o) { o.SetActive(true); } } }
-            if (v.FObjects != null) { foreach (GameObject o in v.FObjects) { if (o) { o.SetActive(false); } } }
+            ShowAirframe(v, ACO_AirframeVariant.TYPE_E);
             GearUpCanopyClosed(go);
             ACO_VehiclePaint vp = go.GetComponentInChildren<ACO_VehiclePaint>(true);
             Transform mt = FindSmr(go.transform, "Main.E").transform;
@@ -702,6 +1036,23 @@ public static class ACO_PaintInstaller
         AssetDatabase.SaveAssetIfDirty(m);
         return m;
     }
+
+    /// 샘플 빌드 지킴이만 다시(F-35B 스튜디오 미리보기를 새로 구운 뒤 — 6-376).
+    public static void RefreshSampleKeep() { InstallSampleKeep(); AssetDatabase.SaveAssets(); }
+
+    /// CopySerialized는 에디터 GPU 데이터를 다시 올리지 않는다(옛 마스크가 그려졌다 — 6-376) — 칠 데이터(색 · UV2 · UV3)를 다시 넣어 올린다.
+    private static void ReuploadPaintData(Mesh dst, Mesh src)
+    {
+        dst.colors = src.colors;
+        var u2 = new List<Vector3>(); src.GetUVs(2, u2); if (u2.Count == dst.vertexCount) { dst.SetUVs(2, u2); }
+        var u3 = new List<Vector4>(); src.GetUVs(3, u3); if (u3.Count == dst.vertexCount) { dst.SetUVs(3, u3); }
+    }
+
+    // F-35B 도장(ACO_F35BPaint)이 같이 쓴다
+    public static void EnsureFolderPublic(string path) { EnsureFolder(path); }
+    public static Mesh MeshOfPublic(Renderer r) { return MeshOf(r); }
+    public static Material PaintMaterialPublic(string path, Shader shader, Material body) { return PaintMaterial(path, shader, body); }
+    public static string ReadUserDataPublic(string path, string key) { return ReadUserData(path, key); }
 
     private static void EnsureFolder(string path)
     {

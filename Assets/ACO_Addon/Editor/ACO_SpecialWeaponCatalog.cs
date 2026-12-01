@@ -24,6 +24,7 @@ public static class ACO_SpecialWeaponCatalog
     {
         public string Id, Name, Desc, Icon, Projectile;
         public int Price, Order;
+        public int Prestige;   // 0 = 일반 무장, n = 프레스티지 n 이상이면 열림(사지 않는다)
         public System.Action<ACO_DFUNC_Missile> Preset;
         public bool Ccip;
     }
@@ -36,7 +37,7 @@ public static class ACO_SpecialWeaponCatalog
     {
         { "4AAM", "MULTI-TARGET AAM\nLOCKS UP TO FOUR AIRCRAFT AT ONCE AND FIRES ONE MISSILE AT EACH. LONGER LOCK RANGE THAN STANDARD MISSILES." },
         { "UGB", "UNGUIDED BOMB\nFREE-FALL BOMBS. AIM WITH THE CCIP PIPPER. THE WIDEST BLAST OF ANY BOMB." },
-        { "RKT", "ROCKET LAUNCHER\nUNGUIDED ROCKET SALVOS FOR GROUND TARGETS. FIRES IN 8-ROUND BURSTS." },
+        { "RKT", "ROCKET LAUNCHER\nUNGUIDED ROCKETS FOR GROUND TARGETS. HOLD TO FIRE - UP TO 8 ROCKETS LOADED AT A TIME." },
         { "LGB", "LASER-GUIDED BOMB\nLOCK A GROUND TARGET AND RELEASE - THE BOMB STEERS ONTO IT. NARROW BLAST, BUT THE HARDEST-HITTING SINGLE BOMB." },
         { "LGR", "LASER-GUIDED ROCKETS\nLOCKED ROCKETS CORRECT IN FLIGHT ONTO THE TARGET. RELIABLE HITS, BUT FEWER ROCKETS AND A SLOWER RELOAD." },
         { "4AGM", "MULTI-TARGET AGM\nLOCKS UP TO FOUR GROUND TARGETS AND FIRES ONE MISSILE AT EACH." },
@@ -45,6 +46,7 @@ public static class ACO_SpecialWeaponCatalog
         { "SCM", "STAND-OFF CLUSTER MISSILE\nOPENS ABOVE THE TARGET AND SCATTERS BOMBLETS OVER A WIDE AREA. FEW ROUNDS, LONG RELOAD." },
         { "MMP", "MICRO-MISSILE POD\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MICRO-MISSILES BETWEEN THEM. LIGHT WARHEADS, SHORT REACH." },
         { "RGP", "RAIL GUN POD\nHYPERSONIC SLUG THAT HITS HARD AT VERY LONG RANGE. A NARROW INSTANT LOCK AIMS IT. LONG CHARGE BETWEEN SHOTS." },
+        { "RGPD", "DUAL RAIL GUN POD (PRESTIGE ★I)\nTWO RAIL GUNS, ONE ON EACH WING, FIRE IN TURN. SAME HIT AS THE RAIL GUN POD WITH MORE SLUGS. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
         { "FLAK", "PROXIMITY-FUSED ROCKETS\nHOLD TO FIRE UNGUIDED ROCKETS THAT BURST NEAR ANY ENEMY AIRCRAFT." },
         { "SASM", "AERIAL SUPPRESSION AAM\nA VERY WIDE PROXIMITY FUSE - EVEN A MISSILE THAT SLIPS PAST STILL BURSTS AND DAMAGES. SHORT LOCK RANGE." },
         { "LAAM", "LONG-RANGE AAM\nLOCKS AIRCRAFT FROM BEYOND VISUAL RANGE. SLOW OFF THE RAIL, BUT THE FASTEST OF ALL AT LONG RANGE. SLOW LOCK." },
@@ -106,6 +108,9 @@ public static class ACO_SpecialWeaponCatalog
                 Projectile = P + "ACO_Missile_SCM.prefab", Desc = "STAND-OFF CLUSTER MISSILE\nBURSTS ABOVE THE TARGET - SCATTERS BOMBLETS OVER A WIDE AREA" },
             new Example { Id = "MMP", Name = "MMP", Order = 190, Price = 50000, Icon = "weapon_mmp", Preset = ApplyMMP,
                 Projectile = P + "ACO_Missile_MMP.prefab", Desc = "MICRO-MISSILE POD\nLOCKS UP TO 8 AIR OR GROUND TARGETS - 16 MISSILES SPLIT AMONG THEM" },
+            // 프레스티지 ★1(2026-11-26): 듀얼 레일건 — 가운데 파일런 양쪽 레일건 + 바깥 작은 파일런 양쪽 축전기, 슬롯 2(좌우 번갈아), 15발. 사지 않고 프레스티지로 열린다
+            new Example { Id = "RGPD", Name = "RGP-D", Order = 205, Price = 0, Prestige = 1, Icon = "weapon_rgp", Preset = ApplyRGPD,
+                Projectile = P + "ACO_Missile_RGP.prefab", Desc = "DUAL RAIL GUN POD - PRESTIGE ★I\nTWO RAIL GUNS, TWO SHOTS BEFORE RECHARGE, 15 SLUGS" },
             new Example { Id = "RGP", Name = "RGP", Order = 200, Price = 50000, Icon = "weapon_rgp", Preset = ApplyRGP,
                 Projectile = P + "ACO_Missile_RGP.prefab", Desc = "RAIL GUN POD\nHYPERSONIC SLUG - INSTANT NARROW LOCK AIMS IT, 10 KM, RECHARGES IN 8 S" },
             new Example { Id = "FLAK", Name = "FLAK", Order = 140, Price = 9000, Icon = "weapon_flak", Preset = ApplyFLAK,
@@ -202,9 +207,10 @@ public static class ACO_SpecialWeaponCatalog
             def.DisplayName = e.Name;
             def.Description = DescriptionFor(e.Id, e.Desc);
             def.Price = e.Price;
+            def.PrestigeRequired = e.Prestige;
             def.SortOrder = e.Order;
             def.Icon = ACO_HUDBuilder.LoadIcon(e.Icon);
-            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP") { def.Category = ACO_WeaponCategory.Other; }
+            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP" || e.Id == "RGPD") { def.Category = ACO_WeaponCategory.Other; }
 
             var modGo = new GameObject("Module");
             modGo.transform.SetParent(root.transform, false);
@@ -439,6 +445,16 @@ public static class ACO_SpecialWeaponCatalog
     /// 날아가는 동안은 약하게만 보정한다(6도/초 — 급기동하면 빗나간다). 락온이 없으면 기수 정면으로 곧게. 플레어·채프에 속지 않는다.
     /// 공중·지상 모두. 한 발 피해 370(전투기는 한 발), 범위는 작다(6m). 10발(출격당 최대 3,700 — EXTRA AMMO면 15발 · 5,550), 한 발 쏠 때마다 8초 재충전. 강화 없음, 격납고 OTHER.
     /// (처음 350 · 16발 → 기체 · 정의 프리팹에서 370 · 10발로 바뀐 값에 맞췄다.)
+    /// 듀얼 레일건(프레스티지 ★1): 한 발 성능은 RGP와 같고 슬롯 2(좌우 포구 번갈아 — 각 슬롯 8초 재충전) · 탄약 1.5배(15발).
+    private static void ApplyRGPD(ACO_DFUNC_Missile m)
+    {
+        // RGP 그대로(락 없이 발사 · 근접 폭발 피해 · 탄속에 기체 속도 안 더함 · 폭발 6m) — 슬롯 · 탄수만 바꾼다.
+        // (2026-11-26 디버깅: 예전엔 Guided를 다시 불러 무유도 발사 · 폭발 피해 · InheritVelocity가 일반 미사일 값으로 덮였다)
+        ApplyRGP(m);
+        m.SlotCount = 2;
+        m.MaxAmmo = 15;            // EXTRA AMMO 15 → 22발
+    }
+
     private static void ApplyRGP(ACO_DFUNC_Missile m)
     {
         Guided(m, false, 1, 1, 10, 8f, 10000f, 2.5f, 0.05f, 370f, 4000f, 0f, 6f, 6f);
@@ -689,6 +705,7 @@ public static class ACO_SpecialWeaponCatalog
             case "UGB": case "LGB": return ACO_LaunchCall.Pickle;
             case "RKT": case "LGR": case "FLAK": return ACO_LaunchCall.Rockets;
             case "RGP": return ACO_LaunchCall.Spear;
+            case "RGPD": return ACO_LaunchCall.Spear;
             case "ECM": return ACO_LaunchCall.Music;
         }
         return ACO_LaunchCall.None;
@@ -1192,13 +1209,15 @@ public static class ACO_SpecialWeaponCatalog
         var prices = Pad(loadout.SpecialPrices, n, i => 0);
         var icons = Pad(loadout.SpecialIcons, n, i => ACO_HUDBuilder.SpecialIcon(ids[i]));
         var cats = Pad(loadout.SpecialCategories, n, i => ACO_Loadout.CAT_OTHER);
+        bool hasPreview = loadout.PreviewVisuals != null && loadout.PreviewVisuals.Length > 0;
+        var previews = Pad(loadout.PreviewVisuals, n, i => (GameObject)null);
         int added = 0;
         foreach (ACO_SpecialWeaponDef d in defs)
         {
             int k = ids.IndexOf(d.Id);
             if (k < 0)
             {
-                ids.Add(d.Id); names.Add(""); descs.Add(""); prices.Add(0); icons.Add(null); cats.Add(ACO_Loadout.CAT_OTHER);
+                ids.Add(d.Id); names.Add(""); descs.Add(""); prices.Add(0); icons.Add(null); cats.Add(ACO_Loadout.CAT_OTHER); previews.Add(null);
                 k = ids.Count - 1;
                 added++;
             }
@@ -1225,7 +1244,23 @@ public static class ACO_SpecialWeaponCatalog
         prices = order.ConvertAll(i => prices[i]);
         icons = order.ConvertAll(i => icons[i]);
         cats = order.ConvertAll(i => cats[i]);
+        previews = order.ConvertAll(i => previews[i]);
         bool statsChanged = SyncLoadoutStats(loadout, ids, defs);
+        if (hasPreview && AlignPreviewVisuals(loadout, ids, previews))
+        {
+            Undo.RecordObject(loadout, "ACO special preview");
+            loadout.PreviewVisuals = previews.ToArray();
+            statsChanged = true;
+            ACO_F35BStudio.LinkLoadouts();   // F-35B 무장 미리보기도 같은 순서로(6-376 4e)
+        }
+        // 프레스티지 무장: 목록 순서대로 필요한 횟수(정의에 없는 ID = 0)
+        var prest = ids.ConvertAll(id => { ACO_SpecialWeaponDef d = defs.Find(x => x.Id == id); return d != null ? Mathf.Max(d.PrestigeRequired, 0) : 0; });
+        if (!Same(loadout.SpecialPrestige, prest))
+        {
+            Undo.RecordObject(loadout, "ACO special prestige");
+            loadout.SpecialPrestige = prest.ToArray();
+            statsChanged = true;
+        }
         if (Same(loadout.SpecialIds, ids) && Same(loadout.SpecialNames, names) && Same(loadout.SpecialDescriptions, descs)
             && Same(loadout.SpecialPrices, prices) && Same(loadout.SpecialIcons, icons) && Same(loadout.SpecialCategories, cats))
         {
@@ -1242,6 +1277,33 @@ public static class ACO_SpecialWeaponCatalog
         PrefabUtility.RecordPrefabInstancePropertyModifications(loadout);
         EditorUtility.SetDirty(loadout);
         return added;
+    }
+
+    /// 미리보기 무장 이름이 ID와 다른 묶음(예전 씬 이름).
+    private static readonly Dictionary<string, string> PreviewAlias = new Dictionary<string, string> { { "RKT", "Rocket" } };
+
+    /// 격납고 미리보기 목록(PreviewVisuals — 전시 기체 WeaponVis 아래 무장 묶음)을 목록 순서에 맞춘다(2026-11-26: RGP-D가 TLP 앞에 끼면서 손으로 맞춘 목록이 한 칸 밀렸다).
+    /// 칸마다 WeaponVis 아래 이름(앞뒤 공백 무시)이 ID(또는 별칭)인 묶음. 없으면 원래 칸을 두되, 그 묶음 이름이 다른 무장 ID면 비운다(경고). previews를 고치고 바뀌었으면 true.
+    private static bool AlignPreviewVisuals(ACO_Loadout loadout, List<string> ids, List<GameObject> previews)
+    {
+        Transform vis = null;
+        foreach (GameObject g in loadout.PreviewVisuals) { if (g != null && g.transform.parent != null) { vis = g.transform.parent; break; } }
+        if (vis == null) { return false; }
+        var byName = new Dictionary<string, GameObject>();
+        foreach (Transform c in vis) { string key = c.name.Trim(); if (!byName.ContainsKey(key)) { byName[key] = c.gameObject; } }
+        for (int i = 0; i < ids.Count; i++)
+        {
+            string want = PreviewAlias.TryGetValue(ids[i], out string alias) ? alias : ids[i];
+            if (byName.TryGetValue(want, out GameObject g)) { previews[i] = g; continue; }
+            GameObject cur = previews[i];
+            if (cur != null && ids.Contains(cur.name.Trim()) && cur.name.Trim() != ids[i])
+            {
+                Debug.LogWarning($"[ACO] 격납고 '{loadout.name}' 미리보기: {ids[i]} 칸에 다른 무장 묶음 '{cur.name}'이 있어 비웁니다 — '{vis.name}' 아래에 '{ids[i]}' 묶음을 두세요.", loadout);
+                previews[i] = null;
+            }
+            else if (cur == null) { Debug.LogWarning($"[ACO] 격납고 '{loadout.name}' 미리보기: '{vis.name}' 아래에 '{ids[i]}' 묶음이 없습니다.", loadout); }
+        }
+        return !Same(loadout.PreviewVisuals, previews);
     }
 
     /// 무장 상세 수치(6-353): 정의 모듈 · 탄 프리팹에서 읽어 격납고 배열(ids 순서)에 넣는다. 바뀌었으면 true(기록은 부른 쪽).
@@ -1474,6 +1536,10 @@ public static class ACO_SpecialWeaponCatalog
         EditorUtility.SetDirty(special);
         EditorUtility.SetDirty(m);
         if (m.AmmoText != null || m.AmmoTextTMPUGUI != null) { ACO_PlayerMissileSetup.BuildSlotBars(m); }
+        // HUD · MFD 탄종 글자(원본 'SP.W' · 'MFD_SP.W' 복제 — 예전엔 비워 두어 새 무장(RGP-D)을 고르면 글자가 안 바뀌었다, 2026-11-26)
+        GameObject hudT = ACO_DFUNC_SpecialEditor.FindInVehicle(special, ACO_DFUNC_SpecialEditor.HudTemplateName);
+        GameObject mfdT = ACO_DFUNC_SpecialEditor.FindInVehicle(special, ACO_DFUNC_SpecialEditor.MfdTemplateName);
+        if (hudT != null || mfdT != null) { ACO_DFUNC_SpecialEditor.BuildLabels(special, hudT, mfdT, true); }
         Debug.Log($"[ACO] '{entity.name}': 특수무장 모듈 {def.Id}를 넣었습니다(정의 '{def.name}').", m);
         return true;
     }
@@ -1491,6 +1557,55 @@ public static class ACO_SpecialWeaponCatalog
     {
         var list = new List<T>(array ?? new T[0]) { item };
         return list.ToArray();
+    }
+
+    /// 셋업 검사: 씬 기체 슬롯에서 HUD · MFD 탄종 글자가 빠진 모듈 수.
+    public static int CountMissingLabels()
+    {
+        int n = 0;
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special s in root.GetComponentsInChildren<ACO_DFUNC_Special>(true)) { n += ACO_DFUNC_SpecialEditor.CountMissingLabels(s); }
+        }
+        return n;
+    }
+
+    /// [고치기]: 글자가 빠진 슬롯의 기체 프리팹마다 HUD · MFD 탄종 글자를 만든다(있는 글자는 이름만 다시 맞춘다).
+    public static void BuildMissingLabels()
+    {
+        var paths = new List<string>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special s in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+            {
+                if (ACO_DFUNC_SpecialEditor.CountMissingLabels(s) == 0) { continue; }
+                SaccEntity e = s.GetComponentInParent<SaccEntity>(true);
+                string p = e != null ? PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(e.gameObject) : null;
+                if (string.IsNullOrEmpty(p))
+                {
+                    Debug.Log("[ACO] " + ACO_DFUNC_SpecialEditor.BuildLabels(s, ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.HudTemplateName),
+                        ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.MfdTemplateName), true));
+                    continue;
+                }
+                if (!paths.Contains(p)) { paths.Add(p); }
+            }
+        }
+        foreach (string p in paths)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                var log = new System.Text.StringBuilder();
+                foreach (ACO_DFUNC_Special s in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+                {
+                    log.Append(ACO_DFUNC_SpecialEditor.BuildLabels(s, ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.HudTemplateName),
+                        ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.MfdTemplateName), true)).Append(' ');
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, p);
+                Debug.Log($"[ACO] 특수무장 HUD · MFD 글자: {p} — {log}");
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
     }
 
     /// 셋업 검사용: 설치가 필요한 정의 수(격납고 목록이나 어떤 기체 슬롯에 없는 ID).

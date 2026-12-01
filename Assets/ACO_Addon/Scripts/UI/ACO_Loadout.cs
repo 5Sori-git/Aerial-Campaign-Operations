@@ -40,6 +40,8 @@ namespace ACO
             "ROCKET LAUNCHER\nUNGUIDED ROCKETS FOR GROUND TARGETS" };
         [Tooltip("해금 가격(크레딧). 0 = 처음부터 해금")]
         public int[] SpecialPrices = new int[] { 6000, 8000, 8000 };
+        [Tooltip("프레스티지 무장: 필요한 프레스티지 횟수(0 = 일반 — 가격으로 산다). Bake가 정의에서 채운다")]
+        public int[] SpecialPrestige;
         [Tooltip("버튼 아이콘. 비운 칸은 아이콘 없이 이름만")]
         public Sprite[] SpecialIcons;
         [Tooltip("분류(CAT_*: 0 공대공, 1 공대지, 2 폭탄, 3 기타). Bake가 무장 정의(분류 또는 모듈의 강화 계열)로 채운다")]
@@ -150,6 +152,12 @@ namespace ACO
         [Header("미리보기 (선택)")]
         [Tooltip("목록 번호별 미리보기 오브젝트(격납고 전시 기체에 달린 무장 모델 등). 보고 있는 무장 것만 켜고 나머지는 끈다. 비운 칸은 건너뛴다")]
         public GameObject[] PreviewVisuals;
+        [Tooltip("F-35B 미리보기 무장(6-376 4e — PreviewVisuals와 같은 순서, 무장창 문이 열린 자세로 구운 것). 여러 칸이 같은 묶음을 가리킬 수 있다. 데칼 스튜디오가 F-35B를 고르면 보인다(부모가 켜짐)")]
+        public GameObject[] PreviewVisualsF35;
+        [Tooltip("F-35B 미리보기: 무장을 보고 있을 때 켜는 것(열린 무장창 문)")]
+        public GameObject[] PreviewBayOpen;
+        [Tooltip("F-35B 미리보기: 무장을 보고 있을 때 끄는 것(닫힌 무장창 문)")]
+        public GameObject[] PreviewBayClosed;
 
         private int _special = -1;   // 장착한 무장(-1 = 없음)
         private int _preview = -1;   // 보고 있는 무장(잠긴 무장일 수 있다)
@@ -277,6 +285,12 @@ namespace ACO
         /// 강화로 오른 값은 금색.
         private string Up(string v, float factor) { return factor > 1.001f ? "<color=#FFD24D>" + v + "</color>" : v; }
 
+        private void SetPreviewObjects(GameObject[] list, bool on)
+        {
+            if (list == null) { return; }
+            for (int i = 0; i < list.Length; i++) { if (list[i] && list[i].activeSelf != on) { list[i].SetActive(on); } }
+        }
+
         /// 번역 표의 문장(장치가 없거나 표에 없으면 english).
         private string T(string key, string english)
         {
@@ -292,11 +306,25 @@ namespace ACO
             _messageEn = english;
         }
 
+        // 근처일 때만 다시 그린다(2026-11-30 — 비행 중에도 저장 버전이 오를 때마다(비행 시간 · 지원 쿨다운 · 크레딧) 격납고 패널들이 한 프레임에 한꺼번에
+        // 다시 그려 끊겼다). 멀리 있는 동안 바뀐 것은 돌아와 NEAR_DISTANCE 안에 들면(1초 안에) 그린다.
+        private const float NEAR_DISTANCE = 40f;
+        private float _nearCheckAt = -1f;
+        private bool _near = true;
+        private bool Near()
+        {
+            if (Time.time < _nearCheckAt) { return _near; }
+            _nearCheckAt = Time.time + 1f;
+            VRC.SDKBase.VRCPlayerApi lp = VRC.SDKBase.Networking.LocalPlayer;
+            _near = lp == null || (lp.GetPosition() - transform.position).sqrMagnitude < NEAR_DISTANCE * NEAR_DISTANCE;
+            return _near;
+        }
+
         void Update()
         {
             if (!Progress) { return; }
             // 지원: 호출권이 있는데 고르지 않았으면 테두리를 천천히 깜빡인다(6-180)
-            if (_supportAlert && SupportFrame)
+            if (_supportAlert && SupportFrame && Near())
             {
                 float k = 0.5f + 0.5f * Mathf.Sin(Time.time * SupportPulseSpeed);
                 SupportFrame.color = Color.Lerp(SupportFrameColor, SupportAlertColor, k);
@@ -308,7 +336,7 @@ namespace ACO
                 int saved = IndexOfId(Progress.GetSavedSpecialId());
                 if (saved >= 0 && IsUnlocked(saved)) { Equip(saved); }
             }
-            if (Progress.GetVersion() != _seenVersion)
+            if (Progress.GetVersion() != _seenVersion && Near())
             {
                 _seenVersion = Progress.GetVersion();
                 Refresh();
@@ -476,6 +504,7 @@ namespace ACO
         public int BuyPreview()
         {
             if (_preview < 0 || IsUnlocked(_preview) || !Progress) { return ACO_UiSound.KIND_DENY; }
+            if (GetPrestigeReq(_preview) > 0) { SetMessage("load.msg.prestige", "PRESTIGE WEAPON - UNLOCKS WITH PRESTIGE (NOT FOR SALE)"); Refresh(); return ACO_UiSound.KIND_DENY; }
             if (IsLocked()) { return ACO_UiSound.KIND_DENY; }
             if (!Progress.IsReady()) { SetMessage("common.loadingsave", "LOADING SAVE DATA..."); Refresh(); return ACO_UiSound.KIND_DENY; }
             if (Progress.BuySpecial(IdOf(_preview), GetPrice(_preview))) { SetMessage("", ""); Equip(_preview); return ACO_UiSound.KIND_CONFIRM; }
@@ -505,7 +534,24 @@ namespace ACO
 
         public bool IsUnlocked(int index)
         {
-            return !Progress || Progress.IsSpecialUnlocked(IdOf(index), GetPrice(index));
+            if (!Progress) { return true; }
+            int req = GetPrestigeReq(index);
+            if (req > 0) { return Progress.IsPrestigeUnlocked(req); }   // 프레스티지 무장은 사지 않고 횟수로 열린다
+            return Progress.IsSpecialUnlocked(IdOf(index), GetPrice(index));
+        }
+
+        /// 그 무장에 필요한 프레스티지 횟수(0 = 일반 무장).
+        public int GetPrestigeReq(int index)
+        {
+            return SpecialPrestige != null && index >= 0 && index < SpecialPrestige.Length ? SpecialPrestige[index] : 0;
+        }
+
+        /// 잠긴 무장의 값 글자: 프레스티지 무장은 "★n 필요", 일반 무장은 가격.
+        private string LockedCostText(int index)
+        {
+            int req = GetPrestigeReq(index);
+            if (req > 0) { return T1("load.prestige.req", "PRESTIGE ★{0}", Progress != null ? Progress.Roman(req) : req.ToString()); }   // ★I(로마 숫자, 2026-11-27)
+            return GetPrice(index).ToString("N0") + " CR";
         }
 
         /// 목록 번호의 무장 ID(해금·선택은 ID로 저장한다 — 목록 순서를 바꿔도 기록이 틀어지지 않게).
@@ -558,7 +604,7 @@ namespace ACO
                     string d = "<b>" + sub + "</b>" + (body != "" ? "\n<size=85%>" + body + "</size>" : "") + StatsText(_preview, locked);
                     if (DetailText.text != d) { DetailText.text = d; }
                 }
-                if (locked) { s += "\n<size=60%><color=#FFD24D>" + T1("load.price", "PRICE {0} CR", GetPrice(_preview).ToString("N0")) + "</color></size>"; }
+                if (locked) { s += "\n<size=60%><color=#FFD24D>" + (GetPrestigeReq(_preview) > 0 ? LockedCostText(_preview) : T1("load.price", "PRICE {0} CR", GetPrice(_preview).ToString("N0"))) + "</color></size>"; }
                 if (_special < 0) { s += "\n<size=55%><color=#FF5544>" + T("load.noequip", "NO SPECIAL WEAPON EQUIPPED") + "</color></size>"; }
                 if (_message != "") { s += "\n<size=55%><color=#FF5544>" + T(_message, _messageEn) + "</color></size>"; }
                 SelectionText.text = s;
@@ -575,12 +621,27 @@ namespace ACO
                     if (g.activeSelf != on) { g.SetActive(on); }
                 }
             }
-            if (BuyText && locked) { BuyText.text = T1("load.buy", "BUY {0} CR", GetPrice(_preview).ToString("N0")); }
+            if (PreviewVisualsF35 != null)
+            {
+                // 같은 묶음을 여러 칸이 쓴다(4AAM · HVAA · HPAA 등) — 켤 묶음을 먼저 정하고 묶음마다 같은 값으로
+                GameObject shownF = _preview >= 0 && _preview < PreviewVisualsF35.Length ? PreviewVisualsF35[_preview] : null;
+                for (int i = 0; i < PreviewVisualsF35.Length; i++)
+                {
+                    GameObject g = PreviewVisualsF35[i];
+                    if (!g) { continue; }
+                    bool on = g == shownF;
+                    if (g.activeSelf != on) { g.SetActive(on); }
+                }
+                bool bay = shownF != null;   // 무장창에 넣는 무장을 보고 있으면 문을 연다(ECM 같은 내장 장비는 묶음이 없어 닫힌 채)
+                SetPreviewObjects(PreviewBayOpen, bay);
+                SetPreviewObjects(PreviewBayClosed, !bay);
+            }
+            if (BuyText && locked) { BuyText.text = GetPrestigeReq(_preview) > 0 ? LockedCostText(_preview) : T1("load.buy", "BUY {0} CR", GetPrice(_preview).ToString("N0")); }
             // 크레딧이 모자라면 구매 버튼을 회색으로(그래도 누르면 안내 + 거절음).
             if (BuyButton && locked)
             {
                 if (_buyImage == null) { _buyImage = BuyButton.GetComponent<Image>(); }
-                bool afford = Progress == null || (Progress.IsReady() && Progress.GetCredits() >= GetPrice(_preview));
+                bool afford = GetPrestigeReq(_preview) <= 0 && (Progress == null || (Progress.IsReady() && Progress.GetCredits() >= GetPrice(_preview)));
                 if (_buyImage != null) { _buyImage.color = afford ? BuyColor : BuyDisabledColor; }
             }
 
@@ -623,7 +684,7 @@ namespace ACO
                 {
                     string name = SpecialNames != null && i < SpecialNames.Length ? SpecialNames[i] : SpecialIds[i];
                     string state = i == _special ? "<color=#BFFFC8>" + T("shop.row.equipped", "EQUIPPED") + "</color>"
-                        : (IsUnlocked(i) ? "<color=#8FA89A>" + T("load.owned", "OWNED") + "</color>" : "<color=#FFD24D>" + GetPrice(i).ToString("N0") + " CR</color>");
+                        : (IsUnlocked(i) ? "<color=#8FA89A>" + T("load.owned", "OWNED") + "</color>" : "<color=#FFD24D>" + LockedCostText(i) + "</color>");
                     string label = name + "<pos=62%><size=75%>" + state + "</size>";
                     if (ButtonLabels[k].text != label) { ButtonLabels[k].text = label; }
                 }

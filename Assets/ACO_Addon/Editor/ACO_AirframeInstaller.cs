@@ -72,8 +72,7 @@ public static class ACO_AirframeInstaller
             {
                 if (!m.transform.IsChildOf(rearScreens.transform)) { m.SeatFilter = ACO_CockpitMap.SEAT_PILOT; }
             }
-            v.EObjects = eObjs.ToArray();
-            v.FObjects = fObjs.ToArray();
+            EnsureProfiles(root, v, eObjs.ToArray(), fObjs.ToArray());
             v.PassengerSeat = ps != null ? ps.gameObject : null;
             v.PassengerCollider = psCol;
             foreach (ACO_VehicleUpgrades up in root.GetComponentsInChildren<ACO_VehicleUpgrades>(true)) { up.Airframe = v; }
@@ -92,6 +91,201 @@ public static class ACO_AirframeInstaller
         if (installed != null && installed.GetComponentInChildren<ACO_VehiclePaint>(true) != null) { ACO_PaintInstaller.Install(); }
     }
 
+    /// 기체 형식 N종 틀(6-373): 스위치 아래 Profile_E · Profile_F(ACO_AirframeProfile)를 만들거나 다시 맞추고 부품 묶음을 넣는다. 옛 EObjects · FObjects는 비운다.
+    /// eObjs · fObjs가 null이면 지금 묶음(프로필 또는 옛 배열)을 그대로 옮긴다. E · F는 원래 SAV 값을 쓴다(InheritSav). 여러 번 불러도 같은 결과.
+    public static void EnsureProfiles(GameObject root, ACO_AirframeVariant v, GameObject[] eObjs, GameObject[] fObjs)
+    {
+        if (eObjs == null) { eObjs = v.ObjectsOf(ACO_AirframeVariant.TYPE_E) ?? new GameObject[0]; }
+        if (fObjs == null) { fObjs = v.ObjectsOf(ACO_AirframeVariant.TYPE_F) ?? new GameObject[0]; }
+        var sav = root.GetComponentInChildren<SaccFlightAndVehicles.SaccAirVehicle>(true);
+        ACO_AirframeProfile pe = EnsureProfile(v.transform, "Profile_E", ACO_AirframeVariant.TYPE_E, "flow.airframe.e", "F/A-18E", "flow.btn.airframe.e", "1-SEAT", false, eObjs, sav, 1f, 1f);
+        ACO_AirframeProfile pf = EnsureProfile(v.transform, "Profile_F", ACO_AirframeVariant.TYPE_F, "flow.airframe.f", "F/A-18F", "flow.btn.airframe.f", "2-SEAT", true, fObjs, sav, FThrustMul, FManeuverMul);
+        // 이미 더 많은 형식(2단계 F-35B 등)이 있으면 뒤쪽은 그대로 둔다
+        // 기종 탭 균형(2026-11-28 승인): F는 둔한 대신 단단하다 — 체력 E × 1.2(설치할 때마다 맞춘다). E · F는 무료
+        if (pe.FullHealth > 0f) { pf.FullHealth = pe.FullHealth * FHealthMul; }
+        pe.Price = 0; pe.UnlockId = ""; pf.Price = 0; pf.UnlockId = "";
+        UdonSharpEditorUtility.CopyProxyToUdon(pe);
+        UdonSharpEditorUtility.CopyProxyToUdon(pf);
+        var list = new List<ACO_AirframeProfile> { pe, pf };
+        if (v.Profiles != null) { for (int i = 2; i < v.Profiles.Length; i++) { if (v.Profiles[i] != null) { list.Add(v.Profiles[i]); } } }
+        v.Profiles = list.ToArray();
+        if (v.SharedParts == null) { v.SharedParts = new Transform[0]; }
+        v.EObjects = new GameObject[0];
+        v.FObjects = new GameObject[0];
+        v.AirVehicle = root.GetComponentInChildren<SaccFlightAndVehicles.SaccAirVehicle>(true);
+        v.Upgrades = root.GetComponentInChildren<ACO_VehicleUpgrades>(true);
+        UdonSharpEditorUtility.CopyProxyToUdon(v);
+    }
+
+    // F형(2인승 — 뒷자리 화력의 대가, 2026-11-27 사용자 "기동성이랑 추력을 약간 낮추자"): E 값에 곱한다(처음 프로필로 옮길 때 한 번)
+    public const float FThrustMul = 0.95f;     // 추력
+    public const float FManeuverMul = 0.93f;   // 피치 · 요 · 롤 세기
+    public const float FHealthMul = 1.2f;      // 체력(2026-11-28 기종 탭 — 둔한 대신 단단하게)
+
+    /// 기종 탭 카드 특성란(2026-11-28): 형식 번호별 특성 키 · 글자 · 종류(0 기능, 1 장점, 2 단점). F-35B 설치 도구도 E · F 프로필에 다시 부른다.
+    public static void ApplyTraits(ACO_AirframeProfile p, int id)
+    {
+        if (p == null) { return; }
+        if (id == 1)
+        {
+            p.TraitKeys = new[] { "shop.aircraft.trait.rearseat", "shop.aircraft.trait.thickarmor", "shop.aircraft.trait.sluggish" };
+            p.TraitFallbacks = new[] { "REAR-SEAT WEAPONS", "THICK ARMOR", "SLUGGISH HANDLING" };
+            p.TraitKinds = new[] { 1, 1, 2 };
+            p.TraitHelp = new[] { -1, -1, -1 };
+        }
+        else if (id == 2)
+        {
+            p.TraitKeys = new[] { "shop.aircraft.trait.vtol", "shop.aircraft.trait.agile", "shop.aircraft.trait.thinarmor" };
+            p.TraitFallbacks = new[] { "VTOL", "AGILE HANDLING", "THIN ARMOR" };
+            p.TraitKinds = new[] { 1, 1, 2 };
+            p.TraitHelp = new[] { ACO_Shop.HELP_STOVL, -1, -1 };   // 수직 이착륙 줄 '?' = 저속 모드 도움말(2026-11-29)
+        }
+        else
+        {
+            p.TraitKeys = new[] { "shop.aircraft.trait.standard", "shop.aircraft.trait.balanced" };
+            p.TraitFallbacks = new[] { "STANDARD AIRFRAME", "BALANCED PERFORMANCE" };
+            p.TraitKinds = new[] { 0, 1 };
+            p.TraitHelp = new[] { -1, -1 };
+        }
+    }
+
+    private static ACO_AirframeProfile EnsureProfile(Transform holder, string objName, byte id, string nameKey, string nameFb, string seatKey, string seatFb, bool twoSeat, GameObject[] objs,
+        SaccFlightAndVehicles.SaccAirVehicle sav, float thrustMul, float maneuverMul)
+    {
+        Transform t = holder.Find(objName);
+        if (t == null) { t = new GameObject(objName).transform; t.SetParent(holder, false); }
+        ACO_AirframeProfile p = t.GetComponent<ACO_AirframeProfile>();
+        if (p == null) { p = t.gameObject.AddUdonSharpComponent<ACO_AirframeProfile>(); }
+        p.TypeId = id;
+        p.NameKey = nameKey; p.NameFallback = nameFb;
+        p.SeatKey = seatKey; p.SeatFallback = seatFb;
+        p.TraitKey = nameKey + ".trait"; p.TraitFallback = id == 1 ? "REAR-SEAT WEAPONS · SLOW BUT THICK ARMOR" : "STANDARD";   // 기체 선택 창 특징(6-375)
+        ApplyTraits(p, id);
+        p.TwoSeat = twoSeat;
+        p.Objects = objs;
+        if (p.Anchors == null) { p.Anchors = new Transform[0]; }
+        // 성능 값도 프로필에(2026-11-27 사용자 — E · F도 F-35B처럼): 아직 SAV 값을 물려받는 중이면 지금 SAV(E 프리팹) 값을 한 번 옮긴다.
+        // 이미 옮겼으면 그대로(프로필에서 맞춘 값을 덮어쓰지 않는다). 이후 E 성능은 SAV가 아니라 이 프로필에서 고친다(Setup Check가 차이를 알린다)
+        if (p.InheritSav && sav != null)
+        {
+            FillPerfFromSav(p, sav, thrustMul, maneuverMul);
+            p.InheritSav = false;
+        }
+        UdonSharpEditorUtility.CopyProxyToUdon(p);
+        return p;
+    }
+
+    /// SAV 프리팹 값(시작값 — 런타임에 SAV가 계산하는 Full… · …Start와 같은 것)을 프로필 성능 칸에. 관성은 건드리지 않는다(SAV가 시작할 때 E 충돌체로 정해 두고 모든 형식이 같이 쓴다).
+    public static void FillPerfFromSav(ACO_AirframeProfile p, SaccFlightAndVehicles.SaccAirVehicle s, float thrustMul, float maneuverMul)
+    {
+        p.ThrottleStrength = s.ThrottleStrength * thrustMul; p.AfterburnerThrustMulti = s.AfterburnerThrustMulti;
+        p.AccelerationResponse = s.AccelerationResponse; p.EngineSpoolDownSpeedMulti = s.EngineSpoolDownSpeedMulti;
+        p.PitchStrength = s.PitchStrength * maneuverMul; p.YawStrength = s.YawStrength * maneuverMul; p.RollStrength = s.RollStrength * maneuverMul;
+        p.PitchThrustVecMulti = s.PitchThrustVecMulti; p.YawThrustVecMulti = s.YawThrustVecMulti; p.RollThrustVecMulti = s.RollThrustVecMulti;
+        p.Lift = s.Lift; p.MaxLift = s.MaxLift; p.VelLift = s.VelLift; p.VelLiftMax = s.VelLiftMax; p.AirFriction = s.AirFriction; p.MaxGs = s.MaxGs;
+        p.FullHealth = s.Health; p.FullFuel = s.Fuel; p.FuelConsumption = s.FuelConsumption;
+        p.VTOLEnabled = s.VTOLOnly; p.VTOLAllowAfterburner = s.VTOLAllowAfterburner;
+        p.VTOLThrottleStrengthMulti = s.VTOLThrottleStrengthMulti;
+        p.VTOLPitchThrustVecMulti = s.VTOLPitchThrustVecMulti; p.VTOLYawThrustVecMulti = s.VTOLYawThrustVecMulti; p.VTOLRollThrustVecMulti = s.VTOLRollThrustVecMulti;
+        p.VTOLMaxAngle = s.VTOLMaxAngle; p.VTOLLoseControlSpeed = s.VTOLLoseControlSpeed;
+        p.HasInertia = false;
+    }
+
+    /// 아직 SAV 값을 물려받는(InheritSav) 프로필 수(Setup Check).
+    public static int InheritingProfiles()
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        ACO_AirframeVariant v = asset != null ? asset.GetComponentInChildren<ACO_AirframeVariant>(true) : null;
+        if (v == null || v.Profiles == null) { return 0; }
+        int n = 0;
+        foreach (ACO_AirframeProfile p in v.Profiles) { if (p != null && p.InheritSav) { n++; } }
+        return n;
+    }
+
+    /// Setup Check 경고: E 프로필 성능이 SAV 프리팹 값과 다르다(SAV를 직접 고쳤다면 형식을 바꿀 때 프로필 값으로 덮인다 — 프로필에서 고쳐야 한다).
+    public static List<string> PerfDriftWarnings()
+    {
+        var w = new List<string>();
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        ACO_AirframeVariant v = asset != null ? asset.GetComponentInChildren<ACO_AirframeVariant>(true) : null;
+        var s = asset != null ? asset.GetComponentInChildren<SaccFlightAndVehicles.SaccAirVehicle>(true) : null;
+        ACO_AirframeProfile pe = v != null ? v.ProfileAt(ACO_AirframeVariant.TYPE_E) : null;
+        if (pe == null || s == null || pe.InheritSav) { return w; }
+        float[] a = pe.PerfArray();
+        // ACO_AirframeProfile.PerfArray와 같은 순서(FillPerfFromSav와 같은 값)
+        float[] b = { s.ThrottleStrength, s.AfterburnerThrustMulti, s.AccelerationResponse, s.EngineSpoolDownSpeedMulti, s.PitchStrength, s.YawStrength, s.RollStrength,
+            s.PitchThrustVecMulti, s.YawThrustVecMulti, s.RollThrustVecMulti, s.Lift, s.MaxLift, s.VelLift, s.VelLiftMax, s.AirFriction, s.MaxGs,
+            s.Health, s.Fuel, s.FuelConsumption, s.VTOLThrottleStrengthMulti, s.VTOLPitchThrustVecMulti, s.VTOLYawThrustVecMulti, s.VTOLRollThrustVecMulti,
+            s.VTOLMaxAngle, s.VTOLLoseControlSpeed, s.VTOLOnly ? 1f : 0f, s.VTOLAllowAfterburner ? 1f : 0f };
+        string[] names = { "ThrottleStrength", "AfterburnerThrustMulti", "AccelerationResponse", "EngineSpoolDownSpeedMulti", "PitchStrength", "YawStrength", "RollStrength", "PitchThrustVecMulti", "YawThrustVecMulti", "RollThrustVecMulti", "Lift", "MaxLift", "VelLift", "VelLiftMax", "AirFriction", "MaxGs", "Health", "Fuel", "FuelConsumption", "VTOLThrottleStrengthMulti", "VTOLPitchThrustVecMulti", "VTOLYawThrustVecMulti", "VTOLRollThrustVecMulti", "VTOLMaxAngle", "VTOLLoseControlSpeed", "VTOL", "VTOLAllowAfterburner" };
+        for (int i = 0; i < a.Length && i < b.Length; i++)
+        {
+            if (Mathf.Abs(a[i] - b[i]) > Mathf.Max(1e-6f, Mathf.Abs(b[i]) * 1e-4f)) { w.Add($"E 프로필 {names[i]} {a[i]} ≠ SAV {b[i]}"); }
+        }
+        return w;
+    }
+
+    /// E 프리팹의 기체 형식 스위치가 프로필(6-373)로 옮겨졌는가(Setup Check). 스위치가 없으면 해당 없음(true).
+    public static bool ProfilesInstalled()
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        if (asset == null) { return true; }
+        ACO_AirframeVariant v = asset.GetComponentInChildren<ACO_AirframeVariant>(true);
+        if (v == null) { return true; }
+        return v.ProfileCount() >= 2 && v.Upgrades != null && v.AirVehicle != null;
+    }
+
+    /// E 프리팹의 기체 형식 스위치를 프로필로 옮긴다(부품 묶음 그대로 — 겉으로 바뀌는 것 없음). 여러 번 눌러도 같은 결과.
+    [MenuItem("ACO/Airframe Variant/Migrate To Profiles")]
+    public static void MigrateToProfiles()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(EPath);
+        try
+        {
+            ACO_AirframeVariant v = root.GetComponentInChildren<ACO_AirframeVariant>(true);
+            if (v == null) { Debug.LogError("[ACO] 기체 형식 프로필: 스위치가 없습니다 — 먼저 기체 형식 설치(Install In E Prefab)."); return; }
+            EnsureProfiles(root, v, null, null);
+            PrefabUtility.SaveAsPrefabAsset(root, EPath);
+            Debug.Log($"[ACO] 기체 형식을 프로필 {v.Profiles.Length}개로 옮겼습니다(E 부품 {v.Profiles[0].Objects.Length}개 · F 부품 {v.Profiles[1].Objects.Length}개). Bake 하세요.");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        AssetDatabase.SaveAssets();
+    }
+
+    /// 프로필 검사 문구(Setup Check — 빈 목록이면 이상 없음): 개수 · 번호 · 빈 묶음 · 겹친 부품 · 앵커 길이 · 성능 값.
+    public static List<string> ProfileProblems()
+    {
+        var problems = new List<string>();
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        ACO_AirframeVariant v = asset != null ? asset.GetComponentInChildren<ACO_AirframeVariant>(true) : null;
+        if (v == null || v.ProfileCount() == 0) { return problems; }
+
+        int parts = v.SharedParts != null ? v.SharedParts.Length : 0;
+        for (int i = 0; i < v.Profiles.Length; i++)
+        {
+            ACO_AirframeProfile p = v.Profiles[i];
+            if (p == null) { problems.Add($"{i}번 프로필이 비어 있습니다."); continue; }
+            if (p.TypeId != i) { problems.Add($"{p.name}: 형식 번호 {p.TypeId} ≠ 순서 {i}."); }
+            if (p.Objects == null || p.Objects.Length == 0) { problems.Add($"{p.name}: 켜는 부품이 없습니다."); }
+            else
+            {
+                foreach (GameObject g in p.Objects)
+                {
+                    if (g == null) { problems.Add($"{p.name}: 부품 목록에 빈칸이 있습니다."); continue; }
+                    // 여러 형식이 함께 쓰는 부품(E · F의 충돌체 · 파일런 등)은 괜찮다(6-374)
+                }
+            }
+            int anchors = p.Anchors != null ? p.Anchors.Length : 0;
+            if (anchors != 0 && anchors != parts) { problems.Add($"{p.name}: 앵커 {anchors}개 ≠ 공용 부품 {parts}개."); }
+            if (!p.InheritSav)
+            {
+                if (p.ThrottleStrength <= 0f || p.FullHealth <= 0f || p.FullFuel <= 0f) { problems.Add($"{p.name}: 추력 · 체력 · 연료 값이 0입니다."); }
+                if (p.HasInertia && p.InertiaTensor.sqrMagnitude <= 0f) { problems.Add($"{p.name}: 관성이 0입니다."); }
+            }
+        }
+        return problems;
+    }
+
     /// 뒷좌석 화면만 다시 만든다(6-363 전방 카메라 등 — 기체 형식 전체 설치 없이). F형 부품 목록의 옛 화면을 새 것으로 바꾸고 후방석 미사일 입력도 다시 단다.
     [MenuItem("ACO/Airframe Variant/Rebuild Rear Cockpit In E Prefab")]
     public static void RebuildRearCockpit()
@@ -105,9 +299,12 @@ public static class ACO_AirframeInstaller
             GameObject rear = ACO_HUDBuilder.BuildRearCockpit(entity.transform, entity, root.GetComponentInChildren<SaccFlightAndVehicles.SaccAirVehicle>(true), v);
             rear.SetActive(false);
             var fObjs = new List<GameObject>();
-            if (v.FObjects != null) { foreach (GameObject g in v.FObjects) { if (g != null && g != rear) { fObjs.Add(g); } } }   // 지운 옛 화면은 빈칸이 된다
+            GameObject[] oldF = v.ObjectsOf(ACO_AirframeVariant.TYPE_F);
+            if (oldF != null) { foreach (GameObject g in oldF) { if (g != null && g != rear) { fObjs.Add(g); } } }   // 지운 옛 화면은 빈칸이 된다
             fObjs.Add(rear);
-            v.FObjects = fObjs.ToArray();
+            ACO_AirframeProfile pf = v.ProfileAt(ACO_AirframeVariant.TYPE_F);
+            if (pf != null) { pf.Objects = fObjs.ToArray(); UdonSharpEditorUtility.CopyProxyToUdon(pf); }
+            else { v.FObjects = fObjs.ToArray(); }
             UdonSharpEditorUtility.CopyProxyToUdon(v);
             ACO_WsoInstaller.Ensure(root);
             PrefabUtility.SaveAsPrefabAsset(root, EPath);

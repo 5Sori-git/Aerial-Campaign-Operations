@@ -486,6 +486,29 @@ public partial class ACO_SceneBaker
         EditorSceneManager.MarkSceneDirty(go.scene);
     }
 
+    /// CIWS 미사일 요격 관리자(6-379) — 씬에 하나. Bake가 CIWS 목록과 무장 · 런처 연결을 넣는다.
+    [MenuItem("ACO/Create Intercept Hub")]
+    public static void CreateInterceptHub()
+    {
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            ACO_InterceptHub existing = root.GetComponentInChildren<ACO_InterceptHub>(true);
+            if (existing != null)
+            {
+                Selection.activeGameObject = existing.gameObject;
+                Debug.Log("[ACO] 씬에 이미 요격 관리자가 있어 그것을 선택했습니다.", existing);
+                return;
+            }
+        }
+        ACO_UdonPrograms.CreateMissing();   // 새 U# 스크립트 — 프로그램 에셋이 없으면 만든다
+        var go = new GameObject("ACO_InterceptHub");
+        Undo.RegisterCreatedObjectUndo(go, "Create Intercept Hub");
+        go.AddUdonSharpComponent<ACO_InterceptHub>();
+        Selection.activeGameObject = go;
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 요격 관리자를 만들었습니다. Bake 하세요.", go);
+    }
+
     [MenuItem("ACO/Create Combat Director")]
     public static void CreateCombatDirector()
     {

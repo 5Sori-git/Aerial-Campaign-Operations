@@ -18,7 +18,8 @@ namespace ACO
     ///    불러온 이미지는 패널의 작은 창(LoadedImage)에 비율을 지켜 보인다 — 받는 동안엔 이전 이미지가 남아 있다.
     ///    LOAD는 지금 고른 데칼(1 또는 2)의 이미지를 바꾼다. 이미지를 넣지 않은 데칼은 다른 데칼의 이미지를 같이 쓴다(하나만 넣으면 둘 다 그 이미지).
     ///  - 자리: 격납고 샘플 기체(SampleRoot — 실기체와 같은 모델, 같은 기준점)에 데칼 건(ACO_DecalGun)을 겨누고 방아쇠를 누르는 순간 그 자리에 찍고 저장. 데칼 2개(1·2를 골라 놓는다),
-    ///    SIZE ±(×1.15), ROTATE ±(15°), FLIP(좌우), MIRROR(1을 기체 좌우 대칭 자리에 2로 — 좌우도 뒤집어 밖에서 바로 읽힌다), CLEAR(고른 데칼 끄기).
+    ///    SIZE ±(×1.15), ROTATE ±(15°), FLIP(좌우), MIRROR(고른 데칼의 대칭 사본 켬/끔 — 기체 반대편 대칭 자리에 좌우를 뒤집어, 슬롯을 따로 쓰지 않는다 · 2026-11-27), CLEAR(고른 데칼 끄기).
+    ///    데칼 건 미니 패널(2026-11-27): 건을 든 동안 건 뒤 위에 — 크기 · 회전 · 좌우 · 상하 슬라이더, 데칼 1/2, 미러. 찍은 자리(기준)는 그대로 두고 밀기 · 회전 각을 따로 저장한다.
     ///    자리는 샘플 기준 상대값(위치·회전·크기·뒤집기·켜짐)으로 플레이어 영구 저장에 기종(DecalKey)별로 남는다 — 확정·조정할 때마다 바로.
     ///  - HIDE OTHERS: 다른 사람 기체의 데칼을 내 화면에서 숨긴다(저장됨).
     ///  - 탭(6-193): [데칼] [라운델]. URL 칸 · LOAD · 안내 줄 · 이미지 창은 같이 쓰고, LOAD는 지금 탭에 넣는다(데칼 탭 = 고른 데칼 1/2, 라운델 탭 = 라운델).
@@ -48,7 +49,7 @@ namespace ACO
         public const int TAB_ROUNDEL = 1;
         public const int TAB_PAINT = 2;
         public const int TAB_MARKS = 3;
-        private const int CACHE = 16;
+        private const int CACHE = 48;   // 16 → 48(2026-11-26): 16명 × (데칼 2 + 라운델 1). 쓰는 중인 이미지는 밀어내지 않는다
         private const string KEY_PREFIX = "aco_decal_";
         private const string KEY_HIDE = "aco_decal_hide_others";
 
@@ -98,9 +99,17 @@ namespace ACO
         public GameObject[] PreviewEObjects;
         [Tooltip("미리보기 F형 부품(F일 때 켠다)")]
         public GameObject[] PreviewFObjects;
+        [Tooltip("미리보기 F-35B 부품(F-35B일 때만 켠다 — 6-376 4c, 겉면만 구운 가벼운 사본)")]
+        public GameObject[] PreviewF35Objects;
+        [Tooltip("F-35B 미리보기일 때 끄는 것(F/A-18 미리보기 묶음 · 표시 · 라운델 판)")]
+        public GameObject[] PreviewNotF35Objects;
+        [Tooltip("미리보기 형식마다 데칼 자리 저장 키(형식 번호 순서, 비면 DecalKey) — 실기체 ACO_VehicleDecal.TypeDecalKeys와 같게")]
+        public string[] PreviewDecalKeys;
+        [Tooltip("샘플 기체 표시(ACO_Marks) — 미리보기 형식을 알려 그 형식의 글자 묶음 · 플랩 판을 켠다(6-376 4d, 설치 도구가 넣는다)")]
+        public ACO_VehicleMarks PreviewMarks;
         [Tooltip("E/F 버튼 글자")]
         public TextMeshProUGUI AirframeText;
-        private bool _previewF;
+        private int _previewType;   // 0 E · 1 F · 2 F-35B(6-347 · 6-376)
         [Header("도장 탭 (6-367 — 프리팹 빌더가 넣는다)")]
         public ACO_PaintPicker Picker;
         [Tooltip("표시 탭(6-368) — 자리 켜기 · 색")]
@@ -122,6 +131,23 @@ namespace ACO
         [Tooltip("다른 사람 이미지 자동 재시도 횟수(한 번 = 받기 2번 — 처음 + 바로 한 번 더)")]
         public int OtherRetryRounds = 3;
 
+        [Header("데칼 건 미니 패널 (2026-11-27 — 프리팹 빌더가 넣는다)")]
+        [Tooltip("크기(0~1 로그 눈금 → MinSize~MaxSize) · 회전(-180~180°) · 좌우 · 상하(±OffsetRange m) 슬라이더")]
+        public Slider PanelSize;
+        public Slider PanelRot;
+        public Slider PanelX;
+        public Slider PanelY;
+        [Tooltip("미니 패널 맨 위 글자(고른 데칼 · 크기)")]
+        public TextMeshProUGUI PanelInfo;
+        [Tooltip("미니 패널 [미러] 버튼 글자")]
+        public TextMeshProUGUI PanelMirrorText;
+        [Tooltip("큰 패널 [미러] 버튼 글자")]
+        public TextMeshProUGUI MirrorText;
+        [Tooltip("좌우 · 상하 밀기 범위(m) — 찍은 자리 기준")]
+        public float OffsetRange = 0.5f;
+        [Tooltip("기체 가운데 선에서 이 거리(m) 안이면 미러 사본을 그리지 않는다(원본과 겹친다)")]
+        public float MirrorCenterSkip = 0.05f;
+
         private VRCUrl[] _urls = new VRCUrl[] { VRCUrl.Empty, VRCUrl.Empty };
         private int _selected;
         private int _tab;
@@ -133,10 +159,24 @@ namespace ACO
         private float[] _size = new float[2];
         private bool[] _flip = new bool[2];
         private bool[] _on = new bool[2];
+        // 미세 조정(2026-11-27): _pos · _rot은 데칼 건이 찍은 자리(기준), 실제 자리 = 기준 + 좌우 · 상하 밀기, 실제 회전 = 기준 회전 · 회전 각
+        private float[] _ox = new float[2];
+        private float[] _oy = new float[2];
+        private float[] _ang = new float[2];
+        private bool[] _mirror = new bool[2];   // 반대쪽 대칭 사본(슬롯을 따로 쓰지 않는다)
+        private bool[] _saveDirty = new bool[2];
+        private float _lastEditAt;
+        private float _panelTouchedAt = -10f;
         // 이미지 캐시·대기열
         private VRCImageDownloader _downloader;
         private string[] _cacheUrl = new string[CACHE];
         private Texture2D[] _cacheTex = new Texture2D[CACHE];
+        // 받기 결과(텍스처 주인) — 칸을 다른 이미지로 쓰거나 늦게 온 응답이면 Dispose로 메모리에서 내린다(2026-11-26 — 전엔 월드를 나갈 때만 풀었다)
+        private IVRCImageDownload[] _cacheDl = new IVRCImageDownload[CACHE];
+        private float[] _cacheUsedAt = new float[CACHE];   // 마지막으로 보이던(또는 받은) 시각 — 안 쓰는 이미지 정리 순서
+        private float _trimTimer;
+        private const int IDLE_KEEP = 8;          // 안 보이는 이미지는 최근 것 8장까지만 메모리에 둔다(다시 볼 때 바로 — 나머지는 내린다)
+        private const float TRIM_INTERVAL = 5f;
         private int[] _cacheState = new int[CACHE];   // 0 없음, 1 대기, 2 받는 중, 3 성공, 4 실패
         private int[] _cacheRetries = new int[CACHE];
         private int[] _cacheRounds = new int[CACHE];      // 다른 사람 이미지 자동 재시도 번째(6-267)
@@ -167,17 +207,37 @@ namespace ACO
             _restored = true;
             int h;
             _hideOthers = PlayerData.TryGetInt(player, KEY_HIDE, out h) && h > 0;
-            for (int i = 0; i < 2; i++)
-            {
-                _on[i] = HasPose(DecalKey, i);
-                if (!_on[i]) { continue; }
-                _pos[i] = GetPos(DecalKey, i);
-                _rot[i] = GetRot(DecalKey, i);
-                _size[i] = GetSize(DecalKey, i);
-                _flip[i] = GetFlip(DecalKey, i);
-            }
+            LoadPoses();
             ApplyPreview();
             UpdateTexts("");
+            SyncPanel();
+        }
+
+        /// 지금 미리보기 형식의 데칼 자리 저장 키(6-376 — F-35B는 따로).
+        private string CurKey()
+        {
+            if (PreviewDecalKeys != null && _previewType < PreviewDecalKeys.Length && !string.IsNullOrEmpty(PreviewDecalKeys[_previewType])) { return PreviewDecalKeys[_previewType]; }
+            return DecalKey;
+        }
+
+        /// 저장된 데칼 자리 2개를 지금 키로 읽는다(없으면 끔 — 기본 자세).
+        private void LoadPoses()
+        {
+            string key = CurKey();
+            for (int i = 0; i < 2; i++)
+            {
+                _on[i] = HasPose(key, i);
+                _rot[i] = Quaternion.identity; _size[i] = 1f; _flip[i] = false; _ox[i] = 0f; _oy[i] = 0f; _ang[i] = 0f; _mirror[i] = false;
+                if (!_on[i]) { continue; }
+                _pos[i] = BasePos(key, i);
+                _rot[i] = BaseRot(key, i);
+                _size[i] = GetSize(key, i);
+                _flip[i] = GetFlip(key, i);
+                _ox[i] = Mathf.Clamp(F(key, i, "ox", 0f), -OffsetRange, OffsetRange);
+                _oy[i] = Mathf.Clamp(F(key, i, "oy", 0f), -OffsetRange, OffsetRange);
+                _ang[i] = WrapAngle(F(key, i, "ang", 0f));
+                _mirror[i] = I(key, i, "mirror") > 0;
+            }
         }
 
         /// 내 URL 저장소가 복원됐다(ACO_UrlStore가 부른다): 저장된 데칼 이미지 URL을 다시 받는다(이번 접속에 이미 넣은 칸은 그대로).
@@ -206,7 +266,7 @@ namespace ACO
 
         void OnDestroy()
         {
-            if (_downloader != null) { _downloader.Dispose(); }
+            if (_downloader != null) { _downloader.Dispose(); }   // 남은 텍스처를 모두 내린다
         }
 
         // ───────────── 패널 ─────────────
@@ -214,9 +274,15 @@ namespace ACO
         /// 미리보기 기체를 지금 형식(E · F)으로 — 부품 묶음을 켜고 끄고 버튼 글자를 쓴다.
         private void ApplyPreviewAirframe()
         {
-            SetObjects(PreviewEObjects, !_previewF);
-            SetObjects(PreviewFObjects, _previewF);
-            if (AirframeText) { AirframeText.text = _previewF ? T("flow.airframe.f", "F/A-18F") : T("flow.airframe.e", "F/A-18E"); }
+            SetObjects(PreviewEObjects, _previewType == 0);
+            SetObjects(PreviewFObjects, _previewType == 1);
+            SetObjects(PreviewF35Objects, _previewType == 2);
+            SetObjects(PreviewNotF35Objects, _previewType != 2);
+            if (PreviewMarks) { PreviewMarks.SetPreviewType(_previewType); }
+            if (AirframeText)
+            {
+                AirframeText.text = _previewType == 2 ? T("flow.airframe.f35b", "F-35B") : (_previewType == 1 ? T("flow.airframe.f", "F/A-18F") : T("flow.airframe.e", "F/A-18E"));
+            }
         }
 
         private void SetObjects(GameObject[] list, bool on)
@@ -231,6 +297,7 @@ namespace ACO
         /// 패널 버튼(ACO_DecalButton). step = ±1.
         public int Press(int action, int step)
         {
+            _panelTouchedAt = Time.time;   // 데스크톱: 건을 든 채 패널을 누른 클릭이 발사로도 들어간다 — 건이 잠깐 무시한다(PanelTouchedRecently)
             if (action == ACT_LOAD)
             {
                 VRCUrl u = UrlInput != null ? UrlInput.GetUrl() : VRCUrl.Empty;
@@ -266,8 +333,20 @@ namespace ACO
             }
             if (action == ACT_AIRFRAME)
             {
-                _previewF = !_previewF;
+                // E → F → F-35B(미리보기 부품이 있으면) → E. 형식이 바뀌면 그 형식의 데칼 자리를 불러온다(6-376)
+                int n = PreviewF35Objects != null && PreviewF35Objects.Length > 0 && PreviewF35Objects[0] != null ? 3 : 2;
+                // 슬라이더를 움직이고 0.5초 안에 누르면 저장 예약(_FlushSave)이 새 형식 키로 저장해 마지막 조정이 사라졌다 — 바꾸기 전에 이전 형식에 저장(2026-11-30 검토)
+                for (int i = 0; i < 2; i++) { if (_saveDirty[i]) { _saveDirty[i] = false; Save(i); } }
+                string before = CurKey();
+                _previewType = (_previewType + 1) % n;
                 ApplyPreviewAirframe();
+                if (_restored && CurKey() != before)
+                {
+                    LoadPoses();
+                    ApplyPreview();
+                    UpdateTexts("");
+                    SyncPanel();
+                }
                 return ACO_UiSound.KIND_CLICK;
             }
             if (action == ACT_TAB)
@@ -283,6 +362,7 @@ namespace ACO
                 _selected = _selected == 0 ? 1 : 0;
                 ApplyLoadedImage();
                 UpdateTexts("");
+                SyncPanel();
                 return ACO_UiSound.KIND_CLICK;
             }
             if (action == ACT_HIDE_OTHERS)
@@ -312,31 +392,130 @@ namespace ACO
                 Msg("decal.msg.cleared", "DECAL {0} CLEARED", (k + 1).ToString(), false);
                 return ACO_UiSound.KIND_CLICK;
             }
+            if (!_on[k]) { Msg("decal.msg.placefirst", "PLACE DECAL {0} FIRST (AIM THE DECAL GUN, PULL TRIGGER)", (k + 1).ToString(), true); return ACO_UiSound.KIND_DENY; }
             if (action == ACT_MIRROR)
             {
-                if (!_on[0]) { Msg("decal.msg.place1first", "PLACE DECAL 1 FIRST", "", true); return ACO_UiSound.KIND_DENY; }
-                // 기체 좌우 대칭(샘플 기준 X = 0 면): 위치 x 반대, 회전 = 거울 반사(qx, -qy, -qz, qw), 좌우 뒤집기
-                Quaternion q = _rot[0];
-                _pos[1] = new Vector3(-_pos[0].x, _pos[0].y, _pos[0].z);
-                _rot[1] = new Quaternion(q.x, -q.y, -q.z, q.w);
-                _size[1] = _size[0];
-                _flip[1] = !_flip[0];
-                _on[1] = true;
-                _urls[1] = _urls[0];   // 대칭은 같은 이미지
-                Save(1);
+                // 2026-11-27: 고른 데칼의 대칭 사본 켬/끔(예전엔 데칼 1을 데칼 2 자리에 복사해 슬롯 하나를 썼다). 사본은 원본을 그대로 따라간다
+                _mirror[k] = !_mirror[k];
+                Save(k);
                 ApplyPreview();
-                Msg("decal.msg.mirrored", "DECAL 1 MIRRORED TO DECAL 2", "", false);
-                return ACO_UiSound.KIND_CONFIRM;
+                if (_mirror[k]) { Msg("decal.msg.mirroron", "DECAL {0} MIRROR ON - ALSO SHOWN ON THE OTHER SIDE", (k + 1).ToString(), false); }
+                else { Msg("decal.msg.mirroroff", "DECAL {0} MIRROR OFF", (k + 1).ToString(), false); }
+                SyncPanel();
+                return ACO_UiSound.KIND_CLICK;
             }
-            if (!_on[k]) { Msg("decal.msg.placefirst", "PLACE DECAL {0} FIRST (AIM THE DECAL GUN, PULL TRIGGER)", (k + 1).ToString(), true); return ACO_UiSound.KIND_DENY; }
             if (action == ACT_SIZE) { _size[k] = Mathf.Clamp(_size[k] * (step >= 0 ? 1.15f : 1f / 1.15f), MinSize, MaxSize); }
-            else if (action == ACT_ROTATE) { _rot[k] = _rot[k] * Quaternion.Euler(0f, 0f, step >= 0 ? -15f : 15f); }
+            else if (action == ACT_ROTATE) { _ang[k] = WrapAngle(_ang[k] + (step >= 0 ? 15f : -15f)); }
             else if (action == ACT_FLIP) { _flip[k] = !_flip[k]; }
             Save(k);
             ApplyPreview();
             UpdateTexts("");
+            SyncPanel();
             return ACO_UiSound.KIND_CLICK;
         }
+
+        // ───────────── 데칼 건 미니 패널 (2026-11-27) ─────────────
+
+        /// 슬라이더(onValueChanged)가 부른다.
+        public void OnPanelSize() { PanelSlide(0); }
+        public void OnPanelRot() { PanelSlide(1); }
+        public void OnPanelX() { PanelSlide(2); }
+        public void OnPanelY() { PanelSlide(3); }
+
+        private void PanelSlide(int which)
+        {
+            _panelTouchedAt = Time.time;
+            int k = _selected;
+            if (!_restored) { Msg("common.loadingsave", "LOADING SAVE DATA...", "", true); SyncPanel(); return; }
+            if (!_on[k]) { Msg("decal.msg.placefirst", "PLACE DECAL {0} FIRST (AIM THE DECAL GUN, PULL TRIGGER)", (k + 1).ToString(), true); SyncPanel(); return; }
+            if (which == 0 && PanelSize) { _size[k] = SizeFromSlider(PanelSize.value); }
+            else if (which == 1 && PanelRot) { _ang[k] = WrapAngle(PanelRot.value); }
+            else if (which == 2 && PanelX) { _ox[k] = Mathf.Clamp(PanelX.value, -OffsetRange, OffsetRange); }
+            else if (which == 3 && PanelY) { _oy[k] = Mathf.Clamp(PanelY.value, -OffsetRange, OffsetRange); }
+            ApplyPreviewOne(k, true);
+            UpdateTexts("");
+            UpdatePanelTexts();
+            // 저장은 손을 뗀 뒤(마지막 움직임 0.5초 뒤) 한 번 — 끄는 동안 저장이 몰리지 않게
+            _saveDirty[k] = true;
+            _lastEditAt = Time.time;
+            SendCustomEventDelayedSeconds(nameof(_FlushSave), 0.5f);
+        }
+
+        public void _FlushSave()
+        {
+            if (Time.time - _lastEditAt < 0.45f) { return; }   // 아직 움직이는 중 — 나중에 예약된 호출이 저장한다
+            for (int i = 0; i < 2; i++) { if (_saveDirty[i]) { _saveDirty[i] = false; Save(i); } }
+        }
+
+        /// 미니 패널 슬라이더 · 글자를 고른 데칼의 값으로(알림 없이 — 슬라이더 이벤트가 다시 오지 않게). 건을 집을 때도 부른다.
+        public void SyncPanel()
+        {
+            int k = _selected;
+            if (PanelSize) { PanelSize.SetValueWithoutNotify(SliderFromSize(_size[k] > 0f ? _size[k] : 1f)); }
+            if (PanelRot) { PanelRot.SetValueWithoutNotify(_ang[k]); }
+            if (PanelX) { PanelX.SetValueWithoutNotify(_ox[k]); }
+            if (PanelY) { PanelY.SetValueWithoutNotify(_oy[k]); }
+            UpdatePanelTexts();
+        }
+
+        private void UpdatePanelTexts()
+        {
+            int k = _selected;
+            string mirror = _mirror[k] ? T("decal.mirror.on", "MIRROR: ON") : T("decal.mirror.off", "MIRROR: OFF");
+            if (MirrorText) { MirrorText.text = mirror; }
+            if (PanelMirrorText) { PanelMirrorText.text = mirror; }
+            if (PanelInfo)
+            {
+                PanelInfo.text = _on[k]
+                    ? T("decal.gun.info", "DECAL {0} · {1} m").Replace("{0}", (k + 1).ToString()).Replace("{1}", _size[k].ToString("0.00"))
+                    : T1("decal.gun.notplaced", "DECAL {0} - NOT PLACED", (k + 1).ToString());
+            }
+        }
+
+        /// 패널(큰 패널 · 미니 패널)을 방금 눌렀는가 — 데칼 건이 그 클릭을 발사로 치지 않게(데스크톱).
+        public bool PanelTouchedRecently(float seconds) { return Time.time - _panelTouchedAt < seconds; }
+
+        private float SizeFromSlider(float t)
+        {
+            float lo = Mathf.Max(MinSize, 0.01f);
+            float hi = Mathf.Max(MaxSize, lo + 0.01f);
+            return Mathf.Clamp(lo * Mathf.Pow(hi / lo, Mathf.Clamp01(t)), lo, hi);
+        }
+
+        private float SliderFromSize(float s)
+        {
+            float lo = Mathf.Max(MinSize, 0.01f);
+            float hi = Mathf.Max(MaxSize, lo + 0.01f);
+            return Mathf.Clamp01(Mathf.Log(Mathf.Clamp(s, lo, hi) / lo) / Mathf.Log(hi / lo));
+        }
+
+        private float WrapAngle(float a)
+        {
+            a = a % 360f;
+            if (a > 180f) { a -= 360f; }
+            if (a < -180f) { a += 360f; }
+            return a;
+        }
+
+        /// 밀기 축(샘플 기준): 데칼이 비추는 방향에 수직인 면에서 "위" = 기체 위쪽(위 · 아래를 보는 데칼이면 기수 쪽), "오른쪽" = 보는 사람의 오른쪽.
+        /// 회전 각과 상관없다(회전해도 미는 방향이 그대로).
+        private Vector3 AxisUp(Quaternion baseRot)
+        {
+            Vector3 f = baseRot * Vector3.forward;
+            Vector3 refUp = Mathf.Abs(f.y) > 0.7f ? Vector3.forward : Vector3.up;
+            Vector3 u = Vector3.ProjectOnPlane(refUp, f);
+            return u.sqrMagnitude > 0.000001f ? u.normalized : Vector3.up;
+        }
+
+        private Vector3 EffPos(Vector3 basePos, Quaternion baseRot, float ox, float oy)
+        {
+            Vector3 f = baseRot * Vector3.forward;
+            Vector3 u = AxisUp(baseRot);
+            Vector3 r = Vector3.Cross(u, f);
+            return basePos + r * ox + u * oy;
+        }
+
+        private Quaternion EffRot(Quaternion baseRot, float ang) { return baseRot * Quaternion.Euler(0f, 0f, -ang); }
 
         // ───────────── 데칼 건 ─────────────
 
@@ -356,7 +535,13 @@ namespace ACO
             _rot[k] = Quaternion.Inverse(SampleRoot.rotation) * world;
             if (_size[k] <= 0f) { _size[k] = 1f; }
             _on[k] = true;
+            // 새로 찍으면 밀기 · 회전 각은 0(건이 겨눈 그대로). 크기 · 뒤집기 · 미러는 그대로
+            _ox[k] = 0f;
+            _oy[k] = 0f;
+            _ang[k] = 0f;
+            _saveDirty[k] = false;
             ApplyPreviewOne(k, true);
+            SyncPanel();
             // 저장은 플레이어 데이터를 받은 뒤에만(접속 직후 잠깐) — 그 전엔 화면에만 찍힌다
             if (_restored) { Save(k); }
             if (_restored) { Msg("decal.msg.placed", "DECAL {0} PLACED (SAVED)", (k + 1).ToString(), false); } else { Msg("decal.msg.placedunsaved", "DECAL {0} PLACED (NOT SAVED — DATA LOADING)", (k + 1).ToString(), false); }
@@ -421,18 +606,28 @@ namespace ACO
             if (LoadedEmpty) { LoadedEmpty.SetActive(false); }
         }
 
+        /// 데칼 i(실제 자리 = 기준 + 밀기 · 회전 각)와 그 미러 사본(프로젝터 i + 2 — 기체 좌우 대칭: 위치 x 반대, 회전 거울 반사(qx, -qy, -qz, qw), 좌우 뒤집기).
         private void ApplyPreviewOne(int i, bool visible)
         {
-            if (PreviewProjectors == null || i >= PreviewProjectors.Length || PreviewProjectors[i] == null) { return; }
-            Transform t = PreviewProjectors[i];
+            Vector3 p = EffPos(_pos[i], _rot[i], _ox[i], _oy[i]);
+            Quaternion q = EffRot(_rot[i], _ang[i]);
+            PreviewProjector(i, i, visible, p, q, _flip[i]);
+            bool mv = visible && _mirror[i] && Mathf.Abs(p.x) >= MirrorCenterSkip;
+            PreviewProjector(i + 2, i, mv, new Vector3(-p.x, p.y, p.z), new Quaternion(q.x, -q.y, -q.z, q.w), !_flip[i]);
+        }
+
+        private void PreviewProjector(int slot, int src, bool visible, Vector3 p, Quaternion q, bool flip)
+        {
+            if (PreviewProjectors == null || slot >= PreviewProjectors.Length || PreviewProjectors[slot] == null) { return; }
+            Transform t = PreviewProjectors[slot];
             // 샘플 기준 상대값 → 월드(프로젝터의 부모와 상관없이 — Bake가 SampleRoot 아래로 못 옮겼어도 샘플에 찍힌다)
-            if (SampleRoot != null) { t.SetPositionAndRotation(SampleRoot.TransformPoint(_pos[i]), SampleRoot.rotation * _rot[i]); }
-            else { t.localPosition = _pos[i]; t.localRotation = _rot[i]; }
-            Material m = PreviewMaterials != null && i < PreviewMaterials.Length ? PreviewMaterials[i] : null;
+            if (SampleRoot != null) { t.SetPositionAndRotation(SampleRoot.TransformPoint(p), SampleRoot.rotation * q); }
+            else { t.localPosition = p; t.localRotation = q; }
+            Material m = PreviewMaterials != null && slot < PreviewMaterials.Length ? PreviewMaterials[slot] : null;
             if (m == null) { return; }
-            Texture2D tex = GetTexture(GetUrl(i));
-            m.SetFloat("_Size", _size[i]);
-            m.SetFloat("_Flip", _flip[i] ? 1f : 0f);
+            Texture2D tex = GetTexture(GetUrl(src));
+            m.SetFloat("_Size", _size[src]);
+            m.SetFloat("_Flip", flip ? 1f : 0f);
             if (tex != null) { m.SetTexture("_MainTex", tex); }
             // 이미지가 아직 없으면 흰 사각형으로 자리만 보인다
             m.SetFloat("_Visible", visible ? 1f : 0f);
@@ -471,7 +666,8 @@ namespace ACO
         private void UpdateTexts(string unused)
         {
             if (SelectText) { SelectText.text = T1("decal.editing", "EDITING: DECAL {0}", (_selected + 1).ToString()) + (_on[_selected] ? "" : "  <color=#7FBF8A>" + T("decal.notplaced", "(NOT PLACED)") + "</color>"); }
-            if (SizeText) { SizeText.text = _on[_selected] ? T1("decal.size", "SIZE {0} m", _size[_selected].ToString("0.0")) + (_flip[_selected] ? "  " + T("decal.flipped", "FLIPPED") : "") : T("decal.sizenone", "SIZE -"); }
+            if (SizeText) { SizeText.text = _on[_selected] ? T1("decal.size", "SIZE {0} m", _size[_selected].ToString("0.0")) + (_flip[_selected] ? "  " + T("decal.flipped", "FLIPPED") : "") + (_mirror[_selected] ? "  " + T("decal.mirrored", "MIRRORED") : "") : T("decal.sizenone", "SIZE -"); }
+            UpdatePanelTexts();
             if (TabHintText)
             {
                 TabHintText.text = _tab == TAB_ROUNDEL
@@ -504,7 +700,7 @@ namespace ACO
         private void Save(int i)
         {
             if (!_restored) { return; }
-            string key = DecalKey;
+            string key = CurKey();
             PlayerData.SetInt(Key(key, i, "on"), _on[i] ? 1 : 0);
             PlayerData.SetFloat(Key(key, i, "px"), _pos[i].x);
             PlayerData.SetFloat(Key(key, i, "py"), _pos[i].y);
@@ -515,6 +711,11 @@ namespace ACO
             PlayerData.SetFloat(Key(key, i, "rw"), _rot[i].w);
             PlayerData.SetFloat(Key(key, i, "size"), _size[i]);
             PlayerData.SetInt(Key(key, i, "flip"), _flip[i] ? 1 : 0);
+            // 2026-11-27: 미세 조정 · 미러(새 키 — px.. · rx..는 데칼 건이 찍은 기준 자리)
+            PlayerData.SetFloat(Key(key, i, "ox"), _ox[i]);
+            PlayerData.SetFloat(Key(key, i, "oy"), _oy[i]);
+            PlayerData.SetFloat(Key(key, i, "ang"), _ang[i]);
+            PlayerData.SetInt(Key(key, i, "mirror"), _mirror[i] ? 1 : 0);
         }
 
         private float F(string key, int i, string field, float fallback)
@@ -533,8 +734,19 @@ namespace ACO
 
         /// 내 저장된 데칼 i(기종 key)가 있고 켜져 있는가 — ACO_VehicleDecal이 탑승할 때 읽는다.
         public bool HasPose(string key, int i) { return I(key, i, "on") > 0; }
-        public Vector3 GetPos(string key, int i) { return new Vector3(F(key, i, "px", 0f), F(key, i, "py", 0f), F(key, i, "pz", 0f)); }
-        public Quaternion GetRot(string key, int i)
+        /// 실제 자리 · 회전(찍은 자리 + 미세 조정) — ACO_VehicleDecal이 탑승할 때 읽어 보낸다.
+        public Vector3 GetPos(string key, int i)
+        {
+            return EffPos(BasePos(key, i), BaseRot(key, i), Mathf.Clamp(F(key, i, "ox", 0f), -OffsetRange, OffsetRange), Mathf.Clamp(F(key, i, "oy", 0f), -OffsetRange, OffsetRange));
+        }
+        public Quaternion GetRot(string key, int i) { return EffRot(BaseRot(key, i), WrapAngle(F(key, i, "ang", 0f))); }
+        public bool GetMirror(string key, int i) { return I(key, i, "mirror") > 0; }
+        /// 대칭 사본을 그리지 않는 가운데 폭(m) — 실기체도 같은 값을 쓴다.
+        public float GetMirrorCenterSkip() { return MirrorCenterSkip; }
+
+        /// 데칼 건이 찍은 기준 자리 · 회전.
+        private Vector3 BasePos(string key, int i) { return new Vector3(F(key, i, "px", 0f), F(key, i, "py", 0f), F(key, i, "pz", 0f)); }
+        private Quaternion BaseRot(string key, int i)
         {
             Quaternion q = new Quaternion(F(key, i, "rx", 0f), F(key, i, "ry", 0f), F(key, i, "rz", 0f), F(key, i, "rw", 1f));
             float m = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
@@ -590,6 +802,8 @@ namespace ACO
             string s = url.Get();
             if (string.IsNullOrEmpty(s) || Find(s) >= 0) { return; }
             int slot = FreeSlot();
+            if (slot < 0) { return; }   // 모든 칸이 지금 보이는 이미지 — 자리가 나면 기체 데칼이 다시 부탁한다
+            Release(slot);
             _cacheUrl[slot] = s;
             _cacheVrcUrl[slot] = url;
             _cacheTex[slot] = null;
@@ -621,14 +835,65 @@ namespace ACO
             return -1;
         }
 
-        /// 빈 칸, 없으면 실패한 칸 → 받아 둔 칸 → 기다리는 칸 순으로 돌아가며 다시 쓴다. 받는 중인 칸과 패널이 쓰는 이미지는 건드리지 않는다.
+        /// 빈 칸, 없으면 실패한 칸 → 받아 둔 칸 → 기다리는 칸 순으로 돌아가며 다시 쓴다. 받는 중인 칸과 지금 보이는 이미지(패널 · 기체 데칼 · 라운델)는 건드리지 않는다.
+        /// 모두 쓰는 중이면 -1(예전엔 0 · 1번 칸을 억지로 덮어 보이던 이미지가 사라질 수 있었다).
         private int FreeSlot()
         {
             for (int i = 0; i < CACHE; i++) { if (_cacheState[i] == 0) { return i; } }
             int reuse = PickReuse(4);
             if (reuse < 0) { reuse = PickReuse(3); }
             if (reuse < 0) { reuse = PickReuse(1); }
-            return reuse >= 0 ? reuse : (_downloading == 0 ? 1 : 0);
+            return reuse;
+        }
+
+        /// 칸의 텍스처를 메모리에서 내린다(받기 결과 Dispose).
+        private void Release(int i)
+        {
+            if (i < 0 || i >= CACHE) { return; }
+            if (_cacheDl[i] != null) { _cacheDl[i].Dispose(); }
+            _cacheDl[i] = null;
+            _cacheTex[i] = null;
+        }
+
+        /// 5초마다: 받아 둔 이미지 중 안 보이는 것이 IDLE_KEEP장을 넘으면 가장 오래 안 보인 것부터 내리고 칸을 비운다
+        /// (캐시가 차기 전까지 안 쓰는 이미지가 최대 48장 남던 것 — 2048² 한 장 약 20MB).
+        private void TrimIdle()
+        {
+            float now = Time.time;
+            int idle = 0;
+            for (int i = 0; i < CACHE; i++)
+            {
+                if (_cacheState[i] != 3) { continue; }
+                if (InUse(_cacheUrl[i])) { _cacheUsedAt[i] = now; }
+                else { idle++; }
+            }
+            while (idle > IDLE_KEEP)
+            {
+                int oldest = -1;
+                for (int i = 0; i < CACHE; i++)
+                {
+                    if (_cacheState[i] != 3 || _cacheUsedAt[i] >= now) { continue; }   // 방금 보인 것(now)은 쓰는 중
+                    if (oldest < 0 || _cacheUsedAt[i] < _cacheUsedAt[oldest]) { oldest = i; }
+                }
+                if (oldest < 0) { break; }
+                Release(oldest);
+                _cacheState[oldest] = 0;
+                _cacheUrl[oldest] = "";
+                _cacheVrcUrl[oldest] = null;
+                idle--;
+            }
+        }
+
+        /// 이 이미지가 지금 보이는가(내 패널 URL · 기체 데칼 · 라운델) — 보이는 것은 밀어내지도 내리지도 않는다.
+        private bool InUse(string url)
+        {
+            if (IsCurrent(url)) { return true; }
+            if (VehicleDecals == null) { return false; }
+            for (int k = 0; k < VehicleDecals.Length; k++)
+            {
+                if (VehicleDecals[k] != null && VehicleDecals[k].UsesUrl(url)) { return true; }
+            }
+            return false;
         }
 
         private int PickReuse(int state)
@@ -636,7 +901,7 @@ namespace ACO
             for (int k = 0; k < CACHE; k++)
             {
                 int i = (_evictNext + k) % CACHE;
-                if (_cacheState[i] != state || IsCurrent(_cacheUrl[i])) { continue; }
+                if (_cacheState[i] != state || InUse(_cacheUrl[i])) { continue; }
                 _evictNext = (i + 1) % CACHE;
                 return i;
             }
@@ -665,6 +930,8 @@ namespace ACO
 
         void Update()
         {
+            _trimTimer -= Time.deltaTime;
+            if (_trimTimer <= 0f) { _trimTimer = TRIM_INTERVAL; TrimIdle(); }
             if (_downloading >= 0)
             {
                 // 응답이 오지 않으면 대기열이 영영 멈춘다
@@ -752,7 +1019,19 @@ namespace ACO
         {
             string url = result.Url.Get();
             int i = Find(url);
-            if (i >= 0) { _cacheTex[i] = result.Result; _cacheState[i] = 3; }
+            if (i < 0 || _cacheState[i] == 3)
+            {
+                // 캐시에 자리가 없는 응답(시간 초과 뒤 늦게 왔거나 칸이 다른 이미지로 바뀜) · 이미 받아 둔 이미지의 중복 응답: 바로 내린다
+                result.Dispose();
+            }
+            else
+            {
+                if (_cacheDl[i] != null && _cacheDl[i] != result) { _cacheDl[i].Dispose(); }
+                _cacheDl[i] = result;
+                _cacheTex[i] = result.Result;
+                _cacheState[i] = 3;
+                _cacheUsedAt[i] = Time.time;   // 막 받은 이미지는 정리 순서의 맨 뒤
+            }
             EndDownload(url);
             if (IsCurrent(url)) { ApplyPreview(); LoadedText(); }
         }

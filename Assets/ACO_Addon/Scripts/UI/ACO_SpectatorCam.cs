@@ -514,6 +514,7 @@ namespace ACO
                 return;
             }
             _impactPos = _mis.transform.position;
+            _mis.KeepFullRate();   // 미사일 캠: 내가 멀리 있어도 이 미사일은 매 프레임 계산(먼 화면 LOD)
             if (_misTarget != null && _misTarget.gameObject.activeInHierarchy)
             {
                 Vector3 tp = _misTarget.position;

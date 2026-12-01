@@ -278,6 +278,9 @@ namespace ACO
             return true;
         }
 
+        /// 이 화면이 지금 표적의 피해를 판정하는가(표적 오너) — 판정은 포신 방향(LeadAngle)을 쓰므로 이 화면에선 포탑을 매 프레임 돌려야 한다(대공포 먼 거리 LOD — 2026-11-30 검토).
+        public bool JudgesTarget() { return _targetIdx >= 0 && IOwnTarget(); }
+
         private bool IOwnTarget()
         {
             if (CreditOwner) { return EntityControl != null && Networking.IsOwner(EntityControl.gameObject); }

@@ -30,6 +30,8 @@ namespace ACO
         public ACO_RWR Rwr;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 미사일 요격 CIWS를 넣는다 — 아군을 노린 이 런처의 미사일은 아군 CIWS(호위함 등)에 요격될 수 있다")]
         public ACO_AAGunSite[] InterceptSites;
+        [Tooltip("CIWS 요격 관리자(6-379) — Bake가 넣는다. 미사일에 넘긴다")]
+        public ACO_InterceptHub InterceptHub;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 레이더 접촉 목록을 넣는다(HUD 레이더에 날아가는 미사일 표시)")]
         public ACO_RadarContacts Radar;
 
@@ -375,6 +377,7 @@ namespace ACO
                 acoMissile.ShooterJudgesHit = CreditOwner;   // NPC 미사일은 피격자가, 아군 편대는 쏜 기체의 오너가 판정한다
                 acoMissile.IsShooter = CreditOwner && EntityControl != null && Networking.IsOwner(EntityControl.gameObject);
                 acoMissile.InterceptSites = InterceptSites;
+                acoMissile.InterceptHub = InterceptHub;
                 acoMissile.EcmHub = EcmHub;
                 // 플레이어 무장이 넣는 특수 동작은 NPC 미사일에선 늘 끈다(풀은 이 런처 것)
                 acoMissile.SeaSkim = false;
