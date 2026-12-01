@@ -515,6 +515,7 @@ MonoBehaviour:
   FireSound: {fileID: 0}
   ShooterFlight: {fileID: 5854392698958912967}
   InheritShooterVelocity: 1
+  ShooterPlatform: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 6
   EffectiveAngle: 3
@@ -525,6 +526,7 @@ MonoBehaviour:
   MinDamageInterval: 0.1
   MaxDamageInterval: 0.5
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -934,13 +936,18 @@ MonoBehaviour:
   BodyColliders: []
   PlayerVehicles: []
   Flares: {fileID: 1808667049732776634}
-  RookieFlareChance: 0.1
-  VeteranFlareChance: 0.5
-  AceFlareChance: 0.9
+  RookieFlareChance: 0.19
+  VeteranFlareChance: 0.75
+  AceFlareChance: 0.99
   RespawnPoint: {fileID: 0}
   TargetLayers:
     serializedVersion: 2
     m_Bits: 67108864
+  AirTargetBonus: 0
+  AirPriorityLayers:
+    serializedVersion: 2
+    m_Bits: 536870912
+  SkipCityVehicles: 0
   DetectRange: 6000
   LoseTargetRange: 8000
   RetargetInterval: 0.5
@@ -1097,16 +1104,19 @@ MonoBehaviour:
   TargetHealth: {fileID: 895240475419617420}
   Flight: {fileID: 5854392698958912967}
   Unit: {fileID: 0}
-  FlareSalvos: 2
+  FlareSalvos: 6
   FlareActiveTime: 2.5
   FlareReactDistance: 1500
-  FlareChance: 0.5
+  FlareChance: 0.75
   ReactDistanceMultiplier: 1
   FlareCooldown: 3
+  ReactionTime: 0.5
+  FailRollCooldown: 0.5
   FlareGravity: 0.35
   SmokeMode: 0
   GunSmokeChance: 0.5
   Friendly: 0
+  RadioCallout: 1
   FlareParticles: {fileID: 1380878585642643720}
   FlareUseEmitter: 0
   FlareParticleCount: 8
@@ -1201,8 +1211,10 @@ MonoBehaviour:
   AAMMaxTargetDistance: 6000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 3697451406933362917, guid: ab3dd7ebb77b76d418fa36a0bdd2d1da, type: 3}
   LaunchPoints:
@@ -1232,6 +1244,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 5854392698958912967}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &8929065908157251120
 MonoBehaviour:
   m_ObjectHideFlags: 0

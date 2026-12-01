@@ -1,15 +1,25 @@
-<size=120%><b></b></size>
+<size=120%><b>2026-12-01</b></size>
+
+<b>NEW</b>
+• Added a new special weapon as the Prestige ★2 reward: the Multi-purpose Saturation Missile Canister (MSMC). An upgraded Micro-Missile Pod, it locks up to 8 air or ground targets and splits 16 missiles between them, with heavier warheads (100 damage each), a longer lock range (5 km) and 1.5x the ammo (96 missiles), launching from forward and 45° downward cells. Fits every aircraft. It cannot be bought - it unlocks at Prestige ★2
 
 <b>IMPROVEMENTS</b>
+• Changed the enemy flare rules
+    - Enemies deploy flares 0.5 seconds after they notice an incoming missile. Close-range shots and very fast missiles (such as LAAM and HVAA) can hit before the flare
+    - Missiles arriving almost together (within 0.5 seconds) get a single flare check. In exchange, flare chances were raised across the board (regular enemy fighters: Rookie 10% / Veteran 44% / Ace 75%)
+    - While a flare is active (2.5 seconds), every missile chasing that enemy misses. Timing your shots so they arrive after the flare burns out works well
+    - Attackers now carry 6 flares instead of 2
+  → Before, enemies flared the instant a missile came within range, so even point-blank shots were blocked, and firing more missiles at once actually made flares more likely
+• MMP and MSMC missiles now leave along their cell axis instead of dropping out nose-forward, then turn toward the target before igniting. The pre-ignition time is longer so they can turn to any target within the lock cone
+• Missile smoke trails no longer look choppy when seen from near the missile. New smoke now fades in from transparent, and the smoke is brighter so it stands out better in overcast weather
+• Target markers and other players' name tags now do much less work, so frame rates on deck and in flight are steadier (name tags redraw only when something changes)
 • Reduced frame drops during missions. Lighter work when many NPC fighters, AA guns, SAMs and escort units are active, and work that used to run all at once every 0.5 or 1 second is now spread over frames, so the periodic stutter is reduced
 • Reduced the load when many missiles are in the air. Other players' and NPC missiles far from you are updated less often (your own missiles and missiles aimed at you are unchanged)
 • Made missile smoke and explosion effects lighter
 • Made target markers, the radar and missile lock-on search lighter
 • Hangar panels (shop, loadout, paint and more) no longer redraw while you fly, and update as soon as you come back
-• Reduced the load when many F-35Bs are around. Weapon bay doors and swing-rail weapons now move by animation, cutting most of the per-aircraft work
 • Fixed the F-35B refueling probe not extending during aerial refueling, with the hose connecting to the wrong spot
 • The F-35B support-strike aiming laser now comes from the EOTS under the nose (it used to come from an invisible pod position)
-• Fixed some E wing missiles disappearing after switching airframe types several times
 • Fixed a shot-down F-35B staying intact, and E weapons floating where the wreck was
 • Fixed some enemy fighters not coming to the zone in Breaking Point
 • Fixed a decal adjustment not being saved when you switched the preview aircraft right after moving a slider in the Decal Studio

@@ -158,6 +158,7 @@ namespace ACO
         private bool[] _priorityResolved;
         private float _sleepTimer;
         private SaccEntity[] _aamEntities;
+        private int _aamLen = -1;
 
         // 미사일 요격: 지키는 유닛(함선 본체·호위 유닛 — 이 아래를 노린 미사일은 '자기 유닛'), 지금 상대하는 미사일과 진행
         private Transform _defendedRoot;
@@ -685,10 +686,12 @@ namespace ACO
             if (!EntityControl) { return true; }
             GameObject[] targets = EntityControl.AAMTargets;
             if (targets == null) { return true; }
-            if (_aamEntities == null || _aamEntities.Length != targets.Length)
+            if (_aamLen != targets.Length)
             {
-                _aamEntities = new SaccEntity[targets.Length];
-                for (int i = 0; i < targets.Length; i++)
+                // 배열 null 비교(SaccEntity[])는 길이만큼 비싸 길이 값으로 본다(2026-12-01)
+                _aamLen = targets.Length;
+                _aamEntities = new SaccEntity[_aamLen];
+                for (int i = 0; i < _aamLen; i++)
                 {
                     if (targets[i]) { _aamEntities[i] = targets[i].GetComponentInParent<SaccEntity>(); }
                 }
@@ -697,7 +700,7 @@ namespace ACO
             int mask = TargetLayers;
             float rangeSq = range * range;
             Vector3 p = transform.position;
-            for (int i = 0; i < targets.Length; i++)
+            for (int i = 0; i < _aamLen; i++)
             {
                 GameObject g = targets[i];
                 if (!g || !g.activeInHierarchy) { continue; }

@@ -838,7 +838,7 @@
 - **하이스코어판**: `PILOT · LV · BEST CR` 칸(`log.bestcol`). **로스터**: `Lv 142  이름  칭호(작게)`.
 - **머리 위 이름표**(`ACO_PilotTag`, 프리팹 `ACO_PilotTags` — 글자 32개, Setup Check가 씬에 놓고 Bake가 진행도 · TAC 네임 · 플레이어 기체 · HUD 설정을 잇는다)
   - 두 줄: 칭호(없으면 생략) / `Lv 142  TAC 네임`(없으면 VRChat 이름). 머리 뼈 위 0.32m × 눈높이/1.6, 크기도 눈높이에 비례(0.4 ~ 4배), 나를 향한다.
-  - 25m 안 가까운 순 32명. 0.5초마다 고르고 2초마다 글자, 위치는 매 프레임(보이는 것만). 내 이름표는 그리지 않는다.
+  - 25m 안 가까운 순 32명. 0.5초마다 고르고, 글자는 그 사람의 저장값이 바뀔 때(`OnPlayerDataUpdated` — 레벨 · 프레스티지 · 칭호) · 저장값이 처음 올 때(`OnPlayerRestored`) · 언어(`LocalizationChanged`) · TAC 이름 변경(`ACO_TacName.GetVersion`) · 새 칸에서만 다시 쓴다(안전 갱신 30초 — 2026-12-01, 예전엔 2초마다 모두). 위치는 매 프레임(보이는 것만). 내 이름표는 그리지 않는다.
   - 플레이어 기체의 SAV 좌석(조종석 · 뒷자리 — `SaccEntity.SeatedPlayers`)에 앉으면 숨긴다. 갑판 · 브리핑실 · CIC는 미션 중에도 보인다.
   - HUD 설정 일반 **PILOT TAGS**(`ITEM_PILOT_TAGS`, 저장 ID `pilot_tags`, 기본 켬, 로컬).
 - **경계**: 강화 안 한 사람 Lv 0 · 강화를 사면 2초 안에 반영 · 항목을 더하면 최대도 오른다 · GoGo Loco류 아바타는 좌석 판정이 틀릴 수 있다(아바타 쪽 — 손대지 않기로 함).

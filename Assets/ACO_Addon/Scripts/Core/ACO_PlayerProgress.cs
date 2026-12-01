@@ -154,6 +154,8 @@ namespace ACO
         // 강화 저장 ID(항목 번호 순 — UpgradeNames/Steps/BaseCosts와 같은 자리). 인스펙터에 두지 않는다(실수로 바뀌지 않게).
         // 규칙: 한 번 쓴 ID는 절대 바꾸거나 다른 항목에 재사용하지 않는다. 새 항목은 아무 자리에나 넣고 새 ID를 준다.
         // 항목을 빼면 ID도 빼면 된다(저장된 값은 쓰이지 않고 남을 뿐). 효과 수치·가격·표시 이름은 언제든 바꿔도 된다.
+        private string[] _upgradeKeyFull = new string[0];
+        private bool _upgradeKeysReady;
         private string[] _upgradeKeys = new string[] {
             "hull", "mobility", "engine", "fuel", "countermeasure", "gun_damage", "gun_ammo",   // 4: 예전 "stability"(기동성에 합쳤다 — 그 키는 다시 쓰지 않는다). gun_ammo 6-257
             "msl_damage", "msl_ammo", "msl_turn", "msl_lock_speed", "msl_lock_range", "msl_seeker", "msl_reload",
@@ -1043,7 +1045,14 @@ namespace ACO
         private string UpgradeKey(int id)
         {
             if (_upgradeKeys.Length != UPGRADE_COUNT || id < 0 || id >= _upgradeKeys.Length) { return ""; }
-            return KEY_UPGRADE + _upgradeKeys[id];
+            // 키 문자열을 처음 한 번만 만든다 — GetPlayerLevel이 이름표 · 기록판에서 사람마다 31번씩 불러 매번 이어 붙였다(2026-12-01)
+            if (!_upgradeKeysReady)
+            {
+                _upgradeKeysReady = true;
+                _upgradeKeyFull = new string[_upgradeKeys.Length];
+                for (int i = 0; i < _upgradeKeys.Length; i++) { _upgradeKeyFull[i] = KEY_UPGRADE + _upgradeKeys[i]; }
+            }
+            return _upgradeKeyFull[id];
         }
         public int GetLevel(int id) { return id >= 0 && id < UPGRADE_COUNT ? _levels[id] : 0; }
         public string GetUpgradeName(int id)

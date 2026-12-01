@@ -11093,12 +11093,12 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.62, b: 0.34, a: 0.28627452}
-        key1: {r: 0.6, g: 0.61, b: 0.63, a: 1}
-        key2: {r: 0.6, g: 0.61, b: 0.63, a: 0.8980392}
-        key3: {r: 0, g: 0, b: 0, a: 0.6627451}
-        key4: {r: 0, g: 0, b: 0, a: 0.58431375}
-        key5: {r: 0, g: 0, b: 0, a: 0}
+        key0: {r: 1, g: 0.62, b: 0.34, a: 0}
+        key1: {r: 0.8, g: 0.81, b: 0.83, a: 0.28627452}
+        key2: {r: 0.8, g: 0.81, b: 0.83, a: 1}
+        key3: {r: 0, g: 0, b: 0, a: 0.8980392}
+        key4: {r: 0, g: 0, b: 0, a: 0.6627451}
+        key5: {r: 0, g: 0, b: 0, a: 0.58431375}
         key6: {r: 0, g: 0, b: 0, a: 0}
         key7: {r: 0, g: 0, b: 0, a: 0}
         ctime0: 0
@@ -11110,17 +11110,17 @@ ParticleSystem:
         ctime6: 0
         ctime7: 0
         atime0: 0
-        atime1: 19661
-        atime2: 29491
-        atime3: 45875
-        atime4: 57671
-        atime5: 65535
-        atime6: 0
+        atime1: 5851
+        atime2: 19661
+        atime3: 29491
+        atime4: 45875
+        atime5: 57671
+        atime6: 65535
         atime7: 0
         m_Mode: 0
         m_ColorSpace: -1
         m_NumColorKeys: 3
-        m_NumAlphaKeys: 6
+        m_NumAlphaKeys: 7
       minGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -49230,6 +49230,7 @@ MonoBehaviour:
   GravityScale: 1
   Drag: 0
   MaxLifetime: 60
+  MaxInheritSpeed: 0
   ArmTime: 0.5
   HitLayers:
     serializedVersion: 2

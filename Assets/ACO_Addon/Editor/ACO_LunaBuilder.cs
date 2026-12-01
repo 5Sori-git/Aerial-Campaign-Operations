@@ -167,7 +167,7 @@ public static partial class ACO_PrefabBuilder
         health.Health = 2000f;
         ai.BaseHealth = 2000f;   // 숙련도 배율을 받지 않는다
         ai.Flares.FlareSalvos = 6;
-        ai.AceFlareChance = 0.6f;
+        ai.AceFlareChance = 0.84f;   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.6 → 0.84)
         ApplyLunaEngage(ai, null);
 
         // 레일건 = AI 미사일 런처: 기수 포구 한 곳, 좁은 원뿔·긴 락온(충전 2초)

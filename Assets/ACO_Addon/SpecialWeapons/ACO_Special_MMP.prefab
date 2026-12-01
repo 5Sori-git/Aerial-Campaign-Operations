@@ -81,6 +81,8 @@ MonoBehaviour:
   MaxAmmo: 64
   SlotReloadTime: 15
   LaunchPoints: []
+  LaunchVehicleForward: 0
+  KeepLaunchPointDirection: 1
   Damage: 60
   MaxSpeed: 500
   Acceleration: 450
@@ -96,18 +98,22 @@ MonoBehaviour:
   Rwr: {fileID: 0}
   Spectator: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   CrossLockIndicator: 1
   IgnoreCountermeasures: 0
   ProximityAnyEnemy: 0
   AutoTargetNearest: 0
-  DropTime: 0.35
+  DropTime: 0.8
   EjectSpeed: 14
-  EjectDirection: {x: 0, y: -0.958, z: 0.287}
+  EjectDirection: {x: 0, y: 0, z: 1}
   DropTurnRate: 200
   SalvoInterval: 0.07
   SnapAimAtLaunch: 0
   MuzzleSpeed: 0
+  SeekerFreeTime: 0
+  HeadAim: 0
   LaunchFlash: {fileID: 0}
+  LaunchFlashes: []
   SeekerAngle: 0
   LockHoldTime: 0
   MissileLifetime: 7
@@ -117,6 +123,18 @@ MonoBehaviour:
   EcmMode: 0
   EcmDuration: 10
   EcmHub: {fileID: 0}
+  LaserMode: 0
+  LaserDuration: 5
+  LaserDps: 150
+  LaserTick: 0.1
+  LaserRange: 6000
+  LaserRadius: 4
+  LaserHitLayers:
+    serializedVersion: 2
+    m_Bits: 1610743808
+  LaserBeam: {fileID: 0}
+  LaserSound: {fileID: 0}
+  LaserGlow: {fileID: 0}
   UpgradeFamily: 4
   TakesExtraAmmo: 1
   LaunchCall: 11
@@ -150,6 +168,10 @@ MonoBehaviour:
   WeaponAnimator: {fileID: 0}
   AnimFloatName: AAMs
   AnimFiredTriggerName: aamlaunched
+  SyncSelected: 0
+  SelectedAnimator: {fileID: 0}
+  SelectedBool: 
+  BayMirror: {fileID: 0}
 --- !u!114 &6113938207452133982
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -228,6 +250,7 @@ MonoBehaviour:
     LOCKS UP TO EIGHT AIR OR GROUND TARGETS AND
     SPLITS 16 MICRO-MISSILES BETWEEN THEM. LIGHT WARHEADS, SHORT REACH.'
   Price: 50000
+  PrestigeRequired: 0
   Icon: {fileID: 21300000, guid: b464746d42c29f84cabdf6294b8f46f9, type: 3}
   SortOrder: 190
   Category: 4

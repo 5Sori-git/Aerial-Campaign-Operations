@@ -5179,6 +5179,7 @@ MonoBehaviour:
   FireSound: {fileID: 1611820410534860017}
   ShooterFlight: {fileID: 8374105969983717166}
   InheritShooterVelocity: 1
+  ShooterPlatform: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 6
   EffectiveAngle: 3
@@ -10606,9 +10607,9 @@ MonoBehaviour:
   BodyColliders: []
   PlayerVehicles: []
   Flares: {fileID: 8260734239873430146}
-  RookieFlareChance: 0.6
-  VeteranFlareChance: 0.6
-  AceFlareChance: 0.6
+  RookieFlareChance: 0.84
+  VeteranFlareChance: 0.84
+  AceFlareChance: 0.84
   RespawnPoint: {fileID: 0}
   TargetLayers:
     serializedVersion: 2
@@ -10859,9 +10860,11 @@ MonoBehaviour:
   FlareSalvos: 6
   FlareActiveTime: 2.5
   FlareReactDistance: 1500
-  FlareChance: 0.5
+  FlareChance: 0.75
   ReactDistanceMultiplier: 1
   FlareCooldown: 3
+  ReactionTime: 0.5
+  FailRollCooldown: 0.5
   FlareGravity: 0.35
   SmokeMode: 0
   GunSmokeChance: 0.5
@@ -10995,6 +10998,7 @@ MonoBehaviour:
   CreditOwner: 1
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 40520224857568349, guid: b00d131f75ea79b45a6cde10a7484f1e, type: 3}
   LaunchPoints:
@@ -11024,6 +11028,7 @@ MonoBehaviour:
   SendLockWarning: 0
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 8374105969983717166}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &8331962586892104305
 MonoBehaviour:
   m_ObjectHideFlags: 0

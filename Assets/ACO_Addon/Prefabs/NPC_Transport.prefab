@@ -5054,6 +5054,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 1363118318840897012}
   TargetHealth: {fileID: 9027203526096786178}
+  BaseHealth: 0
   Hostile: 0
   TargetName: Transport
   Role: 0
@@ -5142,13 +5143,16 @@ MonoBehaviour:
   FlareSalvos: 15
   FlareActiveTime: 3
   FlareReactDistance: 1500
-  FlareChance: 0.33
+  FlareChance: 0.55
   ReactDistanceMultiplier: 1
   FlareCooldown: 4
+  ReactionTime: 0.5
+  FailRollCooldown: 0.5
   FlareGravity: 0.35
   SmokeMode: 0
   GunSmokeChance: 0.5
   Friendly: 0
+  RadioCallout: 1
   FlareParticles: {fileID: 3075698513556145766}
   FlareUseEmitter: 1
   FlareParticleCount: 20

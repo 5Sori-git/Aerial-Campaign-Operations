@@ -31,14 +31,19 @@ namespace ACO
         public int FlareSalvos = 6;
         [Tooltip("플레어가 켜져 있는 시간(초). 이 동안 나를 쫓는 미사일(새로 쏜 것 포함)은 표적을 놓치고 플레어 쪽으로 끌려간다")]
         public float FlareActiveTime = 2.5f;
-        [Tooltip("나를 쫓는 미사일이 이 거리(m) × ReactDistanceMultiplier 안이면 뿌릴지 정한다(미사일당 한 번)")]
+        [Tooltip("나를 쫓는 미사일이 이 거리(m) × ReactDistanceMultiplier 안이면 뿌릴지 정한다(미사일당 한 번 — 판정 실패 뒤 FailRollCooldown 동안 들어온 미사일은 같은 판정)")]
         public float FlareReactDistance = 1500f;
-        [Tooltip("미사일 하나당 뿌릴 확률. NPC 전투기는 AI가 등급별 값으로 덮어쓴다")]
-        [Range(0f, 1f)] public float FlareChance = 0.5f;
+        [Tooltip("판정 한 번에 뿌릴 확률(동시에 들어온 여러 발은 한 번 판정 — FailRollCooldown). NPC 전투기는 AI가 등급별 값으로 덮어쓴다")]
+        [Range(0f, 1f)] public float FlareChance = 0.75f;   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.5 → 0.75)
         [Tooltip("반응 거리 배율. NPC 전투기는 AI가 등급별로 넣는다(신병 0.7, 에이스 1.3)")]
         public float ReactDistanceMultiplier = 1f;
         [Tooltip("두 번 뿌리는 사이 최소 간격(초)")]
         public float FlareCooldown = 3f;
+        [Tooltip("반응 시간(초): 확률이 성공하면 이 시간 뒤에 뿌린다 — 그 사이에 맞는 미사일(빠른 미사일 · 가까이서 쏜 미사일)은 막지 못한다. 0 = 바로. "
+            + "모든 유닛 같은 값 — 등급 차이는 반응 거리 · 확률(2026-12-01 사용자)")]
+        public float ReactionTime = 0.5f;
+        [Tooltip("판정이 실패하면 이 시간(초) 동안 새로 들어온 미사일을 다시 굴리지 않는다(같은 판정을 받은 것으로) — 동시에 여러 발 쏴도 확률은 한 번(2026-12-01 사용자)")]
+        public float FailRollCooldown = 0.5f;
         [Tooltip("플레어가 떨어지는 중력 배수(미사일이 끌려가는 지점 = 뿌린 자리에서 기체 속도 일부를 이어받아 떨어지는 점). 연출 파티클과 맞춘다")]
         public float FlareGravity = 0.35f;
 
@@ -84,6 +89,11 @@ namespace ACO
         private float _emitStopAt;
         private bool _started;
         private bool _gunThreat;   // 적 기총이 조준하기 시작했다(오너 — 다음 확인 때 굴린다)
+        private bool _pending;          // 확률 성공 — ReactionTime 뒤 뿌린다(오너)
+        private bool _pendingGun;       // 그 대기가 적 기총 조준(연막)에서 왔다 — 미사일이 없어도 뿌린다
+        private float _pendingAt;       // 그 대기가 끝나는 시각(지연 호출이 오지 않으면 확인 루프가 대신 — 안전장치)
+        private float _rollBlockUntil;  // 판정 실패 뒤 이때까지 새 미사일은 굴리지 않는다(오너)
+        private float _gunBlockUntil;   // 연막: 적 기총 조준 판정 실패 뒤 이때까지 기총 조준은 굴리지 않는다(미사일 판정과 따로 — 서로 막지 않게)
 
         void Start()
         {
@@ -110,6 +120,10 @@ namespace ACO
             _nextFlare = 0f;
             _flareStart = -100f;
             _sunUntil = -100f;
+            _pending = false;
+            _pendingGun = false;
+            _rollBlockUntil = 0f;
+            _gunBlockUntil = 0f;
             for (int i = 0; i < MAX_INCOMING; i++) { _decided[i] = false; }
         }
 
@@ -223,19 +237,26 @@ namespace ACO
             if (_checkTimer > 0f) { return; }
             _checkTimer = 0.2f;
             if (!_started) { Start(); }
-            if (!Networking.IsOwner(gameObject)) { _gunThreat = false; return; }
+            if (!Networking.IsOwner(gameObject)) { _gunThreat = false; _pending = false; return; }
             if (_salvosLeft <= 0 || Time.time < _nextFlare) { _gunThreat = false; return; }
-            if (TargetHealth != null && TargetHealth.Health <= 0f) { _gunThreat = false; return; }
+            if (TargetHealth != null && TargetHealth.Health <= 0f) { _gunThreat = false; _pending = false; return; }
+            // 반응 대기 중: 새로 들어온 미사일은 곧 켜질 플레어로 막는다(굴리지 않는다 — 뿌린 뒤엔 간격이 지나야 다시 본다).
+            // 지연 호출이 0.5초 넘게 늦으면(오지 않으면) 여기서 대신 처리한다 — 대기가 남아 다시는 못 뿌리는 일이 없게
+            if (_pending)
+            {
+                _gunThreat = false;
+                if (Time.time >= _pendingAt + 0.5f) { _FireReaction(); }
+                return;
+            }
 
-            // 연막: 적 기총이 조준하기 시작했으면 한 번 굴린다
+            // 연막: 적 기총이 조준하기 시작했으면 한 번 굴린다(판정 실패 뒤 쉬는 동안엔 굴리지 않는다)
             if (_gunThreat)
             {
                 _gunThreat = false;
-                if (Random.value <= GunSmokeChance)
+                if (Time.time >= _gunBlockUntil)
                 {
-                    SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetFlare));
-                    _nextFlare = Time.time + FlareCooldown;
-                    return;
+                    if (Random.value <= GunSmokeChance) { BeginReaction(true); return; }
+                    _gunBlockUntil = Time.time + FailRollCooldown;
                 }
             }
 
@@ -252,11 +273,61 @@ namespace ACO
                 // 뒤에서 오는 미사일을 주인 스크립트가 맡으면(코브라 준비됨) 굴리지 않고 둔다 — 못 맡게 되면 다음 확인 때 굴린다
                 if (RearHandled && Vector3.Angle(-transform.forward, m.transform.position - me) <= RearHandledAngle) { continue; }
                 _decided[i] = true;
-                if (Random.value > FlareChance) { continue; }
-                SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetFlare));
-                _nextFlare = Time.time + FlareCooldown;
+                // 판정 실패 뒤 쉬는 동안 들어온 미사일은 그 판정을 받은 것으로(동시에 여러 발 = 한 번 굴림)
+                if (Time.time < _rollBlockUntil) { continue; }
+                if (Random.value > FlareChance)
+                {
+                    _rollBlockUntil = Time.time + FailRollCooldown;
+                    continue;
+                }
+                BeginReaction(false);
                 return;
             }
+        }
+
+        /// 오너: 확률이 성공했다 — ReactionTime 뒤에 뿌린다(0이면 바로).
+        private void BeginReaction(bool fromGun)
+        {
+            _pending = true;
+            _pendingGun = fromGun;
+            _pendingAt = Time.time + Mathf.Max(ReactionTime, 0f);
+            if (ReactionTime <= 0f) { _FireReaction(); return; }
+            SendCustomEventDelayedSeconds(nameof(_FireReaction), ReactionTime);
+        }
+
+        /// 오너: 반응 시간이 지났다 — 아직 오너이고 살아 있고 막을 것(나를 쫓는 미사일, 또는 적 기총 조준)이 있으면 모두에게 뿌린다. 없으면 취소(횟수를 쓰지 않는다).
+        /// 밑줄로 시작해 네트워크로 불리지 않는다.
+        public void _FireReaction()
+        {
+            if (!_pending) { return; }
+            // 예전 대기의 지연 호출(그 대기는 취소되고 새로 대기 중)이면 무시 — 새 대기는 자기 지연 호출(또는 확인 루프)이 처리한다(2026-12-01 검토)
+            // 여유 0.1초: 지연 호출이 Time.time보다 조금 일찍 와도(프레임 끊김) 정상 호출을 버리지 않게. 취소 뒤 새 대기는 다음 0.2초 확인 이후라 예전 호출은 여전히 걸러진다
+            if (Time.time < _pendingAt - 0.1f) { return; }
+            _pending = false;
+            if (!Networking.IsOwner(gameObject) || _salvosLeft <= 0) { return; }
+            if (TargetHealth != null && TargetHealth.Health <= 0f) { return; }
+            if (IsFlareActive()) { return; }   // 그 사이 다른 쪽(에이스 스크립트 — 분신 · 교차)이 이미 뿌렸다 — 같은 미사일에 횟수를 두 번 쓰지 않는다
+            if (!_pendingGun && !HasTrackingMissile()) { return; }
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetFlare));
+            _nextFlare = Time.time + FlareCooldown;
+        }
+
+        /// 막을 미사일이 있는가: 나를 쫓는 중이고 반응 거리 안이며 주인 스크립트가 맡지 않은(코브라 — 뒤쪽) 것. 멀리 있는 미사일만 남았으면
+        /// 지금 뿌려도 도착 전에 꺼지므로 취소한다(그 미사일은 들어올 때 따로 판정 — 2026-12-01 검토: 헛되이 횟수를 쓰지 않게).
+        private bool HasTrackingMissile()
+        {
+            float react = FlareReactDistance * ReactDistanceMultiplier;
+            float reactSq = react * react;
+            Vector3 me = transform.position;
+            for (int i = 0; i < MAX_INCOMING; i++)
+            {
+                ACO_Missile m = _incoming[i];
+                if (m == null || !m.IsTracking()) { continue; }
+                if ((m.transform.position - me).sqrMagnitude > reactSq) { continue; }
+                if (RearHandled && Vector3.Angle(-transform.forward, m.transform.position - me) <= RearHandledAngle) { continue; }
+                return true;
+            }
+            return false;
         }
 
         /// 모든 클라이언트: 플레어를 뿌린다(연출 + 활성 시간 시작). 미사일은 각 클라이언트에서 따로 날지만

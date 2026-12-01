@@ -170,6 +170,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 3609209588239912399}
   TargetHealth: {fileID: 5931088513495548873}
+  BaseHealth: 0
   Hostile: 0
   TargetName: LCAC
   Role: 0
@@ -255,13 +256,16 @@ MonoBehaviour:
   FlareSalvos: 6
   FlareActiveTime: 2.5
   FlareReactDistance: 1500
-  FlareChance: 0.5
+  FlareChance: 0.75
   ReactDistanceMultiplier: 1
   FlareCooldown: 3
+  ReactionTime: 0.5
+  FailRollCooldown: 0.5
   FlareGravity: 0.35
   SmokeMode: 1
   GunSmokeChance: 0.5
   Friendly: 1
+  RadioCallout: 1
   FlareParticles: {fileID: 6519089036401842844}
   FlareUseEmitter: 0
   FlareParticleCount: 10

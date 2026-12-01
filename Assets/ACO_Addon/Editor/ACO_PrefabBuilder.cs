@@ -583,7 +583,7 @@ public static partial class ACO_PrefabBuilder
         ai.BaseHealth = 150f;
         flight.CruiseSpeed = 120f;
         flight.MaxSpeed = 220f;
-        ai.Flares.FlareSalvos = 2;
+        ai.Flares.FlareSalvos = 6;   // 2 → 6(2026-12-01 사용자)
         ai.Gun.DamagePerTick = 8f;
         ai.MissileLauncher.LockTime = 2.5f;
         ai.MissileLauncher.NumMissiles = 4;
@@ -823,7 +823,7 @@ public static partial class ACO_PrefabBuilder
         escort.HideAfterCrash = new GameObject[] { model };
         escort.DropEffects = new ParticleSystem[] { supplies, troopers };
         escort.GearHeight = 3f; // 동체 아래면(-3m)이 활주로에 닿게
-        escort.Flares = AddFlareDispenser(root, escort, health, new Vector3(0f, -2f, -18f), 0.5f, 6);
+        escort.Flares = AddFlareDispenser(root, escort, health, new Vector3(0f, -2f, -18f), 0.55f, 15);   // 횟수 15 = 프리팹에서 맞춘 값(생성기는 6이었다 — 2026-12-01 검토)   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(프리팹 0.33 → 0.55)
 
         return SaveAndCleanup(root, $"{PrefabDir}/NPC_Transport.prefab");
     }
@@ -887,7 +887,7 @@ public static partial class ACO_PrefabBuilder
         unit.DisableCollidersOnDeath = new Collider[] { fuselageCol, wingCol };
         unit.HideAfterCrash = new GameObject[] { model };
         unit.DropEffects = new ParticleSystem[] { bombs };
-        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, -1.5f, -15f), 0.5f, 6);
+        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, -1.5f, -15f), 0.36f, 6);   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(프리팹 0.2 → 0.36)
 
         // 방어 기총: 상부(앞쪽, 전방위) + 꼬리(뒤를 본다). 별도 체력·락온 마커·콜라이더 없음 — 기총을 맞히면 폭격기가 맞는다.
         GameObject top = CreateBomberTurret(root.transform, "TopTurret", new Vector3(0f, 2.5f, 5f), 0f);
@@ -1425,7 +1425,7 @@ public static partial class ACO_PrefabBuilder
         unit.ShowOnDeath = new GameObject[] { deathFx };
         unit.HideOnDeath = new GameObject[0];
         unit.DisableCollidersOnDeath = new Collider[] { col };
-        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, 0.5f, -4f), 0.6f, 6);
+        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, 0.5f, -4f), 0.84f, 6);   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.6 → 0.84)
 
         int targets = (1 << LayerEnemyGround) | (1 << LayerEnemyAir);
         GameObject gun = CreateShipTurret(root.transform, "ChinGun", new Vector3(0f, 0f, 4f), 0f, targets, 2000f, 6f);
@@ -1676,7 +1676,11 @@ public static partial class ACO_PrefabBuilder
 
     private static GameObject BuildFighterPrefab(GameObject missilePrefab)
     {
-        return SaveAndCleanup(CreateFighterObject("NPC_Fighter", missilePrefab), $"{PrefabDir}/NPC_Fighter.prefab");
+        GameObject root = CreateFighterObject("NPC_Fighter", missilePrefab);
+        // 일반 전투기 플레어 확률(프리팹에서 맞춘 0.05/0.25/0.5를 생성기에도) → 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2
+        ACO_NPCFighterAI fai = root.GetComponent<ACO_NPCFighterAI>();
+        if (fai != null) { fai.RookieFlareChance = 0.1f; fai.VeteranFlareChance = 0.44f; fai.AceFlareChance = 0.75f; }
+        return SaveAndCleanup(root, $"{PrefabDir}/NPC_Fighter.prefab");
     }
 
     /// NPC 전투기 오브젝트(저장 전). 일반 전투기와 슈퍼에이스가 같이 쓴다.

@@ -134,7 +134,9 @@ namespace ACO
             if (ModalWarning) { ModalWarning.text = T("prestige.warn", "ALL 31 UPGRADES RETURN TO LV 0.\nTHIS CANNOT BE UNDONE."); }
             if (ModalBody)
             {
-                string reward = next == 1 ? T("prestige.reward.1", "REWARD: DUAL RAIL GUN (RGP-D) UNLOCKS, F-35B CAN BE BOUGHT") : T1("prestige.reward.star", "REWARD: ★{0} ON YOUR NAME TAG", nextRoman);
+                string reward = next == 1 ? T("prestige.reward.1", "REWARD: DUAL RAIL GUN (RGP-D) UNLOCKS, F-35B CAN BE BOUGHT")
+                    : next == 2 ? T("prestige.reward.2", "REWARD: MULTI-PURPOSE SATURATION MISSILE CANISTER (MSMC) UNLOCKS")   // ★2 보상(2026-12-01)
+                    : T1("prestige.reward.star", "REWARD: ★{0} ON YOUR NAME TAG", nextRoman);
                 ModalBody.text = T("prestige.keep", "CREDITS, WEAPONS YOU BOUGHT, PAINTS AND TITLES STAY.") + "\n\n<color=#FFD24D>" + reward + "</color>";
             }
         }

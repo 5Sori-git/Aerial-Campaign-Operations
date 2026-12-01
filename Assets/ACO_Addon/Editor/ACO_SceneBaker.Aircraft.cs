@@ -1155,11 +1155,35 @@ public partial class ACO_SceneBaker
         }
 
         // 표적 마커가 락온 상태(깜빡임·이름표·마름모)를 그릴 수 있게 무기 목록과 락온 표시를 연결한다.
+        // 기체별로 묶어 넣는다(WeaponVehicles · WeaponStart · WeaponCount) — 표적 마커가 내가 탄 기체의 무기만 찾게(2026-12-01). 기체가 없는 무기는 맨 끝 묶음(기체 null — 찾지 않는다)
+        var grouped = new List<ACO_DFUNC_Missile>();
+        var groupVehicles = new List<SaccFlightAndVehicles.SaccEntity>();
+        var groupStart = new List<int>();
+        var groupCount = new List<int>();
+        var byVehicle = new Dictionary<SaccFlightAndVehicles.SaccEntity, List<ACO_DFUNC_Missile>>();
+        var vehicleOrder = new List<SaccFlightAndVehicles.SaccEntity>();
+        var loose = new List<ACO_DFUNC_Missile>();
+        foreach (ACO_DFUNC_Missile w in weapons)
+        {
+            SaccFlightAndVehicles.SaccEntity own = w.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+            if (own == null) { loose.Add(w); continue; }
+            if (!byVehicle.TryGetValue(own, out var list)) { list = new List<ACO_DFUNC_Missile>(); byVehicle[own] = list; vehicleOrder.Add(own); }
+            list.Add(w);
+        }
+        foreach (SaccFlightAndVehicles.SaccEntity v in vehicleOrder)
+        {
+            groupVehicles.Add(v); groupStart.Add(grouped.Count); groupCount.Add(byVehicle[v].Count);
+            grouped.AddRange(byVehicle[v]);
+        }
+        if (loose.Count > 0) { groupVehicles.Add(null); groupStart.Add(grouped.Count); groupCount.Add(loose.Count); grouped.AddRange(loose); }
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_TargetMarkers markers in root.GetComponentsInChildren<ACO_TargetMarkers>(true))
             {
-                markers.Weapons = weapons.ToArray();
+                markers.Weapons = grouped.ToArray();
+                markers.WeaponVehicles = groupVehicles.ToArray();
+                markers.WeaponStart = groupStart.ToArray();
+                markers.WeaponCount = groupCount.ToArray();
                 PrefabUtility.RecordPrefabInstancePropertyModifications(markers);
                 EditorUtility.SetDirty(markers);
             }

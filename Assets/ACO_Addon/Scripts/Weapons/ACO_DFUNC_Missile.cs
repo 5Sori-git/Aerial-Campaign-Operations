@@ -98,6 +98,8 @@ namespace ACO
         public Transform[] LaunchPoints;
         [Tooltip("켜면 탄을 발사 지점 방향이 아니라 기체 방향으로 낸다(자리만 발사 지점). 기체 형식 스위치가 형식마다 켜고 끈다 — F-35B 문에 붙어 같이 도는 무장(2026-11-28)")]
         public bool LaunchVehicleForward;
+        [Tooltip("켜면 기체 형식 스위치가 LaunchVehicleForward를 켜도(F-35B) 발사 지점 방향 그대로 낸다 — 레일로 내려와 수평으로 매달린 MSMC 캐니스터의 대각 셀은 앞 · 아래 45°로(2026-12-01 사용자)")]
+        public bool KeepLaunchPointDirection;
 
         [Header("미사일 성능 (강화 가능 — 발사 시 미사일에 넣는다)")]
         public float Damage = 100f;
@@ -1665,6 +1667,7 @@ namespace ACO
                 missile.Chatter = Chatter;
                 missile.Rwr = Rwr;
                 missile.LaunchInheritSpeed = InheritVelocity ? GetVehicleSpeed() : 0f;
+                missile.LaunchInheritVelocity = Vector3.zero;   // 풀에서 돌려쓰므로 발사마다
                 missile.PoolParent = null;
                 missile.PoolOwner = this;
                 missile.FromNpc = false;
@@ -1692,6 +1695,7 @@ namespace ACO
                 missile.SnapAimAtLaunch = SnapAimAtLaunch;
                 missile.SeekerFreeTime = SeekerFreeTime;   // 받는 쪽 무장 값(강화와 무관) — 풀은 이 무장 것이라 발사마다 넣는다
                 if (MuzzleSpeed > 0f) { missile.LaunchSpeed = MuzzleSpeed; }
+                missile.ColdFallbackForward = DropTime > 0f && DropTurnRate > 0f ? _vehicleTransform.forward : Vector3.zero;   // 사출 중 표적을 잃으면 기체 정면으로(풀에서 돌려쓰므로 발사마다)
                 if (DropTime > 0f)
                 {
                     // 콜드 런치로 투하한다: 사출 속도 0(모기체 속도를 이어받는다), 중력 그대로. 사출(EjectSpeed)이 있으면 발사 지점 기준 EjectDirection으로 밀어낸다.
@@ -1702,6 +1706,13 @@ namespace ACO
                     missile.ColdLaunchGravity = 1f;
                     Vector3 eject = EjectDirection.normalized;
                     missile.ColdLaunchKick = EjectSpeed > 0f ? launchPoint.TransformDirection(eject) * EjectSpeed : Vector3.zero;
+                    // 모기체 속도는 속도 벡터 그대로 이어받는다(SAV DFUNC_AAM처럼) — 속력만 넘기면 미사일 기수(셀 축 — MMP 정면 아래 73°, MSMC 대각 셀 45°) 방향으로
+                    // 들어가 날면서 쏘면 사출 중 아래로 곤두박질쳤다(2026-12-01 검토). 점화 때는 기수 쪽 성분을 속력으로 쓴다(ACO_Missile)
+                    if (InheritVelocity)
+                    {
+                        missile.LaunchInheritVelocity = GetVehicleVelocity();
+                        missile.LaunchInheritSpeed = 0f;
+                    }
                 }
                 if (MissileLifetime > 0f) { missile.MaxLifetime = MissileLifetime; }
                 if (LockHoldTime > 0f) { missile.LockHoldTime = LockHoldTime; }

@@ -58,7 +58,7 @@ public static class ACO_F35BInstaller
     private const string RailPrefix = "F35B_Rail";
     private const string LpPrefix = "F35B_LP_";   // F-35B 전용 발사 지점(무장 모형 아래 — 2026-11-28)
     // LGB(대형 레이저 유도 폭탄)도 문에 붙이기엔 커서 레일로(2026-11-28 사용자).
-    private static readonly HashSet<string> RailGroups = new HashSet<string> { "RGP", "RGPD", "TLP", "MMP", "Rocket", "LGB", "SCM", "LASM", "LAGM", "ADAM" };   // SCM · LASM · LAGM · ADAM — 2026-11-28 사용자 "큰 건 레일 형식이 낫겠다"(문짝에서 날개가 걸렸다)
+    private static readonly HashSet<string> RailGroups = new HashSet<string> { "RGP", "RGPD", "TLP", "MMP", "MSMC", "Rocket", "LGB", "SCM", "LASM", "LAGM", "ADAM" };   // SCM · LASM · LAGM · ADAM — 2026-11-28 사용자 "큰 건 레일 형식이 낫겠다"(문짝에서 날개가 걸렸다)
     // 내장 장비(기능은 그대로 · 겉으로만 안 보임: 무장창에 아무것도 없고 골라도 문이 안 열림 — 2026-11-27 사용자: ECM은 내장 설정)
     private static readonly HashSet<string> BuiltInGroups = new HashSet<string> { "ECM" };
     private const float RailX = 0.85f, BayCeilingY = 1.86f, RailDeployTopY = 1.10f, RailMaxAngle = 70f;

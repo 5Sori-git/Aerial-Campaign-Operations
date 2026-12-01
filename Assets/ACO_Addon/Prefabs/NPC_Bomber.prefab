@@ -5757,6 +5757,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 2513952095872725651}
   TargetHealth: {fileID: 3830747503792346868}
+  BaseHealth: 0
   Hostile: 1
   TargetName: Bomber
   Role: 0
@@ -5847,13 +5848,16 @@ MonoBehaviour:
   FlareSalvos: 6
   FlareActiveTime: 2.5
   FlareReactDistance: 1500
-  FlareChance: 0.2
+  FlareChance: 0.36
   ReactDistanceMultiplier: 1
   FlareCooldown: 4
+  ReactionTime: 0.5
+  FailRollCooldown: 0.5
   FlareGravity: 0.35
   SmokeMode: 0
   GunSmokeChance: 0.5
   Friendly: 0
+  RadioCallout: 1
   FlareParticles: {fileID: 852218563677576048}
   FlareUseEmitter: 0
   FlareParticleCount: 12
@@ -10998,6 +11002,7 @@ MonoBehaviour:
   FireSound: {fileID: 7098261097467021519}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 8
   EffectiveAngle: 2.5
@@ -11008,6 +11013,7 @@ MonoBehaviour:
   MinDamageInterval: 0.15
   MaxDamageInterval: 0.5
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049

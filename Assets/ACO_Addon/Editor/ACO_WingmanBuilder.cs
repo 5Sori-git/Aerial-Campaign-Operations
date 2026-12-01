@@ -64,7 +64,7 @@ public static partial class ACO_PrefabBuilder
                 ai.MissileLauncher.SendLockWarning = false;   // 적 표적에 플레이어용 락온 경고를 보내지 않는다
             }
             // 플레어(2026-11-17 — 사용자 "윙맨에 플레어좀 붙여줘라", 확률 60%): 적 전투기는 Setup Check가 씬에서 붙이지만 아군 편대 풀은 그 검사 밖이라 프리팹에 넣는다.
-            // 아군 표시(무전이 아군 플레어 대사), 출격마다 6회(AI 스폰 때 다시 채움), 항상 베테랑이라 확률은 VeteranFlareChance — 셋 다 0.6으로 둔다
+            // 아군 표시(무전이 아군 플레어 대사), 출격마다 6회(AI 스폰 때 다시 채움), 항상 베테랑이라 확률은 VeteranFlareChance — 셋 다 같게(0.6 → 2026-12-01 0.84)
             ACO_FlareDispenser flares = root.GetComponent<ACO_FlareDispenser>();
             if (flares == null) { flares = root.AddUdonSharpComponent<ACO_FlareDispenser>(); }
             flares.TargetHealth = health;
@@ -82,9 +82,9 @@ public static partial class ACO_PrefabBuilder
             // 나오는 자리: Jet_02(길이 약 20.6m, 기수 +Z) 꼬리 쪽 배 아래 — 예전 상자 모델 자리(z −2.8)는 동체 가운데였다
             if (flares.FlareParticles != null && flares.FlareParticles.transform.parent == root.transform) { flares.FlareParticles.transform.localPosition = new Vector3(0f, -1.0f, -7.5f); }
             ai.Flares = flares;
-            ai.RookieFlareChance = 0.6f;
-            ai.VeteranFlareChance = 0.6f;
-            ai.AceFlareChance = 0.6f;
+            ai.RookieFlareChance = 0.84f;   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.6 → 0.84)
+            ai.VeteranFlareChance = 0.84f;
+            ai.AceFlareChance = 0.84f;
 
             // 락온 마커: 적 표적 층(29 · 30) → 아군 공중(25). 격추되면 꺼서 적이 잔해를 계속 노리지 않게 한다(HideOnDeath)
             int moved = 0;

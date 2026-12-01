@@ -421,7 +421,7 @@ namespace ACO
                     src = p.LaunchPointsFlat; start = p.LaunchStart[idx]; count = p.LaunchCount[idx];
                     fwd = p.LaunchVehicleForward;
                 }
-                m.LaunchVehicleForward = fwd;
+                m.LaunchVehicleForward = fwd && !m.KeepLaunchPointDirection;   // MSMC는 F-35B에서도 셀 방향(2026-12-01 사용자)
                 Transform[] arr = new Transform[count];
                 for (int j = 0; j < count; j++)
                 {

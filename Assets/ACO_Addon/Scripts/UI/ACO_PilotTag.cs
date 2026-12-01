@@ -3,13 +3,14 @@ using TMPro;
 using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
+using VRC.SDK3.Persistence;
 
 namespace ACO
 {
     /// 조종사 이름표(6-340, 로컬 전용 — 동기화 코드 없음): 다른 플레이어 머리 위에 칭호 · 레벨 · TAC 네임을 띄운다.
     ///  - 값은 그 사람의 PlayerData(레벨 = 강화 단계 합, 칭호 ID)를 ACO_PlayerProgress로 읽는다. 내 이름표는 내 화면에 그리지 않는다.
     ///  - 기체 좌석(Vehicles의 SAV 좌석 — 조종석 · 뒷자리)에 앉은 사람은 숨긴다. 갑판 · 브리핑실 · CIC에서는 미션 중에도 보인다.
-    ///  - MaxDistance 안의 가까운 순으로 Labels 개수(프리팹 32개)까지. 고르기는 PickInterval마다, 글자는 TextInterval마다, 위치 · 방향은 매 프레임(보이는 것만).
+    ///  - MaxDistance 안의 가까운 순으로 Labels 개수(프리팹 32개)까지. 고르기는 PickInterval마다, 글자는 새 칸 · 그 사람 저장값 변경 · 언어 · TAC 이름 변경 때(안전 갱신 SafetyRefreshInterval), 위치 · 방향은 매 프레임(보이는 것만).
     ///  - HUD 설정 PILOT TAGS(로컬)로 끄고 켠다(SetShown).
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_PilotTag : UdonSharpBehaviour
@@ -17,6 +18,8 @@ namespace ACO
         [Header("참조 (Bake가 넣는다)")]
         public ACO_PlayerProgress Progress;
         public ACO_TacName TacNames;
+        [Tooltip("번역 장치(Bake가 넣는다) — 언어가 바뀌면 칭호를 다시 쓴다")]
+        public ACO_Localization Loc;
         [Tooltip("플레이어 기체(ACO_VehicleUpgrades가 있는 SaccEntity) — 이 좌석에 앉은 사람은 이름표를 숨긴다")]
         public SaccEntity[] Vehicles;
 
@@ -40,13 +43,18 @@ namespace ACO
         public Color LevelColor = new Color(0.5f, 0.85f, 1f, 1f);
         public Color MaxLevelColor = new Color(1f, 0.8f, 0.2f, 1f);
         public float PickInterval = 0.5f;
-        public float TextInterval = 2f;
+        [Tooltip("글자 안전 갱신(초). 글자는 그 사람의 저장값이 바뀔 때(레벨 · 프레스티지 · 칭호) · 저장값이 처음 올 때 · 언어 · TAC 이름이 바뀔 때 다시 쓰고, "
+            + "이건 이벤트를 놓쳤을 때만을 위한 것(2026-12-01 — 예전엔 2초마다 모두 다시 써 32명 × 레벨 계산이 한 프레임에 몰렸다)")]
+        public float SafetyRefreshInterval = 30f;
 
         private const int MAX_PLAYERS = 100;
         private VRCPlayerApi[] _players = new VRCPlayerApi[MAX_PLAYERS];
         private VRCPlayerApi[] _shownPlayers = new VRCPlayerApi[0];
         private int[] _shownIds = new int[0];
         private string[] _shownText = new string[0];
+        private bool[] _slotDirty = new bool[0];
+        private bool _anyDirty;
+        private int _tacVersion = -1;
         private Transform[] _labelT = new Transform[0];   // TextMeshPro.transform은 Udon에 없다 — gameObject.transform을 모아 둔다
         private float[] _dist = new float[MAX_PLAYERS];
         private bool _shown = true;
@@ -65,6 +73,7 @@ namespace ACO
             _shownPlayers = new VRCPlayerApi[n];
             _shownIds = new int[n];
             _shownText = new string[n];
+            _slotDirty = new bool[n];
             _labelT = new Transform[n];
             for (int i = 0; i < n; i++)
             {
@@ -101,11 +110,15 @@ namespace ACO
                 _pickTimer = PickInterval;
                 Pick(local);
                 picked = true;
+                // TAC 이름(중복 번호 포함)이 바뀌었으면 모두 다시
+                int tv = TacNames != null ? TacNames.GetVersion() : 0;
+                if (tv != _tacVersion) { _tacVersion = tv; MarkAll(); }
             }
-            if (picked || _textTimer <= 0f)
+            if (picked || _anyDirty || _textTimer <= 0f)
             {
                 bool all = _textTimer <= 0f;
-                if (all) { _textTimer = TextInterval; }
+                if (all) { _textTimer = SafetyRefreshInterval; }
+                _anyDirty = false;
                 RefreshTexts(all);
             }
             Place(local);
@@ -188,7 +201,8 @@ namespace ACO
             for (int s = 0; s < Labels.Length; s++)
             {
                 if (_shownIds[s] < 0 || Labels[s] == null) { continue; }
-                if (!all && _shownText[s].Length > 0) { continue; }
+                if (!all && _shownText[s].Length > 0 && !_slotDirty[s]) { continue; }
+                _slotDirty[s] = false;
                 VRCPlayerApi p = _shownPlayers[s];
                 if (!Utilities.IsValid(p)) { ClearSlot(s); continue; }
                 string name = TacNames != null ? TacNames.GetLabel(p) : "";
@@ -241,6 +255,29 @@ namespace ACO
                 float sc = Mathf.Clamp(BaseScale * k, MinScale, MaxScale);
                 t.localScale = new Vector3(sc, sc, sc);
             }
+        }
+
+        /// 그 사람의 저장값이 바뀌었다(레벨 · 프레스티지 · 칭호 · TAC 이름 — 모든 화면에서 불린다).
+        public override void OnPlayerDataUpdated(VRCPlayerApi player, PlayerData.Info[] infos) { MarkPlayer(player); }
+
+        /// 그 사람의 저장값이 이 화면에 처음 왔다.
+        public override void OnPlayerRestored(VRCPlayerApi player) { MarkPlayer(player); }
+
+        /// 번역 장치가 언어를 바꾸면 부른다(칭호 · 레벨 표기).
+        public void LocalizationChanged() { MarkAll(); }
+
+        private void MarkPlayer(VRCPlayerApi player)
+        {
+            if (!_ready || !Utilities.IsValid(player)) { return; }
+            int id = player.playerId;
+            for (int s = 0; s < _shownIds.Length; s++) { if (_shownIds[s] == id) { _slotDirty[s] = true; _anyDirty = true; } }
+        }
+
+        private void MarkAll()
+        {
+            if (!_ready) { return; }
+            for (int s = 0; s < _slotDirty.Length; s++) { _slotDirty[s] = true; }
+            _anyDirty = true;
         }
 
         private void ClearSlot(int s)

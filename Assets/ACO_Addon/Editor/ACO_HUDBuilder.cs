@@ -2835,7 +2835,7 @@ public static partial class ACO_HUDBuilder
         hud.HpFill = line(hp, "Fill", Vector3.zero, hpFill).transform;
 
         // 오른쪽 아래, 잔탄 왼쪽: 고른 ACO 무장의 장전 슬롯 막대(최대 16개 — 세로로 얇은 막대를 오른쪽 끝(12.4)부터 왼쪽으로 늘어놓는다, 스크립트가 슬롯 수에 맞춰 놓는다.
-        // 8개를 넘으면(MMP 16) 2행 8열 — 둘째 줄은 아래로 SlotRowSpacing)
+        // 8개를 넘으면(MMP · MSMC 16) 2행 8열 — 둘째 줄은 아래로 SlotRowSpacing)
         Transform slots = NewChild(canvas, "SlotBars", new Vector3(12.4f, -9.1f, 0f));
         var bars = new Transform[16];
         var fills = new Transform[16];

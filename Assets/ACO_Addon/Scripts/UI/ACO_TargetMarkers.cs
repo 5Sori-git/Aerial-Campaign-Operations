@@ -143,6 +143,11 @@ namespace ACO
         [Header("락온 표시 (플레이어 미사일)")]
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 ACO_DFUNC_Missile을 넣는다. 내가 조종 중이고 고른 무기의 락온 상태를 그린다")]
         public ACO_DFUNC_Missile[] Weapons;
+        [Tooltip("빌드 시 ACO_SceneBaker가 넣는다: Weapons를 기체별로 묶은 것 — 묶음 g = Weapons[WeaponStart[g] .. + WeaponCount[g]], 그 기체 = WeaponVehicles[g]. "
+            + "내가 탄 기체의 무기만 찾는다(2026-12-01 — 예전엔 매 프레임 씬의 무기 약 100개를 모두 물었다). 비면 예전처럼 전부")]
+        public SaccEntity[] WeaponVehicles;
+        public int[] WeaponStart;
+        public int[] WeaponCount;
         [Tooltip("락온 진행 마름모 풀(사각 테두리 메시를 45° 돌려 쓴다). 락온 칸마다 하나. 빌드 시 모자라면 ACO_SceneBaker가 채운다")]
         public Transform[] LockDiamonds;
         public MeshRenderer[] LockDiamondRenderers;
@@ -215,6 +220,20 @@ namespace ACO
         private const float BEHIND_DOT = -0.17f;   // 시선과 100°보다 더 뒤 — 고개를 돌려도 다음 프레임에 다시 그린다(락온 표적은 늘 그린다)
         private int _objCursor;
         private float _dtNext;
+        // 활성 무기 찾기(2026-12-01): 지난번 것부터, 내가 탄 기체 묶음만, 못 찾으면 0.1초마다
+        private ACO_DFUNC_Missile _activeWeapon;
+        private float _weaponScanAt;
+        private bool _weaponsReady;
+        private int _weaponTotal;
+        private int _weaponGroups;
+        private const float WEAPON_RESCAN = 0.1f;
+        // 유닛이 하나도 안 켜져 있으면(로비 · 자유비행) 유닛 루프 · 목표 갱신을 0.5초마다만 — 배치 번호가 바뀌면 바로(2026-12-01)
+        private bool _unitsActive = true;
+        private float _unitIdleNext;
+        private int _idleDeploy = -1;
+        private float _idleWakeUntil;   // 배치 번호가 바뀐 뒤 이때까지는 쉬지 않고 매 프레임 찾는다(비오너는 번호가 먼저 오고 유닛은 몇 프레임에 걸쳐 켜진다)
+        private const float UNIT_IDLE_INTERVAL = 0.5f;
+        private const float UNIT_WAKE_WINDOW = 2f;
         private bool _dtTick;
         private string[] _dtKey = new string[8];
         private string[] _dtText = new string[8];
@@ -491,13 +510,45 @@ namespace ACO
             }
             _clearedInside = false;
 
-            // 목표 · 숨김 · 이름: ObjectiveRefreshInterval에 한 바퀴, 매 프레임 조금씩(예전엔 0.5초마다 유닛 전부를 한 프레임에 — 끊김)
-            if (Generator != null && _unitCount > 0)
+            // 유닛이 하나도 안 켜져 있으면(로비 · 자유비행) 유닛 루프와 목표 갱신을 0.5초마다만 한다. 배치 번호가 바뀌면(미션 시작 · 증원) 바로(2026-12-01)
+            bool unitPass = true;
+            bool woke = false;
+            if (!_unitsActive)
             {
-                int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / Mathf.Max(ObjectiveRefreshInterval, 0.05f)), 1, _unitCount);
-                int end = Mathf.Min(_objCursor + step, _unitCount);
-                RefreshObjectiveRange(_objCursor, end);
-                _objCursor = end >= _unitCount ? 0 : end;
+                // 배치 번호가 바뀌면 UNIT_WAKE_WINDOW 동안은 매 프레임 찾는다(비오너: 번호가 먼저 오고 유닛은 2프레임 뒤부터 8개씩 켜진다 — 2026-12-01 검토)
+                int dep = Generator != null ? Generator.GetDeployCount() : 0;
+                if (dep != _idleDeploy) { _idleDeploy = dep; _idleWakeUntil = Time.time + UNIT_WAKE_WINDOW; }
+                if (Time.time >= _idleWakeUntil && Time.time < _unitIdleNext) { unitPass = false; }
+                else
+                {
+                    _unitIdleNext = Time.time + UNIT_IDLE_INTERVAL;
+                    // 켜진 유닛이 있나만 본다 — 없으면 그릴 것도 없다
+                    unitPass = false;
+                    for (int u = 0; u < _unitCount; u++)
+                    {
+                        Transform pt = _unitTransform[u];
+                        if (pt != null && pt.gameObject.activeInHierarchy) { unitPass = true; break; }
+                    }
+                    woke = unitPass;
+                }
+            }
+
+            // 목표 · 숨김 · 이름: ObjectiveRefreshInterval에 한 바퀴, 매 프레임 조금씩(예전엔 0.5초마다 유닛 전부를 한 프레임에 — 끊김)
+            if (unitPass && Generator != null && _unitCount > 0)
+            {
+                if (woke)
+                {
+                    // 쉬다가 유닛이 켜졌다 — 그리기 전에 그동안 멈춰 있던 목표 · 숨김 · 이름을 한 번에 맞춘다(지난 미션 값으로 한 프레임 그려지지 않게)
+                    RefreshObjectiveRange(0, _unitCount);
+                    _objCursor = 0;
+                }
+                else
+                {
+                    int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / Mathf.Max(ObjectiveRefreshInterval, 0.05f)), 1, _unitCount);
+                    int end = Mathf.Min(_objCursor + step, _unitCount);
+                    RefreshObjectiveRange(_objCursor, end);
+                    _objCursor = end >= _unitCount ? 0 : end;
+                }
             }
             _dtTick = Time.time >= _dtNext;
             if (_dtTick) { _dtNext = Time.time + DIST_TEXT_INTERVAL; }
@@ -529,10 +580,13 @@ namespace ACO
             float focusAngle = LookAngle;
             float focusDist = 0f;
 
-            for (int u = 0; u < _unitCount && used < Markers.Length; u++)
+            int unitEnd = unitPass ? _unitCount : 0;
+            bool anyUnitActive = false;
+            for (int u = 0; u < unitEnd && used < Markers.Length; u++)
             {
                 Transform t = _unitTransform[u];
                 if (t == null || !t.gameObject.activeInHierarchy) { continue; }
+                anyUnitActive = true;
                 SaccTarget health = _unitHealth[u];
                 if (health != null && health.Health <= 0f) { continue; }
                 if (_unitHidden[u]) { continue; }
@@ -597,6 +651,8 @@ namespace ACO
                 }
                 used++;
             }
+
+            if (unitPass) { _unitsActive = anyUnitActive; }
 
             // 아군기: 다른 플레이어가 탄 참가자 기체 — 파란 테두리 + WINGMAN 칸 번호(목표처럼 멀리서도 보인다)
             if (ShowWingmen && Flow != null && Flow.Aircraft != null)
@@ -806,13 +862,50 @@ namespace ACO
             _lockStateReady = true;
         }
 
+        /// 내가 조종 중이고 고른 무기(락온 표시를 그릴 것). 지난번 것이 아직 켜져 있으면 그것(대부분 프레임은 한 번 묻고 끝),
+        /// 아니면 내가 탄 기체(뒷자리 포함)의 무기만 찾는다 — 못 찾으면 WEAPON_RESCAN마다만 다시(2026-12-01: 예전엔 매 프레임 씬의 무기 전부를 물었다).
         private ACO_DFUNC_Missile FindActiveWeapon()
         {
-            if (Weapons == null) { return null; }
-            for (int i = 0; i < Weapons.Length; i++)
+            if (_activeWeapon != null && _activeWeapon.IsHudActive()) { return _activeWeapon; }
+            _activeWeapon = null;
+            if (!_weaponsReady)
             {
-                ACO_DFUNC_Missile w = Weapons[i];
-                if (w != null && w.IsHudActive()) { return w; }
+                _weaponsReady = true;
+                _weaponTotal = Weapons != null ? Weapons.Length : 0;   // 배열 null 비교는 길이만큼 비싸 처음 한 번만
+                int g = WeaponVehicles != null ? WeaponVehicles.Length : 0;
+                _weaponGroups = WeaponStart != null && WeaponCount != null && WeaponStart.Length == g && WeaponCount.Length == g ? g : 0;
+                // 묶음이 무기 목록과 맞는가(범위 · 합) — 안 맞으면(부분 되돌림 · 손상) 예전처럼 전부 찾는다
+                int sum = 0;
+                for (int k = 0; k < _weaponGroups; k++)
+                {
+                    if (WeaponStart[k] < 0 || WeaponCount[k] < 0 || WeaponStart[k] + WeaponCount[k] > _weaponTotal) { _weaponGroups = 0; break; }
+                    sum += WeaponCount[k];
+                }
+                if (_weaponGroups > 0 && sum != _weaponTotal) { _weaponGroups = 0; }
+            }
+            if (_weaponTotal == 0 || Time.time < _weaponScanAt) { return null; }
+            _weaponScanAt = Time.time + WEAPON_RESCAN;
+            if (_weaponGroups == 0)
+            {
+                // 예전 Bake(묶음 없음): 전부
+                for (int i = 0; i < _weaponTotal; i++)
+                {
+                    ACO_DFUNC_Missile w = Weapons[i];
+                    if (w != null && w.IsHudActive()) { _activeWeapon = w; return w; }
+                }
+                return null;
+            }
+            for (int g = 0; g < _weaponGroups; g++)
+            {
+                SaccEntity v = WeaponVehicles[g];
+                if (v == null || !v.InVehicle) { continue; }
+                int end = Mathf.Min(WeaponStart[g] + WeaponCount[g], _weaponTotal);
+                for (int i = WeaponStart[g]; i < end; i++)
+                {
+                    ACO_DFUNC_Missile w = Weapons[i];
+                    if (w != null && w.IsHudActive()) { _activeWeapon = w; return w; }
+                }
+                // 탄 기체는 보통 하나지만, 다른 기체의 탑승 표시가 잘못 남았을 수 있어 나머지도 본다
             }
             return null;
         }

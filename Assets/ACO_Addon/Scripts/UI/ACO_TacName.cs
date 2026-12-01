@@ -194,6 +194,10 @@ namespace ACO
 
         // ───────────── 표시 이름 ─────────────
 
+        /// 표시 이름(중복 번호 포함)이 바뀔 때마다 오른다 — 이름표가 이 번호가 바뀔 때만 다시 그린다(2026-12-01).
+        public int GetVersion() { return _version; }
+        private int _version;
+
         /// 그 플레이어의 표시 이름(중복이면 뒤에 숫자). 콜사인이 없으면 "".
         public string GetLabel(VRCPlayerApi p)
         {
@@ -208,23 +212,33 @@ namespace ACO
         {
             int n = Mathf.Min(VRCPlayerApi.GetPlayerCount(), MAX_PLAYERS);
             VRCPlayerApi.GetPlayers(_players);
+            int prevCount = _count;
+            bool changed = false;
             _count = 0;
             for (int i = 0; i < n; i++)
             {
                 VRCPlayerApi p = _players[i];
                 if (!Utilities.IsValid(p)) { continue; }
+                if (_ids[_count] != p.playerId) { changed = true; }
                 _ids[_count] = p.playerId;
                 _bases[_count] = ReadName(p);
                 _count++;
             }
+            if (_count != prevCount) { changed = true; }
             for (int i = 0; i < _count; i++)
             {
                 string b = _bases[i];
-                if (b.Length == 0) { _labels[i] = ""; continue; }
-                int before = 0;
-                for (int j = 0; j < _count; j++) { if (j != i && _bases[j] == b && _ids[j] < _ids[i]) { before++; } }
-                _labels[i] = before == 0 ? b : b + (before + 1);
+                string label = "";
+                if (b.Length > 0)
+                {
+                    int before = 0;
+                    for (int j = 0; j < _count; j++) { if (j != i && _bases[j] == b && _ids[j] < _ids[i]) { before++; } }
+                    label = before == 0 ? b : b + (before + 1);
+                }
+                if (_labels[i] != label) { changed = true; }
+                _labels[i] = label;
             }
+            if (changed) { _version++; }
         }
 
         private string ReadName(VRCPlayerApi p)

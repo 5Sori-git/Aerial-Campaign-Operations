@@ -68,10 +68,10 @@ namespace ACO
         [Header("플레어 (대응책) — 규칙·연출은 플레어 장치(ACO_FlareDispenser)가 맡는다")]
         [Tooltip("플레어 장치(같은 오브젝트). 출격할 때 횟수를 채우고 등급에 맞춰 확률·반응 거리(신병 ×0.7, 에이스 ×1.3)를 넣는다. 비우면 플레어 없음")]
         public ACO_FlareDispenser Flares;
-        [Tooltip("숙련도별: 미사일 하나당 플레어를 뿌릴 확률")]
-        [Range(0f, 1f)] public float RookieFlareChance = 0.1f;
-        [Range(0f, 1f)] public float VeteranFlareChance = 0.5f;
-        [Range(0f, 1f)] public float AceFlareChance = 0.9f;
+        [Tooltip("숙련도별: 판정 한 번에 플레어를 뿌릴 확률(동시에 들어온 여러 발은 한 번 판정)")]
+        [Range(0f, 1f)] public float RookieFlareChance = 0.19f;   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.1/0.5/0.9 → 0.19/0.75/0.99)
+        [Range(0f, 1f)] public float VeteranFlareChance = 0.75f;
+        [Range(0f, 1f)] public float AceFlareChance = 0.99f;
 
         [Header("부활")]
         [Tooltip("부활 위치. 비우면 시작 위치로 돌아간다")]

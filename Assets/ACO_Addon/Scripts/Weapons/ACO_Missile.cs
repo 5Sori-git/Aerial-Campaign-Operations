@@ -47,6 +47,8 @@ namespace ACO
         public float ColdLaunchGravity = 1f;
         [Tooltip("콜드 런치 사출 속도에 더하는 속도(월드, m/s) — 포드 셀에서 아래로 밀어내기(MMP). 런처가 발사마다 넣는다. 0이면 없음")]
         public Vector3 ColdLaunchKick = Vector3.zero;
+        [Tooltip("콜드 런치 중 표적을 잃으면(격추 · 사라짐) 기수를 이 방향(월드)으로 돌린다 — 셀 축(아래)을 본 채 점화해 땅에 박히지 않게. 런처가 발사마다 넣는다(쏜 기체 정면). 0이면 없음(2026-12-01 사용자)")]
+        public Vector3 ColdFallbackForward = Vector3.zero;
 
         [Header("탑 어택 (상공 진입 후 내리꽂기 — AGM용)")]
         [Tooltip("켜면 먼저 표적 바로 위 TopAttackAltitude 높이 지점을 향해 올라가며 날아가다가, 표적을 내려다보는 각도가 TopAttackDiveAngle 이상이 되면(또는 수평 거리가 TopAttackMinDistance 안) 표적으로 내리꽂는다. "
@@ -550,7 +552,15 @@ namespace ACO
             {
                 // 콜드 런치: 엔진 없이 사출 속도 + 중력으로 날아간다(탄도). 선회는 기수만 돈다(옵션).
                 _coldTimer -= dt;
-                if (ColdLaunchTurnRate > 0f) { Track(dt, ColdLaunchTurnRate); }
+                if (ColdLaunchTurnRate > 0f)
+                {
+                    Track(dt, ColdLaunchTurnRate);
+                    // 표적을 잃었으면(플레어에 속은 건 빼고) 쏜 기체 정면으로 돈다 — MMP 셀 축(정면 아래 73°)을 본 채 점화하지 않게
+                    if ((_targetLost || _target == null) && !_decoyed && ColdFallbackForward.sqrMagnitude > 0.01f)
+                    {
+                        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(ColdFallbackForward, Vector3.up), ColdLaunchTurnRate * dt);
+                    }
+                }
                 _coldVelocity += Physics.gravity * (ColdLaunchGravity * dt);
 
                 // 점화: 지금까지의 속력을 이어받아 기수 방향으로 날기 시작한다.

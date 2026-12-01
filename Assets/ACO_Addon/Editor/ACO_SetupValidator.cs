@@ -720,6 +720,11 @@ public partial class ACO_SetupValidator : EditorWindow
         {
             Add(g, WARN, $"RGP 모듈 {rgpMissing}개의 포구 발사 지점이나 포드 재질이 비어 있습니다 — [고치기]로 레일건 포드 포구에 발사 지점(발사음·섬광)을 만들고 재질을 넣습니다.", null, ACO_PrefabBuilder.InstallRgpLaunchPoints);
         }
+        int msmcMissing = ACO_PrefabBuilder.MsmcCanistersMissing();
+        if (msmcMissing > 0)
+        {
+            Add(g, WARN, $"MSMC(다용도 포화 미사일 캐니스터 — 프레스티지 ★2) 모듈 {msmcMissing}개에 캐니스터 외형 · 셀 발사 지점이 없습니다 — [고치기]로 MMP 자리 파일런 양쪽에 캐니스터와 셀 발사 지점 16개를 기체 프리팹에 넣고 격납고 미리보기 기체에도 묶음을 만듭니다(그 뒤 기체 도장 [고치기] · F-35B 다시 설치 · Bake).", null, ACO_PrefabBuilder.InstallMsmcCanisters);
+        }
         int rgpdMissing = ACO_PrefabBuilder.RgpdPodsMissing();
         if (rgpdMissing > 0)
         {

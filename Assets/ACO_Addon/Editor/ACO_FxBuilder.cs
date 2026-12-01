@@ -28,6 +28,7 @@ public static class ACO_FxBuilder
     private const float TrailFadeIn = 1.8f;         // 선명해질 때까지(초)
     // 궤적 값은 ACO_Missile_SRAAM에서 손으로 맞춘 값이다: 시작 속도, 방출 모양, 투명도, 노이즈 주파수, 텍스처 모드.
     private const float TrailStartAlpha = 73f / 255f;
+    private const float TrailHeadFade = 0.25f;     // 갓 생긴 점이 완전히 투명에서 TrailStartAlpha까지 올라오는 시간(초) — 리본 앞 구간이 통째로 생기며 뚝뚝 끊겨 보이던 것(2026-12-01 사용자)
     private const float TrailAlpha = 1f;
     private const float TrailAlphaMid = 229f / 255f;    // 수명 45%
     private const float TrailAlphaLate = 169f / 255f;   // 수명 70%
@@ -41,7 +42,7 @@ public static class ACO_FxBuilder
     private const float TrailDrift = 4f;            // 옆으로 흐르는 속도(m/s)
     private const float TrailDriftScale = 0.15f;    // 흐름의 공간 주파수 — 약 7m 크기. 점 간격보다 작아 빠를수록 잘게 흔들린다
     private const float TrailDriftScroll = 0.15f;
-    private static readonly Color TrailGray = new Color(0.6f, 0.61f, 0.63f, 1f);
+    private static readonly Color TrailGray = new Color(0.8f, 0.81f, 0.83f, 1f);   // 0.6 → 0.8(2026-12-01 사용자 "후연이 너무 어두워" — 흐린 날 배경에 묻혔다)
     private const float ImpactDistance = 50000f;
     private const float ImpactHeight = 1000f;
     private const float MuzzleRingSize = 1600f;
@@ -521,6 +522,7 @@ public static class ACO_FxBuilder
             main.startLifetime = life;
             float heat = Mathf.Clamp(TrailHeat / life, 0.005f, 0.06f);
             float fadeIn = Mathf.Clamp(TrailFadeIn / life, 0.05f, 0.3f);
+            float head = Mathf.Clamp(TrailHeadFade / life, 0.005f, fadeIn * 0.5f);
             float grow = Mathf.Clamp(TrailGrowTime / life, 0.1f, 0.6f);
             main.startSpeed = TrailStartSpeed;
             ParticleSystem.ShapeModule shape = ps.shape;
@@ -549,7 +551,7 @@ public static class ACO_FxBuilder
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(new Color(1f, 0.62f, 0.34f), 0f), new GradientColorKey(TrailGray, heat), new GradientColorKey(TrailGray, 1f) },
-                new[] { new GradientAlphaKey(TrailStartAlpha, 0f), new GradientAlphaKey(TrailAlpha, fadeIn), new GradientAlphaKey(TrailAlphaMid, 0.45f), new GradientAlphaKey(TrailAlphaLate, 0.7f), new GradientAlphaKey(TrailAlphaEnd, 0.88f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(TrailStartAlpha, head), new GradientAlphaKey(TrailAlpha, fadeIn), new GradientAlphaKey(TrailAlphaMid, 0.45f), new GradientAlphaKey(TrailAlphaLate, 0.7f), new GradientAlphaKey(TrailAlphaEnd, 0.88f), new GradientAlphaKey(0f, 1f) });
             color.color = new ParticleSystem.MinMaxGradient(gradient);
             ParticleSystem.TrailModule module = ps.trails;
             module.textureMode = ParticleSystemTrailTextureMode.Tile;
@@ -573,11 +575,15 @@ public static class ACO_FxBuilder
         shape.radius = TrailConeRadius;
         if (ps.GetComponentInParent<ACO_Ordnance>(true) != null) { return; }
         ParticleSystem.MainModule main = ps.main;
-        main.startSize = IsMicroMissile(root.name) ? TrailMissileSize * 0.45f : IsLargeMissile(root.name) ? TrailLargeSize : TrailMissileSize;
+        // MSMC(다용도 포화 미사일 캐니스터): 폭 25 — MMP보다 굵고 일반 미사일(50)의 절반(2026-12-01 사용자 "후연을 약간 굵게" → "25 정도로")
+        main.startSize = IsMicroMissile(root.name) ? TrailMissileSize * 0.45f : IsSaturationMissile(root.name) ? TrailMissileSize * 0.5f : IsLargeMissile(root.name) ? TrailLargeSize : TrailMissileSize;
     }
 
     /// 마이크로미사일(MMP): 궤적이 가늘고 폭발이 작다.
     private static bool IsMicroMissile(string name) { return name.Contains("MMP"); }
+
+    /// 다용도 포화 미사일(MSMC — 프레스티지 ★2): 궤적 폭 25(MMP보다 굵게).
+    private static bool IsSaturationMissile(string name) { return name.Contains("MSMC"); }
 
     /// 레일건 포드 탄(RGP): 연기 대신 빛줄기, 폭발이 작다.
     private static bool IsRailSlug(string name) { return name.Contains("RGP"); }

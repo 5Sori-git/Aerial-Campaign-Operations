@@ -273,6 +273,7 @@ wpn.ADAM	지역 제압 공중 탄약\n투하된 뒤 가장 가까운 적기를 �
 wpn.MMP	마이크로 미사일 포드\n공중·지상 표적을 최대 여덟 개 락온하고 마이크로 미사일 16발을 나눠 쏩니다. 탄두가 가볍고 사거리가 짧습니다.	MICRO-MISSILE POD\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MICRO-MISSILES BETWEEN THEM. LIGHT WARHEADS, SHORT REACH.	マイクロミサイルポッド\n空中・地上目標を最大8つロックし、16発のマイクロミサイルを分けて撃ちます。弾頭は軽く射程は短めです。
 wpn.RGP	레일건 포드\n극초음속 탄으로 아주 먼 거리에서도 강하게 칩니다. 좁고 즉각적인 락온으로 겨누며, 발사 사이 충전이 깁니다.	RAIL GUN POD\nHYPERSONIC SLUG THAT HITS HARD AT VERY LONG RANGE. A NARROW INSTANT LOCK AIMS IT. LONG CHARGE BETWEEN SHOTS.	レールガンポッド\n極超音速弾で非常に遠距離でも強力に撃ち抜きます。狭く即時のロックで狙い、発射間の充電が長めです。
 wpn.RGPD	듀얼 레일건 포드(프레스티지 ★I)\n양 날개의 레일건 두 문이 번갈아 쏩니다. 성능은 레일건 포드와 같고 탄이 더 많습니다. 구매할 수 없고 프레스티지로 열립니다.	DUAL RAIL GUN POD (PRESTIGE ★I)\nTWO RAIL GUNS, ONE ON EACH WING, FIRE IN TURN. SAME HIT AS THE RAIL GUN POD WITH MORE SLUGS. NOT FOR SALE - UNLOCKS WITH PRESTIGE.	デュアルレールガンポッド（プレステージ★I）\n両翼のレールガン2門が交互に撃ちます。性能はレールガンポッドと同じで、弾数が多めです。購入不可、プレステージで解放されます。
+wpn.MSMC	다용도 포화 미사일 캐니스터(프레스티지 ★II)\n공중·지상 표적을 최대 여덟 개 락온하고 미사일 16발을 나눠 쏩니다. 마이크로 미사일 포드보다 탄두가 무겁고 탄약이 1.5배입니다. 구매할 수 없고 프레스티지로 열립니다.	MULTI-PURPOSE SATURATION MISSILE CANISTER (PRESTIGE ★II)\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MISSILES BETWEEN THEM - HEAVIER WARHEADS AND 1.5X THE AMMO OF THE MICRO-MISSILE POD. NOT FOR SALE - UNLOCKS WITH PRESTIGE.	多目的飽和ミサイルキャニスター（プレステージ★II）\n空中・地上目標を最大8つロックし、16発のミサイルを分けて撃ちます。マイクロミサイルポッドより弾頭が重く、弾数は1.5倍です。購入不可、プレステージで解放されます。
 wpn.TLP	전술 레이저 포드\n몇 초 동안 기수 정면으로 빔을 쏩니다. 공중 · 지상 표적에 빔을 대고 있으세요 — 기수 바로 앞의 표적에는 빔이 달라붙습니다. 요격되지 않고 기만체에도 속지 않습니다.	TACTICAL LASER POD\nFIRES A BEAM STRAIGHT AHEAD FOR A FEW SECONDS. KEEP IT ON AIR OR GROUND TARGETS - IT SNAPS TO A TARGET RIGHT ON YOUR NOSE. NO INTERCEPTION, NO DECOYS.	戦術レーザーポッド\n数秒間、機首の正面へビームを照射します。空中・地上の目標にビームを当て続けてください — 機首のすぐ前の目標にはビームが吸い付きます。迎撃されず、デコイにも騙されません。
 # 브리핑 작전 콘솔 · 출격 명단 · 진행 버튼(flow.*) — ACO_GameFlow. 지형 이름 flow.terrain.<프리셋 번호>, 난이도 flow.level.<페이즈 수 - 1>, 날씨 flow.wx.<WX_*>
 flow.msg.notonroster	명단에 없습니다	YOU ARE NOT ON THE ROSTER	名簿に入っていません
@@ -686,6 +687,7 @@ prestige.title	프레스티지 ★{0}	PRESTIGE ★{0}	プレステージ ★{0}
 prestige.warn	모든 강화(31항목)가 0단계로 돌아갑니다.\n이 작업은 되돌릴 수 없습니다.	ALL 31 UPGRADES RETURN TO LV 0.\nTHIS CANNOT BE UNDONE.	全強化（31項目）が Lv0 に戻ります。\nこの操作は元に戻せません。
 prestige.keep	크레딧 · 구매한 무기 · 도장 · 칭호는 그대로 남습니다.	CREDITS, WEAPONS YOU BOUGHT, PAINTS AND TITLES STAY.	クレジット・購入した武装・塗装・称号はそのまま残ります。
 prestige.reward.1	보상: 듀얼 레일건(RGP-D)이 열리고 F-35B를 살 수 있습니다	REWARD: DUAL RAIL GUN (RGP-D) UNLOCKS, F-35B CAN BE BOUGHT	報酬：デュアルレールガン（RGP-D）が解放され、F-35B を購入できます
+prestige.reward.2	보상: 다용도 포화 미사일 캐니스터(MSMC)가 열립니다	REWARD: MULTI-PURPOSE SATURATION MISSILE CANISTER (MSMC) UNLOCKS	報酬：多目的飽和ミサイルキャニスター（MSMC）が解放されます
 prestige.reward.star	보상: 이름표에 ★{0}	REWARD: ★{0} ON YOUR NAME TAG	報酬：ネームタグに ★{0}
 prestige.yes	예, 프레스티지	YES, PRESTIGE	はい、プレステージ
 prestige.no	아니오	NO	いいえ

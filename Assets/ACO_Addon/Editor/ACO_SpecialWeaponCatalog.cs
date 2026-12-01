@@ -47,6 +47,7 @@ public static class ACO_SpecialWeaponCatalog
         { "MMP", "MICRO-MISSILE POD\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MICRO-MISSILES BETWEEN THEM. LIGHT WARHEADS, SHORT REACH." },
         { "RGP", "RAIL GUN POD\nHYPERSONIC SLUG THAT HITS HARD AT VERY LONG RANGE. A NARROW INSTANT LOCK AIMS IT. LONG CHARGE BETWEEN SHOTS." },
         { "RGPD", "DUAL RAIL GUN POD (PRESTIGE ★I)\nTWO RAIL GUNS, ONE ON EACH WING, FIRE IN TURN. SAME HIT AS THE RAIL GUN POD WITH MORE SLUGS. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
+        { "MSMC", "MULTI-PURPOSE SATURATION MISSILE CANISTER (PRESTIGE ★II)\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MISSILES BETWEEN THEM - HEAVIER WARHEADS AND 1.5X THE AMMO OF THE MICRO-MISSILE POD. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
         { "FLAK", "PROXIMITY-FUSED ROCKETS\nHOLD TO FIRE UNGUIDED ROCKETS THAT BURST NEAR ANY ENEMY AIRCRAFT." },
         { "SASM", "AERIAL SUPPRESSION AAM\nA VERY WIDE PROXIMITY FUSE - EVEN A MISSILE THAT SLIPS PAST STILL BURSTS AND DAMAGES. SHORT LOCK RANGE." },
         { "LAAM", "LONG-RANGE AAM\nLOCKS AIRCRAFT FROM BEYOND VISUAL RANGE. SLOW OFF THE RAIL, BUT THE FASTEST OF ALL AT LONG RANGE. SLOW LOCK." },
@@ -111,6 +112,9 @@ public static class ACO_SpecialWeaponCatalog
             // 프레스티지 ★1(2026-11-26): 듀얼 레일건 — 가운데 파일런 양쪽 레일건 + 바깥 작은 파일런 양쪽 축전기, 슬롯 2(좌우 번갈아), 15발. 사지 않고 프레스티지로 열린다
             new Example { Id = "RGPD", Name = "RGP-D", Order = 205, Price = 0, Prestige = 1, Icon = "weapon_rgp", Preset = ApplyRGPD,
                 Projectile = P + "ACO_Missile_RGP.prefab", Desc = "DUAL RAIL GUN POD - PRESTIGE ★I\nTWO RAIL GUNS, TWO SHOTS BEFORE RECHARGE, 15 SLUGS" },
+            // 프레스티지 ★2(2026-12-01): 다용도 포화 미사일 캐니스터 — MMP 강화판(발사 방식 같음), 전방 2×2 · 하방 45° 2연장 앞뒤 셀 캐니스터 둘, 한 번에 16발 · 총 96발 · 피해 100 · 락온 5km. 사지 않고 프레스티지로 열린다
+            new Example { Id = "MSMC", Name = "MSMC", Order = 195, Price = 0, Prestige = 2, Icon = "weapon_mmp", Preset = ApplyMSMC,
+                Projectile = P + "ACO_Missile_MSMC.prefab", Desc = "SATURATION MISSILE CANISTER - PRESTIGE ★II\nLOCKS UP TO 8 AIR OR GROUND TARGETS - 16 MISSILES SPLIT AMONG THEM, 96 PER SORTIE" },
             new Example { Id = "RGP", Name = "RGP", Order = 200, Price = 50000, Icon = "weapon_rgp", Preset = ApplyRGP,
                 Projectile = P + "ACO_Missile_RGP.prefab", Desc = "RAIL GUN POD\nHYPERSONIC SLUG - INSTANT NARROW LOCK AIMS IT, 10 KM, RECHARGES IN 8 S" },
             new Example { Id = "FLAK", Name = "FLAK", Order = 140, Price = 9000, Icon = "weapon_flak", Preset = ApplyFLAK,
@@ -193,6 +197,10 @@ public static class ACO_SpecialWeaponCatalog
         if (!ACO_PrefabBuilder.Exists("ACO_Rocket")) { ACO_PrefabBuilder.BuildRocket(); }
         if (!ACO_PrefabBuilder.Exists("ACO_Missile_SCM")) { ACO_PrefabBuilder.BuildScmMissile(); }
         if (!ACO_PrefabBuilder.Exists("ACO_Missile_MMP")) { ACO_PrefabBuilder.BuildMmpMissile(); }
+        if (!ACO_PrefabBuilder.Exists("ACO_Missile_MSMC") && ACO_PrefabBuilder.BuildMsmcMissile() == null)
+        {
+            Debug.LogWarning("[ACO] MSMC 탄체를 만들지 못해(모델 확인) MSMC 예제는 탄 없이 만들어집니다 — 모델을 고친 뒤 예제를 다시 만드세요(덮어쓰기).");
+        }
         if (!ACO_PrefabBuilder.Exists("ACO_Missile_RGP")) { ACO_PrefabBuilder.BuildRgpSlug(); }
         int made = 0;
         foreach (Example e in Examples())
@@ -210,7 +218,7 @@ public static class ACO_SpecialWeaponCatalog
             def.PrestigeRequired = e.Prestige;
             def.SortOrder = e.Order;
             def.Icon = ACO_HUDBuilder.LoadIcon(e.Icon);
-            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP" || e.Id == "RGPD") { def.Category = ACO_WeaponCategory.Other; }
+            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP" || e.Id == "RGPD" || e.Id == "MSMC") { def.Category = ACO_WeaponCategory.Other; }
 
             var modGo = new GameObject("Module");
             modGo.transform.SetParent(root.transform, false);
@@ -420,7 +428,7 @@ public static class ACO_SpecialWeaponCatalog
     }
 
     /// MMP(Micro-Missile Pod): 공중·지상 표적을 8개까지 락온(0.8초씩, 3.5km·40도). 쏘면 장전된 16발이 0.07초 간격으로 락온한 표적들에 차례로 나뉘어 나간다
-    /// (8개면 2발씩, 1개면 16발 모두). 미사일은 포드 아랫면 셀에서 아래로 사출(14m/s)돼 0.35초 떨어지며 표적 쪽으로 기수를 돌린 뒤 점화한다.
+    /// (8개면 2발씩, 1개면 16발 모두). 미사일은 포드 아랫면 셀 축(발사 지점 z+ — 정면 아래 73°)을 본 채 그 방향으로 사출(14m/s)돼 0.8초 떨어지며 표적 쪽으로 기수를 돌린 뒤 점화한다(2026-12-01 ApplyMmpLaunch).
     /// 한 발은 작다(피해 60, 범위 8m) — 전투기는 2발, 무리 지은 지상 표적을 한 번에. 16슬롯 / 64발 / 15초. 락온 없이는 쏘지 않는다.
     /// 강화를 받지 않는다(UpgradeFamily None — 16발이 다 강화되면 너무 세다). 격납고 분류는 OTHER.
     /// 발사 지점은 포드 외형의 셀(셋업 검사 [고치기]) — 포드가 없으면 날개 파일런에서 나간다.
@@ -431,14 +439,30 @@ public static class ACO_SpecialWeaponCatalog
         m.OneMissilePerTarget = false;
         m.MissileSplash = true;
         m.SplashRadius = 8f; m.MinSplashFraction = 0.5f;
-        m.DropTime = 0.35f;
         m.EjectSpeed = 14f;
         m.DropTurnRate = 200f;
+        ACO_PrefabBuilder.ApplyMmpLaunch(m);   // 셀 축으로 사출 · 사출 0.8초(2026-12-01 사용자 — 예전 0.35초는 70°만 돌았다)
         m.SalvoInterval = 0.07f;
         m.MissileLifetime = 7f;
         m.NumPreInstantiated = 8;
         m.UpgradeFamily = ACO_UpgradeFamily.None;
-        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(16 → 24발)
+        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(총 탄약 ×1.5 — 64 → 96발. 한 번에 쏘는 16발은 그대로)
+    }
+
+    /// MSMC(다용도 포화 미사일 캐니스터 — 프레스티지 ★2, 2026-12-01 사용자 "발수는 mmp의 1.5배 · 피해 110 · 재장전 동일 · EXTRA AMMO도 받게"
+    /// → "장전 막대가 아니라 총 탄약량을 1.5배"): MMP와 같은 방식(8표적 락온 · 한 번에 16발 · 사출 뒤 점화 · 비틀거림)에 총 탄약 96(1.5배) · 한 발 피해 100(처음 110 → 2026-12-01 사용자 100) · 락온 5km(MMP 3.5km).
+    /// 사출은 셀 축으로(발사 지점 앞 — 전방 셀은 앞, 하방 셀은 앞 · 아래 45°). 강화 없음(MMP처럼), EXTRA AMMO는 받는다(MMP처럼).
+    private static void ApplyMSMC(ACO_DFUNC_Missile m)
+    {
+        ApplyMMP(m);
+        m.MaxAmmo = 96;
+        m.Damage = 100f;      // 110 → 100(2026-12-01 사용자)
+        m.LockRange = 5000f;  // 3.5 → 5km(2026-12-01 사용자 "락온거리를 좀 늘리자" — 미사일은 14초 · 900m/s라 약 10km까지 난다)
+        // 2026-12-01 사용자 "미사일 비행시간 2배, 속도 1.5배" → "최고속도는 900으로": 수명 7 → 14초, 최고 속도 800 → 900m/s
+        // (가속도 450 → 506 — 최고 속도까지 걸리는 시간은 MMP와 같게)
+        m.MissileLifetime = 14f;
+        m.MaxSpeed = 900f;
+        m.Acceleration = 506f;
     }
 
     /// RGP(레일건 포드): 초고속 단발탄(4000m/s, 10km를 2.5초). 락온은 좁고(2.5도) 즉시 — 락온하면 발사 순간 표적의 예상 자리로 겨눠 쏘고(SnapAimAtLaunch),
@@ -697,7 +721,7 @@ public static class ACO_SpecialWeaponCatalog
         {
             case "QAAM": case "SASM": case "HPAA": case "CCAA": return ACO_LaunchCall.FoxTwo;
             case "4AAM": case "LAAM": case "HVAA": case "ADAM": return ACO_LaunchCall.FoxThree;
-            case "MMP": return ACO_LaunchCall.Drive;
+            case "MMP": case "MSMC": return ACO_LaunchCall.Drive;
             case "4AGM": return ACO_LaunchCall.Rifle;
             case "LAGM": return ACO_LaunchCall.Magnum;
             case "SCM": return ACO_LaunchCall.Greyhound;
