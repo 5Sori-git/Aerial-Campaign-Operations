@@ -15,7 +15,7 @@ public static partial class ACO_HUDBuilder
     private const string PrefabDir = "Assets/ACO_Addon/Prefabs";
     private const string FontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
     private const string FlightFontPath = "Assets/TextMesh Pro/Examples & Extras/Resources/Fonts & Materials/Electronic Highway Sign SDF.asset";
-    private const int MarkerCount = 64;
+    private const int MarkerCount = 96;   // 판 3: 64 → 96(시가지 정밀 타격 도시 차량 17대가 함께 뜨면 아군기 · 폭격기 마커가 모자랐다)
     // 테두리 두께(마커 한 변 1 기준)
     private const float FrameThickness = 0.04f;   // 마커 테두리·락온 마름모(한 변의 4% — 예전 8%)
     // 체력 바 크기(마커 한 변 1 기준)
@@ -95,7 +95,7 @@ public static partial class ACO_HUDBuilder
         hud.MainText = mainText;
         hud.ResultText = resultText;
         hud.ResultGroup = resultGroup.transform;
-        hud.ResultOffset = new Vector2(0f, 0.07f);
+        hud.ResultOffset = new Vector2(0f, -0.19f);   // 6-239 기본값(ACO_ScoreHUD와 같다)
         hud.NoticeText = MakeNoticeText(resultGroup.transform, NoticeOffset, font, textMat);
 
         // ── 마커 풀: 마커 한 변 = 1(실행 중 스크립트가 각도 크기에 맞춰 스케일한다)
@@ -408,7 +408,8 @@ public static partial class ACO_HUDBuilder
         if (icon != null) { icon.anchoredPosition += new Vector2((oldWidth - width) * 0.5f, 0f); }
         TextMeshProUGUI label = reroll.GetComponentInChildren<TextMeshProUGUI>();
         if (label != null) { label.fontSize = Mathf.Min(label.fontSize, 38f); }
-        MakeFlowButton(canvas, "FreeFlight", pos + new Vector2(255f, 0f), new Vector2(width, height), font, "FREE FLIGHT: OFF", ACO_GameFlow.ACTION_FREE_FLIGHT, 42f);
+        Image ff = MakeFlowButton(canvas, "FreeFlight", pos + new Vector2(255f, 0f), new Vector2(width, height), font, "FREE FLIGHT: OFF", ACO_GameFlow.ACTION_FREE_FLIGHT, 42f);
+        AddButtonIcon(ff, LoadIcon("free_flight"), 90f, IconColor);
         return true;
     }
 
@@ -471,10 +472,27 @@ public static partial class ACO_HUDBuilder
             fb.Label.lineSpacing = -20f;
             fb.Background = img;
             WireClick(img.GetComponent<Button>(), fb);
-            AddButtonIcon(img, LoadIcon("tab_airframe"), 92f, IconColor);
+            // 왼쪽 칸(6-343): 위 아이콘, 아래 기체 형식 버튼(기체 이름 + 좌석 수 — 누르면 E ↔ F, 그 슬롯 주인만). 오른쪽 정보는 왼쪽 정렬
+            float colX = -295f + SlotCardColInset + SlotCardColWidth * 0.5f;
+            MakeIcon(img.rectTransform, "Icon", LoadIcon("tab_airframe"), new Vector2(colX, 85f), 92f).color = IconColor;
+            fb.Label.margin = new Vector4(SlotCardColInset + SlotCardColWidth + 20f, 0f, 16f, 0f);
+            fb.Label.alignment = TextAlignmentOptions.Left;
+            fb.Label.fontSizeMax = fb.Label.fontSize;
+            fb.Label.fontSizeMin = 18f;
+            fb.Label.enableAutoSizing = true;
+            fb.Label.spriteAsset = RecIconSpriteAsset();   // 칭호 앞 아이콘(6-341)
+            Image af = MakeFlowButton(canvas, $"Airframe_{k}", pos + new Vector2(colX, -80f), new Vector2(SlotCardColWidth, 130f), font, "F/A-18E\n<size=70%>1-SEAT</size>", ACO_GameFlow.ACTION_AIRFRAME, 38f);
+            af.GetComponent<ACO_FlowButton>().Slot = k;
+            TextMeshProUGUI afl = af.GetComponentInChildren<TextMeshProUGUI>();
+            afl.lineSpacing = -10f;
+            afl.margin = new Vector4(6f, 0f, 6f, 0f);
+            afl.fontSizeMax = 38f;
+            afl.fontSizeMin = 20f;
+            afl.enableAutoSizing = true;
         }
 
         AddFreeFlightButton(canvas, font);
+        // 기체 선택 창(6-375)은 로드아웃 패널 기종 탭으로 옮겼다(2026-11-28) — 형식 버튼은 그 탭을 연다
 
         // 내 행동 + LEAVE
         Image primary = MakeFlowButton(canvas, "Primary", new Vector2(-300f, -620f), new Vector2(1700f, 180f), font, "JOIN", ACO_GameFlow.ACTION_PRIMARY, 76f);
@@ -596,21 +614,40 @@ public static partial class ACO_HUDBuilder
             pb.Index = pager == prev ? -1 : 1;
             WireClick(pager.GetComponent<Button>(), pb);
         }
-        Image buy = MakeUiButton(canvas, "BuySpecial", new Vector2(left, -540f), new Vector2(800f, 100f), font, "BUY", 48f);
+        Image buy = MakeUiButton(canvas, "BuySpecial", new Vector2(left, -425f), new Vector2(800f, 90f), font, "BUY", 48f);
         buy.color = new Color(0.45f, 0.4f, 0.12f, 1f);
         AddButtonIcon(buy, LoadIcon("credits"), 68f, HangarGold);
         ACO_HangarButton buyButton = buy.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
         buyButton.Loadout = loadout;
         buyButton.Action = ACO_HangarButton.ACTION_BUY_SPECIAL;
         WireClick(buy.GetComponent<Button>(), buyButton);
-        // 지원(6-142): SUPPORT < 없음 / 벙커버스터 / 급유 드론 > — 이번 출격에 가져갈 호출(호출권은 오른쪽 SUPPORT 탭에서 산다)
-        Image supPrev = MakeUiButton(canvas, "SupportPrev", new Vector2(left - 480f, -632f), new Vector2(110f, 76f), font, "<", 50f);
-        Image supNext = MakeUiButton(canvas, "SupportNext", new Vector2(left + 480f, -632f), new Vector2(110f, 76f), font, ">", 50f);
-        TextMeshProUGUI supText = MakeUiText(canvas, "SupportText", new Vector2(left + 40f, -632f), new Vector2(760f, 76f), 36f, font, "SUPPORT<pos=30%>NONE");
+        // 지원(6-142, 6-180): 특수무장처럼 제목 줄 + 테두리 칸 [<] 아이콘 · 이름(금색) / 남은 횟수 [>] — 이번 출격에 가져갈 호출(호출권은 오른쪽 지원 탭에서 산다).
+        // 고르지 않았으면 칸 가운데 안내(호출권이 있으면 노랑 + 테두리가 천천히 깜빡임, 없으면 흐리게 — ACO_Loadout).
+        Vector2 supPos = new Vector2(left, -610f);
+        LocLabel(MakeHangarHeader(canvas, "SupportHeader", "sup_radio", new Vector2(left, -515f), specialWidth, font, ""), "load.hdr.support");
+        FitHangarHeader(canvas, "SupportHeader", 76f, 62f, 46f);
+        Image supFrame = MakeUiBox(canvas, "SupportFrame", supPos, new Vector2(specialWidth - 108f, 108f), HangarEdge);
+        MakeUiBox(canvas, "SupportBox", supPos, new Vector2(specialWidth - 120f, 96f), HangarRowDim);
+        Image supPrev = MakeUiButton(canvas, "SupportPrev", supPos + new Vector2(-440f, 0f), new Vector2(140f, 84f), font, "<", 58f);
+        Image supNext = MakeUiButton(canvas, "SupportNext", supPos + new Vector2(440f, 0f), new Vector2(140f, 84f), font, ">", 58f);
+        TextMeshProUGUI supText = MakeUiText(canvas, "SupportText", supPos + new Vector2(80f, 0f), new Vector2(580f, 92f), 44f, font, "-");
         supText.alignment = TextAlignmentOptions.Left;
-        Image supIcon = MakeIcon(canvas, "SupportIcon", null, new Vector2(left - 380f, -632f), 64f);
+        supText.enableAutoSizing = true;
+        supText.fontSizeMax = 44f;
+        supText.fontSizeMin = 26f;
+        supText.raycastTarget = false;
+        TextMeshProUGUI supHint = MakeUiText(canvas, "SupportHint", supPos, new Vector2(740f, 92f), 38f, font, "");
+        supHint.enableAutoSizing = true;
+        supHint.fontSizeMax = 38f;
+        supHint.fontSizeMin = 24f;
+        supHint.raycastTarget = false;
+        Image supIcon = MakeIcon(canvas, "SupportIcon", null, supPos + new Vector2(-300f, 0f), 84f);
         supIcon.color = HangarGold;
         supIcon.enabled = false;
+        loadout.SupportHint = supHint;
+        loadout.SupportFrame = supFrame;
+        loadout.SupportFrameColor = HangarEdge;
+        loadout.SupportAlertColor = HangarGold;
         foreach (Image pager in new[] { supPrev, supNext })
         {
             ACO_HangarButton sb = pager.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
@@ -625,7 +662,7 @@ public static partial class ACO_HUDBuilder
 
         loadout.SelectionText = selection;
         // 무장 상세 칸(목록 아래): 부제 / 설명 / 기본 수치
-        loadout.DetailText = MakeHangarDetail(canvas, "SpecialDetail", new Vector2(left, -320f), new Vector2(specialWidth - 120f, 290f), font);
+        loadout.DetailText = MakeHangarDetail(canvas, "SpecialDetail", new Vector2(left, -265f), new Vector2(specialWidth - 120f, 200f), font);
         loadout.ButtonImages = images;
         loadout.ButtonLabels = labels;
         loadout.ButtonIcons = icons;
@@ -639,7 +676,32 @@ public static partial class ACO_HUDBuilder
         loadout.BuyText = buy.GetComponentInChildren<TextMeshProUGUI>();
 
         // 오른쪽: 강화 상점 — 분류 탭(CAT_*) + 강화 줄(분류 중 가장 긴 것만큼, 게임 중 상점이 탭에 맞게 글자를 쓰고 남는 줄을 숨긴다)
-        LocLabel(MakeHangarHeader(canvas, "UpgradeHeader", "upgrade", new Vector2(right, 650f), upgradeWidth, font, ""), "load.hdr.upgrades");
+        // 머리 탭(2026-11-28): [강화] [기체 선택] — 예전 강화 제목 띠 자리. 강화 = 아래 분류 탭 줄 + 강화 줄, 기체 선택 = 기종 카드
+        string[] headerKeys = { "load.hdr.upgrades", "load.hdr.aircraft" };
+        string[] headerIcons = { "upgrade", "hangar" };
+        const float headerGap = 12f;
+        float headerW = (upgradeWidth - headerGap) * 0.5f;
+        var headerImages = new Image[2];
+        var headerTexts = new TextMeshProUGUI[2];
+        for (int h = 0; h < 2; h++)
+        {
+            float hx = right + (h - 0.5f) * (headerW + headerGap);
+            Image hi = LocButton(MakeUiButton(canvas, $"HeaderTab_{h}", new Vector2(hx, 650f), new Vector2(headerW, 90f), font, "", 52f), headerKeys[h]);
+            TextMeshProUGUI ht = hi.GetComponentInChildren<TextMeshProUGUI>();
+            ht.alignment = TextAlignmentOptions.Left;
+            ht.margin = new Vector4(110f, 0f, 20f, 0f);
+            ht.fontStyle = FontStyles.Bold;
+            MakeIcon(hi.rectTransform, "Icon", LoadIcon(headerIcons[h]), new Vector2(-headerW * 0.5f + 62f, 0f), 72f);
+            ACO_HangarButton hhb = hi.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
+            hhb.Shop = shop;
+            hhb.Action = ACO_HangarButton.ACTION_SHOP_HEADER;
+            hhb.Index = h;
+            WireClick(hi.GetComponent<Button>(), hhb);
+            headerImages[h] = hi;
+            headerTexts[h] = ht;
+        }
+        shop.HeaderTabImages = headerImages;
+        shop.HeaderTabTexts = headerTexts;
         // 기본 이름(프리팹 글자 미리보기용)
         var defaultsGo = new GameObject("ACO_ProgressDefaults");
         ACO_PlayerProgress defaults = defaultsGo.AddComponent<ACO_PlayerProgress>();
@@ -651,8 +713,8 @@ public static partial class ACO_HUDBuilder
         shop.ConsumableIcons = new[] { LoadIcon("hull"), LoadIcon("cm_pod"), LoadIcon("ammo"), LoadIcon("fuel") };
         Object.DestroyImmediate(defaultsGo);
 
-        // 탭: 강화 분류 + 마지막 EQUIPMENT(소모품 장비 — 예전 ITEMS). 강화 칸 폭에 맞춰 나눈다.
-        int tabCount = ACO_PlayerProgress.CATEGORY_COUNT + 1;
+        // 탭: 강화 분류 + EQUIPMENT(소모품 장비 — 예전 ITEMS). 기종(ACO_Shop.TAB_AIRCRAFT)은 머리 탭 기체 선택으로 옮겼다(2026-11-28). 강화 칸 폭에 맞춰 나눈다.
+        int tabCount = ACO_Shop.TAB_SUPPLY + 1;
         float rowWidth = upgradeWidth - 60f;
         float tabStep = rowWidth / tabCount;
         var tabImages = new Image[tabCount];
@@ -709,7 +771,30 @@ public static partial class ACO_HUDBuilder
         // 상세 칸(줄 아래): 고른 줄의 이름·단계 / 설명 / 수치(NOW > NEXT, 호출권은 실제 피해·반경·시간) / 부족한 크레딧
         shop.DetailText = MakeHangarDetail(canvas, "UpgradeDetail", new Vector2(right, -370f), new Vector2(rowWidth, 230f), font);
         // 구매 버튼: 줄을 눌러 고르고 이 버튼으로 산다(클릭 실수 방지). 글자·색은 게임 중 상점이 고른 줄에 맞게 쓴다.
-        Image shopBuy = MakeUiButton(canvas, "BuyUpgrade", new Vector2(right, -565f), new Vector2(1000f, 84f), font, "SELECT AN ITEM", 40f);
+        // 적용 단계 버튼(6-345 — 출력 · 기동성을 골랐을 때만 상점이 켠다): 구매 버튼 왼쪽 − · + · 최대
+        var applied = new GameObject("AppliedLevel", typeof(RectTransform));
+        RectTransform appliedRt = (RectTransform)applied.transform;
+        appliedRt.SetParent(canvas, false);
+        appliedRt.sizeDelta = Vector2.zero;
+        appliedRt.anchoredPosition = Vector2.zero;
+        float appliedLeft = right - rowWidth * 0.5f;
+        string[] appliedLabels = { "-", "+", "MAX" };
+        int[] appliedDirs = { -1, 1, 0 };
+        float[] appliedX = { appliedLeft + 50f, appliedLeft + 165f, appliedLeft + 300f };
+        float[] appliedW = { 100f, 100f, 140f };
+        for (int a = 0; a < 3; a++)
+        {
+            Image ab = MakeUiButton(appliedRt, $"Applied_{a}", new Vector2(appliedX[a], -565f), new Vector2(appliedW[a], 84f), font, appliedLabels[a], a == 2 ? 32f : 52f);
+            if (a == 2) { LocButton(ab, "shop.applied.max"); }
+            ACO_HangarButton abh = ab.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
+            abh.Shop = shop;
+            abh.Action = ACO_HangarButton.ACTION_SHOP_APPLIED;
+            abh.Index = appliedDirs[a];
+            WireClick(ab.GetComponent<Button>(), abh);
+        }
+        applied.SetActive(false);
+        shop.AppliedControls = applied;
+        Image shopBuy = MakeUiButton(canvas, "BuyUpgrade", new Vector2(right + 130f, -565f), new Vector2(1000f, 84f), font, "SELECT AN ITEM", 40f);
         shopBuy.color = new Color(0.16f, 0.17f, 0.17f, 1f);
         AddButtonIcon(shopBuy, LoadIcon("credits"), 62f, HangarGold);
         ACO_HangarButton shopBuyButton = shopBuy.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
@@ -718,6 +803,8 @@ public static partial class ACO_HUDBuilder
         WireClick(shopBuy.GetComponent<Button>(), shopBuyButton);
         shop.BuyButton = shopBuy.gameObject;
         shop.BuyText = shopBuy.GetComponentInChildren<TextMeshProUGUI>();
+
+        AddAircraftTab(canvas, shop, font, right, rowWidth);
 
         // 안내 한 줄: 상점이 쓴다(언어가 바뀌면 상점이 안내 문장 shop.hint로 되돌린다 — 라벨 키로 두지 않는다)
         TextMeshProUGUI message = MakeUiText(canvas, "UpgradeMessage", new Vector2(right, -645f), new Vector2(rowWidth, 60f), 34f, font,
@@ -745,6 +832,7 @@ public static partial class ACO_HUDBuilder
         ApplyHangarStyle(canvas, shop, loadout);
 
         AddFlowCountdown(canvas);
+        AddPrestigeUi(root, canvas, font);
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/ACO_Hangar.prefab");
         ACO_PrefabVersions.Stamp("ACO_Hangar");
         ACO_PrefabBuilder.DestroyAfterSetup(root);
@@ -753,6 +841,267 @@ public static partial class ACO_HUDBuilder
 
         Debug.Log($"[ACO] 격납고 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 씬에 두면 Bake가 기체의 특수무장 슬롯에 연결합니다.");
         Selection.activeObject = prefab;
+    }
+
+    /// 기종 탭(2026-11-28): 강화 칸 오른쪽 카드 자리에 기종 카드 3장(이름 · 좌석/특징 · 실루엣 · 그래프 6항목 × 10칸 · 선택/구매 버튼).
+    /// 글자 · 색 · 실루엣 · 칸은 게임 중 ACO_Shop.RefreshAircraft가 쓴다. 기종 탭에서는 강화 상세 칸 · 구매 버튼을 숨긴다(UpgradeOnlyObjects).
+    private static readonly string[] AircraftStatKeys = { "shop.aircraft.stat.speed", "shop.aircraft.stat.accel", "shop.aircraft.stat.maneuver", "shop.aircraft.stat.armor" };   // 2026-11-28 선회 · 롤 → 기동성, 연료 뺌
+    private const int AircraftCardCount = 3;   // ACO_AirframeVariant 형식 수(E · F · F-35B)
+
+    private static void AddAircraftTab(RectTransform canvas, ACO_Shop shop, TMP_FontAsset font, float right, float rowWidth)
+    {
+        var panel = new GameObject("AircraftPanel", typeof(RectTransform));
+        RectTransform pr = (RectTransform)panel.transform;
+        pr.SetParent(canvas, false);
+        pr.sizeDelta = Vector2.zero;
+        pr.anchoredPosition = Vector2.zero;
+
+        const float gap = 20f;
+        const float cardH = 1040f;
+        const float cardY = -75f;   // 위 445(탭 안내 줄 아래) ~ 아래 -595(안내 한 줄 위)
+        float cardW = (rowWidth - gap * (AircraftCardCount - 1)) / AircraftCardCount;
+        string[] previewNames = { "F/A-18E", "F/A-18F", "F-35B" };
+
+        var cards = new GameObject[AircraftCardCount];
+        var frames = new Image[AircraftCardCount];
+        var names = new TextMeshProUGUI[AircraftCardCount];
+        var infos = new TextMeshProUGUI[AircraftCardCount];
+        var silhouettes = new Image[AircraftCardCount];
+        var cells = new Image[AircraftCardCount * ACO_Shop.AIRCRAFT_STATS * ACO_Shop.AIRCRAFT_CELLS];
+        var traits = new TextMeshProUGUI[AircraftCardCount * ACO_Shop.AIRCRAFT_TRAITS];
+        var helpButtons = new GameObject[AircraftCardCount * ACO_Shop.AIRCRAFT_TRAITS];
+        var buttons = new Image[AircraftCardCount];
+        var buttonTexts = new TextMeshProUGUI[AircraftCardCount];
+        Color statOff = new Color(0.08f, 0.11f, 0.11f, 1f);
+        Color statOn = new Color(0.45f, 0.85f, 0.6f, 1f);
+
+        for (int t = 0; t < AircraftCardCount; t++)
+        {
+            float x = right + (t - (AircraftCardCount - 1) * 0.5f) * (cardW + gap);
+            Image frame = MakeUiBox(pr, $"AircraftCard_{t}", new Vector2(x, cardY), new Vector2(cardW, cardH), HangarEdge);
+            RectTransform fr = frame.rectTransform;
+            MakeUiBox(fr, "Inner", Vector2.zero, new Vector2(cardW - 10f, cardH - 10f), HangarRowDim);
+
+            TextMeshProUGUI nm = MakeUiText(fr, "Name", new Vector2(0f, 455f), new Vector2(cardW - 40f, 80f), 54f, font, previewNames[t]);
+            nm.color = HangarGold;
+            nm.fontStyle = FontStyles.Bold;
+            nm.enableAutoSizing = true;
+            nm.fontSizeMax = 54f;
+            nm.fontSizeMin = 30f;
+            nm.raycastTarget = false;
+            TextMeshProUGUI info = MakeUiText(fr, "Info", new Vector2(0f, 390f), new Vector2(cardW - 40f, 56f), 30f, font, "-");
+            info.enableAutoSizing = true;
+            info.fontSizeMax = 30f;
+            info.fontSizeMin = 18f;
+            info.raycastTarget = false;
+
+            Image sil = MakeIcon(fr, "Silhouette", null, new Vector2(0f, 205f), 300f);
+            sil.rectTransform.sizeDelta = new Vector2(cardW - 60f, 300f);
+            sil.preserveAspect = true;
+            sil.raycastTarget = false;
+            sil.enabled = false;
+
+            // 그래프: 왼쪽 항목 이름, 오른쪽 10칸
+            const float cellW = 25f;
+            const float cellStep = 28f;
+            float cellsLeft = cardW * 0.5f - 30f - cellStep * ACO_Shop.AIRCRAFT_CELLS + (cellStep - cellW);
+            for (int i = 0; i < ACO_Shop.AIRCRAFT_STATS; i++)
+            {
+                float y = 10f - i * 62f;
+                TextMeshProUGUI lbl = LocLabel(MakeUiText(fr, AircraftStatKeys[i], new Vector2((-cardW * 0.5f + 30f + cellsLeft - 10f) * 0.5f, y), new Vector2(cellsLeft + cardW * 0.5f - 40f, 50f), 30f, font, ""), AircraftStatKeys[i]);
+                lbl.alignment = TextAlignmentOptions.Left;
+                lbl.raycastTarget = false;
+                for (int c = 0; c < ACO_Shop.AIRCRAFT_CELLS; c++)
+                {
+                    Image cell = MakeUiBox(fr, $"Stat_{i}_{c}", new Vector2(cellsLeft + cellW * 0.5f + c * cellStep, y), new Vector2(cellW, 32f), c < 7 ? statOn : statOff);
+                    cell.raycastTarget = false;
+                    cells[(t * ACO_Shop.AIRCRAFT_STATS + i) * ACO_Shop.AIRCRAFT_CELLS + c] = cell;
+                }
+            }
+
+            // 특성란(2026-11-28): 그래프 아래 제목 + 한 줄에 특성 하나(색 = 기능 · 장점 · 단점 — 게임 중 상점이 쓴다)
+            MakeUiBox(fr, "TraitRule", new Vector2(0f, -205f), new Vector2(cardW - 60f, 3f), HangarEdge).raycastTarget = false;
+            TextMeshProUGUI th = LocLabel(MakeUiText(fr, "shop.aircraft.traits", new Vector2(0f, -232f), new Vector2(cardW - 60f, 40f), 30f, font, ""), "shop.aircraft.traits");
+            th.alignment = TextAlignmentOptions.Left;
+            th.color = HangarGold;
+            th.raycastTarget = false;
+            string[] previewTraits = { "STANDARD AIRFRAME", "BALANCED PERFORMANCE", "" };
+            for (int k = 0; k < ACO_Shop.AIRCRAFT_TRAITS; k++)
+            {
+                float ty = -268f - k * 37f;
+                TextMeshProUGUI tl = MakeUiText(fr, $"Trait_{k}", new Vector2(0f, ty), new Vector2(cardW - 60f, 36f), 30f, font, previewTraits[k] != "" ? "· " + previewTraits[k] : "");
+                tl.alignment = TextAlignmentOptions.Left;
+                tl.margin = new Vector4(12f, 0f, 64f, 0f);   // 오른쪽은 '?' 자리
+                tl.enableAutoSizing = true;
+                tl.fontSizeMax = 30f;
+                tl.fontSizeMin = 18f;
+                tl.raycastTarget = false;
+                traits[t * ACO_Shop.AIRCRAFT_TRAITS + k] = tl;
+                // 특성 도움말 '?'(2026-11-29): 줄 오른쪽 끝 — 프로필 TraitHelp가 있는 줄만 상점이 켠다
+                // VR 레이저로 누르기 쉽게 56 × 42(2026-11-29 검토 — 40 × 36은 작았다). 줄 간격 37보다 높지만 '?'는 도움말 있는 줄에만 켜진다
+                Image hq = MakeUiButton(fr, $"TraitHelp_{k}", new Vector2(cardW * 0.5f - 30f - 28f, ty), new Vector2(56f, 42f), font, "?", 34f);
+                hq.color = HelpButtonColor;
+                TextMeshProUGUI hqt = hq.GetComponentInChildren<TextMeshProUGUI>();
+                hqt.color = HangarGold;
+                hqt.fontStyle = FontStyles.Bold;
+                ACO_HangarButton hqb = hq.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
+                hqb.Shop = shop;
+                hqb.Action = ACO_HangarButton.ACTION_TRAIT_HELP;
+                hqb.Index = t * ACO_Shop.AIRCRAFT_TRAITS + k;
+                WireClick(hq.GetComponent<Button>(), hqb);
+                hq.gameObject.SetActive(false);
+                helpButtons[t * ACO_Shop.AIRCRAFT_TRAITS + k] = hq.gameObject;
+            }
+
+            Image btn = MakeUiButton(fr, "Button", new Vector2(0f, -440f), new Vector2(cardW - 50f, 110f), font, "SELECT", 36f);
+            TextMeshProUGUI bt = btn.GetComponentInChildren<TextMeshProUGUI>();
+            bt.enableAutoSizing = true;
+            bt.fontSizeMax = 36f;
+            bt.fontSizeMin = 20f;
+            bt.margin = new Vector4(12f, 0f, 12f, 0f);
+            ACO_HangarButton hb = btn.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
+            hb.Shop = shop;
+            hb.Action = ACO_HangarButton.ACTION_AIRCRAFT;
+            hb.Index = t;
+            WireClick(btn.GetComponent<Button>(), hb);
+
+            cards[t] = frame.gameObject;
+            frames[t] = frame;
+            names[t] = nm;
+            infos[t] = info;
+            silhouettes[t] = sil;
+            buttons[t] = btn;
+            buttonTexts[t] = bt;
+        }
+        AddTraitHelpPopup(pr, shop, font, new Vector2(right, cardY), new Vector2(rowWidth, cardH));
+        shop.AircraftTraitHelpButtons = helpButtons;
+        panel.SetActive(false);
+
+        shop.AircraftPanel = panel;
+        shop.AircraftCards = cards;
+        shop.AircraftCardFrames = frames;
+        shop.AircraftNames = names;
+        shop.AircraftInfos = infos;
+        shop.AircraftSilhouettes = silhouettes;
+        shop.AircraftStatCells = cells;
+        shop.AircraftTraitTexts = traits;
+        shop.AircraftButtonImages = buttons;
+        shop.AircraftButtonTexts = buttonTexts;
+        shop.AircraftFrameColor = HangarEdge;
+        shop.AircraftCurrentColor = HangarGold;
+        shop.StatOnColor = statOn;
+        shop.StatOffColor = statOff;
+        // 기체 선택 안내: 분류 탭 줄 · 탭 안내 자리(두 줄)
+        TextMeshProUGUI aircraftInfo = MakeUiText(pr, "AircraftInfo", new Vector2(right, 535f), new Vector2(rowWidth, 120f), 32f, font, "");
+        aircraftInfo.color = HangarGold;
+        aircraftInfo.enableAutoSizing = true;
+        aircraftInfo.fontSizeMax = 32f;
+        aircraftInfo.fontSizeMin = 22f;
+        aircraftInfo.raycastTarget = false;
+        shop.AircraftInfoText = aircraftInfo;
+
+        var hide = new System.Collections.Generic.List<GameObject>();
+        for (int c = 0; c <= ACO_Shop.TAB_SUPPLY; c++) { hide.Add(canvas.Find($"Tab_{c}").gameObject); }
+        foreach (string n in new[] { "TabInfo", "UpgradeDetailBox", "UpgradeDetail", "BuyUpgrade" })
+        {
+            Transform h = canvas.Find(n);
+            if (h != null) { hide.Add(h.gameObject); }
+        }
+        shop.UpgradeOnlyObjects = hide.ToArray();
+    }
+
+    private static readonly Color HelpButtonColor = new Color(0.16f, 0.2f, 0.18f, 1f);
+    private static readonly Color HelpBodyColor = new Color(0.78f, 0.94f, 0.83f, 1f);
+
+    // 특성 도움말 페이지(2026-11-29): 도움말 번호 · 제목 키 · 소제목 키 · 줄 키들(글자는 번역 표 — 줄 안 <b>는 굵게)
+    private static readonly (int topic, string title, string head, string[] lines)[] TraitHelpPages =
+    {
+        // 저속 모드 3페이지(2026-11-29 사용자 — 들어가기 조건을 자세히): 1 들어가기 · 나가기 · 주의, 2 조작, 3 이착륙
+        (ACO_Shop.HELP_STOVL, "help.stovl.title", "help.stovl.p1.head", new[] { "help.stovl.p1.l1", "help.stovl.p1.l2", "help.stovl.p1.l3", "help.stovl.p1.l4", "help.stovl.p1.l5" }),
+        (ACO_Shop.HELP_STOVL, "help.stovl.title", "help.stovl.p2.head", new[] { "help.stovl.p2.l1", "help.stovl.p2.l2", "help.stovl.p2.l3", "help.stovl.p2.l4", "help.stovl.p2.l5" }),
+        (ACO_Shop.HELP_STOVL, "help.stovl.title", "help.stovl.p3.head", new[] { "help.stovl.p3.l1", "help.stovl.p3.l2" }),
+    };
+
+    /// 특성 '?' 도움말 창(2026-11-29): 기종 카드 자리를 덮는 창(뒤 버튼은 가려 눌리지 않는다) — 페이지마다 제목 · 소제목 · 줄,
+    /// 아래 [이전] 페이지 번호 [다음], 오른쪽 위 X. 여닫기 · 페이지는 ACO_Shop(내 화면에서만). 탭을 바꾸면 닫힌다.
+    private static void AddTraitHelpPopup(RectTransform parent, ACO_Shop shop, TMP_FontAsset font, Vector2 center, Vector2 size)
+    {
+        Image frame = MakeUiBox(parent, "TraitHelpPopup", center, size, HangarGold);
+        frame.raycastTarget = true;
+        RectTransform fr = frame.rectTransform;
+        Image inner = MakeUiBox(fr, "Inner", Vector2.zero, new Vector2(size.x - 8f, size.y - 8f), new Color(0.03f, 0.05f, 0.05f, 1f));
+        inner.raycastTarget = true;
+        float top = size.y * 0.5f;
+        float half = size.x * 0.5f;
+
+        var pages = new GameObject[TraitHelpPages.Length];
+        var topics = new int[TraitHelpPages.Length];
+        for (int i = 0; i < TraitHelpPages.Length; i++)
+        {
+            var def = TraitHelpPages[i];
+            var page = new GameObject($"HelpPage_{i}", typeof(RectTransform));
+            RectTransform pr = (RectTransform)page.transform;
+            pr.SetParent(fr, false);
+            pr.sizeDelta = size;
+            pr.anchoredPosition = Vector2.zero;
+
+            TextMeshProUGUI title = LocLabel(MakeUiText(pr, def.title, new Vector2(0f, top - 65f), new Vector2(size.x - 220f, 70f), 46f, font, ""), def.title);
+            title.color = HangarGold;
+            title.fontStyle = FontStyles.Bold;
+            title.raycastTarget = false;
+            TextMeshProUGUI head = LocLabel(MakeUiText(pr, def.head, new Vector2(0f, top - 130f), new Vector2(size.x - 120f, 50f), 36f, font, ""), def.head);
+            head.color = HelpBodyColor;
+            head.raycastTarget = false;
+            MakeUiBox(pr, "Rule", new Vector2(0f, top - 168f), new Vector2(size.x - 100f, 3f), HangarEdge).raycastTarget = false;
+
+            // 줄: 소제목 아래부터 아래 버튼 줄 위까지 고르게 나눈다(한 줄에 2~3행까지 — 길면 글자가 줄어든다). 줄이 적으면 위에서부터 칸 높이 150까지만
+            float areaTop = top - 185f;
+            float areaBottom = -top + 130f;
+            int n = def.lines.Length;
+            float step = Mathf.Min((areaTop - areaBottom) / n, 150f);
+            for (int k = 0; k < n; k++)
+            {
+                float y = areaTop - step * (k + 0.5f);
+                TextMeshProUGUI line = LocLabel(MakeUiText(pr, def.lines[k], new Vector2(0f, y), new Vector2(size.x - 120f, step - 10f), 34f, font, ""), def.lines[k]);
+                line.alignment = TextAlignmentOptions.Left;
+                line.color = HelpBodyColor;
+                line.enableWordWrapping = true;
+                line.enableAutoSizing = true;
+                line.fontSizeMax = 34f;
+                line.fontSizeMin = 22f;
+                line.raycastTarget = false;
+            }
+            page.SetActive(i == 0);
+            pages[i] = page;
+            topics[i] = def.topic;
+        }
+
+        Image close = HelpButton(fr, shop, font, "HelpClose", new Vector2(half - 55f, top - 50f), new Vector2(70f, 70f), "X", 0);
+        close.GetComponentInChildren<TextMeshProUGUI>().fontStyle = FontStyles.Bold;
+        Image prev = LocButton(HelpButton(fr, shop, font, "HelpPrev", new Vector2(-half + 190f, -top + 65f), new Vector2(300f, 90f), "", -1), "help.prev");
+        Image next = LocButton(HelpButton(fr, shop, font, "HelpNext", new Vector2(half - 190f, -top + 65f), new Vector2(300f, 90f), "", 1), "help.next");
+        TextMeshProUGUI pageText = MakeUiText(fr, "HelpPageNo", new Vector2(0f, -top + 65f), new Vector2(240f, 60f), 34f, font, "1 / 2");
+        pageText.color = HelpBodyColor;
+        pageText.raycastTarget = false;
+
+        frame.gameObject.SetActive(false);
+        shop.HelpPopup = frame.gameObject;
+        shop.HelpPages = pages;
+        shop.HelpPageTopic = topics;
+        shop.HelpPrevButton = prev.gameObject;
+        shop.HelpNextButton = next.gameObject;
+        shop.HelpPageText = pageText;
+    }
+
+    private static Image HelpButton(RectTransform parent, ACO_Shop shop, TMP_FontAsset font, string name, Vector2 pos, Vector2 size, string label, int index)
+    {
+        Image b = MakeUiButton(parent, name, pos, size, font, label, 40f);
+        ACO_HangarButton hb = b.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
+        hb.Shop = shop;
+        hb.Action = ACO_HangarButton.ACTION_HELP_PAGE;
+        hb.Index = index;
+        WireClick(b.GetComponent<Button>(), hb);
+        return b;
     }
 
     /// 격납고 상세 칸: 카드 안에 파인 어두운 칸 + 왼쪽 위부터 쓰는 글자(길면 줄어든다 — 다른 언어도 들어가게 넉넉히).
@@ -770,18 +1119,71 @@ public static partial class ACO_HUDBuilder
     }
 
     /// 지원 호출 아이콘(ACO_PlayerProgress.CALL_* 순서): 벙커버스터 = 폭탄 탭, 급유 드론 = 연료, 가디언 드론 = 장갑.
-    public static Sprite[] SupportCallIcons() { return new[] { LoadIcon("sup_strike"), LoadIcon("sup_tanker"), LoadIcon("sup_guardian") }; }   // CALL_* 순서(벙커버스터 · 급유 드론 · 가디언 드론)
+    public static Sprite[] SupportCallIcons() { return new[] { LoadIcon("sup_strike"), LoadIcon("sup_tanker"), LoadIcon("sup_guardian"), LoadIcon("sup_wingmen") }; }   // CALL_* 순서(벙커버스터 · 급유 드론 · 가디언 드론 · 아군 편대)
 
     /// 게임 진행 상태 글자. Bake가 이 이름(FlowStatusName)의 글자를 찾아 ACO_GameFlow.StatusTexts에 넣는다.
     public const string FlowStatusName = "ACO_FlowStatus";
 
     private static readonly Color HangarGold = new Color(1f, 0.82f, 0.3f, 1f);
+    private const float StudioGrowTop = 50f;   // 데칼 스튜디오 판을 위로 키운 길이(탭 안내 줄 — 2026-11-26)
+
+    /// 프레스티지(2026-11-26): 머리줄 가운데 버튼 + 예/아니오 확인 창. 창은 패널 전체를 덮는 어두운 판(뒤 버튼을 막는다) 위에 경고 · 남는 것 · 보상, [아니오] · [예](3초 잠김).
+    private static void AddPrestigeUi(GameObject root, RectTransform canvas, TMP_FontAsset font)
+    {
+        ACO_Prestige prestige = root.AddUdonSharpComponent<ACO_Prestige>();
+        // 작은 버튼(2026-11-26 사용자 "현재레벨/최대레벨로 해서 작게"): "★n  강화 단계 합/최대" — 크레딧 칸 왼쪽에 붙인다.
+        Image pbtn = MakeUiButton(canvas, "Prestige", new Vector2(160f, 840f), new Vector2(460f, 110f), font, "★0  0/310", 48f);
+        AddButtonIcon(pbtn, LoadIcon("upgrade"), 60f, HangarGold);
+        TextMeshProUGUI plabel = pbtn.GetComponentInChildren<TextMeshProUGUI>();
+        plabel.enableAutoSizing = true;
+        plabel.fontSizeMin = 24f;
+        plabel.fontSizeMax = 48f;
+        plabel.margin = new Vector4(80f, 0f, 16f, 0f);
+        WireEvent(pbtn.GetComponent<Button>(), prestige, "Open");
+        prestige.Button = pbtn;
+        prestige.ButtonLabel = plabel;
+
+        var modal = new GameObject("PrestigeModal", typeof(RectTransform));
+        RectTransform mr = modal.GetComponent<RectTransform>();
+        mr.SetParent(canvas, false);
+        mr.anchorMin = Vector2.zero;
+        mr.anchorMax = Vector2.one;
+        mr.offsetMin = Vector2.zero;
+        mr.offsetMax = Vector2.zero;
+        Image dim = modal.AddComponent<Image>();
+        dim.color = new Color(0f, 0f, 0f, 0.78f);
+        dim.raycastTarget = true;   // 창이 떠 있는 동안 뒤 버튼을 못 누르게
+        MakeUiBox(mr, "Frame", new Vector2(0f, 60f), new Vector2(1560f, 980f), new Color(0.85f, 0.2f, 0.15f, 1f));
+        MakeUiBox(mr, "Box", new Vector2(0f, 60f), new Vector2(1544f, 964f), new Color(0.05f, 0.05f, 0.05f, 1f));
+        prestige.ModalTitle = MakeUiText(mr, "Title", new Vector2(0f, 440f), new Vector2(1400f, 120f), 84f, font, "PRESTIGE");
+        prestige.ModalTitle.color = HangarGold;
+        prestige.ModalWarning = MakeUiText(mr, "Warning", new Vector2(0f, 240f), new Vector2(1420f, 230f), 56f, font, "");
+        prestige.ModalWarning.color = new Color(1f, 0.35f, 0.3f, 1f);
+        prestige.ModalWarning.enableWordWrapping = true;
+        prestige.ModalBody = MakeUiText(mr, "Body", new Vector2(0f, 10f), new Vector2(1420f, 220f), 42f, font, "");
+        prestige.ModalBody.enableWordWrapping = true;
+        Image no = LocButton(MakeUiButton(mr, "No", new Vector2(-340f, -270f), new Vector2(600f, 160f), font, "NO", 60f), "prestige.no");
+        WireEvent(no.GetComponent<Button>(), prestige, "No");
+        no.GetComponentInChildren<TextMeshProUGUI>().color = Color.white;   // 예 · 아니오 글자 흰색(2026-11-26 사용자)
+        Image yes = MakeUiButton(mr, "Yes", new Vector2(340f, -270f), new Vector2(600f, 160f), font, "3", 60f);
+        WireEvent(yes.GetComponent<Button>(), prestige, "Yes");
+        prestige.YesButton = yes;
+        prestige.YesLabel = yes.GetComponentInChildren<TextMeshProUGUI>();
+        prestige.YesLabel.color = Color.white;
+        prestige.YesLabel.enableAutoSizing = true;
+        prestige.YesLabel.fontSizeMin = 30f;
+        prestige.YesLabel.fontSizeMax = 60f;
+        prestige.Modal = modal;
+        modal.SetActive(false);
+    }
     private static readonly Color HangarCardColor = new Color(1f, 1f, 1f, 0.05f);
 
     // 격납고 층: 판 < 항목(카드 안에 파인 칸) < 카드. 상태는 채도로만 나타내고, 눌러서 사는 버튼만 금색으로 밝다
     private static readonly Color HangarPanelBase = new Color(0.025f, 0.035f, 0.04f, 0.97f);
     private static readonly Color HangarCardBase = new Color(0.075f, 0.1f, 0.105f, 1f);
     private static readonly Color HangarStripBase = new Color(0.11f, 0.16f, 0.15f, 1f);
+    private static readonly Color HangarStripOn = new Color(0.1f, 0.3f, 0.18f, 1f);          // 고른 머리 탭(강화 / 기체 선택)
+    private static readonly Color HangarHeaderTextDim = new Color(0.62f, 0.7f, 0.66f, 1f);   // 고르지 않은 머리 탭 글자
     private static readonly Color HangarRowBase = new Color(0.035f, 0.05f, 0.055f, 1f);
     private static readonly Color HangarRowDim = new Color(0.03f, 0.038f, 0.042f, 1f);
     private static readonly Color HangarRowOwned = new Color(0.05f, 0.15f, 0.1f, 1f);
@@ -812,11 +1214,11 @@ public static partial class ACO_HUDBuilder
     {
         SetImageColor(canvas, "Background", HangarPanelBase);
         foreach (string card in new[] { "SpecialCard", "UpgradeCard", "SortieCard" }) { SetImageColor(canvas, card, HangarCardBase); }
-        foreach (string strip in new[] { "SpecialHeaderStrip", "UpgradeHeaderStrip" }) { SetImageColor(canvas, strip, HangarStripBase); }
+        foreach (string strip in new[] { "SpecialHeaderStrip", "SupportHeaderStrip" }) { SetImageColor(canvas, strip, HangarStripBase); }
         for (int i = 0; i < canvas.childCount; i++)
         {
             string name = canvas.GetChild(i).name;
-            if (name.StartsWith("Button_") || name.StartsWith("Upgrade_") || name.StartsWith("Tab_") || name == "PrevPage" || name == "NextPage")
+            if (name.StartsWith("Button_") || name.StartsWith("Upgrade_") || name.StartsWith("Tab_") || name.StartsWith("HeaderTab_") || name == "PrevPage" || name == "NextPage" || name == "SupportPrev" || name == "SupportNext")
             {
                 AddHangarRow(canvas, name);
             }
@@ -827,6 +1229,10 @@ public static partial class ACO_HUDBuilder
         shop.SelectedRowColor = HangarRowPick;
         shop.TabColor = HangarRowBase;
         shop.TabSelectedColor = HangarRowOn;
+        shop.HeaderTabColor = HangarRowBase;
+        shop.HeaderTabSelectedColor = HangarStripOn;
+        shop.HeaderTextColor = HangarHeaderTextDim;
+        shop.HeaderTextSelectedColor = HangarGold;
         shop.BuyDisabledColor = HangarRowDim;
         loadout.NormalColor = HangarRowBase;
         loadout.SelectedColor = HangarRowOn;
@@ -836,6 +1242,9 @@ public static partial class ACO_HUDBuilder
     }
 
     private const float ButtonIconInset = 26f;
+    // 명단 칸 카드 왼쪽 칸(아이콘 · 기체 형식 버튼, 6-343)
+    private const float SlotCardColInset = 15f;
+    private const float SlotCardColWidth = 170f;
     private const float ButtonIconGap = 18f;
 
     /// 글자를 아이콘 오른쪽 남은 칸의 가운데에 두고, 넘치면 글자를 줄인다.
@@ -894,6 +1303,22 @@ public static partial class ACO_HUDBuilder
         return t;
     }
 
+    /// 제목 띠 높이 · 아이콘 · 글자 크기를 줄인다(자리가 좁은 구획 — 지원).
+    private static void FitHangarHeader(RectTransform canvas, string name, float height, float iconSize, float fontSize)
+    {
+        Transform strip = canvas.Find(name + "Strip");
+        if (strip != null) { RectTransform r = (RectTransform)strip; r.sizeDelta = new Vector2(r.sizeDelta.x, height); }
+        Transform icon = canvas.Find(name + "Icon");
+        if (icon != null) { ((RectTransform)icon).sizeDelta = new Vector2(iconSize, iconSize); }
+        foreach (TextMeshProUGUI t in canvas.GetComponentsInChildren<TextMeshProUGUI>(true))
+        {
+            if (t.name != "load.hdr.support") { continue; }
+            t.rectTransform.sizeDelta = new Vector2(t.rectTransform.sizeDelta.x, height - 6f);
+            t.fontSize = fontSize;
+            LocFit(t, fontSize);
+        }
+    }
+
     /// 버튼 왼쪽에 아이콘을 붙이고 글자를 그만큼 오른쪽으로 민다.
     private static void AddButtonIcon(Image button, Sprite icon, float size, Color color)
     {
@@ -907,6 +1332,54 @@ public static partial class ACO_HUDBuilder
         TextMeshProUGUI t = MakeUiText(canvas, FlowStatusName, pos, size, fontSize, font, "SORTIE ROSTER");
         t.alignment = TextAlignmentOptions.TopLeft;
         t.margin = new Vector4(marginLeft, 10f, 30f, 10f);
+    }
+
+    /// 기체 선택 창(6-375). Bake가 이 이름으로 찾아 ACO_GameFlow.AirframePickers/AirframePickTitles에 넣는다.
+    public const string FlowAirframePickName = "ACO_FlowAirframePick";
+    public const string FlowAirframePickTitleName = "ACO_FlowAirframePickTitle";
+    private const int AirframePickCards = 4;   // 형식 카드 수(쓰지 않는 카드는 게임 진행이 숨긴다 — 가로 배치가 남은 카드를 가운데로 모은다)
+
+    /// 명단 카드 자리를 덮는 기체 선택 창(처음엔 꺼 둔다 — 로컬, 연 사람 화면에만). 배경이 클릭을 막아 아래 명단 카드는 눌리지 않는다.
+    /// 위 = 제목 + 닫기, 가운데 = 형식 카드(이름 · 좌석 수 · 특징, 지금 형식은 노란 배경 + CURRENT).
+    private static void AddAirframePicker(RectTransform canvas, TMP_FontAsset font, Vector2 pos, Vector2 size)
+    {
+        Image bg = MakeUiBox(canvas, FlowAirframePickName, pos, size, new Color(0.03f, 0.06f, 0.05f, 1f));
+        bg.raycastTarget = true;
+        RectTransform rt = bg.rectTransform;
+        MakeIcon(rt, "Icon", LoadIcon("tab_airframe"), new Vector2(-size.x * 0.5f + 70f, size.y * 0.5f - 60f), 62f).color = IconColor;
+        TextMeshProUGUI title = MakeUiText(rt, FlowAirframePickTitleName, new Vector2(-90f, size.y * 0.5f - 60f), new Vector2(size.x - 500f, 80f), 44f, font, "AIRCRAFT 1 - SELECT TYPE");
+        title.alignment = TextAlignmentOptions.Left;
+        LocFit(title, 44f);
+        Image close = MakeFlowButton(rt, "Close", new Vector2(size.x * 0.5f - 150f, size.y * 0.5f - 60f), new Vector2(240f, 90f), font, "CLOSE", ACO_GameFlow.ACTION_AIRFRAME_CLOSE, 40f);
+        close.GetComponentInChildren<TextMeshProUGUI>().enableAutoSizing = true;
+
+        var row = new GameObject("Cards", typeof(RectTransform));
+        row.layer = 0;
+        var rowRt = (RectTransform)row.transform;
+        rowRt.SetParent(rt, false);
+        rowRt.anchoredPosition = new Vector2(0f, -50f);
+        rowRt.sizeDelta = new Vector2(size.x - 40f, 660f);
+        HorizontalLayoutGroup h = row.AddComponent<HorizontalLayoutGroup>();
+        h.childAlignment = TextAnchor.MiddleCenter;
+        h.spacing = 24f;
+        h.childControlWidth = false; h.childControlHeight = false;
+        h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+        float cardW = (size.x - 40f - h.spacing * (AirframePickCards - 1)) / AirframePickCards;
+        for (int t = 0; t < AirframePickCards; t++)
+        {
+            Image card = MakeFlowButton(rowRt, $"Type_{t}", Vector2.zero, new Vector2(cardW, 640f), font, "F/A-18E", ACO_GameFlow.ACTION_AIRFRAME_PICK, 60f);
+            card.GetComponent<ACO_FlowButton>().Slot = t;
+            MakeIcon(card.rectTransform, "Icon", LoadIcon("tab_airframe"), new Vector2(0f, 200f), 130f).color = IconColor;
+            TextMeshProUGUI l = card.GetComponentInChildren<TextMeshProUGUI>();
+            l.margin = new Vector4(12f, 270f, 12f, 20f);   // 아이콘 아래
+            l.alignment = TextAlignmentOptions.Top;
+            l.enableWordWrapping = true;
+            l.lineSpacing = -6f;
+            l.enableAutoSizing = true;
+            l.fontSizeMax = 60f;
+            l.fontSizeMin = 22f;
+        }
+        bg.gameObject.SetActive(false);
     }
 
     /// 출격 카운트다운 판. Bake가 상태 글자가 있는 패널마다 만들고 ACO_GameFlow.CountdownOverlays/CountdownTexts에 넣는다.
@@ -962,7 +1435,8 @@ public static partial class ACO_HUDBuilder
 
     /// 디버그 패널 프리팹(ACO_DebugPanel): 1페이즈 강제(페이즈 모듈마다 P1), 에이스·베테랑·보너스 페이즈 확률(−/+), 내 크레딧(−100K/−10K/+10K/+100K).
     /// 판 1.8m x 2.0m(월드 공간 Canvas), 앞면은 루트 +Z 쪽. 모듈 줄은 ModuleRowCount개(남는 줄은 게임 중 숨긴다). 관리자·생성기·진행도는 Bake가 연결한다.
-    public const int DebugModuleRows = 20;
+    public const int DebugModuleRows = 30;
+    public const float DebugRowPitch = 50f;   // 줄 간격(처음 14줄 판은 72) — 줄이 늘어도 판이 너무 길어지지 않게
     public static void CreateDebugPanelPrefab()
     {
         EnsureFolder("Assets/ACO_Addon", "Prefabs");
@@ -975,9 +1449,10 @@ public static partial class ACO_HUDBuilder
 
         GameObject root = new GameObject("ACO_DebugPanel");
         ACO_DebugPanel panel = root.AddUdonSharpComponent<ACO_DebugPanel>();
-        // 처음 판(14줄, 높이 2400)보다 줄이 많으면 판을 위아래로 같이 늘린다
-        float grow = Mathf.Max(DebugModuleRows - 14, 0) * 36f;
-        RectTransform canvas = MakeUiPanel(root.transform, 1800f, 2400f + grow * 2f);
+        // 처음 판(14줄 × 72, 높이 2400)보다 줄 영역이 길면 판을 위아래로 같이 늘린다(grow = 늘어난 길이의 절반)
+        // + 140: 아래 지급 줄(2026-11-26) — 판이 위아래로 140씩 늘고 내용은 위로 140 올라가 아래에 280이 생긴다
+        float grow = Mathf.Max(DebugModuleRows * DebugRowPitch - 14 * 72f, 0f) * 0.5f + 140f;
+        RectTransform canvas = MakeUiPanel(root.transform, 1800f, 2600f + grow * 2f);   // 2400 → 2600: 프레스티지 줄(2026-11-26)
         MakeUiText(canvas, "Title", new Vector2(0f, 1120f + grow), new Vector2(1700f, 100f), 70f, font, "DEBUG PANEL");
 
         // 1페이즈 강제
@@ -986,22 +1461,22 @@ public static partial class ACO_HUDBuilder
         var texts = new TextMeshProUGUI[DebugModuleRows];
         for (int k = 0; k < DebugModuleRows; k++)
         {
-            float y = 970f + grow - k * 72f;
+            float y = 970f + grow - k * DebugRowPitch;
             var row = new GameObject($"Module_{k}", typeof(RectTransform));
             row.layer = 0;
             RectTransform rr = row.GetComponent<RectTransform>();
             rr.SetParent(canvas, false);
             rr.anchoredPosition = new Vector2(0f, y);
-            rr.sizeDelta = new Vector2(1700f, 68f);
-            TextMeshProUGUI t = MakeUiText(rr, "Text", new Vector2(-180f, 0f), new Vector2(1250f, 64f), 34f, font, $"MODULE {k}");
+            rr.sizeDelta = new Vector2(1700f, DebugRowPitch - 4f);
+            TextMeshProUGUI t = MakeUiText(rr, "Text", new Vector2(-180f, 0f), new Vector2(1250f, DebugRowPitch - 6f), 30f, font, $"MODULE {k}");
             t.alignment = TextAlignmentOptions.Left;
-            DebugButton(rr, panel, font, "P1", new Vector2(625f, 0f), new Vector2(240f, 60f), ACO_DebugPanel.ACT_FIRST_PHASE, k, 0f);
+            DebugButton(rr, panel, font, "P1", new Vector2(625f, 0f), new Vector2(240f, DebugRowPitch - 8f), ACO_DebugPanel.ACT_FIRST_PHASE, k, 0f);
             rows[k] = row;
             texts[k] = t;
         }
 
         // 출현 확률
-        float y0 = 970f + grow - DebugModuleRows * 72f - 30f;
+        float y0 = 970f + grow - DebugModuleRows * DebugRowPitch - 30f;
         MakeUiLabel(canvas, "ChanceHeader", new Vector2(0f, y0), new Vector2(1700f, 60f), 40f, font, "SPAWN CHANCES");
         panel.AceText = DebugValueRow(canvas, panel, font, "Ace", y0 - 70f, ACO_DebugPanel.ACT_ACE, 0.05f);
         panel.VeteranText = DebugValueRow(canvas, panel, font, "Veteran", y0 - 140f, ACO_DebugPanel.ACT_VETERAN, 0.05f);
@@ -1027,7 +1502,32 @@ public static partial class ACO_HUDBuilder
             DebugButton(canvas, panel, font, labels[i], new Vector2(-480f + i * 320f, y1 - 150f), new Vector2(280f, 70f), ACO_DebugPanel.ACT_CREDITS, 0, amounts[i]);
         }
 
-        panel.MessageText = MakeUiText(canvas, "Message", new Vector2(0f, y1 - 240f), new Vector2(1700f, 60f), 34f, font, "CHANGES APPLY TO EVERYONE (PHASE 1 / CHANCES) OR ONLY YOU (CREDITS)");
+        // 기체 도장(6-367 — 로컬, 저장): < > 가진 도장 중 장착, UNLOCK ALL
+        float yp = y1 - 230f;
+        MakeUiLabel(canvas, "PaintHeader", new Vector2(0f, yp), new Vector2(1700f, 60f), 40f, font, "MY AIRCRAFT PAINT (LOCAL, SAVED)");
+        panel.PaintText = DebugValueRow(canvas, panel, font, "Paint", yp - 70f, ACO_DebugPanel.ACT_PAINT, 1f, "<", ">");
+        DebugButton(canvas, panel, font, "UNLOCK ALL PAINTS", new Vector2(-630f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_PAINT_UNLOCK, 0, 0f);
+        // 가챠 마일리지 +20(교환 시험 — 6-367)
+        DebugButton(canvas, panel, font, "PAINT MILES +20", new Vector2(-210f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_PAINT_MILES, 0, 20f);
+        // 기종 탭 시험(2026-11-28): F-35B 보유 켜기 / 끄기(로컬, 저장)
+        DebugButton(canvas, panel, font, "F-35B: OWN", new Vector2(210f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_AIRCRAFT, 0, 1f);
+        DebugButton(canvas, panel, font, "F-35B: LOCK", new Vector2(630f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_AIRCRAFT, 1, 0f);
+
+        // 프레스티지 시험(2026-11-26): 모든 강화 최대 · 프레스티지 +1 / −1(로컬, 저장)
+        DebugButton(canvas, panel, font, "MAX ALL UPGRADES", new Vector2(-450f, yp - 235f), new Vector2(560f, 70f), ACO_DebugPanel.ACT_MAX_UPGRADES, 0, 0f);
+        DebugButton(canvas, panel, font, "PRESTIGE +1", new Vector2(150f, yp - 235f), new Vector2(380f, 70f), ACO_DebugPanel.ACT_PRESTIGE, 0, 1f);
+        DebugButton(canvas, panel, font, "PRESTIGE -1", new Vector2(560f, yp - 235f), new Vector2(380f, 70f), ACO_DebugPanel.ACT_PRESTIGE, 1, -1f);
+        // 지급(2026-11-26): < > 대상 고르기 · 크레딧 · 마일리지 — 받는 사람 저장에 들어간다(알림 없음)
+        MakeUiLabel(canvas, "GiftHeader", new Vector2(0f, yp - 320f), new Vector2(1700f, 60f), 40f, font, "GIFT TO A PLAYER (SAVED TO THEIR DATA, NO NOTICE)");
+        panel.GiftText = DebugValueRow(canvas, panel, font, "Gift", yp - 390f, ACO_DebugPanel.ACT_GIFT_PICK, 1f, "<", ">");
+        float[] giftAmounts = { 10000f, 100000f, 10f, 40f };
+        string[] giftLabels = { "+10K CR", "+100K CR", "+10 MILES", "+40 MILES" };
+        for (int i = 0; i < giftAmounts.Length; i++)
+        {
+            int act = i < 2 ? ACO_DebugPanel.ACT_GIFT_CREDITS : ACO_DebugPanel.ACT_GIFT_MILES;
+            DebugButton(canvas, panel, font, giftLabels[i], new Vector2(-540f + i * 360f, yp - 470f), new Vector2(330f, 70f), act, i, giftAmounts[i]);
+        }
+        panel.MessageText = MakeUiText(canvas, "Message", new Vector2(0f, yp - 560f), new Vector2(1700f, 60f), 34f, font, "CHANGES APPLY TO EVERYONE (PHASE 1 / CHANCES) OR ONLY YOU (CREDITS / PAINT)");
         panel.ModuleRows = rows;
         panel.ModuleTexts = texts;
 
@@ -1035,7 +1535,7 @@ public static partial class ACO_HUDBuilder
         ACO_PrefabVersions.Stamp("ACO_DebugPanel");
         ACO_PrefabBuilder.DestroyAfterSetup(root);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[ACO] 디버그 패널 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 씬에 두고 Bake하면 관리자·생성기·진행도에 연결됩니다. 공개 월드에선 AllowedPlayers에 이름을 넣거나 끄세요.");
+        Debug.Log($"[ACO] 디버그 패널 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 씬에 두고 Bake하면 관리자·생성기·진행도에 연결됩니다. AllowedPlayers에 등록된 사람에게만 보입니다(6-223).");
         Selection.activeObject = prefab;
     }
 
@@ -1084,7 +1584,7 @@ public static partial class ACO_HUDBuilder
         return go.transform;
     }
 
-    /// 데칼 스튜디오(격납고): 패널(URL 입력 · LOAD, 데칼 1/2, SIZE ±, ROTATE ±, FLIP, MIRROR, CLEAR, HIDE OTHERS, 상태) + 데칼 건(VRC Pickup) + 미리보기 프로젝터 2개.
+    /// 데칼 스튜디오(격납고): 패널(URL 입력 · LOAD, 데칼 1/2, SIZE ±, ROTATE ±, FLIP, MIRROR(고른 데칼의 대칭 사본 켬/끔), CLEAR, HIDE OTHERS, 상태) + 데칼 건(VRC Pickup, 들고 있을 때 미니 패널 — 크기 · 회전 · 좌우 · 상하 슬라이더) + 미리보기 프로젝터 4개(데칼 2 + 미러 사본 2).
     /// 씬에 두고 SampleRoot(격납고 샘플 기체 기준점)와 DecalKey를 넣은 뒤 Bake — 프로젝터를 샘플 아래로 옮기고 샘플에 콜라이더를 붙인다.
     public static void CreateDecalStudioPrefab()
     {
@@ -1096,11 +1596,33 @@ public static partial class ACO_HUDBuilder
 
         GameObject root = new GameObject("ACO_DecalStudio");
         ACO_DecalStudio studio = root.AddUdonSharpComponent<ACO_DecalStudio>();
-        RectTransform canvas = MakeUiPanel(root.transform, 1600f, 980f);
+        // 판을 위로만 StudioGrowTop만큼 키운다(2026-11-26 사용자 "페인트 옆 안내문이 잘린다 — 위로 조금 키우고 그 사이에"): 아래 자리는 그대로, 끝에서 판을 올리고 내용을 내린다
+        RectTransform canvas = MakeUiPanel(root.transform, 1600f, 980f + StudioGrowTop);
         // 고정 글자 · 버튼 글자는 번역 표 키(6-166) — 버튼 오브젝트 이름(Btn_…_영어)은 그대로
-        LocLabel(MakeUiText(canvas, "Title", new Vector2(40f, 430f), new Vector2(1400f, 80f), 56f, font, ""), "decal.title");
-        MakeIcon(canvas, "TitleIcon", LoadIcon("decal"), new Vector2(-250f, 430f), 84f);
-        LocLabel(MakeUiLabel(canvas, "Hint", new Vector2(0f, 370f), new Vector2(1500f, 50f), 28f, font, ""), "decal.hint");
+        LocLabel(MakeUiText(canvas, "Title", new Vector2(40f, 488f), new Vector2(1400f, 80f), 56f, font, ""), "decal.title");
+        MakeIcon(canvas, "TitleIcon", LoadIcon("decal"), new Vector2(-250f, 488f), 84f);
+        // 탭(6-193): [데칼] [라운델] [도장](6-367) [표시](6-368) + 탭마다 다른 안내 한 줄(스크립트가 쓴다)
+        var tabButtons = new Image[4];
+        tabButtons[0] = LocButton(DecalButton(canvas, studio, font, "DECAL", new Vector2(-680f, 413f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_DECAL, 32f), "decal.tab.decal");
+        tabButtons[1] = LocButton(DecalButton(canvas, studio, font, "ROUNDEL", new Vector2(-470f, 413f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_ROUNDEL, 32f), "decal.tab.roundel");
+        // 탭 자리: [데칼] [라운델] [표시] [도장](사용자 "도장이랑 마킹이랑 위치 바꿔줘" — 탭 번호는 그대로, 버튼 자리만)
+        tabButtons[2] = LocButton(DecalButton(canvas, studio, font, "PAINT", new Vector2(-50f, 413f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_PAINT, 32f), "decal.tab.paint");
+        tabButtons[3] = LocButton(DecalButton(canvas, studio, font, "MARKINGS", new Vector2(-260f, 413f), new Vector2(200f, 56f), ACO_DecalStudio.ACT_TAB, ACO_DecalStudio.TAB_MARKS, 32f), "decal.tab.marks");
+        studio.TabButtons = tabButtons;
+        studio.TabHintText = MakeUiText(canvas, "TabHint", new Vector2(0f, 362f), new Vector2(1500f, 44f), 26f, font, "");   // 탭과 페이지 사이 한 줄 — 그 탭 페이지 설명(사용자 "탭이랑 페이지 사이에", 예전엔 탭 줄 오른쪽 380 폭이라 잘렸다)
+        // 미리보기 기체 E/F(6-347): 탭 줄 오른쪽 끝 — 아래 LOAD 버튼과 같은 열(가운데 600 · 폭 260). 글자는 스크립트가 쓴다(F/A-18E · F/A-18F)
+        Image af = DecalButton(canvas, studio, font, "F/A-18E", new Vector2(600f, 413f), new Vector2(260f, 56f), ACO_DecalStudio.ACT_AIRFRAME, 1, 30f);
+        AddButtonIcon(af, LoadIcon("tab_airframe"), 40f, IconColor);
+        studio.AirframeText = af.GetComponentInChildren<TextMeshProUGUI>();
+        studio.TabHintText.alignment = TextAlignmentOptions.Center;
+        studio.TabHintText.enableAutoSizing = true;   // 언어마다 길이가 달라 칸을 넘지 않게
+        studio.TabHintText.fontSizeMin = 18f;
+        studio.TabHintText.fontSizeMax = 26f;
+        RectTransform decalPage = DecalTabPage(canvas, "DecalPage");
+        RectTransform roundelPage = DecalTabPage(canvas, "RoundelPage");
+        RectTransform paintPage = DecalTabPage(canvas, "PaintPage");
+        RectTransform markPage = DecalTabPage(canvas, "MarkPage");
+        studio.TabPages = new[] { decalPage.gameObject, roundelPage.gameObject, paintPage.gameObject, markPage.gameObject };
 
         // URL 입력 칸(VRCUrlInputField — VRChat 키보드)
         GameObject field = new GameObject("UrlInput", typeof(RectTransform));
@@ -1112,6 +1634,8 @@ public static partial class ACO_HUDBuilder
         fbg.color = new Color(0.05f, 0.14f, 0.08f, 1f);
         var input = field.AddComponent<VRC.SDK3.Components.VRCUrlInputField>();
         input.lineType = VRC.SDK3.Components.VRCUrlInputField.LineType.SingleLine;
+        // 키보드 이동(Navigation) 끔 — Automatic이면 입력을 마친 칸이 선택된 채 남아 WASD(UI 이동)로 옆 칸이 선택되고 켜져 걷는 키가 글자로 들어갔다(사용자 "헐넘버에 wasdwds")
+        input.navigation = new Navigation { mode = Navigation.Mode.None };
         Text txt = NewLegacyText(fr, "Text", legacy, "", new Color(0.35f, 1f, 0.45f, 1f));
         txt.fontSize = 36;
         Text ph = NewLegacyText(fr, "Placeholder", legacy, "https://i.imgur.com/....png", new Color(0.35f, 0.55f, 0.4f, 1f));
@@ -1126,19 +1650,38 @@ public static partial class ACO_HUDBuilder
         AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "LOAD", new Vector2(600f, 280f), new Vector2(260f, 100f), ACO_DecalStudio.ACT_LOAD, 1, 44f), "decal.btn.load"), LoadIcon("download"), 56f, IconColor);
 
         // 편집
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "DECAL 1 / 2", new Vector2(-560f, 140f), new Vector2(380f, 100f), ACO_DecalStudio.ACT_SELECT, 1, 40f), "decal.btn.select"), LoadIcon("swap"), 56f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "RESET GUN", new Vector2(590f, 140f), new Vector2(340f, 100f), ACO_DecalStudio.ACT_RESET_GUN, 1, 38f), "decal.btn.resetgun"), LoadIcon("gun_reset"), 60f, IconColor);
-        studio.SelectText = MakeUiText(canvas, "SelectText", new Vector2(-20f, 140f), new Vector2(680f, 80f), 34f, font, "EDITING: DECAL 1");
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "DECAL 1 / 2", new Vector2(-560f, 140f), new Vector2(380f, 100f), ACO_DecalStudio.ACT_SELECT, 1, 40f), "decal.btn.select"), LoadIcon("swap"), 56f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "RESET GUN", new Vector2(590f, 140f), new Vector2(340f, 100f), ACO_DecalStudio.ACT_RESET_GUN, 1, 38f), "decal.btn.resetgun"), LoadIcon("gun_reset"), 60f, IconColor);
+        studio.SelectText = MakeUiText(decalPage, "SelectText", new Vector2(-20f, 140f), new Vector2(680f, 80f), 34f, font, "EDITING: DECAL 1");
         studio.SelectText.alignment = TextAlignmentOptions.Left;
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "SIZE -", new Vector2(-620f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_SIZE, -1, 38f), "decal.btn.sizedown"), LoadIcon("size"), 48f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "SIZE +", new Vector2(-360f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_SIZE, 1, 38f), "decal.btn.sizeup"), LoadIcon("size"), 48f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "ROT <", new Vector2(-80f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_ROTATE, -1, 38f), "decal.btn.rotl"), LoadIcon("rotate"), 48f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "ROT >", new Vector2(180f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_ROTATE, 1, 38f), "decal.btn.rotr"), LoadIcon("rotate"), 48f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "FLIP", new Vector2(460f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_FLIP, 1, 38f), "decal.btn.flip"), LoadIcon("flip"), 48f, IconColor);
-        studio.SizeText = MakeUiText(canvas, "SizeText", new Vector2(0f, -90f), new Vector2(1500f, 60f), 34f, font, "SIZE -");
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "MIRROR 1 > 2", new Vector2(-450f, -190f), new Vector2(460f, 100f), ACO_DecalStudio.ACT_MIRROR, 1, 40f), "decal.btn.mirror"), LoadIcon("mirror"), 60f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "CLEAR", new Vector2(80f, -190f), new Vector2(300f, 100f), ACO_DecalStudio.ACT_CLEAR, 1, 40f), "decal.btn.clear"), LoadIcon("clear"), 60f, IconColor);
-        AddButtonIcon(LocButton(DecalButton(canvas, studio, font, "HIDE OTHERS", new Vector2(520f, -190f), new Vector2(420f, 100f), ACO_DecalStudio.ACT_HIDE_OTHERS, 1, 40f), "decal.btn.hide"), LoadIcon("hide"), 60f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "SIZE -", new Vector2(-620f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_SIZE, -1, 38f), "decal.btn.sizedown"), LoadIcon("size"), 48f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "SIZE +", new Vector2(-360f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_SIZE, 1, 38f), "decal.btn.sizeup"), LoadIcon("size"), 48f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "ROT <", new Vector2(-80f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_ROTATE, -1, 38f), "decal.btn.rotl"), LoadIcon("rotate"), 48f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "ROT >", new Vector2(180f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_ROTATE, 1, 38f), "decal.btn.rotr"), LoadIcon("rotate"), 48f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "FLIP", new Vector2(460f, 10f), new Vector2(240f, 100f), ACO_DecalStudio.ACT_FLIP, 1, 38f), "decal.btn.flip"), LoadIcon("flip"), 48f, IconColor);
+        studio.SizeText = MakeUiText(decalPage, "SizeText", new Vector2(0f, -90f), new Vector2(1500f, 60f), 34f, font, "SIZE -");
+        // [미러 켬/끔](2026-11-27 — 고른 데칼의 대칭 사본, 슬롯을 따로 쓰지 않는다). 글자는 스크립트가 쓴다(상태)
+        Image mirrorBtn = DecalButton(decalPage, studio, font, "MIRROR: OFF", new Vector2(-450f, -190f), new Vector2(460f, 100f), ACO_DecalStudio.ACT_MIRROR, 1, 38f);
+        AddButtonIcon(mirrorBtn, LoadIcon("mirror"), 60f, IconColor);
+        studio.MirrorText = mirrorBtn.GetComponentInChildren<TextMeshProUGUI>(true);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "CLEAR", new Vector2(80f, -190f), new Vector2(300f, 100f), ACO_DecalStudio.ACT_CLEAR, 1, 40f), "decal.btn.clear"), LoadIcon("clear"), 60f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(decalPage, studio, font, "HIDE OTHERS", new Vector2(520f, -190f), new Vector2(420f, 100f), ACO_DecalStudio.ACT_HIDE_OTHERS, 1, 40f), "decal.btn.hide"), LoadIcon("hide"), 60f, IconColor);
+        // 라운델 탭: 고정 자리 안내 · 상태 · 지우기 · 남의 것 숨기기(데칼 탭과 같은 기능)
+        LocLabel(MakeUiLabel(roundelPage, "RoundelSpots", new Vector2(0f, 140f), new Vector2(1500f, 60f), 34f, font, ""), "decal.roundelspots");
+        studio.RoundelStateText = MakeUiText(roundelPage, "RoundelState", new Vector2(0f, 30f), new Vector2(1500f, 70f), 40f, font, "ROUNDEL: NONE");
+        studio.RoundelStateText.enableAutoSizing = true;   // 실패 문구가 길다
+        studio.RoundelStateText.fontSizeMin = 24f;
+        studio.RoundelStateText.fontSizeMax = 40f;
+        AddButtonIcon(LocButton(DecalButton(roundelPage, studio, font, "CLEAR ROUNDEL", new Vector2(40f, -190f), new Vector2(400f, 100f), ACO_DecalStudio.ACT_ROUNDEL_CLEAR, 1, 40f), "decal.btn.roundelclear"), LoadIcon("clear"), 60f, IconColor);
+        AddButtonIcon(LocButton(DecalButton(roundelPage, studio, font, "HIDE OTHERS", new Vector2(520f, -190f), new Vector2(420f, 100f), ACO_DecalStudio.ACT_HIDE_OTHERS, 1, 40f), "decal.btn.hide"), LoadIcon("hide"), 60f, IconColor);
+        roundelPage.gameObject.SetActive(false);   // 처음엔 데칼 탭
+        // 도장 탭(6-367): 고르기 스크립트 · 카드 스크롤 · 선택한 도장 칸
+        studio.Picker = BuildPaintPage(root.transform, paintPage, font);
+        paintPage.gameObject.SetActive(false);
+        // 표시 탭(6-368): 자리 켜기 · 색
+        studio.MarkPicker = BuildMarkPage(root.transform, markPage, font, studio);
+        markPage.gameObject.SetActive(false);
+
         studio.HideText = MakeUiText(canvas, "HideText", new Vector2(-180f, -300f), new Vector2(1140f, 60f), 32f, font, "OTHERS' DECALS: SHOWN");
         studio.StatusText = MakeUiText(canvas, "StatusText", new Vector2(-180f, -405f), new Vector2(1140f, 130f), 32f, font, "");
 
@@ -1158,11 +1701,20 @@ public static partial class ACO_HUDBuilder
         loadedImage.enabled = false;
         studio.LoadedImage = loadedImage;
         studio.LoadedEmpty = loadedEmpty.gameObject;
+        // 데칼 · 라운델 탭에서만 보이는 것(도장 탭에서 숨긴다 — 6-367)
+        var decalOnly = new System.Collections.Generic.List<GameObject> { field, studio.HideText.gameObject, studio.StatusText.gameObject, loadedEmpty.gameObject, loadedGo };
+        foreach (string n in new[] { "Btn_0_1_LOAD", "decal.loadedtitle", "LoadedFrame", "LoadedBack" })
+        {
+            Transform t = canvas.Find(n);
+            if (t != null) { decalOnly.Add(t.gameObject); }
+            else { Debug.LogWarning($"[ACO] 데칼 스튜디오: 도장 탭에서 숨길 '{n}'을 찾지 못했습니다."); }
+        }
+        studio.DecalOnlyObjects = decalOnly.ToArray();
 
-        // 미리보기 프로젝터(Bake가 샘플 기체 아래로 옮긴다)
-        var projectors = new Transform[2];
-        var mats = new Material[2];
-        for (int i = 0; i < 2; i++)
+        // 미리보기 프로젝터(Bake가 샘플 기체 아래로 옮긴다) — 0 · 1 데칼, 2 · 3 그 미러 사본(2026-11-27)
+        var projectors = new Transform[4];
+        var mats = new Material[4];
+        for (int i = 0; i < 4; i++)
         {
             Material m;
             projectors[i] = CreateDecalProjector(root.transform, "PreviewDecal_" + (i + 1), "ACO_Decal_Preview_" + i, out m);
@@ -1223,14 +1775,118 @@ public static partial class ACO_HUDBuilder
         beam.receiveShadows = false;
         beam.enabled = false;
         g.Beam = beam;
+        BuildDecalGunPanel(gun.transform, studio, g, font);
         BuildDecalGunMarker(root.transform, g);
 
+        // 위로만 키우기: 판 중심을 절반만큼 올리고 내용(바탕 제외)을 그만큼 내린다 — 기존 줄 · 페이지는 월드 자리 그대로, 새 공간은 위에
+        canvas.localPosition += new Vector3(0f, StudioGrowTop * 0.5f * canvas.localScale.y, 0f);
+        foreach (RectTransform ch in canvas)
+        {
+            if (ch.name == "Background") { continue; }
+            ch.anchoredPosition -= new Vector2(0f, StudioGrowTop * 0.5f);
+        }
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/ACO_DecalStudio.prefab");
         ACO_PrefabVersions.Stamp("ACO_DecalStudio");
         ACO_PrefabBuilder.DestroyAfterSetup(root);
         AssetDatabase.SaveAssets();
         Debug.Log($"[ACO] 데칼 스튜디오 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 격납고에 두고 SampleRoot(샘플 기체 기준점)·DecalKey를 넣은 뒤 Bake하세요.");
         Selection.activeObject = prefab;
+    }
+
+    /// 데칼 건 미니 패널(2026-11-27 — 사용자 "슬라이더는 데칼건에 작은 패널"): 건 뒤 위(쥔 사람 쪽을 보고 위로 35° 젖힘), 16 x 13 cm.
+    /// 데칼 1/2 · 고른 데칼 정보, 크기(로그 눈금) · 회전 · 좌우 · 상하 슬라이더, [미러]. 들고 있을 때만 켠다(ACO_DecalGun.Panel).
+    /// 콜라이더는 트리거(UI 레이저는 닿고, 건의 조준 레이캐스트 · 픽업 몸체와는 상관없다).
+    private static void BuildDecalGunPanel(Transform gun, ACO_DecalStudio studio, ACO_DecalGun g, TMP_FontAsset font)
+    {
+        const float w = 640f, h = 520f;
+        RectTransform canvas = MakeUiPanel(gun, w, h);
+        canvas.name = "GunPanel";
+        // MakeUiPanel은 부모 +Z 쪽에서 읽게 180° 돌린다 — 여기선 쥔 사람(건 뒤 = -Z) 쪽에서 읽게 돌리지 않고 위로 젖힌다
+        canvas.localRotation = Quaternion.Euler(35f, 0f, 0f);
+        // 2026-11-29 사용자 "크기가 선택 안 된다": (0, 0.11, -0.10)이면 맨 윗줄(크기 슬라이더)로 가는 레이저가 건 집기 콜라이더에 먼저 맞았다 —
+        // 위 3 cm · 뒤 3 cm로(쥔 사람 눈 5곳 × 모든 버튼 · 슬라이더 3점 레이캐스트에서 막힘 0)
+        canvas.localPosition = new Vector3(0f, 0.14f, -0.13f);
+        canvas.localScale = Vector3.one * 0.00025f;
+        BoxCollider col = canvas.gameObject.AddComponent<BoxCollider>();
+        col.isTrigger = true;
+        col.size = new Vector3(w, h, 1f);
+        Transform bg = canvas.Find("Background");
+        if (bg != null) { bg.GetComponent<Image>().color = new Color(0.02f, 0.06f, 0.04f, 0.94f); }
+        MakeUiBox(canvas, "Frame_T", new Vector2(0f, h * 0.5f - 4f), new Vector2(w, 8f), new Color(0.35f, 1f, 0.45f, 0.6f));
+        MakeUiBox(canvas, "Frame_B", new Vector2(0f, -h * 0.5f + 4f), new Vector2(w, 8f), new Color(0.35f, 1f, 0.45f, 0.6f));
+        AddButtonIcon(DecalButton(canvas, studio, font, "1 / 2", new Vector2(-215f, 200f), new Vector2(170f, 80f), ACO_DecalStudio.ACT_SELECT, 1, 34f), LoadIcon("swap"), 44f, IconColor);
+        studio.PanelInfo = MakeUiText(canvas, "PanelInfo", new Vector2(95f, 200f), new Vector2(420f, 70f), 34f, font, "DECAL 1");
+        studio.PanelInfo.alignment = TextAlignmentOptions.Left;
+        studio.PanelInfo.enableAutoSizing = true;
+        studio.PanelInfo.fontSizeMin = 22f;
+        studio.PanelInfo.fontSizeMax = 34f;
+        var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(studio);
+        string[] keys = { "decal.gun.size", "decal.gun.rot", "decal.gun.x", "decal.gun.y" };
+        string[] events = { "OnPanelSize", "OnPanelRot", "OnPanelX", "OnPanelY" };
+        float[] mins = { 0f, -180f, -studio.OffsetRange, -studio.OffsetRange };
+        float[] maxs = { 1f, 180f, studio.OffsetRange, studio.OffsetRange };
+        float[] starts = { 0.39f, 0f, 0f, 0f };
+        var sliders = new Slider[4];
+        for (int i = 0; i < 4; i++)
+        {
+            float y = 108f - i * 84f;
+            TextMeshProUGUI label = LocLabel(MakeUiLabel(canvas, "Label" + i, new Vector2(-235f, y), new Vector2(150f, 60f), 30f, font, ""), keys[i]);
+            label.alignment = TextAlignmentOptions.Left;
+            sliders[i] = MakeGunSlider(canvas, "Slider_" + events[i], new Vector2(80f, y), new Vector2(440f, 60f), mins[i], maxs[i], starts[i], udon, events[i]);
+        }
+        studio.PanelSize = sliders[0];
+        studio.PanelRot = sliders[1];
+        studio.PanelX = sliders[2];
+        studio.PanelY = sliders[3];
+        Image mirror = DecalButton(canvas, studio, font, "MIRROR: OFF", new Vector2(0f, -212f), new Vector2(400f, 68f), ACO_DecalStudio.ACT_MIRROR, 1, 30f);
+        AddButtonIcon(mirror, LoadIcon("mirror"), 40f, IconColor);
+        studio.PanelMirrorText = mirror.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (udon == null) { Debug.LogError("[ACO] 데칼 건 미니 패널: 스튜디오 UdonBehaviour를 찾지 못해 슬라이더를 연결하지 못했습니다.", studio); }
+        canvas.gameObject.SetActive(false);
+        g.Panel = canvas.gameObject;
+    }
+
+    /// 미니 패널 가로 슬라이더: 홈(가는 줄) + 손잡이, 줄 전체가 누름 판(투명). 값이 바뀌면 스튜디오의 evt를 부른다.
+    private static Slider MakeGunSlider(RectTransform parent, string name, Vector2 pos, Vector2 size, float min, float max, float value, VRC.Udon.UdonBehaviour udon, string evt)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.layer = 0;
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        Image hit = go.AddComponent<Image>();
+        hit.color = new Color(1f, 1f, 1f, 0f);
+        go.GetComponent<CanvasRenderer>().cullTransparentMesh = false;   // 투명해도 UI 레이캐스트를 받게
+        MakeUiBox(rt, "Track", Vector2.zero, new Vector2(size.x, 12f), new Color(0.14f, 0.34f, 0.2f, 1f));
+        if (min < 0f) { MakeUiBox(rt, "Center", Vector2.zero, new Vector2(3f, 26f), new Color(0.35f, 1f, 0.45f, 0.45f)); }   // 가운데 눈금은 ±값(회전 · 좌우 · 상하)만
+        GameObject area = new GameObject("HandleArea", typeof(RectTransform));
+        area.layer = 0;
+        RectTransform ar = area.GetComponent<RectTransform>();
+        ar.SetParent(rt, false);
+        ar.anchorMin = Vector2.zero;
+        ar.anchorMax = Vector2.one;
+        ar.offsetMin = new Vector2(18f, 0f);
+        ar.offsetMax = new Vector2(-18f, 0f);
+        GameObject handle = new GameObject("Handle", typeof(RectTransform));
+        handle.layer = 0;
+        RectTransform hr = handle.GetComponent<RectTransform>();
+        hr.SetParent(ar, false);
+        hr.sizeDelta = new Vector2(36f, 0f);
+        Image himg = handle.AddComponent<Image>();
+        himg.color = new Color(0.45f, 1f, 0.55f, 1f);
+        himg.raycastTarget = false;
+        Slider s = go.AddComponent<Slider>();
+        s.navigation = new Navigation { mode = Navigation.Mode.None };
+        s.targetGraphic = himg;
+        s.handleRect = hr;
+        s.direction = Slider.Direction.LeftToRight;
+        s.minValue = min;
+        s.maxValue = max;
+        s.wholeNumbers = false;
+        s.SetValueWithoutNotify(value);
+        if (udon != null) { UnityEditor.Events.UnityEventTools.AddStringPersistentListener(s.onValueChanged, udon.SendCustomEvent, evt); }
+        return s;
     }
 
     /// 데칼 건 홀로그램 화살표: 튜토리얼 화살표와 같은 메시 · 재질(녹색 가산 두 겹 + 링 두 개)을 작게(길이 0.16m). 건의 자식이 아니라 스튜디오 루트 아래 — 스크립트가 건 위에 곧게 세운다.
@@ -1263,6 +1919,19 @@ public static partial class ACO_HUDBuilder
         gun.MarkerRings = rings;
     }
 
+    /// 데칼 스튜디오 탭 내용 묶음(6-193) — 캔버스 전체를 덮어 자식 자리가 캔버스 좌표와 같다.
+    private static RectTransform DecalTabPage(RectTransform canvas, string name)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(canvas, false);
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        return rt;
+    }
+
     private static Image DecalButton(RectTransform parent, ACO_DecalStudio studio, TMP_FontAsset font, string label, Vector2 pos, Vector2 size, int action, int step, float fontSize)
     {
         Image img = MakeUiButton(parent, $"Btn_{action}_{step}_{label}", pos, size, font, label, fontSize);
@@ -1293,6 +1962,8 @@ public static partial class ACO_HUDBuilder
         bg.color = new Color(0.05f, 0.14f, 0.08f, 1f);
         InputField input = field.AddComponent<InputField>();
         input.characterLimit = tac.HullMaxLength;
+        // 키보드 이동(Navigation) 끔 — Automatic이면 입력을 마친 칸이 선택된 채 남아 WASD(UI 이동)로 옆 칸이 선택되고 켜져 걷는 키가 글자로 들어갔다(사용자 "헐넘버에 wasdwds")
+        input.navigation = new Navigation { mode = Navigation.Mode.None };
         input.lineType = InputField.LineType.SingleLine;
         Text txt = NewLegacyText(fr, "Text", legacy, "", new Color(0.35f, 1f, 0.45f, 1f));
         Text ph = NewLegacyText(fr, "Placeholder", legacy, "A-Z 0-9  (MAX 6)", new Color(0.35f, 0.55f, 0.4f, 1f));
@@ -1514,6 +2185,8 @@ public static partial class ACO_HUDBuilder
         marks.NameTexts = names;
         marks.KillFilters = kills;
         ApplyKillPreview(marks);
+        EnsureFlapMarks(vehicle, marks);
+        EnsureFinMarks(vehicle, marks);
         ACO_SyncModeFixer.FixHierarchy(go, false);
     }
 
@@ -1555,6 +2228,126 @@ public static partial class ACO_HUDBuilder
         }
     }
 
+    // ───────────── 플랩 헐넘버(6-190) ─────────────
+
+    /// 플랩 헐넘버 판 이름(플랩 본 바로 아래).
+    public const string FlapMarkName = "ACO_FlapHull";
+    /// 뒷전 플랩 본(FA-18 Armature). 없는 기체는 플랩 표시를 건너뛴다.
+    private static readonly string[] FlapBones = { "Flap.L", "Flap.R" };
+    // 본 좌표(FA-18 Flap 본: x = 윗면 쪽(오른쪽 본은 반대), y = 바깥쪽 날개 길이, z = 앞 — 경첩). 판 바깥 끝 = 본에서 2.0m(플랩 끝 2.15~2.3m),
+    // 판 가운데 = 경첩 뒤 0.6m(바깥쪽 시위 약 0.9m), 윗면 위 0.11m(MarkText가 카메라 쪽으로 당겨 묻히지 않는다).
+    private static readonly Vector3 FlapMarkPos = new Vector3(0.11f, 0.85f, -0.6f);
+    private static readonly Vector2 FlapMarkSize = new Vector2(2.3f, 0.7f);
+    private const float FlapMarkFontMax = 5f;
+    private const float FlapMarkFontMin = 3f;
+
+    private static Transform FindDeep(Transform root, string name)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) { if (t.name == name) { return t; } }
+        return null;
+    }
+
+    /// 플랩 본 아래에 헐넘버 판을 만든다. 글자는 윗면에 눕고 위쪽이 경첩(앞)을 본다 — 플랩을 내리면 뒤 · 옆에서 바로 읽힌다(실기처럼).
+    /// 바깥쪽 맞춤: 뒤에서 볼 때 왼쪽 플랩은 왼쪽 정렬, 오른쪽 플랩은 오른쪽 정렬. 길면 판에 맞게 줄어든다.
+    private static TextMeshPro MakeFlapMark(Transform bone, Transform vehicle, ACO_VehicleMarks marks, TMP_FontAsset font, Material material)
+    {
+        float up = Vector3.Dot(bone.right, vehicle.up) >= 0f ? 1f : -1f;   // 오른쪽 플랩 본은 x가 아래
+        bool left = vehicle.InverseTransformPoint(bone.position).x < 0f;
+        TextMeshPro t = MakeMark(bone, FlapMarkName, Vector3.zero, 0f, FlapMarkSize, FlapMarkFontMax, font, material);
+        t.rectTransform.localRotation = Quaternion.LookRotation(new Vector3(-up, 0f, 0f), Vector3.forward);   // 글자 앞면(-Z) = 윗면
+        t.rectTransform.anchoredPosition3D = new Vector3(FlapMarkPos.x * up, FlapMarkPos.y, FlapMarkPos.z);
+        t.alignment = left ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
+        t.enableAutoSizing = true;
+        t.fontSizeMax = FlapMarkFontMax;
+        t.fontSizeMin = FlapMarkFontMin;
+        TextMeshPro hull = marks.HullTexts != null && marks.HullTexts.Length > 0 ? marks.HullTexts[0] : null;
+        if (hull != null) { t.color = hull.color; }
+        return t;
+    }
+
+    /// 기체(또는 격납고 샘플)의 플랩 헐넘버 판을 갖추고 ACO_VehicleMarks.FlapTexts를 잇는다. 바꿨으면 true.
+    public static bool EnsureFlapMarks(Transform vehicle, ACO_VehicleMarks marks)
+    {
+        if (vehicle == null || marks == null) { return false; }
+        TMP_FontAsset font = EnsureMarkFont();
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(MarkMaterialPath);
+        if (font == null || material == null) { return false; }
+        bool changed = false;
+        var list = new List<TextMeshPro>();
+        foreach (string boneName in FlapBones)
+        {
+            Transform bone = FindDeep(vehicle, boneName);
+            if (bone == null) { continue; }
+            Transform t = bone.Find(FlapMarkName);
+            TextMeshPro tmp = t != null ? t.GetComponent<TextMeshPro>() : null;
+            if (tmp == null)
+            {
+                tmp = MakeFlapMark(bone, vehicle, marks, font, material);
+                changed = true;
+            }
+            list.Add(tmp);
+        }
+        if (marks.FlapTexts != null) { foreach (TextMeshPro x in marks.FlapTexts) { if (x != null && x.name.EndsWith(ACO_F35BMarks.Suffix)) { list.Add(x); } } }   // F-35B 판은 남긴다(6-376)
+        bool same = marks.FlapTexts != null && marks.FlapTexts.Length == list.Count;
+        for (int i = 0; same && i < list.Count; i++) { same = marks.FlapTexts[i] == list[i]; }
+        if (!same)
+        {
+            marks.FlapTexts = list.ToArray();
+            EditorUtility.SetDirty(marks);
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// 격납고 샘플의 플랩 판을 기체 프리팹의 자리 · 크기에 맞춘다(프리팹에서 옮기면 Bake가 따라간다).
+    private static void CopyFlapMarkPoses(Transform fromVehicle, Transform toVehicle)
+    {
+        foreach (string boneName in FlapBones)
+        {
+            Transform fb = FindDeep(fromVehicle, boneName);
+            Transform tb = FindDeep(toVehicle, boneName);
+            Transform from = fb != null ? fb.Find(FlapMarkName) : null;
+            Transform to = tb != null ? tb.Find(FlapMarkName) : null;
+            if (from == null || to == null) { continue; }
+            Undo.RecordObject(to, "ACO marks");
+            if (!CopyMarkPose(from, to)) { continue; }
+            PrefabUtility.RecordPrefabInstancePropertyModifications(to);
+            EditorUtility.SetDirty(to);
+        }
+    }
+
+    /// flap-hull-1(6-190): 씬 플레이어 기체의 프리팹 · 격납고 샘플에 플랩 헐넘버를 넣는다(EnsureVehicleMarks가 빠진 것만 채운다).
+    public static void InstallFlapMarks()
+    {
+        foreach (ACO_VehicleUpgrades up in Object.FindObjectsOfType<ACO_VehicleUpgrades>(true))
+        {
+            var entity = up.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+            if (entity != null) { EnsureVehicleMarks(entity, null); }
+        }
+        ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
+        if (studio == null || studio.SampleRoot == null) { return; }
+        foreach (ACO_VehicleUpgrades up in Object.FindObjectsOfType<ACO_VehicleUpgrades>(true))
+        {
+            var entity = up.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+            if (entity != null) { EnsurePreviewMarks(studio.SampleRoot, entity); }
+            break;
+        }
+    }
+
+    /// 기체 표시 → 같은 기체의 데칼(ACO_Decals) 연결(6-194 — 자유 비행 빈 기체에 마지막 조종사 표시). 바꿨으면 true.
+    public static bool LinkMarksDecal(Transform entity)
+    {
+        Transform m = entity != null ? entity.Find("ACO_Marks") : null;
+        ACO_VehicleMarks marks = m != null ? m.GetComponent<ACO_VehicleMarks>() : null;
+        ACO_VehicleDecal decal = entity != null ? entity.GetComponentInChildren<ACO_VehicleDecal>(true) : null;
+        if (marks == null || decal == null || marks.Decal == decal) { return false; }
+        Undo.RecordObject(marks, "ACO marks");
+        marks.Decal = decal;
+        EditorUtility.SetDirty(marks);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(marks);
+        return true;
+    }
+
     /// 기체 프리팹 하나만 고치면 모든 기체가 같은 자리에 표시된다. 프리팹이 아니면 씬의 기체에 넣는다.
     /// SaccEntity는 프리팹 루트가 아닐 수 있다(FA-18은 자식 F/A-18E) — 그 아래에 둔다.
     /// template: 처음 넣을 때 따를 자리(먼저 샘플 기체에서 잡은 자리).
@@ -1565,7 +2358,14 @@ public static partial class ACO_HUDBuilder
         if (string.IsNullOrEmpty(path))
         {
             Transform here = entity.transform.Find("ACO_Marks");
-            if (here != null) { ApplyKillPreview(here.GetComponent<ACO_VehicleMarks>()); return; }
+            if (here != null)
+            {
+                ApplyKillPreview(here.GetComponent<ACO_VehicleMarks>());
+                EnsureFlapMarks(entity.transform, here.GetComponent<ACO_VehicleMarks>());
+                EnsureFinMarks(entity.transform, here.GetComponent<ACO_VehicleMarks>());
+                LinkMarksDecal(entity.transform);
+                return;
+            }
             AddVehicleMarks(entity.transform, entity);
             Transform made = entity.transform.Find("ACO_Marks/Marks");
             if (template != null && made != null) { CopyMarkPoses(template, made); }
@@ -1583,7 +2383,19 @@ public static partial class ACO_HUDBuilder
             Transform existing = e.transform.Find("ACO_Marks");
             if (existing != null)
             {
-                if (ApplyKillPreview(existing.GetComponent<ACO_VehicleMarks>())) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+                bool changed = ApplyKillPreview(existing.GetComponent<ACO_VehicleMarks>());
+                changed |= LinkMarksDecal(e.transform);
+                if (EnsureFlapMarks(e.transform, existing.GetComponent<ACO_VehicleMarks>()))
+                {
+                    changed = true;
+                    Debug.Log($"[ACO] 플랩 헐넘버를 넣었습니다: {path} — 자리는 Armature/F-18/Flap.L · Flap.R 아래 {FlapMarkName}에서 옮기세요.");
+                }
+                if (EnsureFinMarks(e.transform, existing.GetComponent<ACO_VehicleMarks>()))
+                {
+                    changed = true;
+                    Debug.Log($"[ACO] 꼬리 헐넘버를 넣었거나 크기 · 자리를 다시 맞췄습니다(6-368): {path} — 자리는 ACO_Marks/Marks/Fin_L · Fin_R.");
+                }
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); }
                 return;
             }
             AddVehicleMarks(e.transform, e);
@@ -1605,12 +2417,15 @@ public static partial class ACO_HUDBuilder
             Debug.Log("[ACO] 격납고 샘플 기체에 기체 표시를 넣었습니다.");
         }
         ApplyKillPreview(sample.Find("ACO_Marks").GetComponent<ACO_VehicleMarks>());
+        EnsureFinMarks(sample, sample.Find("ACO_Marks").GetComponent<ACO_VehicleMarks>());
         Transform to = sample.Find("ACO_Marks/Marks");
         string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(vehicle.gameObject);
         GameObject asset = string.IsNullOrEmpty(path) ? vehicle.gameObject : AssetDatabase.LoadAssetAtPath<GameObject>(path);
         var e = asset != null ? asset.GetComponentInChildren<SaccFlightAndVehicles.SaccEntity>(true) : null;
         Transform from = e != null ? e.transform.Find("ACO_Marks/Marks") : null;
         if (to != null && from != null) { CopyMarkPoses(from, to); }
+        EnsureFlapMarks(sample, sample.Find("ACO_Marks").GetComponent<ACO_VehicleMarks>());
+        if (e != null) { CopyFlapMarkPoses(e.transform, sample); }
     }
 
     public static void CreateTacNamePanelPrefab()
@@ -1637,6 +2452,8 @@ public static partial class ACO_HUDBuilder
         fbg.color = new Color(0.05f, 0.14f, 0.08f, 1f);
         InputField input = field.AddComponent<InputField>();
         input.characterLimit = 12;
+        // 키보드 이동(Navigation) 끔 — Automatic이면 입력을 마친 칸이 선택된 채 남아 WASD(UI 이동)로 옆 칸이 선택되고 켜져 걷는 키가 글자로 들어갔다(사용자 "헐넘버에 wasdwds")
+        input.navigation = new Navigation { mode = Navigation.Mode.None };
         input.lineType = InputField.LineType.SingleLine;
         Text txt = NewLegacyText(fr, "Text", legacy, "", new Color(0.35f, 1f, 0.45f, 1f));
         Text ph = NewLegacyText(fr, "Placeholder", legacy, "ENTER CALLSIGN", new Color(0.35f, 0.55f, 0.4f, 1f));
@@ -1675,24 +2492,25 @@ public static partial class ACO_HUDBuilder
 
         GameObject root = new GameObject("ACO_BgmPanel");
         ACO_BgmPanel panel = root.AddUdonSharpComponent<ACO_BgmPanel>();
-        RectTransform canvas = MakeUiPanel(root.transform, 900f, 620f);
-        LocLabel(MakeUiText(canvas, "Title", new Vector2(0f, 250f), new Vector2(860f, 70f), 52f, font, ""), "bgm.title");
-        LocLabel(MakeUiLabel(canvas, "Hint", new Vector2(0f, 200f), new Vector2(860f, 40f), 26f, font, ""), "bgm.hint");
+        // 판 4(6-220): 브리핑실 모니터 화면(0.57 × 0.33m, 1.73:1)에 맞춰 1080 × 625 — 씬에선 캔버스 0.00053배(루트 0.528)
+        RectTransform canvas = MakeUiPanel(root.transform, BgmPanelW, BgmPanelH);
+        LocLabel(MakeUiText(canvas, "Title", new Vector2(0f, 252f), new Vector2(1040f, 70f), 52f, font, ""), "bgm.title");
+        LocLabel(MakeUiLabel(canvas, "Hint", new Vector2(0f, 202f), new Vector2(1040f, 40f), 26f, font, ""), "bgm.hint");
 
         // 지금 곡: 두 줄(상태 / 곡 이름) — 긴 이름은 줄여서 …
-        MakeUiBox(canvas, "NowPlayingBox", new Vector2(0f, 100f), new Vector2(840f, 130f), new Color(0f, 0f, 0f, 0.35f));
-        TextMeshProUGUI now = MakeUiText(canvas, "NowPlaying", new Vector2(0f, 100f), new Vector2(800f, 120f), 38f, font, "NO MUSIC");
+        MakeUiBox(canvas, "NowPlayingBox", new Vector2(0f, 100f), new Vector2(1010f, 130f), new Color(0f, 0f, 0f, 0.35f));
+        TextMeshProUGUI now = MakeUiText(canvas, "NowPlaying", new Vector2(0f, 100f), new Vector2(970f, 120f), 38f, font, "NO MUSIC");
         now.overflowMode = TextOverflowModes.Ellipsis;
         now.lineSpacing = -10f;
         panel.NowPlayingText = now;
 
-        Image down = MakeUiButton(canvas, "VolumeDown", new Vector2(-320f, -60f), new Vector2(140f, 110f), font, "-", 70f);
+        Image down = MakeUiButton(canvas, "VolumeDown", new Vector2(-400f, -60f), new Vector2(160f, 110f), font, "-", 70f);
         WireEvent(down.GetComponent<Button>(), panel, "VolumeDown");
-        Image up = MakeUiButton(canvas, "VolumeUp", new Vector2(320f, -60f), new Vector2(140f, 110f), font, "+", 70f);
+        Image up = MakeUiButton(canvas, "VolumeUp", new Vector2(400f, -60f), new Vector2(160f, 110f), font, "+", 70f);
         WireEvent(up.GetComponent<Button>(), panel, "VolumeUp");
-        panel.VolumeText = MakeUiText(canvas, "Volume", new Vector2(0f, -60f), new Vector2(460f, 110f), 50f, font, "VOLUME  20%");
+        panel.VolumeText = MakeUiText(canvas, "Volume", new Vector2(0f, -60f), new Vector2(560f, 110f), 50f, font, "VOLUME  20%");
 
-        Image toggle = MakeUiButton(canvas, "Toggle", new Vector2(0f, -210f), new Vector2(780f, 110f), font, "DYNAMIC BGM  ON", 46f);
+        Image toggle = MakeUiButton(canvas, "Toggle", new Vector2(0f, -212f), new Vector2(960f, 110f), font, "DYNAMIC BGM  ON", 46f);
         WireEvent(toggle.GetComponent<Button>(), panel, "Toggle");
         panel.ToggleImage = toggle;
         panel.ToggleText = toggle.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -1704,6 +2522,34 @@ public static partial class ACO_HUDBuilder
         AssetDatabase.SaveAssets();
         Debug.Log($"[ACO] BGM 패널 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 로비 등에 두고 Bake하세요.");
         Selection.activeObject = prefab;
+    }
+
+    public const float BgmPanelW = 1080f;
+    public const float BgmPanelH = 625f;
+    public const string VideoAudioTogglePrefab = "ACO_VideoAudioToggle";
+    public const float VideoToggleW = 400f;
+    public const float VideoToggleH = 56f;
+
+    /// 영상 소리 토글(6-220, 프리팹 ACO_VideoAudioToggle): 선원실 TV 아래 셋톱박스 앞면(0.48 × 0.07m)에 붙는 버튼 하나 — "VIDEO SOUND NEAR / GLOBAL".
+    /// 캔버스 0.001배 = 0.40 × 0.056m. Bake가 YamaPlayer 소리 · 효과음 · 번역 장치를 잇는다.
+    public static void CreateVideoAudioTogglePrefab()
+    {
+        EnsureFolder("Assets/ACO_Addon", "Prefabs");
+        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        if (font == null) { Debug.LogError($"[ACO] TMP 폰트를 찾지 못했습니다: {FontPath}"); return; }
+        GameObject root = new GameObject(VideoAudioTogglePrefab);
+        ACO_VideoAudioToggle tog = root.AddUdonSharpComponent<ACO_VideoAudioToggle>();
+        RectTransform canvas = MakeUiPanel(root.transform, VideoToggleW, VideoToggleH);
+        Image button = MakeUiButton(canvas, "Toggle", Vector2.zero, new Vector2(VideoToggleW - 4f, VideoToggleH - 4f), font, "VIDEO SOUND: NEAR", 30f);
+        WireEvent(button.GetComponent<Button>(), tog, "Toggle");
+        tog.Background = button;
+        tog.Label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        tog.GlobalColor = ButtonGreen;
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{VideoAudioTogglePrefab}.prefab");
+        ACO_PrefabVersions.Stamp(VideoAudioTogglePrefab);
+        ACO_PrefabBuilder.DestroyAfterSetup(root);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[ACO] 영상 소리 토글 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 선원실 셋톱박스 앞에 두고 Bake하세요.");
     }
 
     private static Text NewLegacyText(RectTransform parent, string name, Font font, string text, Color color)
@@ -1744,6 +2590,7 @@ public static partial class ACO_HUDBuilder
     private const float FlightThrottleX = -26f;
     private const float FlightThrottleMarkX = -0.75f;
     private static readonly Vector3 FlightEcmTextPos = new Vector3(0f, 9.2f, 0f);
+    private static readonly Vector3 FlightJamTextPos = new Vector3(0f, 10.9f, 0f);
 
     /// 막대를 가리키는 > 표시(끝이 원점).
     private static Mesh ThrottleMarkMesh()
@@ -1940,9 +2787,35 @@ public static partial class ACO_HUDBuilder
         hud.RocketCross.SetActive(false);
         hud.Pipper.gameObject.SetActive(false);
 
+        // ILS(항모 ICLS, 6-201): HUD 가운데에 세로(접근 축) · 가로(글라이드 슬로프) 바 — 스크립트가 ±IlsTravel(4) 안에서 옮긴다. 십자로 겹치면 경로 위.
+        // 아래 가운데 "ICLS 거리"(래더 창 ±10.5 · 속도 벡터 아래). 기어를 내리고 항모 뒤 접근 구역일 때만 켜진다
+        Mesh ilsLoc = SaveMesh(LineMesh("ACO_FHud_IlsLoc", th * 2.4f, new Vector2(0f, -4f), new Vector2(0f, 4f)), "ACO_FHud_IlsLoc");
+        Mesh ilsGs = SaveMesh(LineMesh("ACO_FHud_IlsGs", th * 2.4f, new Vector2(-4f, 0f), new Vector2(4f, 0f)), "ACO_FHud_IlsGs");
+        // 가운데 마름모(사용자 요청 — 중앙을 알기 쉽게): 꼭짓점까지 3.6, 얇은 선. 경로 위면 두 바가 꼭짓점을 잇는 십자, 끝까지 벗어나면 바가 마름모 밖
+        Mesh ilsDiamond = SaveMesh(LineMesh("ACO_FHud_IlsDiamond", th * 1.2f,
+            new Vector2(0f, 3.6f), new Vector2(3.6f, 0f), new Vector2(3.6f, 0f), new Vector2(0f, -3.6f),
+            new Vector2(0f, -3.6f), new Vector2(-3.6f, 0f), new Vector2(-3.6f, 0f), new Vector2(0f, 3.6f)), "ACO_FHud_IlsDiamond");
+        Transform ils = NewChild(canvas, "Ils", Vector3.zero);
+        hud.IlsGroup = ils.gameObject;
+        line(ils, "Diamond", Vector3.zero, ilsDiamond);
+        hud.IlsLoc = line(ils, "Localizer", Vector3.zero, ilsLoc).transform;
+        hud.IlsGs = line(ils, "GlideSlope", Vector3.zero, ilsGs).transform;
+        ils.gameObject.SetActive(false);
+        hud.IlsText = text(canvas, "IlsText", new Vector3(0f, -12.8f, 0f), 7f, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), "ICLS");
+        hud.IlsText.gameObject.SetActive(false);
+        // 그 위: F-35B 저속 모드(6-372) — 노란색으로 크게, 들어가고 나오는 중에는 깜빡인다(2026-11-27 사용자). HUD 색 설정을 따르지 않게 AllTexts에서 뺀다
+        hud.StovlText = text(canvas, "StovlText", new Vector3(0f, -11.0f, 0f), 10f, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), "STOVL");
+        hud.StovlText.color = new Color(1f, 0.86f, 0.1f, 1f);
+        hud.StovlText.fontStyle = FontStyles.Bold;
+        texts.Remove(hud.StovlText);
+        hud.StovlText.gameObject.SetActive(false);
+
         // 가운데 위: 아군 ECM 구역 안에서만 보인다
         hud.EcmText = text(canvas, "EcmText", FlightEcmTextPos, 8f, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), "ECM SUPPORT");
         hud.EcmText.gameObject.SetActive(false);
+        // 그 위: 적 재머 구역 안에서 깜빡인다(6-332)
+        hud.JamText = text(canvas, "JamText", FlightJamTextPos, 8f, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), "JAMMED");
+        hud.JamText.gameObject.SetActive(false);
 
         // 왼쪽 아래: G, 받음각(랜딩기어를 내렸을 때), 상태(GEAR·FLAP·HOOK·AIRBRAKE)
         hud.GText = text(canvas, "GText", new Vector3(-21.5f, -6.8f, 0f), 8f, TextAlignmentOptions.Left, new Vector2(0f, 0.5f), "G 1.0");
@@ -1962,7 +2835,7 @@ public static partial class ACO_HUDBuilder
         hud.HpFill = line(hp, "Fill", Vector3.zero, hpFill).transform;
 
         // 오른쪽 아래, 잔탄 왼쪽: 고른 ACO 무장의 장전 슬롯 막대(최대 16개 — 세로로 얇은 막대를 오른쪽 끝(12.4)부터 왼쪽으로 늘어놓는다, 스크립트가 슬롯 수에 맞춰 놓는다.
-        // 8개를 넘으면(MMP 16) 2행 8열 — 둘째 줄은 아래로 SlotRowSpacing)
+        // 8개를 넘으면(MMP · MSMC 16) 2행 8열 — 둘째 줄은 아래로 SlotRowSpacing)
         Transform slots = NewChild(canvas, "SlotBars", new Vector3(12.4f, -9.1f, 0f));
         var bars = new Transform[16];
         var fills = new Transform[16];
@@ -1979,6 +2852,29 @@ public static partial class ACO_HUDBuilder
 
         hud.Root = root;
         hud.Canvas = canvas;
+        // HUD 그늘(6-302): 선 · 글자 뒤(렌더 큐 3990), 깊이 무시. 메시는 스크립트가 크기별로 만든다. 진하기 0이면 꺼 둔다
+        {
+            Shader radar = Shader.Find("ACO/RadarVertexColor");
+            string shadePath = $"{GeneratedDir}/ACO_FlightHudShade.mat";
+            Material shadeMat = AssetDatabase.LoadAssetAtPath<Material>(shadePath);
+            if (shadeMat == null && radar != null)
+            {
+                shadeMat = new Material(radar) { name = "ACO_FlightHudShade" };
+                shadeMat.SetColor("_Color", new Color(0f, 0.02f, 0.03f, 0.7f));
+                shadeMat.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+                shadeMat.renderQueue = 3990;
+                shadeMat = SaveAsset(shadeMat, shadePath);
+            }
+            var shade = new GameObject("Shade");
+            shade.transform.SetParent(canvas, false);
+            shade.transform.localPosition = new Vector3(0.4f, -0.6f, 0.5f);
+            hud.ShadeFilter = shade.AddComponent<MeshFilter>();
+            hud.ShadeRenderer = shade.AddComponent<MeshRenderer>();
+            hud.ShadeRenderer.sharedMaterial = shadeMat;
+            hud.ShadeRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            hud.ShadeRenderer.receiveShadows = false;
+            shade.SetActive(false);
+        }
         hud.LineRenderers = lines.ToArray();
         hud.AllTexts = texts.ToArray();
         foreach (Transform t in prefabRoot.GetComponentsInChildren<Transform>(true)) { t.gameObject.layer = 5; }
@@ -2959,8 +3855,8 @@ public static partial class ACO_HUDBuilder
     public static Sprite[] BuildUpgradeIcons(ACO_PlayerProgress p)
     {
         var icons = new Sprite[ACO_PlayerProgress.UPGRADE_COUNT];
-        string[] airframe = { "hull", "mobility", "engine", "fuel", "cm_pod", "damage" };
-        int[] airIds = { ACO_PlayerProgress.UP_HULL, ACO_PlayerProgress.UP_MOBILITY, ACO_PlayerProgress.UP_ENGINE, ACO_PlayerProgress.UP_FUEL, ACO_PlayerProgress.UP_COUNTERMEASURE, ACO_PlayerProgress.UP_GUN };
+        string[] airframe = { "hull", "mobility", "engine", "fuel", "cm_pod", "damage", "gun_ammo" };
+        int[] airIds = { ACO_PlayerProgress.UP_HULL, ACO_PlayerProgress.UP_MOBILITY, ACO_PlayerProgress.UP_ENGINE, ACO_PlayerProgress.UP_FUEL, ACO_PlayerProgress.UP_COUNTERMEASURE, ACO_PlayerProgress.UP_GUN, ACO_PlayerProgress.UP_GUN_AMMO };
         for (int i = 0; i < airIds.Length; i++) { if (airIds[i] < icons.Length) { icons[airIds[i]] = LoadIcon(airframe[i]); } }
         // STAT_* 순서
         string[] stats = { "damage", "ammo", "turn", "lock_speed", "lock_range", "seeker", "blast", "reload" };
@@ -2976,7 +3872,7 @@ public static partial class ACO_HUDBuilder
     }
 
     // CAT_* 순서 + ITEMS. 5번은 SUPPORT 탭(예전 OTHER·기총 — 기총은 AIRFRAME으로)
-    private static readonly string[] TabIconNames = { "tab_airframe", "tab_missile", "tab_sp_aam", "tab_sp_agm", "tab_sp_bomb", "operation", "tab_supply" };
+    private static readonly string[] TabIconNames = { "tab_airframe", "tab_missile", "tab_sp_aam", "tab_sp_agm", "tab_sp_bomb", "sup_radio", "tab_supply" };
 
     /// 특수무장 ID → 아이콘: Textures/Icons/aco_icon_weapon_<id 소문자>.png, 없으면 일반 미사일 그림.
     public static Sprite SpecialIcon(string id)
@@ -2997,46 +3893,50 @@ public static partial class ACO_HUDBuilder
     }
 
     // 제목 · 줄 이름은 번역 표(Localization/ACO_Strings.tsv)의 키(6-166) — 라벨 오브젝트 이름 = 키, 기본 글자 = 영어. 언어는 번역 장치가 바꾼다.
+    // 6-303 종류별: 왼쪽 = 비행 HUD · 조준, 가운데 = 머리를 따라오는 패널(+ RESET), 오른쪽 = 레이더 · 경보 · 일반 · 언어
     private static readonly HudCategory[] HudCategories =
     {
-        new HudCategory(0, "set.cat.score",
-            new[] { ACO_HudSettings.ITEM_PANEL_X, ACO_HudSettings.ITEM_PANEL_Y, ACO_HudSettings.ITEM_PANEL_DISTANCE, ACO_HudSettings.ITEM_PANEL_SCALE, ACO_HudSettings.ITEM_HUD_FOLLOW },
-            new[] { "set.row.leftright", "set.row.updown", "set.row.distance", "set.row.size", "set.row.follow" }),
         new HudCategory(0, "set.cat.flighthud",
-            new[] { ACO_HudSettings.ITEM_FLIGHT_HUD, ACO_HudSettings.ITEM_FLIGHT_HUD_SIZE, ACO_HudSettings.ITEM_FLIGHT_HUD_BRIGHT, ACO_HudSettings.ITEM_DISTANCE_UNIT },
-            new[] { "set.row.show", "set.row.size", "set.row.brightness", "set.row.unit" }),
+            new[] { ACO_HudSettings.ITEM_FLIGHT_HUD, ACO_HudSettings.ITEM_FLIGHT_HUD_SIZE, ACO_HudSettings.ITEM_FLIGHT_HUD_BRIGHT, ACO_HudSettings.ITEM_PIPPER_SIZE },
+            new[] { "set.row.show", "set.row.size", "set.row.brightness", "set.row.pipper" }),
+        new HudCategory(0, "set.cat.shade",
+            new[] { ACO_HudSettings.ITEM_HUD_SHADE, ACO_HudSettings.ITEM_HUD_SHADE_SIZE },
+            new[] { "set.row.darkness", "set.row.size" }),
         new HudCategory(0, "set.cat.color",
             new[] { ACO_HudSettings.ITEM_HUD_COLOR, ACO_HudSettings.ITEM_TEXT_SHADOW },
             new[] { "set.row.color", "set.row.shadow" }),
-        new HudCategory(0, "set.cat.result",
+        new HudCategory(0, "set.cat.crosshair",
+            new[] { ACO_HudSettings.ITEM_CROSSHAIR, ACO_HudSettings.ITEM_CROSSHAIR_SIZE, ACO_HudSettings.ITEM_CROSSHAIR_DISTANCE },
+            new[] { "set.row.show", "set.row.size", "set.row.chdistance" }),
+        new HudCategory(0, "set.cat.markers",
+            new[] { ACO_HudSettings.ITEM_MARKER_SIZE, ACO_HudSettings.ITEM_INFO_ANGLE },
+            new[] { "set.row.framesize", "set.row.infoangle" }),
+        new HudCategory(1, "set.cat.score",
+            new[] { ACO_HudSettings.ITEM_PANEL_X, ACO_HudSettings.ITEM_PANEL_Y, ACO_HudSettings.ITEM_PANEL_DISTANCE, ACO_HudSettings.ITEM_PANEL_SCALE, ACO_HudSettings.ITEM_HUD_FOLLOW },
+            new[] { "set.row.leftright", "set.row.updown", "set.row.distance", "set.row.size", "set.row.follow" }),
+        new HudCategory(1, "set.cat.result",
             new[] { ACO_HudSettings.ITEM_RESULT_X, ACO_HudSettings.ITEM_RESULT_Y, ACO_HudSettings.ITEM_RESULT_SCALE },
             new[] { "set.row.leftright", "set.row.updown", "set.row.size" }),
         new HudCategory(1, "set.cat.subtitle",
             new[] { ACO_HudSettings.ITEM_CHATTER_X, ACO_HudSettings.ITEM_CHATTER_Y, ACO_HudSettings.ITEM_CHATTER_SCALE },
             new[] { "set.row.leftright", "set.row.updown", "set.row.size" }),
-        new HudCategory(1, "set.cat.markers",
-            new[] { ACO_HudSettings.ITEM_MARKER_SIZE, ACO_HudSettings.ITEM_INFO_ANGLE },
-            new[] { "set.row.framesize", "set.row.infoangle" }),
-        new HudCategory(2, "set.cat.crosshair",
-            new[] { ACO_HudSettings.ITEM_CROSSHAIR, ACO_HudSettings.ITEM_CROSSHAIR_SIZE, ACO_HudSettings.ITEM_CROSSHAIR_DISTANCE },
-            new[] { "set.row.show", "set.row.size", "set.row.chdistance" }),
+        new HudCategory(2, "set.cat.radar",
+            new[] { ACO_HudSettings.ITEM_RADAR, ACO_HudSettings.ITEM_RADAR_SIZE, ACO_HudSettings.ITEM_RADAR_X, ACO_HudSettings.ITEM_RADAR_Y, ACO_HudSettings.ITEM_RADAR_ALPHA, ACO_HudSettings.ITEM_RADAR_RANGE, ACO_HudSettings.ITEM_RADAR_BLIP },
+            new[] { "set.row.show", "set.row.size", "set.row.leftright", "set.row.updown", "set.row.opacity", "set.row.range", "set.row.blip" }),
         new HudCategory(2, "set.cat.rwr",
             new[] { ACO_HudSettings.ITEM_RWR, ACO_HudSettings.ITEM_RWR_SIZE, ACO_HudSettings.ITEM_RWR_MISSILE_SIZE, ACO_HudSettings.ITEM_RWR_LOCK_SIZE },
             new[] { "set.row.show", "set.row.ringsize", "set.row.missilemark", "set.row.lockarc" }),
-        new HudCategory(1, "set.cat.radar",
-            new[] { ACO_HudSettings.ITEM_RADAR, ACO_HudSettings.ITEM_RADAR_SIZE, ACO_HudSettings.ITEM_RADAR_X, ACO_HudSettings.ITEM_RADAR_Y, ACO_HudSettings.ITEM_RADAR_ALPHA, ACO_HudSettings.ITEM_RADAR_RANGE, ACO_HudSettings.ITEM_RADAR_BLIP },
-            new[] { "set.row.show", "set.row.size", "set.row.leftright", "set.row.updown", "set.row.opacity", "set.row.range", "set.row.blip" }),
-        DeckCrewCategory,
-        GraphicsCategory,
+        // 일반(6-303): 거리 단위 · 갑판 요원(예전 분류 제목 키를 줄 이름으로) · 구름 품질
+        new HudCategory(2, "set.cat.general",
+            new[] { ACO_HudSettings.ITEM_DISTANCE_UNIT, ACO_HudSettings.ITEM_DECK_CREW, ACO_HudSettings.ITEM_CLOUD_QUALITY, ACO_HudSettings.ITEM_PILOT_TAGS },
+            new[] { "set.row.unit", "set.cat.crew", "set.row.cloud", "set.row.pilottags" }),
         LanguageCategory,
     };
 
-    private static HudCategory DeckCrewCategory => new HudCategory(2, "set.cat.crew", new[] { ACO_HudSettings.ITEM_DECK_CREW }, new[] { "set.row.show" });
-    private static HudCategory GraphicsCategory => new HudCategory(2, "set.cat.graphics", new[] { ACO_HudSettings.ITEM_CLOUD_QUALITY }, new[] { "set.row.cloud" });
     private static HudCategory LanguageCategory => new HudCategory(2, "set.cat.language", new[] { ACO_HudSettings.ITEM_LANGUAGE }, new[] { "set.row.language" });
 
     private const float HudColWidth = 860f;
-    private const float HudRowH = 90f;
+    private const float HudRowH = 80f;   // 판 10: 90 → 80(오른쪽 열 16줄이 판 밖으로 나가 언어 줄이 눌리지 않았다)
     private const float HudHeaderH = 76f;
     private const float HudCardGap = 30f;
     private static readonly Color HudAccent = new Color(1f, 0.85f, 0.35f, 1f);
@@ -3069,38 +3969,154 @@ public static partial class ACO_HUDBuilder
     /// 크로스헤어, RWR) — 카드마다 제목 + 줄(이름 / − / 값 / +), 가운데 열 아래에 RESET. HUD(점수 패널·표적 마커·RWR·자막)는 씬 오브젝트라 Bake가 연결한다.
     public const string CreditsPath = "Assets/ACO_Addon/Credits/ACO_Credits.txt";
 
-    /// 크레딧 보드 프리팹: 판 2.4m x 1.9m(월드 공간 Canvas), 제목 + 본문(텍스트 파일 Credits/ACO_Credits.txt — 실행할 때 ACO_CreditBoard가 읽는다).
-    /// 본문은 글자 수에 맞춰 자동으로 줄어든다(20~34). 기본 TMP 폰트라 영문으로 적는다. 로비 벽 등에 둔다.
+    /// 크레딧 보드 프리팹: 판 0.62m x 0.95m(사물함 폭 — 월드 공간 Canvas), 제목 + 스크롤 본문(텍스트 파일 Credits/ACO_Credits.txt — 실행할 때 ACO_CreditBoard가 읽는다).
+    /// 6-228: 본문 글자 크기는 고정(34), 넘치면 끌기 · 스크롤바 · ▲▼ 버튼으로 본다. 선원실 가운데 사물함 앞에 기대 세운다(ACO_SceneBaker.CreateCreditBoard).
+    public const float CreditW = 1240f;
+    public const float CreditH = 1900f;
+    public const float CreditUnit = 0.0005f;
     public static void CreateCreditBoardPrefab()
     {
+        BuildTextBoard("ACO_CreditBoard", "credits.title", AssetDatabase.LoadAssetAtPath<TextAsset>(CreditsPath), null, FontPath);
+    }
+
+    /// 업데이트 노트 보드(6-251): 크레딧 보드와 같은 판 · 스크롤. 본문은 언어별 파일(Credits/ACO_Updates_ko · en · ja.txt — 설정 LANGUAGE를 따른다, 로컬).
+    /// 한글 · 일본어가 있어 패널 글꼴(Pretendard + JP 폴백)을 쓴다. 내용은 텍스트 파일만 고치면 된다(실행할 때 읽는다).
+    public const string UpdateBoardPrefabName = "ACO_UpdateBoard";
+    public static readonly string[] UpdatesPaths = { "Assets/ACO_Addon/Credits/ACO_Updates_ko.txt", "Assets/ACO_Addon/Credits/ACO_Updates_en.txt", "Assets/ACO_Addon/Credits/ACO_Updates_ja.txt" };
+    public static void CreateUpdateBoardPrefab()
+    {
+        var langs = new TextAsset[UpdatesPaths.Length];
+        for (int i = 0; i < langs.Length; i++) { langs[i] = AssetDatabase.LoadAssetAtPath<TextAsset>(UpdatesPaths[i]); }
+        if (!PanelFontsReady()) { EnsureTutorialFonts(); }
+        BuildTextBoard(UpdateBoardPrefabName, "updates.title", langs[1], langs, PanelFontPath);
+    }
+
+    /// 크레딧 · 업데이트 노트 공용 판(6-228 · 6-251). langs가 있으면 언어별 본문(ACO_CreditBoard.LanguageSources), 없으면 source 하나.
+    private static void BuildTextBoard(string prefabName, string titleKey, TextAsset source, TextAsset[] langs, string fontPath)
+    {
         EnsureFolder("Assets/ACO_Addon", "Prefabs");
-        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
-        if (font == null)
+        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath);
+        if (font == null) { font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath); }
+        if (font == null)   // 패널 글꼴도 기본 글꼴도 없다
         {
             Debug.LogError($"[ACO] TMP 폰트를 찾지 못했습니다: {FontPath} — Window → TextMeshPro → Import TMP Essential Resources를 먼저 실행하세요.");
             return;
         }
-        TextAsset source = AssetDatabase.LoadAssetAtPath<TextAsset>(CreditsPath);
 
-        GameObject root = new GameObject("ACO_CreditBoard");
+        // 판 3(6-228): 사물함 폭(0.62m) x 0.95m — 캔버스 1240 x 1900 단위 x 0.0005. 불투명 판 + 얇은 틀, 제목은 고정, 본문은 스크롤.
+        GameObject root = new GameObject(prefabName);
         ACO_CreditBoard board = root.AddUdonSharpComponent<ACO_CreditBoard>();
-        RectTransform canvas = MakeUiPanel(root.transform, 2400f, 1900f);
-        LocLabel(MakeUiText(canvas, "Title", new Vector2(0f, 860f), new Vector2(2300f, 120f), 84f, font, ""), "credits.title");
-        TextMeshProUGUI body = MakeUiText(canvas, "Body", new Vector2(0f, -70f), new Vector2(2240f, 1660f), 34f, font, source != null ? source.text : "(Credits/ACO_Credits.txt)");
+        RectTransform canvas = MakeUiPanel(root.transform, CreditW, CreditH);
+        canvas.localScale = Vector3.one * CreditUnit;
+        canvas.Find("Background").GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.04f, 1f);
+        Color frame = new Color(0.32f, 0.36f, 0.34f, 1f);
+        float t = 14f;
+        MakeUiBox(canvas, "Frame_T", new Vector2(0f, CreditH * 0.5f - t * 0.5f), new Vector2(CreditW, t), frame);
+        MakeUiBox(canvas, "Frame_B", new Vector2(0f, -CreditH * 0.5f + t * 0.5f), new Vector2(CreditW, t), frame);
+        MakeUiBox(canvas, "Frame_L", new Vector2(-CreditW * 0.5f + t * 0.5f, 0f), new Vector2(t, CreditH), frame);
+        MakeUiBox(canvas, "Frame_R", new Vector2(CreditW * 0.5f - t * 0.5f, 0f), new Vector2(t, CreditH), frame);
+        LocLabel(MakeUiText(canvas, "Title", new Vector2(0f, 865f), new Vector2(1180f, 100f), 64f, font, ""), titleKey);
+
+        // 스크롤 창: 위 810 ~ 아래 -750, 오른쪽 50은 스크롤바
+        GameObject viewGo = new GameObject("ScrollView", typeof(RectTransform));
+        RectTransform view = viewGo.GetComponent<RectTransform>();
+        view.SetParent(canvas, false);
+        view.anchoredPosition = new Vector2(0f, 30f);
+        view.sizeDelta = new Vector2(1180f, 1560f);
+        ScrollRect scroll = viewGo.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.inertia = true;
+        scroll.decelerationRate = 0.135f;
+        scroll.scrollSensitivity = 60f;
+
+        GameObject portGo = new GameObject("Viewport", typeof(RectTransform));
+        RectTransform port = portGo.GetComponent<RectTransform>();
+        port.SetParent(view, false);
+        port.anchorMin = Vector2.zero;
+        port.anchorMax = Vector2.one;
+        port.offsetMin = Vector2.zero;
+        port.offsetMax = new Vector2(-50f, 0f);
+        portGo.AddComponent<RectMask2D>();
+        Image catcher = portGo.AddComponent<Image>();   // 빈 곳을 잡아도 끌린다
+        catcher.color = new Color(0f, 0f, 0f, 0f);
+
+        TextMeshProUGUI body = MakeUiText(port, "Body", Vector2.zero, new Vector2(1100f, 1500f), 34f, font, source != null ? source.text : "(" + prefabName + ")");
+        RectTransform br = body.rectTransform;
+        br.anchorMin = new Vector2(0f, 1f);
+        br.anchorMax = new Vector2(1f, 1f);
+        br.pivot = new Vector2(0.5f, 1f);
+        br.offsetMin = new Vector2(16f, -1500f);
+        br.offsetMax = new Vector2(-16f, -8f);
         body.alignment = TextAlignmentOptions.TopLeft;
         body.enableWordWrapping = true;
-        body.enableAutoSizing = true;
-        body.fontSizeMin = 20f;
-        body.fontSizeMax = 34f;
+        body.enableAutoSizing = false;
+        body.fontSize = 34f;
         body.color = new Color(0.85f, 0.95f, 0.88f, 1f);
-        board.Source = source;
-        board.Body = body;
+        ContentSizeFitter fit = body.gameObject.AddComponent<ContentSizeFitter>();
+        fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 
-        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/ACO_CreditBoard.prefab");
-        ACO_PrefabVersions.Stamp("ACO_CreditBoard");
+        // 스크롤바(오른쪽 30)
+        Image track = MakeUiBox(view, "Scrollbar", new Vector2(575f, 0f), new Vector2(30f, 1560f), new Color(0.35f, 1f, 0.45f, 0.12f));
+        track.raycastTarget = true;
+        GameObject areaGo = new GameObject("Sliding Area", typeof(RectTransform));
+        RectTransform area = areaGo.GetComponent<RectTransform>();
+        area.SetParent(track.rectTransform, false);
+        area.anchorMin = Vector2.zero;
+        area.anchorMax = Vector2.one;
+        area.offsetMin = new Vector2(0f, 6f);
+        area.offsetMax = new Vector2(0f, -6f);
+        Image handle = MakeUiBox(area, "Handle", Vector2.zero, Vector2.zero, new Color(0.35f, 1f, 0.45f, 0.55f));
+        handle.raycastTarget = true;
+        handle.rectTransform.anchorMin = Vector2.zero;
+        handle.rectTransform.anchorMax = Vector2.one;
+        handle.rectTransform.offsetMin = Vector2.zero;
+        handle.rectTransform.offsetMax = Vector2.zero;
+        Scrollbar bar = track.gameObject.AddComponent<Scrollbar>();
+        bar.handleRect = handle.rectTransform;
+        bar.targetGraphic = handle;
+        bar.direction = Scrollbar.Direction.BottomToTop;
+        var barNav = bar.navigation;
+        barNav.mode = Navigation.Mode.None;
+        bar.navigation = barNav;
+
+        scroll.content = br;
+        scroll.viewport = port;
+        scroll.verticalScrollbar = bar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+
+        // ▲ ▼ 버튼(반 화면씩)
+        string[] icons = { "chevron_up", "chevron_down" };
+        int[] steps = { -1, 1 };
+        float[] xs = { -170f, 170f };
+        var buttons = new Button[2];
+        for (int i = 0; i < 2; i++)
+        {
+            Image img = MakeUiButton(canvas, i == 0 ? "Btn_Up" : "Btn_Down", new Vector2(xs[i], -845f), new Vector2(300f, 90f), font, "", 60f);
+            MakeIcon(img.rectTransform, "Icon", LoadIcon(icons[i]), Vector2.zero, 70f);
+            ACO_CreditScrollButton btn = img.gameObject.AddUdonSharpComponent<ACO_CreditScrollButton>();
+            btn.Board = board;
+            btn.Step = steps[i];
+            buttons[i] = img.GetComponent<Button>();
+            WireClick(buttons[i], btn);
+        }
+
+        board.Source = source;
+        board.LanguageSources = langs;
+        board.Body = body;
+        board.Scroll = scroll;
+        board.Viewport = port;
+        board.ScrollControls = new GameObject[] { track.gameObject, buttons[0].gameObject, buttons[1].gameObject };
+        board.UpButton = buttons[0];
+        board.DownButton = buttons[1];
+
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{prefabName}.prefab");
+        ACO_PrefabVersions.Stamp(prefabName);
         ACO_PrefabBuilder.DestroyAfterSetup(root);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[ACO] 크레딧 보드 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 내용은 {CreditsPath}를 고치면 된다(실행할 때 읽는다).");
+        Debug.Log($"[ACO] {prefabName} 프리팹 생성 완료: {AssetDatabase.GetAssetPath(prefab)} — 내용은 텍스트 파일을 고치면 된다(실행할 때 읽는다).");
     }
 
     public static void CreateHudSettingsPrefab()
@@ -3234,16 +4250,22 @@ public static partial class ACO_HUDBuilder
     }
     private static readonly Color WaypointBlue = new Color(0.55f, 0.8f, 1f, 0.45f);
     private static readonly Color DestinationCyan = new Color(0.4f, 0.9f, 1f, 0.85f);
+    public static readonly Color UnknownYellow = new Color(0.9f, 0.72f, 0.1f, 0.7f);   // 6-304 회색 → 짙은 노랑
+    public static readonly Color CivilianBlue = new Color(0.4f, 0.75f, 1f, 0.7f);    // 6-304 초록 → 아군과 같은 하늘색
 
     /// Bake용: 표적 마커의 빈 아군/경유점/목적지 머티리얼을 채운다(예전 HUD 프리팹에는 이 칸이 없었다). 바꿨으면 true.
     public static bool FillMarkerMaterials(ACO_TargetMarkers markers)
     {
-        if (markers.FriendlyMaterial != null && markers.WaypointMaterial != null && markers.DestinationMaterial != null) { return false; }
+        if (markers.FriendlyMaterial != null && markers.WaypointMaterial != null && markers.DestinationMaterial != null
+            && markers.UnknownMaterial != null && markers.CivilianMaterial != null) { return false; }
         Shader markerShader = Shader.Find("ACO/MarkerOverlay");
         if (markerShader == null) { return false; }
         if (markers.FriendlyMaterial == null) { markers.FriendlyMaterial = LoadOrSaveMaterial(markerShader, FriendlyBlue, "ACO_MarkerFriendly"); }
         if (markers.WaypointMaterial == null) { markers.WaypointMaterial = LoadOrSaveMaterial(markerShader, WaypointBlue, "ACO_MarkerWaypoint"); }
         if (markers.DestinationMaterial == null) { markers.DestinationMaterial = LoadOrSaveMaterial(markerShader, DestinationCyan, "ACO_MarkerDestination"); }
+        // 시가지 정밀 타격(6-270): 미확인 짙은 노랑 · 민간 하늘색(6-304)
+        if (markers.UnknownMaterial == null) { markers.UnknownMaterial = LoadOrSaveMaterial(markerShader, UnknownYellow, "ACO_MarkerUnknown"); }
+        if (markers.CivilianMaterial == null) { markers.CivilianMaterial = LoadOrSaveMaterial(markerShader, CivilianBlue, "ACO_MarkerCivilian"); }
         return true;
     }
 
@@ -3281,7 +4303,7 @@ public static partial class ACO_HUDBuilder
         terrain.transform.SetParent(mapRoot.transform, false);
         MeshFilter terrainFilter = terrain.AddComponent<MeshFilter>();
         MeshRenderer terrainRenderer = terrain.AddComponent<MeshRenderer>();
-        terrainRenderer.sharedMaterial = LoadOrSaveMaterial(Shader.Find("ACO/MapVertexColor"), Color.white, "ACO_MapTerrain");
+        terrainRenderer.sharedMaterial = TableTerrainHoloMaterial();   // 6-319: 윗면 육각형만 · 반투명(홀로그램)
         terrainRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         Vector3 airShape = new Vector3(0.012f, 0.004f, 0.03f);
@@ -3292,9 +4314,24 @@ public static partial class ACO_HUDBuilder
         map.GroundMarker = MakeMapMarker(mapRoot.transform, "GroundMarker", new Vector3(0.01f, 0.008f, 0.01f), new Color(1f, 0.55f, 0.15f), false, true, null);
         map.ObjectiveMarker = MakeMapMarker(mapRoot.transform, "ObjectiveMarker", new Vector3(0.018f, 0.014f, 0.018f), new Color(1f, 0.85f, 0.2f), false, false, null);
         map.FriendlyMarker = MakeMapMarker(mapRoot.transform, "FriendlyMarker", airShape, new Color(0.3f, 1f, 0.45f), true, false, null);
+        EnsureMapVipMarker(map);
         map.BaseMarker = MakeMapMarker(mapRoot.transform, "BaseMarker", new Vector3(0.02f, 0.006f, 0.06f), new Color(0.35f, 0.7f, 1f), false, false, null);
         ACO_RadarBuilder.EnsureTacticalNorthMark(map);
+        ACO_RadarBuilder.EnsureTacticalGrid(map);   // 좌표 격자(6-301)
         return root;
+    }
+
+    /// 작전 테이블의 아군 호위 대상(VIP) 마커 원본(6-285): FriendlyMarker와 같은 초록 + 이름표 "VIP". 이미 있으면 그대로. 바꿨으면 true.
+    public static bool EnsureMapVipMarker(ACO_TacticalMap map)
+    {
+        if (map == null || map.MapRoot == null || map.VipMarker != null) { return false; }
+        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        GameObject vip = MakeMapMarker(map.MapRoot, "VipMarker", new Vector3(0.012f, 0.004f, 0.03f), new Color(0.3f, 1f, 0.45f), true, false, font);
+        Transform label = vip.transform.Find("Label");
+        if (label != null) { label.GetComponent<TextMeshPro>().text = "VIP"; }
+        map.VipMarker = vip;
+        EditorUtility.SetDirty(map);
+        return true;
     }
 
     private static void MakeMapTable(Transform root, float r, float tableHeight, Shader unlit)
@@ -3379,6 +4416,8 @@ public static partial class ACO_HUDBuilder
 
     /// 무전 채터(ACO_Chatter)를 씬에 만든다: 머리를 따라오는 자막 한 줄(가운데 정렬, 줄바꿈 허용) + 2D 음성 AudioSource.
     /// 글자는 HUD와 같은 '항상 맨 위' 머티리얼(Generated/ACO_HUDTextOverlay — HUD 프리팹을 만들 때 생긴다)을 쓴다.
+    public const float SubtitleWrapWidth = 22f;
+
     public static GameObject CreateChatter()
     {
         TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
@@ -3393,12 +4432,13 @@ public static partial class ACO_HUDBuilder
         var root = new GameObject("ACO_Chatter");
         ACO_Chatter radio = root.AddUdonSharpComponent<ACO_Chatter>();
 
-        // 한 단위 = 0.03m(점수 패널과 같다). 폭 50단위 ≈ 1.5m, 넘치면 줄바꿈.
+        // 한 단위 = 0.03m(점수 패널과 같다). 폭 SubtitleWrapWidth(22단위 ≈ 0.66m — 영어 약 80자 · 한글/일본어 약 40자)를 넘치면 줄바꿈.
+        // 6-236: 예전 50단위(≈1.5m)는 영어 180자가 한 줄이라 긴 대사가 한 줄로 길게 늘어졌다.
         var panel = new GameObject("SubtitlePanel");
         panel.transform.SetParent(root.transform, false);
         panel.transform.localScale = Vector3.one * 0.03f;
         TextMeshPro text = MakeText(panel.transform, "Subtitle", Vector3.zero, 6f, Color.white,
-            TextAlignmentOptions.Bottom, new Vector2(50f, 8f), new Vector2(0.5f, 0f), font, textMat, "[AWACS] Chatter check.");
+            TextAlignmentOptions.Bottom, new Vector2(SubtitleWrapWidth, 8f), new Vector2(0.5f, 0f), font, textMat, "[AWACS] Chatter check.");
         text.enableWordWrapping = true;
 
         var voiceGo = new GameObject("Voice");
@@ -3428,9 +4468,14 @@ public static partial class ACO_HUDBuilder
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
+        r.sortingOrder = ScreenFadeSortingOrder;
         r.enabled = false;
         return r;
     }
+
+    /// 화면 암전 구의 그리기 순서(6-187): 반투명은 렌더 큐보다 sorting order를 먼저 본다 — 순서를 올린 캔버스(튜토리얼 버튼 1 · 팝업 2)·
+    /// 애프터버너 불꽃(1)이 큐 4900의 암전 위로 비쳤다. 최댓값으로 둬 무엇이든 덮는다.
+    public const int ScreenFadeSortingOrder = 32767;
 
     private const string DecalGunFbx = "Assets/ACO_Addon/Models/DecalGun/ACO_DecalGun.fbx";
     private const string DecalGunTexture = "Assets/ACO_Addon/Models/DecalGun/ACO_DecalGun_Albedo.png";
@@ -3518,6 +4563,39 @@ public static partial class ACO_HUDBuilder
         r.shadowCastingMode = ShadowCastingMode.Off;
         r.receiveShadows = false;
         return ps;
+    }
+
+    /// 작전 테이블 지형 홀로그램 재질(6-319, 사용자 "홀로그램 같아서 꽤 괜찮은데? 80%로 가자"): 정점 색 × 흰색 알파 0.8, 조명 없음, 깊이 쓰기 없음,
+    /// 깊이 판정 LessEqual(벽 · 패널에 가려진다), 렌더 큐 2450 — 바다 격자(2440) 뒤라 섬 밑 격자가 비치고, CIC 패널 금속(2449)에 가려진다.
+    public const float TableTerrainAlpha = 0.8f;
+    public const int TableTerrainQueue = 2450;
+
+    public static Material TableTerrainHoloMaterial()
+    {
+        const string name = "ACO_MapTerrainHolo";
+        Material existing = AssetDatabase.LoadAssetAtPath<Material>($"{GeneratedDir}/{name}.mat");
+        if (existing != null) { return existing; }
+        var mat = new Material(Shader.Find("ACO/RadarVertexColor")) { name = name };
+        mat.SetColor("_Color", new Color(1f, 1f, 1f, TableTerrainAlpha));
+        mat.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+        mat.renderQueue = TableTerrainQueue;
+        return SaveAsset(mat, $"{GeneratedDir}/{name}.mat");
+    }
+
+    /// 프리팹 수치 table-terrain-holo-1: 씬 작전 테이블 지형 렌더러를 홀로그램 재질로(예전 ACO_MapTerrain일 때만). 윗면만 그리기는 스크립트 기본값(TerrainSides 끔).
+    public static void TuneTableTerrainHolo()
+    {
+        Material holo = TableTerrainHoloMaterial();
+        foreach (ACO_TacticalMap map in Object.FindObjectsOfType<ACO_TacticalMap>(true))
+        {
+            if (map.TerrainFilter == null) { continue; }
+            MeshRenderer r = map.TerrainFilter.GetComponent<MeshRenderer>();
+            if (r == null || r.sharedMaterial == null || r.sharedMaterial.name != "ACO_MapTerrain") { continue; }
+            Undo.RecordObject(r, "ACO table terrain");
+            r.sharedMaterial = holo;
+            EditorUtility.SetDirty(r);
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
     }
 
     private static Material LoadOrSaveMaterial(Shader shader, Color color, string name)

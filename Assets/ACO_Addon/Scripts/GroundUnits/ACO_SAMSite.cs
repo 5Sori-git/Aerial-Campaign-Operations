@@ -91,6 +91,7 @@ namespace ACO
         private bool[] _priorityResolved;
         private float _sleepTimer;
         private SaccEntity[] _aamEntities;
+        private int _aamLen = -1;
 
         // 미션 생성기 계약(ACO_MissionGenerator가 SetProgramVariable로 넣고 MissionSpawn을 부른다)
         [System.NonSerialized] public Vector3 MissionSpawnPosition;
@@ -145,8 +146,16 @@ namespace ACO
             if (_isOwner) { OwnerTick(dt); }
 
             // 포탑은 모든 클라이언트가 동기화된 타겟 위치로 로컬 계산한다 — 추가 트래픽이 없다.
+            // 먼 거리 LOD는 되돌림(2026-11-30 검토 — 미사일이 포탑 발사 지점 방향으로 나가 판정하는 화면의 궤적이 바뀔 수 있다)
             AimTurret(dt);
         }
+
+        private const float LOD_DISTANCE = 7000f;   // 탐지 4 km · 놓침 5 km보다 넉넉히
+        private const int LOD_FRAMES = 4;
+        private float _lodCheck;
+        private bool _lodFar;
+        private float _lodDt;
+        private int _lodFrame;
 
         private void OwnerTick(float dt)
         {
@@ -215,6 +224,9 @@ namespace ACO
                 _priorityResolved[i] = true;
                 ACO_EscortUnit escort = g.GetComponentInParent<ACO_EscortUnit>();
                 _targetPriority[i] = escort != null && escort.PriorityForSites ? Mathf.Max(escort.AttackPriority, 0f) : 0f;
+                // CIC 순항미사일(6-276): 미끼 — 조종사보다 먼저 노린다
+                ACO_CicCruiseMissile cruise = g.GetComponentInParent<ACO_CicCruiseMissile>();
+                if (cruise != null) { _targetPriority[i] = Mathf.Max(cruise.DecoyPriority, 0f); }
             }
             return _targetPriority[i];
         }
@@ -416,10 +428,12 @@ namespace ACO
             if (!EntityControl) { return true; }
             GameObject[] targets = EntityControl.AAMTargets;
             if (targets == null) { return true; }
-            if (_aamEntities == null || _aamEntities.Length != targets.Length)
+            if (_aamLen != targets.Length)
             {
-                _aamEntities = new SaccEntity[targets.Length];
-                for (int i = 0; i < targets.Length; i++)
+                // 배열 null 비교(SaccEntity[])는 길이만큼 비싸 길이 값으로 본다(2026-12-01)
+                _aamLen = targets.Length;
+                _aamEntities = new SaccEntity[_aamLen];
+                for (int i = 0; i < _aamLen; i++)
                 {
                     if (targets[i]) { _aamEntities[i] = targets[i].GetComponentInParent<SaccEntity>(); }
                 }
@@ -428,7 +442,7 @@ namespace ACO
             int mask = TargetLayers;
             float rangeSq = range * range;
             Vector3 p = transform.position;
-            for (int i = 0; i < targets.Length; i++)
+            for (int i = 0; i < _aamLen; i++)
             {
                 GameObject g = targets[i];
                 if (!g || !g.activeInHierarchy) { continue; }
@@ -474,6 +488,9 @@ namespace ACO
             _isOwner = Networking.IsOwner(gameObject);
         }
 
+        // 체력 0으로 격파 이벤트를 받았다(부활에서 풀림) — 표시 복구(_SyncRevive) 판단용. 본체 격침(Silence)은 따로다
+        private bool _exploded;
+
         /// SaccTarget이 격추 시 ExplodeOther의 스크립트들에 보내는 이벤트(모든 클라이언트에서 실행).
         /// 모델 숨김과 폭발 연출은 SaccTarget의 Animator가 처리하므로 여기서는 포대만 멈춘다.
         public void Explode()
@@ -481,6 +498,7 @@ namespace ACO
             _disabled = true;
             if (MissileLauncher) { MissileLauncher.ReleaseAim(); }
             SetDeathVisuals(true);
+            _exploded = true;   // 체력으로 격파됨(6-249 표시 복구 판단)
         }
 
         /// SaccTarget 애니메이터가 처리하지 못하는 부분(자식 모델, 루트가 아닌/MeshCollider가 아닌 콜라이더)을 직접 켜고 끈다.
@@ -520,6 +538,7 @@ namespace ACO
         public void MissionSpawn()
         {
             Init();
+            _scanTimer = Random.Range(0f, ScanInterval);   // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 주기 작업이 한 프레임에 몰려 끊겼다)
             transform.SetPositionAndRotation(MissionSpawnPosition, MissionSpawnRotation);
             if (MissionRevive) { NetRespawn(); return; }
 
@@ -572,13 +591,18 @@ namespace ACO
             _isOwner = Networking.IsOwner(gameObject);
 
             // 체력 복구는 한 클라이언트만 해야 한다(RespawnTarget이 내부에서 소유권을 가져가고 동기화한다).
-            if (_isOwner && TargetHealth) { SendCustomEventDelayedFrames(nameof(_RespawnTargetHealth), 2); }
+            if (TargetHealth)
+            {
+                if (_isOwner) { SendCustomEventDelayedFrames(nameof(_RespawnTargetHealth), 2); }
+                else { SendCustomEventDelayedFrames(nameof(_LocalRefillHealth), 3); }   // 소유자가 아닌 화면은 같은 값으로 직접 채운다(6-247)
+            }
 
             SetDeathVisuals(false);
             SnapToRest();
             WakeUp();
             _disabled = false;
             _fireCooldown = 0f;
+            _exploded = false;
             SetTarget(-1);
         }
 
@@ -587,6 +611,35 @@ namespace ACO
         public void _RespawnTargetHealth()
         {
             if (TargetHealth) { TargetHealth.RespawnTarget(); }
+        }
+
+        /// 소유자가 아닌 화면(6-247): 유닛을 켜기 전에 지나간 소유자의 스폰 채우기(RespawnTarget)를 놓쳤을 수 있다 — 그러면 지난 미션 체력 · 격파 상태가 남아
+        /// 쏜 사람 화면의 격추 미리 보기가 틀리거나(투명 · 무적) 피해가 안 들어간다. 소유자와 같은 값(최대 체력)으로 직접 채운다.
+        /// 숙련도 최대 체력(2프레임 뒤) 다음인 3프레임 뒤에, SaccTarget.Start가 끝난 것만(Start 전에 부르면 SaccTarget이 멈춘다).
+        public void _LocalRefillHealth()
+        {
+            if (!TargetHealth || !TargetHealth.gameObject.activeInHierarchy || Networking.IsOwner(TargetHealth.gameObject)) { return; }
+            if (TargetHealth.GetProgramVariable("TargetAnimator") == null) { return; }
+            if (TargetHealth.FullHealth <= 0f) { return; }
+            float before = TargetHealth.Health;
+            TargetHealth.Health = TargetHealth.FullHealth;
+            TargetHealth.SendCustomEvent("_onDeserialization");   // 격파 상태 · 체력 바를 새 값으로(이 화면에서만)
+            if (before < TargetHealth.FullHealth * 0.99f) { Debug.Log("[ACO_SYNC] 스폰 직접 채우기: " + gameObject.name + " " + before.ToString("F0") + " → " + TargetHealth.FullHealth.ToString("F0") + "(소유자 채우기를 놓침)"); }
+            _SyncRevive();
+        }
+
+        /// 소유자가 아닌 화면(6-249): SaccTarget은 살아 있는데(체력 > 0) 이 스크립트만 격파 상태면 표시를 되돌린다. 미리 보기 격추를 껐으므로(6-248) 늘 어긋남이다
+        /// (예: 꺼져 있던 동안의 지난 미션 격파가 켜진 뒤 늦게 적용). 스폰 채우기와 1.5 · 4초 다시 보내기(ACO_MissionGenerator) 때 부른다.
+        public void _SyncRevive()
+        {
+            if (!TargetHealth || TargetHealth.Health <= 0f || !gameObject.activeInHierarchy || Networking.IsOwner(TargetHealth.gameObject)) { return; }
+            if (!_exploded) { return; }
+            _exploded = false;
+            SetDeathVisuals(false);
+            WakeUp();
+            _disabled = false;
+            _fireCooldown = 0f;
+            Debug.Log("[ACO_SYNC] 표시 복구(격파 상태였음): " + gameObject.name + " 체력 " + TargetHealth.Health.ToString("F0") + "/" + TargetHealth.FullHealth.ToString("F0"));
         }
     }
 }

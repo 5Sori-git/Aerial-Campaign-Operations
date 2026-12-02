@@ -1,5 +1,6 @@
 using UdonSharp;
 using UnityEngine;
+using TMPro;
 using VRC.SDKBase;
 using SaccFlightAndVehicles;
 
@@ -15,11 +16,18 @@ namespace ACO
     public class ACO_CockpitMap : UdonSharpBehaviour
     {
         public const int MAX_BLIPS = 320;
+        public const int SEAT_ANY = 0;        // 이 기체에 타고 있으면(조종석 · 뒷자리)
+        public const int SEAT_PILOT = 1;      // 조종석에서만(앞좌석 지도 — 6-346)
+        public const int SEAT_PASSENGER = 2;  // 뒷자리에서만(F형 뒷좌석 지도 — 6-346)
         private const int ECM_RING_SEGMENTS = 40;
         [Tooltip("ECM 재밍 구역 원의 색")]
         public Color EcmColor = new Color(0.3f, 1f, 0.4f, 1f);
         [Tooltip("ECM 재밍 구역 원의 굵기(지도 폭 대비)")]
         public float EcmRingWidth = 0.008f;
+        [Tooltip("적 재머 구역 원의 색(6-332 — 노랑)")]
+        public Color EnemyJamColor = new Color(1f, 0.85f, 0.15f, 1f);
+        [Tooltip("교전 공역 원(6-333 브레이킹 포인트)")]
+        public Color ZoneColor = new Color(0.9f, 0.95f, 1f, 0.8f);
         private const int MAX_VERTICES = 65000;
 
         [Header("참조")]
@@ -35,6 +43,29 @@ namespace ACO
         public MeshFilter BlipFilter;
         [Tooltip("공역 테두리 고리(지름 1 = 공역 지름). 비워도 된다")]
         public Transform Border;
+
+        [Header("항모 (아군 기지, 고정 위치)")]
+        [Tooltip("Bake가 작전 테이블의 HomeBase(항모)를 넣는다. 비우면 그리지 않는다. 움직이지 않으니 지도 좌표는 공역이 정해질 때 한 번만 계산한다")]
+        public Transform HomeBase;
+        [Tooltip("항모 표시(속 빈 파란 마름모) 크기 — 점 크기 배수")]
+        public float HomeScale = 1.7f;
+        [Tooltip("마름모 속 색(바다 바탕에 가깝게)")]
+        public Color HomeInnerColor = new Color(0.03f, 0.06f, 0.1f, 1f);
+
+        [Header("격자 (6-301 — 작전 기록판 좌표와 같은 격자, 벽걸이 지도)")]
+        [Tooltip("격자 정의(작전 기록판) — Bake가 넣는다. 비우면 격자를 그리지 않는다")]
+        public ACO_MissionLog GridLog;
+        [Tooltip("격자 선 메시(ACO/RadarVertexColor) — 스크립트가 만든다. 비우면 격자 없음(조종석 지도)")]
+        public MeshFilter GridFilter;
+        [Tooltip("격자 이름표 — 앞 절반 = 열(A~, 위쪽 가장자리), 뒤 절반 = 행(1~, 왼쪽 가장자리). 프리팹 빌더가 만든다")]
+        public Transform[] GridLabels;
+        [Tooltip("격자 선 굵기(화면 한 변 대비)")]
+        public float GridLineWidth = 0.0025f;
+        [Tooltip("이름표와 격자 테두리 사이(화면 한 변 대비)")]
+        public float GridLabelGap = 0.02f;
+
+        [Tooltip("어느 좌석에서 켤지: 0 = 아무 좌석, 1 = 조종석만, 2 = 뒷자리만(6-346)")]
+        public int SeatFilter = SEAT_ANY;
 
         [Header("벽걸이")]
         [Tooltip("켜면 기체 없이 벽에 건 지도로 동작한다. 나 표시를 그리지 않는다")]
@@ -63,6 +94,10 @@ namespace ACO
         public Color ObjectiveColor = new Color(1f, 0.25f, 0.2f, 1f);  // 목표 빨강
         public Color FriendlyColor = new Color(0.35f, 0.65f, 1f, 1f);
         public Color SelfColor = new Color(1f, 1f, 1f, 1f);
+        [Tooltip("내 기체 표시의 어두운 테두리 — 설산(흰 지형) 위에서도 보이게. 알파 0이면 그리지 않는다")]
+        public Color SelfOutlineColor = new Color(0.05f, 0.05f, 0.05f, 1f);
+        [Tooltip("테두리 삼각형 크기(내 기체 표시 대비)")]
+        public float SelfOutlineScale = 1.45f;
 
         private ACO_HexTerrain _terrain;
         private Vector3 _center;
@@ -72,10 +107,19 @@ namespace ACO
         private bool _active;
         private float _timer;
 
+        private bool _gridBuilt;
+        private float _gridK;
+        private Vector3 _gridCenter;
+        private bool _homeSet;
+        private Vector3 _homeMap;
+        private Vector3 _homeCenter;
+        private float _homeK;
+
         private Mesh _blipMesh;
         private Vector3[] _v;
         private Color[] _c;
         private int _n;
+        private int _prevN = 100000;   // 지난 재구성에서 쓴 칸 수(처음엔 전부 접는다)
 
         // 지형 메시(프레임마다 나눠서)
         private bool _building;
@@ -125,17 +169,28 @@ namespace ACO
             _timer = UpdateInterval;
             Start();
 
-            bool mine = WallMode ? PlayerNearby() : Contacts != null && EntityControl != null && Contacts.LocalVehicle == EntityControl;
+            bool mine = WallMode ? PlayerNearby() : Contacts != null && EntityControl != null && Contacts.LocalVehicle == EntityControl && SeatMatches();
             if (mine != _active) { SetActive(mine); }
             if (!mine) { return; }
 
             ResolveFrame();
+            if (GridFilter != null && GridLog != null && (!_gridBuilt || _gridK != _k || _gridCenter != _center)) { BuildGrid(); }
             if (_terrain != null)
             {
                 int seed = _terrain.GetSeed();
                 if (seed != _mapSeed && _terrain.IsBuilt(seed)) { BeginTerrainMesh(seed); }
             }
             Rebuild();
+        }
+
+        /// 좌석 필터(6-346): 조종석만 / 뒷자리만.
+        private bool SeatMatches()
+        {
+            if (SeatFilter == SEAT_ANY) { return true; }
+            int seat = EntityControl.MySeat;
+            if (seat < 0) { return false; }
+            bool pilot = seat == EntityControl.PilotSeat;
+            return SeatFilter == SEAT_PILOT ? pilot : !pilot;
         }
 
         /// 벽걸이: 내가 근처에 있으면 켠다. 기체에 타지 않아도 접촉 목록이 돌게 깨운다.
@@ -163,6 +218,14 @@ namespace ACO
             _center = _terrain != null ? _terrain.transform.position : (gen != null ? gen.transform.position : Vector3.zero);
             _k = 0.5f / Mathf.Max(worldRadius * Margin, 1f);
             if (Border != null) { Border.localScale = Vector3.one * (worldRadius * 2f * _k); }
+            // 항모는 움직이지 않는다 — 공역(중심 · 축척)이 바뀔 때만 지도 좌표를 다시 구한다
+            if (HomeBase != null && (!_homeSet || _homeK != _k || _homeCenter != _center))
+            {
+                _homeMap = ToMap(HomeBase.position);
+                _homeK = _k;
+                _homeCenter = _center;
+                _homeSet = true;
+            }
         }
 
         // ───────────── 점 ─────────────
@@ -172,9 +235,16 @@ namespace ACO
             _n = 0;
             float s = BlipSize * 0.5f;
             ACO_RadarContacts c = Contacts;
+            // 항모: 맨 먼저(유닛 · 나 아래에) 속 빈 파란 마름모
+            if (_homeSet && Mathf.Abs(_homeMap.x) <= 0.5f && Mathf.Abs(_homeMap.y) <= 0.5f)
+            {
+                float hs = s * HomeScale;
+                Diamond(_homeMap, hs, FriendlyColor);
+                Diamond(_homeMap, hs * 0.5f, HomeInnerColor);
+            }
             if (c.Targets != null)
             {
-                for (int i = 0; i < c.Count && _n < MAX_BLIPS - 1; i++)
+                for (int i = 0; i < c.Count && _n < MAX_BLIPS - 2; i++)   // 마지막 두 칸은 내 기체(테두리 + 본체)
                 {
                     if (!c.Visible[i]) { continue; }
                     Transform t = c.Targets[i];
@@ -193,15 +263,25 @@ namespace ACO
                 }
             }
             EcmRings(c);
+            EnemyJamRings(c);
+            ZoneRing(c);
             // 나: 맨 위에 그리도록 마지막
             if (!WallMode)
             {
                 Transform me = EntityControl.transform;
                 Vector3 mf = me.forward;
-                Tri(ToMap(me.position), Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg, s * SelfScale, SelfColor);
+                Vector3 mp = ToMap(me.position);
+                float bearing = Mathf.Atan2(mf.x, mf.z) * Mathf.Rad2Deg;
+                // 어두운 테두리를 먼저(조금 큰 같은 삼각형) — 같은 메시라 나중에 그린 흰 삼각형이 위에 온다
+                if (SelfOutlineColor.a > 0f) { Tri(mp, bearing, s * SelfScale * SelfOutlineScale, SelfOutlineColor); }
+                Tri(mp, bearing, s * SelfScale, SelfColor);
             }
 
-            for (int v = _n * 4; v < _v.Length; v++) { _v[v] = Vector3.zero; }
+            // 남은 칸은 접는다 — 지난번에 쓴 칸까지만(2026-11-30: 매번 1280칸 전부를 0으로 채웠다)
+            int clearEnd = Mathf.Min(_prevN * 4, _v.Length);
+            Vector3 zero = Vector3.zero;
+            for (int v = _n * 4; v < clearEnd; v++) { _v[v] = zero; }
+            _prevN = _n;
             _blipMesh.vertices = _v;
             _blipMesh.colors = _c;
             _blipMesh.RecalculateBounds();
@@ -225,7 +305,7 @@ namespace ACO
                     Vector3 p0 = o + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * radius;
                     Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
                     if (Mathf.Abs(p0.x) > 0.5f || Mathf.Abs(p0.y) > 0.5f || Mathf.Abs(p1.x) > 0.5f || Mathf.Abs(p1.y) > 0.5f) { continue; }
-                    if (_n >= MAX_BLIPS - 1) { return; }
+                    if (_n >= MAX_BLIPS - 2) { return; }   // 내 기체 두 칸을 남긴다
                     Vector3 d = p1 - p0;
                     Vector3 r = new Vector3(d.y, -d.x, 0f).normalized * (EcmRingWidth * 0.5f);
                     int v = _n * 4;
@@ -234,6 +314,62 @@ namespace ACO
                     _v[v + 2] = p1 + r;
                     _v[v + 3] = p1 - r;
                     Fill(v, EcmColor);
+                }
+            }
+        }
+
+        /// 교전 공역(6-333 브레이킹 포인트): 흰 테두리 원. 지도 밖의 호는 그리지 않는다.
+        private void ZoneRing(ACO_RadarContacts c)
+        {
+            ACO_PhaseModule zm = c.GetZoneModule();
+            if (zm == null) { return; }
+            Vector3 o = ToMap(zm.GetZoneCenter());
+            float radius = zm.GetZoneRadius() * _k;
+            for (int s = 0; s < ECM_RING_SEGMENTS; s++)
+            {
+                float a0 = s * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                float a1 = (s + 1) * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                Vector3 p0 = o + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * radius;
+                Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
+                if (Mathf.Abs(p0.x) > 0.5f || Mathf.Abs(p0.y) > 0.5f || Mathf.Abs(p1.x) > 0.5f || Mathf.Abs(p1.y) > 0.5f) { continue; }
+                if (_n >= MAX_BLIPS - 2) { return; }   // 내 기체 두 칸을 남긴다
+                Vector3 d = p1 - p0;
+                Vector3 r = new Vector3(d.y, -d.x, 0f).normalized * (EcmRingWidth * 0.5f);
+                int v = _n * 4;
+                _v[v] = p0 - r;
+                _v[v + 1] = p0 + r;
+                _v[v + 2] = p1 + r;
+                _v[v + 3] = p1 - r;
+                Fill(v, ZoneColor);
+            }
+        }
+
+        /// 살아 있는 적 재머 구역(6-332): 노란 테두리 원. 지도 밖의 호는 그리지 않는다.
+        private void EnemyJamRings(ACO_RadarContacts c)
+        {
+            if (c.EnemyJammers == null) { return; }
+            for (int i = 0; i < c.EnemyJammers.Length; i++)
+            {
+                ACO_EnemyJammer j = c.EnemyJammers[i];
+                if (j == null || !j.IsJamming()) { continue; }
+                Vector3 o = ToMap(j.GetCenter());
+                float radius = j.Radius * _k;
+                for (int s = 0; s < ECM_RING_SEGMENTS; s++)
+                {
+                    float a0 = s * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                    float a1 = (s + 1) * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                    Vector3 p0 = o + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * radius;
+                    Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
+                    if (Mathf.Abs(p0.x) > 0.5f || Mathf.Abs(p0.y) > 0.5f || Mathf.Abs(p1.x) > 0.5f || Mathf.Abs(p1.y) > 0.5f) { continue; }
+                    if (_n >= MAX_BLIPS - 2) { return; }   // 내 기체 두 칸을 남긴다
+                    Vector3 d = p1 - p0;
+                    Vector3 r = new Vector3(d.y, -d.x, 0f).normalized * (EcmRingWidth * 0.5f);
+                    int v = _n * 4;
+                    _v[v] = p0 - r;
+                    _v[v + 1] = p0 + r;
+                    _v[v + 2] = p1 + r;
+                    _v[v + 3] = p1 - r;
+                    Fill(v, EnemyJamColor);
                 }
             }
         }
@@ -276,10 +412,94 @@ namespace ACO
             Fill(v, col);
         }
 
+        private void Diamond(Vector3 p, float s, Color col)
+        {
+            if (_n >= MAX_BLIPS) { return; }
+            int v = _n * 4;
+            _v[v] = p + new Vector3(0f, s, 0f);
+            _v[v + 1] = p + new Vector3(s, 0f, 0f);
+            _v[v + 2] = p + new Vector3(0f, -s, 0f);
+            _v[v + 3] = p + new Vector3(-s, 0f, 0f);
+            Fill(v, col);
+        }
+
         private void Fill(int v, Color col)
         {
             _c[v] = col; _c[v + 1] = col; _c[v + 2] = col; _c[v + 3] = col;
             _n++;
+        }
+
+        // ───────────── 격자 (6-301) ─────────────
+
+        /// 작전 기록판 격자(열 A~ 서→동, 행 1~ 북→남)를 선 메시로 한 번 만들고 이름표를 놓는다. 공역(중심 · 축척)이 바뀔 때만 다시.
+        private void BuildGrid()
+        {
+            _gridBuilt = true;
+            _gridK = _k;
+            _gridCenter = _center;
+            Vector2 min = GridLog.GetGridMin();
+            Vector2 max = GridLog.GetGridMax();
+            int n = GridLog.GetGridDivisions();
+            float x0 = (min.x - _center.x) * _k;
+            float x1 = (max.x - _center.x) * _k;
+            float y0 = (min.y - _center.z) * _k;
+            float y1 = (max.y - _center.z) * _k;
+            int lines = (n + 1) * 2;
+            Vector3[] v = new Vector3[lines * 4];
+            Color[] c = new Color[lines * 4];
+            int[] t = new int[lines * 6];
+            float w = GridLineWidth * 0.5f;
+            for (int i = 0; i <= n; i++)
+            {
+                float f = i / (float)n;
+                float x = Mathf.Lerp(x0, x1, f);
+                float y = Mathf.Lerp(y0, y1, f);
+                GridQuad(v, t, i * 2, x - w, y0 - w, x + w, y1 + w);
+                GridQuad(v, t, i * 2 + 1, x0 - w, y - w, x1 + w, y + w);
+            }
+            for (int i = 0; i < c.Length; i++) { c[i] = Color.white; }
+            Mesh mesh = GridFilter.sharedMesh;
+            if (!mesh)
+            {
+                mesh = new Mesh();
+                GridFilter.sharedMesh = mesh;
+            }
+            else { mesh.Clear(); }
+            mesh.vertices = v;
+            mesh.colors = c;
+            mesh.triangles = t;
+            mesh.RecalculateBounds();
+
+            if (GridLabels == null) { return; }
+            int half = GridLabels.Length / 2;
+            float cw = (x1 - x0) / n;
+            float ch = (y1 - y0) / n;
+            for (int k = 0; k < GridLabels.Length; k++)
+            {
+                Transform l = GridLabels[k];
+                if (!l) { continue; }
+                bool col = k < half;
+                int idx = col ? k : k - half;
+                bool on = idx < n;
+                if (l.gameObject.activeSelf != on) { l.gameObject.SetActive(on); }
+                if (!on) { continue; }
+                // 열: 위쪽(북) 가장자리 위, 행: 왼쪽(서) 가장자리 밖(행 1 = 북쪽)
+                l.localPosition = col ? new Vector3(x0 + (idx + 0.5f) * cw, y1 + GridLabelGap, 0f) : new Vector3(x0 - GridLabelGap, y1 - (idx + 0.5f) * ch, 0f);
+                TextMeshPro tmp = l.GetComponent<TextMeshPro>();
+                if (tmp) { tmp.text = col ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ".Substring(idx, 1) : (idx + 1).ToString(); }
+            }
+        }
+
+        private void GridQuad(Vector3[] v, int[] t, int q, float ax, float ay, float bx, float by)
+        {
+            int vi = q * 4;
+            int ti = q * 6;
+            v[vi] = new Vector3(ax, ay, 0f);
+            v[vi + 1] = new Vector3(ax, by, 0f);
+            v[vi + 2] = new Vector3(bx, by, 0f);
+            v[vi + 3] = new Vector3(bx, ay, 0f);
+            t[ti] = vi; t[ti + 1] = vi + 1; t[ti + 2] = vi + 2;
+            t[ti + 3] = vi; t[ti + 4] = vi + 2; t[ti + 5] = vi + 3;
         }
 
         // ───────────── 지형 메시 (윗면 육각형만, 프레임마다 나눠 만든다) ─────────────

@@ -71,24 +71,24 @@ MonoBehaviour:
     m_Bits: 16
   AllowFiringWhenGrounded: 0
   LockRange: 3500
-  LockAngle: 25
+  LockAngle: 60
   LockFromCcip: 1
-  LockTime: 1.2
+  LockTime: 1.5
   MaxLockTargets: 4
   CenterSwitchMargin: 1.5
   OneMissilePerTarget: 1
   SlotCount: 4
-  MaxAmmo: 16
+  MaxAmmo: 24
   SlotReloadTime: 12
   LaunchPoints: []
-  Damage: 100
-  MaxSpeed: 400
+  Damage: 200
+  MaxSpeed: 900
   Acceleration: 300
-  TurnRate: 110
-  GuidanceMode: 2
+  TurnRate: 50
+  GuidanceMode: 0
   NavigationConstant: 3
   ProximityRadius: 9
-  SplashRadius: 25
+  SplashRadius: 10
   MinSplashFraction: 0.25
   MissileSplash: 0
   FullPartSplash: 0
@@ -226,7 +226,7 @@ MonoBehaviour:
   Description: 'MULTI-TARGET AAM
 
     LOCKS UP TO FOUR AIRCRAFT AT ONCE AND FIRES
-    ONE MISSILE AT EACH. SHORT LOCK RANGE.'
+    ONE MISSILE AT EACH. LONGER LOCK RANGE THAN STANDARD MISSILES.'
   Price: 6000
   Icon: {fileID: 21300000, guid: b6bb75c93dcaf874d90f276aa0c80e1f, type: 3}
   SortOrder: 10

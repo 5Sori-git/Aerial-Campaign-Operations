@@ -167,6 +167,9 @@ namespace ACO
         public float MaxHeight = 900f;
         [Tooltip("높이를 이 단위(m)로 끊는다 — 계단 모양 + 클라이언트 간 일치")]
         public float HeightStep = 20f;
+        [Tooltip("기둥 경사 치마: 윗면 가장자리에서 바깥으로 이어지는 수평 거리(m)와 그동안 내려가는 높이(m) — 기둥 프리팹(ACO_PrefabBuilder.HexSkirtWidth 800 · HexSkirtGrade 15°)과 같게. 실제 땅 높이(SurfaceHeightAt)에 쓴다")]
+        public float SkirtWidth = 800f;
+        public float SkirtDrop = 214.36f;
         [Tooltip("노이즈 한 칸 크기(m). 클수록 완만하고 큰 지형")]
         public float NoiseScale = 6000f;
         [Range(1, 6)] public int Octaves = 4;
@@ -177,7 +180,7 @@ namespace ACO
         public float SeaLevel = 0f;
 
         [Header("생성")]
-        [Tooltip("월드 시작 시 지형을 만든다(오너가 씨앗을 정한다). 미션마다 새로 만드는 건 생성기의 RegenerateTerrainEachMission")]
+        [Tooltip("월드 시작 시 지형을 만든다(오너가 씨앗을 정한다). 그 뒤로는 게임 진행이 브리핑 리롤 · 미션 뒤 갱신 때 새로 만든다")]
         public bool GenerateOnStart = true;
         [Tooltip("시작 씨앗(0이면 무작위)")]
         public int InitialSeed = 0;
@@ -198,6 +201,9 @@ namespace ACO
         private float[] _cellH;
         private int[] _cellMap;
         private int _mapN;
+        // 주변 두 바퀴(18칸) 축 좌표 차 — 1바퀴 6칸, 2바퀴 12칸(SurfaceHeightAt이 치마를 본다)
+        private int[] _ringQ = { 1, 0, -1, -1, 0, 1, 2, 0, -2, -2, 0, 2, 1, -1, -2, -1, 1, 2 };
+        private int[] _ringR = { 0, 1, 1, 0, -1, -1, 0, 2, 2, 0, -2, -2, 1, 2, 1, -1, -2, -1 };
         private int[] _cellNb; // 칸 i의 dir 이웃 = _cellNb[i * 6 + dir] (-1 = 범위 밖)
         private int _cellCount;
         private GameObject[] _columns;
@@ -1250,6 +1256,100 @@ namespace ACO
         public float[] GetCellHeights() { return _cellH; }
         /// 이웃 표: 칸 i의 dir(0~5) 이웃 = 표[i * 6 + dir], 범위 밖 -1.
         public int[] GetNeighborTable() { return _cellNb; }
+
+        /// 로컬 (x, z)의 실제 땅 높이(로컬 — 바다면 SeaLevel 아래): 그 자리 칸의 윗면과 주변 두 바퀴 기둥의 경사 치마(윗면 가장자리에서 바깥 SkirtWidth까지
+        /// SkirtDrop만큼 내려간다) 중 가장 높은 것. 높은 기둥의 치마는 낮은 이웃 칸 위를 덮으므로 칸 윗면보다 수백 m 높을 수 있다(HYDRA 지면 표 — 사용자 "치마 포함해서야?").
+        /// 이웃 칸이 지금 값보다 낮으면 그 치마도 낮아 건너뛴다(대부분 바로 넘어간다). 다 세워지지 않았으면 칸마다 HeightAt이라 무겁다 — 지형이 세워진 뒤에 부를 것.
+        public float SurfaceHeightAt(float x, float z, int seed)
+        {
+            float R = Mathf.Max(HexRadius, 1f);
+            float w = R * 1.7320508f;
+            float hs = R * 1.5f;
+            float ap = R * 0.8660254f;
+            float rf = z / hs;
+            float qf = x / w - rf * 0.5f;
+            float yf = -qf - rf;
+            float rq = Mathf.Round(qf);
+            float rr = Mathf.Round(rf);
+            float ry = Mathf.Round(yf);
+            float dq = Mathf.Abs(rq - qf);
+            float dr = Mathf.Abs(rr - rf);
+            float dy = Mathf.Abs(ry - yf);
+            if (dq > dr && dq > dy) { rq = -rr - ry; }
+            else if (dr > dy) { rr = -rq - ry; }
+            int q0 = (int)rq;
+            int r0 = (int)rr;
+            float sw = Mathf.Max(SkirtWidth, 0f);
+            float grade = sw > 0f ? SkirtDrop / sw : 0f;
+            if (!_building && _builtSeed == seed && _cellMap != null && _cellH != null && _cellNb != null)
+            {
+                // 다 세워졌다: 이웃 표(_cellNb)로 두 바퀴를 바로 찾는다 — 1바퀴 j = 이웃(i, d), 2바퀴 = 이웃(j, d) · 이웃(j, d + 1)
+                int n = _mapN;
+                float sea = SeaLevel - Mathf.Max(HeightStep, 0.01f);
+                if (r0 < -n || r0 > n || q0 < -n * 2 || q0 > n * 2) { return sea; }
+                int i0 = _cellMap[(r0 + n) * (n * 4 + 1) + (q0 + n * 2)];
+                if (i0 < 0) { return sea; }
+                float top = _cellH[i0];
+                for (int d = 0; d < 6; d++)
+                {
+                    int j = _cellNb[i0 * 6 + d];
+                    if (j < 0) { continue; }
+                    if (_cellH[j] > top) { top = SkirtAt(j, x, z, top, ap, sw, grade); }
+                    int j2 = _cellNb[j * 6 + d];
+                    if (j2 >= 0 && _cellH[j2] > top) { top = SkirtAt(j2, x, z, top, ap, sw, grade); }
+                    int j3 = _cellNb[j * 6 + (d == 5 ? 0 : d + 1)];
+                    if (j3 >= 0 && _cellH[j3] > top) { top = SkirtAt(j3, x, z, top, ap, sw, grade); }
+                }
+                return top;
+            }
+            float best = CellTopAt(q0, r0, seed);
+            for (int k = 0; k < _ringQ.Length; k++)
+            {
+                int q = q0 + _ringQ[k];
+                int r = r0 + _ringR[k];
+                float h = CellTopAt(q, r, seed);
+                if (h <= best) { continue; }   // 치마는 그 기둥 윗면보다 높지 않다
+                float px = x - w * (q + r * 0.5f);
+                float pz = z - hs * r;
+                // 육각 거리(변까지 — 꼭짓점이 ±Z인 육각형의 세 변 법선)
+                float d = Mathf.Max(Mathf.Abs(px), Mathf.Max(Mathf.Abs(0.5f * px + 0.8660254f * pz), Mathf.Abs(-0.5f * px + 0.8660254f * pz)));
+                float e = d - ap;
+                if (e > sw) { continue; }   // 치마 밖(그 아래는 수직 벽)
+                float sfc = e > 0f ? h - e * grade : h;
+                if (sfc > best) { best = sfc; }
+            }
+            return best;
+        }
+
+        /// 칸 j(다 세워진 칸 표)의 치마가 로컬 (x, z)에 닿으면 그 높이와 best 중 큰 것.
+        private float SkirtAt(int j, float x, float z, float best, float ap, float sw, float grade)
+        {
+            float px = x - _cellX[j];
+            float pz = z - _cellZ[j];
+            float d = Mathf.Max(Mathf.Abs(px), Mathf.Max(Mathf.Abs(0.5f * px + 0.8660254f * pz), Mathf.Abs(-0.5f * px + 0.8660254f * pz)));
+            float e = d - ap;
+            if (e > sw) { return best; }
+            float sfc = e > 0f ? _cellH[j] - e * grade : _cellH[j];
+            return sfc > best ? sfc : best;
+        }
+
+        /// 축 좌표 (q, r) 칸의 윗면 높이(로컬 — 바다 · 범위 밖이면 SeaLevel 아래). 다 세워졌으면 칸 표, 아니면 칸 가운데의 HeightAt.
+        private float CellTopAt(int q, int r, int seed)
+        {
+            float sea = SeaLevel - Mathf.Max(HeightStep, 0.01f);
+            if (!_building && _builtSeed == seed && _cellMap != null && _cellH != null)
+            {
+                int n = _mapN;
+                if (r < -n || r > n || q < -n * 2 || q > n * 2) { return sea; }
+                int i = _cellMap[(r + n) * (n * 4 + 1) + (q + n * 2)];
+                return i >= 0 ? _cellH[i] : sea;
+            }
+            float R = Mathf.Max(HexRadius, 1f);
+            float cx = R * 1.7320508f * (q + r * 0.5f);
+            float cz = R * 1.5f * r;
+            if (cx * cx + cz * cz > FieldRadius * FieldRadius) { return sea; }
+            return HeightAt(cx, cz, seed);
+        }
 
         /// 칸 i의 dir(0~5) 방향 이웃 칸 번호. 범위 밖이면 -1.
         public int GetNeighbor(int i, int dir)

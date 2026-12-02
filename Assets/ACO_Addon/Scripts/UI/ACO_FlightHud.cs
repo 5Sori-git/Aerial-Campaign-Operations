@@ -15,6 +15,7 @@ namespace ACO
     ///  - 기총 피퍼: 기수 앞 적기(PipperTargetAngle 안, GunRange 안 — 가장 기수 가까운 것) 거리에서 탄이 닿는 시간 t를 구하고,
     ///    피퍼 = 지금 쏜 탄의 t초 뒤 자리(탄속 + 내 속도 물려받기 + 중력) − 적기 속도 × t. 적기를 피퍼에 겹치면(지금 자리 + 속도 × t = 탄 자리) 맞는다. 적기가 없으면 PipperDefaultRange 거리의 탄 자리.
     ///  - 기체별 값(Bake가 Vehicles와 같은 순서로 채운다): SAV 비행·랜딩기어·플랩·후크·브레이크·기총·플레어, ACO 기본 미사일·특수무장 슬롯, 기총 탄속·중력·물려받기·발사 속도.
+    ///  - ILS(항모 ICLS, 6-201): 기어를 내리고 항모 뒤 접근 구역에 들면 HUD 가운데에 접근 축(세로) · 글라이드 슬로프(가로) 바와 아래 "ICLS 거리".
     ///  - 글자는 TextInterval마다만 바꾼다(문자열 만들기를 줄인다). 위치는 매 프레임.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_FlightHud : UdonSharpBehaviour
@@ -32,14 +33,22 @@ namespace ACO
         public DFUNC_Flares[] FlareFuncs;
         [Tooltip("기본 미사일(특수무장 슬롯 밖의 ACO 미사일 무장)")]
         public ACO_DFUNC_Missile[] Missiles;
+        [Tooltip("F형 후방석 미사일(6-362 · 6-363 — Vehicles와 같은 순서, 없으면 빈칸). 뒷자리에 앉으면 HUD가 이 무장의 잔탄 · 장전 막대를 보여 준다")]
+        public ACO_DFUNC_Missile[] WsoMissiles;
         public ACO_DFUNC_Special[] Specials;
         [Tooltip("SUPPORT 다이얼(지원 호출 — BB/TNK 줄, 6-142)")]
         public ACO_DFUNC_Support[] Supports;
+        [Tooltip("F-35B 저속 모드 제어(6-372 — Vehicles와 같은 순서, 없으면 빈칸). 저속 모드면 STOVL · 노즐 각도 · 상승/하강 속도를 보이고, 후크 없는 형식이면 HOOK 줄을 숨긴다")]
+        public ACO_StovlControl[] Stovls;
         [Tooltip("기총 탄속(m/s)·중력 배수·기체 속도 물려받기(0~1)·초당 발사 수(잔탄 = 남은 초 × 이것) — Bake가 기총 파티클에서 읽는다")]
         public float[] GunSpeed;
         public float[] GunGravity;
         public float[] GunInherit;
         public float[] GunRate;
+        [Tooltip("ILS(항모 ICLS, 6-201) 접지 목표점 — 가운데 착함 와이어. Bake가 넣는다. 비우면 ILS를 그리지 않는다")]
+        public Transform IlsAim;
+        [Tooltip("착함 방향(수평, 선미 → 함수 — 각진 갑판 축). Bake가 와이어 줄로 잰다")]
+        public Vector3 IlsDir = Vector3.forward;
         [Tooltip("전파고도 레이캐스트 레이어(지면 + 물 — 바다는 트리거라 트리거도 맞힌다)")]
         public LayerMask GroundLayers = 2049 | 16;
         [Tooltip("Bake가 플레이어 기체의 SAV HUD를 숨긴다(SAV_HUDController의 자식 — bigstuff 등 — 을 끈다). 끄고 Bake하면 Bake가 껐던 것만 다시 켠다")]
@@ -50,13 +59,21 @@ namespace ACO
         [Header("표시 (HUD 설정 패널이 바꾼다)")]
         public bool ShowHud = true;
         [Tooltip("크기 배율(HUD 설정 FLIGHT HUD SIZE — 0.6~1.6). 실제 크기 = BaseScale × 이것")]
-        public float Scale = 1f;
+        public float Scale = 1.4f;   // 6-239 기본값
         [Tooltip("기본 크기(설정 ×1.0일 때의 크기 — 예전 1.0이 너무 커서 0.5)")]
         public float BaseScale = 0.5f;
         [Tooltip("밝기(0~1) — 선·글자 알파에 곱한다")]
         [Range(0.1f, 1f)] public float Brightness = 1f;
         [Tooltip("판까지 거리(m) — 멀수록 시준이 정확하다(머리가 움직여도 덜 어긋난다)")]
         public float Distance = 20f;
+        [Tooltip("HUD 그늘 진하기(6-302 — 0 = 끔, HUD 설정 패널이 0.1 단위로 바꾼다). 흰 안개 · 구름 위에서 HUD 뒤를 선글라스처럼 어둡게")]
+        [Range(0f, 0.9f)] public float ShadeStrength = 0f;
+        [Tooltip("HUD 그늘 크기(0 S · 1 L · 2 XL — 가장자리가 흐려지는 타원, 3 = 화면 전체)")]
+        public int ShadeSize = 2;
+        [Tooltip("건 피퍼 크기 배율(6-303 — HUD 설정 패널이 x0.2~x2.0). 고리 반지름만 커지고 선 굵기 · 가운데 점은 그대로(6-321), 거리 글자는 크기 그대로 고리 가장자리를 따라간다")]
+        public float PipperScale = 1f;
+        [Tooltip("그늘 색(알파는 진하기)")]
+        public Color ShadeColor = new Color(0f, 0.02f, 0.03f, 1f);
 
         [Header("구성 (프리팹 빌더)")]
         public Transform Root;
@@ -92,6 +109,8 @@ namespace ACO
         public TextMeshPro StatusText;
         [Tooltip("내 기체가 아군 ECM 구역 안일 때 보이는 문구")]
         public TextMeshPro EcmText;
+        [Tooltip("적 재밍 구역 안에서 깜빡이는 JAMMED(6-332)")]
+        public TextMeshPro JamText;
         [Tooltip("잔탄 세 칸: 고른 무장 쉐브론 | 무장 이름(AmmoText) | 수(오른쪽 맞춤) — 한 줄씩")]
         public TextMeshPro AmmoMarkText;
         public TextMeshPro AmmoText;
@@ -101,6 +120,17 @@ namespace ACO
         public GameObject SlotGroup;
         public Transform[] SlotBars;
         public Transform[] SlotFills;
+        [Tooltip("ILS 바 묶음(HUD 가운데) — 세로 바 = 접근 축, 가로 바 = 글라이드 슬로프")]
+        public GameObject IlsGroup;
+        public Transform IlsLoc;
+        public Transform IlsGs;
+        [Tooltip("가운데 아래 \"ICLS 거리\"")]
+        public TextMeshPro IlsText;
+        [Tooltip("F-35B 저속 모드 표시(가운데 아래, 노란색 — 들어가고 나오는 중에는 깜빡임). HUD 색 설정을 따르지 않는다")]
+        public TextMeshPro StovlText;
+        [Tooltip("HUD 그늘 메시(Canvas 자식, ACO/RadarVertexColor · ZTest Always · 렌더 큐 3990 — HUD 선 · 글자 뒤). 스크립트가 크기별 메시를 만든다(6-302)")]
+        public MeshFilter ShadeFilter;
+        public MeshRenderer ShadeRenderer;
 
         [Header("값")]
         public float HeadingScale = 0.35f;     // 단위/도
@@ -118,10 +148,31 @@ namespace ACO
         public Vector2 LadderWindow = new Vector2(11f, 10.5f);
         [Tooltip("전파고도를 보이는 높이(ft) 아래")]
         public float RadarAltBelow = 2500f;
+        [Tooltip("AOA 표시 저속 보정(6-299): 공기 속도에 기수 방향으로 이만큼(m/s) 더해 계산 — 정지 · 저속에서 속도 방향이 정해지지 않아 값이 튀던 것. 물리 · 리미터는 SAV 값 그대로")]
+        public float AoaLowSpeedBias = 2f;
+        [Tooltip("이 속도(m/s)에서 보정이 0이 된다(그 위는 SAV 값과 같음)")]
+        public float AoaBiasFadeSpeed = 30f;
         public float GunRange = 1500f;
         public float PipperTargetAngle = 12f;
         public float PipperDefaultRange = 700f;
         public float TextInterval = 0.1f;
+
+        [Header("ILS (6-201)")]
+        [Tooltip("글라이드 슬로프 각도(°) — 실제 항모 3.5")]
+        public float IlsGlide = 3.5f;
+        [Tooltip("접지 때 기체 기준점(트랜스폼)의 갑판 위 높이(m) — 글라이드 슬로프를 이만큼 올려 잰다(FA-18 주기 상태 0.94m)")]
+        public float IlsHeight = 1f;
+        [Tooltip("보이는 거리(m, 목표점까지 접근 축 방향) — 10NM")]
+        public float IlsRange = 18520f;
+        [Tooltip("접근 축에서 벗어나도 보이는 각도(°)")]
+        public float IlsSector = 35f;
+        [Tooltip("목표점 앞 이 거리(m) 안이면 숨긴다(목표점을 지났거나 바로 위 — 각도가 튄다)")]
+        public float IlsMinDistance = 20f;
+        [Tooltip("바가 끝까지 가는 벗어남(°): 좌우 · 상하")]
+        public float IlsLocFull = 4f;
+        public float IlsGsFull = 1.5f;
+        [Tooltip("바가 끝까지 갔을 때 가운데에서 떨어진 거리(판 단위)")]
+        public float IlsTravel = 4f;
 
         public const int SIGHT_NONE = 0;
         public const int SIGHT_GUN = 1;
@@ -133,6 +184,7 @@ namespace ACO
         private const float TAN1 = 0.017455065f;
 
         private int _vehicle = -1;
+        private bool _passenger;   // 6-363: F형 뒷자리에 앉은 화면 — 조종사 쪽에서만 아는 값(G · 받음각 · 스로틀 입력 · 고른 무장 · 지원 경고)은 숨기고 뒷자리 미사일만
         private bool _shown;
         private float _previewUntil;
         private float _textTimer;
@@ -161,6 +213,7 @@ namespace ACO
         private ACO_DFUNC_Missile _selectedAco;
         private bool _started;
         private Vector3 _ladderFlat = Vector3.forward;
+        private float _ilsDist = -1f;
 
         void Start()
         {
@@ -199,7 +252,7 @@ namespace ACO
             Start();
             VRCPlayerApi lp = Networking.LocalPlayer;
             if (!Utilities.IsValid(lp) || Root == null) { return; }
-            int v = FindPilotedVehicle();
+            int v = FindHudVehicle();
             if (ShowHud && v < 0 && Time.time < _previewUntil) { PreviewFrame(lp); return; }
             if (!ShowHud || v < 0) { if (_shown) { SetShown(false); } _vehicle = -1; return; }
             if (v != _vehicle) { _vehicle = v; _gunTarget = null; _textTimer = 0f; }
@@ -218,17 +271,19 @@ namespace ACO
             Vector3 fwd = vt.forward;
             float heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             if (heading < 0f) { heading += 360f; }
-            float kt = air != null ? air.AirSpeed * KT : 0f;
+            Vector3 vel = air != null ? air.CurrentVel : Vector3.zero;
+            // 뒷자리(오너 아님): SAV 공기 속도는 조종사 쪽 계산이라 동기화된 기체 속도로
+            float kt = air != null ? (_passenger ? vel.magnitude : air.AirSpeed) * KT : 0f;
             float seaLevel = air != null ? air.SeaLevel : 0f;
             float ft = (vt.position.y - seaLevel) * FT;
-            Vector3 vel = air != null ? air.CurrentVel : Vector3.zero;
 
             UpdateTape(HeadingTicks, HeadingLabels, _headingVal, heading, 5f, 10, HeadingScale, true, 360);
             UpdateTape(SpeedTicks, SpeedLabels, _speedVal, kt, 10f, 50, SpeedScale, false, 0);
             UpdateTape(AltTicks, AltLabels, _altVal, ft, 100f, 500, AltScale, false, 0);
             UpdateLadder(inv, fwd, vt.up, scale);
             UpdateVelocityMarker(inv, vel, scale);
-            UpdateThrottle(air);
+            UpdateIls(v, air, vt.position);
+            UpdateThrottle(v, air);
             UpdateSelection(v);
             UpdatePipper(v, inv, head, vt, vel, scale);
             UpdateSlotBars();
@@ -268,15 +323,26 @@ namespace ACO
             UpdateTape(AltTicks, AltLabels, _altVal, 12000f, 100f, 500, AltScale, false, 0);
             UpdateLadder(inv, fwd, rot * Vector3.up, scale);
             UpdateVelocityMarker(inv, fwd * 230f, scale);
+            SetActive(IlsGroup, false);
+            if (IlsText) { SetActive(IlsText.gameObject, false); }
+            _ilsDist = -1f;
         }
 
-        /// 내가 조종 중인 플레이어 기체(Vehicles 번호), 없으면 -1.
-        private int FindPilotedVehicle()
+        /// 내가 조종 중인 플레이어 기체(Vehicles 번호), 없으면 -1. F형 뒷자리(후방석 미사일이 있는 기체의 승객석)에 앉았으면 그 기체 + _passenger(6-363).
+        private int FindHudVehicle()
         {
+            _passenger = false;
             if (Contacts == null || Contacts.LocalVehicle == null || Vehicles == null) { return -1; }
             SaccEntity e = Contacts.LocalVehicle;
-            if (!e.Piloting) { return -1; }
-            for (int i = 0; i < Vehicles.Length; i++) { if (Vehicles[i] == e) { return i; } }
+            bool rear = !e.Piloting && e.MySeat > -1 && e.MySeat != e.PilotSeat;
+            if (!e.Piloting && !rear) { return -1; }
+            for (int i = 0; i < Vehicles.Length; i++)
+            {
+                if (Vehicles[i] != e) { continue; }
+                if (rear && (WsoMissiles == null || i >= WsoMissiles.Length || WsoMissiles[i] == null)) { return -1; }
+                _passenger = rear;
+                return i;
+            }
             return -1;
         }
 
@@ -309,8 +375,236 @@ namespace ACO
         /// HUD 녹색 계열인가(색을 바꿀 대상 — 빨강 경고·파랑 아군 같은 다른 색은 그대로).
         private bool IsHudGreen(Color c) { return c.g > 0.7f && c.r < 0.5f && c.b < 0.6f; }
 
+        private float _pipperApplied = -1f;
+        private Transform _pipperRange;
+        private Vector3 _pipperRangeBase;
+        private bool _pipperRangeBaseSet;
+        private MeshFilter _pipperFilter;
+        private Mesh _pipperMesh;
+
+        // 건 피퍼 고리(6-321): 기본 크기(빌더의 ACO_FHud_Pipper와 같다 — 고리 반지름 1.3 · 선 굵기 0.13, 가운데 점 반지름 0.13)
+        private const float PipperRingRadius = 1.3f;
+        private const float PipperLineWidth = 0.13f;
+        private const float PipperDotRadius = 0.13f;
+        private const int PipperRingSides = 36;
+        private const int PipperDotSides = 12;
+
+        /// 건 피퍼 크기(6-303 · 6-321): 고리 반지름만 크기 배율만큼 바꾸고 선 굵기 · 가운데 점은 그대로(메시를 크기마다 한 번 새로 만든다 — 원본 메시 에셋은 그대로).
+        /// 아주 작을 때(×0.2 근처)는 고리와 점이 붙지 않게 선 ≤ 반지름의 1/4, 점 ≤ 반지름의 1/5. 거리 글자(자식 Range)는 크기 그대로 고리 가장자리를 따라간다.
+        private void ApplyPipperScale()
+        {
+            if (!Pipper) { return; }
+            float k = Mathf.Clamp(PipperScale, 0.2f, 3f);
+            if (Mathf.Abs(k - _pipperApplied) < 0.001f) { return; }
+            _pipperApplied = k;
+            if (_pipperRange == null) { _pipperRange = Pipper.Find("Range"); }
+            if (_pipperRange != null && !_pipperRangeBaseSet)
+            {
+                _pipperRangeBaseSet = true;
+                _pipperRangeBase = _pipperRange.localPosition;
+            }
+            if (_pipperFilter == null) { _pipperFilter = Pipper.GetComponent<MeshFilter>(); }
+            if (_pipperFilter == null)
+            {
+                // 메시가 없는 예전 구성: 통째로 키운다(선도 같이 굵어진다)
+                Pipper.localScale = Vector3.one * k;
+                if (_pipperRange != null) { _pipperRange.localScale = Vector3.one * (1f / k); }
+                return;
+            }
+            Pipper.localScale = Vector3.one;
+            if (_pipperRange != null)
+            {
+                _pipperRange.localScale = Vector3.one;
+                _pipperRange.localPosition = _pipperRangeBase * k;
+            }
+            BuildPipperMesh(PipperRingRadius * k);
+        }
+
+        private void BuildPipperMesh(float r)
+        {
+            float w = Mathf.Min(PipperLineWidth, r * 0.25f);
+            float d = Mathf.Min(PipperDotRadius, r * 0.2f);
+            int ring = PipperRingSides;
+            int dot = PipperDotSides;
+            Vector3[] v = new Vector3[(ring + dot) * 2];
+            int[] t = new int[(ring + dot) * 6];
+            PipperRing(v, t, 0, ring, r, r - w);
+            PipperRing(v, t, ring, dot, d, 0f);
+            if (_pipperMesh == null)
+            {
+                _pipperMesh = new Mesh();
+                _pipperFilter.sharedMesh = _pipperMesh;
+            }
+            else { _pipperMesh.Clear(); }
+            _pipperMesh.vertices = v;
+            _pipperMesh.triangles = t;
+            _pipperMesh.RecalculateBounds();
+        }
+
+        /// 얇은 고리(빌더 BuildThinRingMesh와 같은 꼭짓점 · 삼각형 순서): 칸 start부터 sides개, 바깥 반지름 outer · 안쪽 inner(0이면 원판).
+        private void PipperRing(Vector3[] v, int[] t, int start, int sides, float outer, float inner)
+        {
+            for (int i = 0; i < sides; i++)
+            {
+                float a = i * Mathf.PI * 2f / sides;
+                float c = Mathf.Cos(a);
+                float s = Mathf.Sin(a);
+                int vi = (start + i) * 2;
+                v[vi] = new Vector3(c * outer, s * outer, 0f);
+                v[vi + 1] = new Vector3(c * inner, s * inner, 0f);
+                int n = start + (i + 1) % sides;
+                int ti = (start + i) * 6;
+                t[ti] = vi;
+                t[ti + 1] = n * 2;
+                t[ti + 2] = vi + 1;
+                t[ti + 3] = vi + 1;
+                t[ti + 4] = n * 2;
+                t[ti + 5] = n * 2 + 1;
+            }
+        }
+
+        private int _shadeBuiltSize = -1;
+        private float _shadeApplied = -1f;
+        private Material _shadeMat;
+        // 화면 전체 그늘(6-324)은 머리를 둘러싼 구 — 판(Canvas) 크기 · 거리를 거슬러 머리 자리 · 미터 단위로 놓는다
+        private const float ShadeSphereRadius = 1f;
+        private Vector3 _shadeBasePos;
+        private Vector3 _shadeBaseScale;
+        private bool _shadeBaseSet;
+        private float _shadePlacedScale = -1f;
+        private float _shadePlacedDist = -1f;
+        private int _shadePlacedSize = -1;
+
+        /// HUD 그늘(6-302): 진하기 0이면 끄고, 크기가 바뀌면 메시를 다시 만들고, 진하기가 바뀌면 색 알파를 넣는다.
+        private void ApplyShade()
+        {
+            if (!ShadeFilter || !ShadeRenderer) { return; }
+            float a = Mathf.Clamp(ShadeStrength, 0f, 0.9f);
+            bool on = a > 0.001f;
+            if (ShadeFilter.gameObject.activeSelf != on) { ShadeFilter.gameObject.SetActive(on); }
+            if (!on) { return; }
+            int size = Mathf.Clamp(ShadeSize, 0, 3);
+            if (size != _shadeBuiltSize) { BuildShade(size); }
+            PlaceShade();
+            if (_shadeMat == null) { _shadeMat = ShadeRenderer.material; _shadeApplied = -1f; }
+            if (Mathf.Abs(a - _shadeApplied) > 0.001f)
+            {
+                _shadeApplied = a;
+                Color c = ShadeColor;
+                c.a = a;
+                _shadeMat.color = c;
+            }
+        }
+
+        /// 화면 전체(구)면 그늘을 머리(Root 원점)에 반지름 ShadeSphereRadius m로, 아니면 원래 자리 · 크기로. 판 크기 · 거리 · 그늘 크기가 바뀔 때만.
+        private void PlaceShade()
+        {
+            Transform t = ShadeFilter.transform;
+            if (!_shadeBaseSet) { _shadeBaseSet = true; _shadeBasePos = t.localPosition; _shadeBaseScale = t.localScale; }
+            float cs = Canvas ? Mathf.Max(Canvas.localScale.x, 0.0001f) : 1f;
+            float cd = Canvas ? Canvas.localPosition.z : 0f;
+            if (_shadeBuiltSize == _shadePlacedSize && cs == _shadePlacedScale && cd == _shadePlacedDist) { return; }
+            _shadePlacedSize = _shadeBuiltSize;
+            _shadePlacedScale = cs;
+            _shadePlacedDist = cd;
+            if (_shadeBuiltSize >= 3)
+            {
+                t.localPosition = new Vector3(0f, 0f, -cd / cs);
+                t.localScale = Vector3.one * (ShadeSphereRadius / cs);
+            }
+            else
+            {
+                t.localPosition = _shadeBasePos;
+                t.localScale = _shadeBaseScale;
+            }
+        }
+
+        /// 그늘 메시(판 단위 — 1 = 약 1°): S · L · XL = 가장자리 Fade만큼 흐려지는 타원, 화면 전체 = 머리를 둘러싼 단위 구(6-324 — 예전 판 ±2000 사각형은 정면 약 ±88°만 덮어 옆 · 뒤를 보면 그늘이 없었다).
+        /// 셰이더가 양면(Cull Off) · 맨 위(ZTest Always)라 구 안에서는 어느 쪽을 봐도 한 겹만 덮는다.
+        private void BuildShade(int size)
+        {
+            _shadeBuiltSize = size;
+            Mesh mesh = ShadeFilter.sharedMesh;
+            if (!mesh)
+            {
+                mesh = new Mesh();
+                ShadeFilter.sharedMesh = mesh;
+            }
+            else { mesh.Clear(); }
+            if (size >= 3)
+            {
+                int lat = 12;
+                int lon = 24;
+                Vector3[] sv = new Vector3[(lat + 1) * (lon + 1)];
+                Color[] sc = new Color[sv.Length];
+                int[] st = new int[lat * lon * 6];
+                for (int y = 0; y <= lat; y++)
+                {
+                    float th = y * Mathf.PI / lat;
+                    float sy = Mathf.Cos(th);
+                    float sr = Mathf.Sin(th);
+                    for (int x = 0; x <= lon; x++)
+                    {
+                        float ph = x * Mathf.PI * 2f / lon;
+                        int i = y * (lon + 1) + x;
+                        sv[i] = new Vector3(sr * Mathf.Cos(ph), sy, sr * Mathf.Sin(ph));
+                        sc[i] = Color.white;
+                    }
+                }
+                int si = 0;
+                for (int y = 0; y < lat; y++)
+                {
+                    for (int x = 0; x < lon; x++)
+                    {
+                        int a = y * (lon + 1) + x;
+                        int b = a + lon + 1;
+                        st[si++] = a; st[si++] = b; st[si++] = a + 1;
+                        st[si++] = a + 1; st[si++] = b; st[si++] = b + 1;
+                    }
+                }
+                mesh.vertices = sv;
+                mesh.colors = sc;
+                mesh.triangles = st;
+                mesh.RecalculateBounds();
+                return;
+            }
+            float ax = size == 0 ? 26f : (size == 1 ? 34f : 40f);
+            float ay = size == 0 ? 15f : (size == 1 ? 20f : 25f);
+            float fade = size == 0 ? 8f : (size == 1 ? 11f : 14f);
+            int seg = 64;
+            Vector3[] v = new Vector3[1 + seg * 2];
+            Color[] c = new Color[v.Length];
+            int[] t = new int[seg * 9];
+            Color clear = new Color(1f, 1f, 1f, 0f);
+            v[0] = Vector3.zero;
+            c[0] = Color.white;
+            for (int i = 0; i < seg; i++)
+            {
+                float ang = i * Mathf.PI * 2f / seg;
+                float cs = Mathf.Cos(ang);
+                float sn = Mathf.Sin(ang);
+                v[1 + i] = new Vector3(cs * ax, sn * ay, 0f);
+                c[1 + i] = Color.white;
+                v[1 + seg + i] = new Vector3(cs * (ax + fade), sn * (ay + fade), 0f);
+                c[1 + seg + i] = clear;
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                int n = (i + 1) % seg;
+                int k = i * 9;
+                t[k] = 0; t[k + 1] = 1 + i; t[k + 2] = 1 + n;
+                t[k + 3] = 1 + i; t[k + 4] = 1 + seg + i; t[k + 5] = 1 + seg + n;
+                t[k + 6] = 1 + i; t[k + 7] = 1 + seg + n; t[k + 8] = 1 + n;
+            }
+            mesh.vertices = v;
+            mesh.colors = c;
+            mesh.triangles = t;
+            mesh.RecalculateBounds();
+        }
+
         private void ApplyLook()
         {
+            ApplyPipperScale();
             float scale = Mathf.Max(Scale * BaseScale, 0.05f);
             float dist = Mathf.Max(Distance, 1f);
             if (scale != _scaleApplied || dist != _distApplied)
@@ -323,6 +617,7 @@ namespace ACO
                     Canvas.localScale = Vector3.one * (dist * TAN1 * scale);
                 }
             }
+            ApplyShade();   // 판 크기 · 거리를 정한 뒤(화면 전체 구가 머리 자리를 따라가게)
             float b = Mathf.Clamp(Brightness, 0.1f, 1f);
             if (Mathf.Abs(b - _appliedBright) < 0.001f) { return; }
             _appliedBright = b;
@@ -426,21 +721,100 @@ namespace ACO
             }
         }
 
+        /// 속도 벡터가 마지막으로 붙어 있던 창 테두리 방향(6-320 — 정확히 뒤로 갈 때 쓴다, 처음엔 아래)
+        private Vector2 _fpmEdgeDir;
+
+        /// 속도 벡터(6-320): 창(LadderWindow) 안이면 실제 방향. 밖이면 HUD 가운데에서 속도 방향으로 곧게 뻗어 창 테두리에 닿는 자리에 붙이고(모서리에서도 방향이 맞다),
+        /// 기수에서 90° 넘게 벌어져도(옆 · 뒤 미끄러짐, 후진) 가운데로 튀지 않고 속도가 향하는 쪽(기수 기준 위 · 아래 · 좌 · 우) 테두리에 붙인다.
+        /// 정확히 뒤면 직전 테두리 방향(처음이면 아래). 테두리에 붙은 동안 0.25초 켜짐 · 꺼짐으로 깜빡인다(ILS 바와 같은 주기). 5 m/s 미만은 가운데(깜빡임 없음).
         private void UpdateVelocityMarker(Quaternion inv, Vector3 vel, float scale)
         {
             if (!VelocityMarker) { return; }
             Vector2 p = Vector2.zero;
-            bool ok = vel.sqrMagnitude > 25f && Project(inv, vel, scale, out p);
-            if (!ok) { p = Vector2.zero; }
-            // 창 밖으로 나가면 가장자리에 붙인다
-            p.x = Mathf.Clamp(p.x, -LadderWindow.x, LadderWindow.x);
-            p.y = Mathf.Clamp(p.y, -LadderWindow.y, LadderWindow.y);
+            bool edge = false;
+            float vv = vel.sqrMagnitude;
+            if (vv > 25f)
+            {
+                Vector3 l = inv * vel;
+                Vector2 lat = new Vector2(l.x, l.y);
+                float wx = Mathf.Max(LadderWindow.x, 0.01f);
+                float wy = Mathf.Max(LadderWindow.y, 0.01f);
+                if (l.z > 0.01f)
+                {
+                    p = lat / (l.z * TAN1 * scale);
+                    float k = Mathf.Max(Mathf.Abs(p.x) / wx, Mathf.Abs(p.y) / wy);
+                    if (k > 1f)
+                    {
+                        p = p / k;
+                        edge = true;
+                    }
+                }
+                else
+                {
+                    edge = true;
+                    Vector2 d;
+                    if (lat.sqrMagnitude > vv * 0.0001f) { d = lat.normalized; }
+                    else { d = _fpmEdgeDir.sqrMagnitude > 0.5f ? _fpmEdgeDir : new Vector2(0f, -1f); }
+                    float k = Mathf.Max(Mathf.Abs(d.x) / wx, Mathf.Abs(d.y) / wy);
+                    p = d / Mathf.Max(k, 0.0001f);
+                }
+                if (edge && p.sqrMagnitude > 0.0001f) { _fpmEdgeDir = p.normalized; }
+            }
             VelocityMarker.localPosition = new Vector3(p.x, p.y, 0f);
+            SetActive(VelocityMarker.gameObject, !edge || Time.time % 0.5f < 0.25f);
+        }
+
+        // ───────────── ILS(항모 ICLS, 6-201) ─────────────
+
+        /// 기어를 내리고 떠 있을 때, 목표점(가운데 와이어 + IlsHeight) 뒤 IlsMinDistance ~ IlsRange, 접근 축 ±IlsSector 안이면 바 두 개를 보인다.
+        /// 세로 바 = 접근 축이 있는 쪽(축 오른쪽에 있으면 왼쪽), 가로 바 = 글라이드 슬로프가 있는 쪽(높으면 아래). 끝까지 가면 깜빡인다.
+        private void UpdateIls(int v, SaccAirVehicle air, Vector3 pos)
+        {
+            if (!IlsGroup) { return; }
+            bool on = false;
+            float locN = 0f;
+            float gsN = 0f;
+            float along = 0f;
+            DFUNC_Gear gear = Gears != null && v < Gears.Length ? Gears[v] : null;
+            Vector3 dir = IlsDir;
+            dir.y = 0f;
+            if (IlsAim != null && gear != null && !gear.GearUp && air != null && !air.Taxiing && dir.sqrMagnitude > 0.001f)
+            {
+                dir = dir.normalized;
+                Vector3 rel = pos - (IlsAim.position + Vector3.up * IlsHeight);
+                along = -(rel.x * dir.x + rel.z * dir.z);           // 목표점 뒤(선미 쪽)로 떨어진 거리
+                float lateral = rel.x * dir.z - rel.z * dir.x;       // 접근 축 오른쪽 +
+                if (along > IlsMinDistance && along < IlsRange)
+                {
+                    float loc = Mathf.Atan2(lateral, along) * Mathf.Rad2Deg;
+                    if (Mathf.Abs(loc) <= IlsSector)
+                    {
+                        float gs = Mathf.Atan2(rel.y, along) * Mathf.Rad2Deg - IlsGlide;
+                        locN = -loc / Mathf.Max(IlsLocFull, 0.1f);
+                        gsN = -gs / Mathf.Max(IlsGsFull, 0.1f);
+                        on = true;
+                    }
+                }
+            }
+            SetActive(IlsGroup, on);
+            _ilsDist = on ? along : -1f;
+            if (!on) { return; }
+            bool blink = Time.time % 0.5f < 0.25f;
+            if (IlsLoc)
+            {
+                IlsLoc.localPosition = new Vector3(Mathf.Clamp(locN, -1f, 1f) * IlsTravel, 0f, 0f);
+                SetActive(IlsLoc.gameObject, Mathf.Abs(locN) <= 1f || blink);
+            }
+            if (IlsGs)
+            {
+                IlsGs.localPosition = new Vector3(0f, Mathf.Clamp(gsN, -1f, 1f) * IlsTravel, 0f);
+                SetActive(IlsGs.gameObject, Mathf.Abs(gsN) <= 1f || blink);
+            }
         }
 
         // ───────────── 스로틀·전파고도 ─────────────
 
-        private void UpdateThrottle(SaccAirVehicle air)
+        private void UpdateThrottle(int v, SaccAirVehicle air)
         {
             if (air == null) { return; }
             if (ThrottleFill)
@@ -460,7 +834,9 @@ namespace ACO
                 // 스로틀 입력은 조종사 쪽에만 있다
                 SetActive(ThrottleTarget.gameObject, air.Piloting);
                 Vector3 p = ThrottleTarget.localPosition;
-                p.y = Mathf.Clamp01(air.ThrottleInput) * ThrottleHeight;
+                // 저속 모드(6-372)에서는 ThrottleInput이 제어가 쓰는 호버 값이라 조종사 스로틀(PlayerThrottle)을 따라간다(2026-11-28 사용자 — 셰브론이 스로틀을 안 따라옴)
+                ACO_StovlControl st = Stovls != null && v >= 0 && v < Stovls.Length ? Stovls[v] : null;
+                p.y = Mathf.Clamp01(st != null && st.InStovl() ? air.PlayerThrottle : air.ThrottleInput) * ThrottleHeight;
                 ThrottleTarget.localPosition = p;
             }
         }
@@ -483,6 +859,16 @@ namespace ACO
         {
             _sight = SIGHT_NONE;
             _selectedAco = null;
+            if (_passenger)
+            {
+                // 뒷자리: 조종사가 고른 무장은 이 화면이 모른다 — 기수 십자만, 장전 막대 · 잔탄은 후방석 미사일
+                _selectedAco = WsoMissiles[v];
+                SetActive(GunCross, true);
+                SetActive(WSight, false);
+                SetActive(RocketCross, false);
+                if (Pipper) { SetActive(Pipper.gameObject, false); }
+                return;
+            }
             SaccEntity e = Vehicles[v];
             UdonSharpBehaviour sel = Selected(e.Dial_Functions_R, e.RStickSelection);
             int kind = SightOf(v, sel);
@@ -637,6 +1023,7 @@ namespace ACO
         {
             if (HeadingText) { HeadingText.text = (Mathf.RoundToInt(heading) % 360).ToString("000"); }
             if (EcmText) { SetActive(EcmText.gameObject, Contacts != null && Contacts.LocalJammed); }
+            if (JamText) { SetActive(JamText.gameObject, Contacts != null && Contacts.LocalEnemyJammed && Time.time % 0.8f < 0.55f); }
             if (SpeedText) { SpeedText.text = Mathf.RoundToInt(kt).ToString(); }
             if (AltText) { AltText.text = Mathf.RoundToInt(ft).ToString(); }
             if (RadarAltText)
@@ -652,20 +1039,42 @@ namespace ACO
             bool gearDown = gear != null && !gear.GearUp;
             if (air != null)
             {
-                if (GText) { GText.text = "G " + air.VertGs.ToString("0.0"); }
+                // G · 받음각은 SAV가 동기화해 뒷자리에서도 보인다(사용자 "G랑 받음각도 보여줘"). 뒷자리 받음각은 동기화된 SAV 값 그대로 —
+                // DisplayAoa의 저속 보정은 공기 속도(AirVel, 오너 쪽 계산)를 써서 뒷자리에선 쓰지 않는다. 스로틀 입력은 동기화되지 않아 뒷자리에선 숨긴다(6-363)
+                if (GText) { SetActive(GText.gameObject, true); GText.text = "G " + air.VertGs.ToString("0.0"); }
                 if (AoaText)
                 {
                     SetActive(AoaText.gameObject, gearDown);
-                    if (gearDown) { AoaText.text = "AOA " + air.AngleOfAttack.ToString("0.0"); }
+                    if (gearDown) { AoaText.text = "AOA " + (_passenger ? Mathf.Abs(air.AngleOfAttack) : DisplayAoa(air)).ToString("0.0"); }
                 }
-                if (ThrottleText) { ThrottleText.text = air.AfterburnerOn ? "AB" : "THR " + Mathf.RoundToInt(Mathf.Clamp01(air.ThrottleInput) * 100f); }
+                if (ThrottleText)
+                {
+                    SetActive(ThrottleText.gameObject, !_passenger);
+                    if (!_passenger)
+                    {
+                        // 저속 모드(6-372)에서는 ThrottleInput이 제어가 쓰는 호버 값이라 조종사 입력(0~100% — 애프터버너가 막혀 최대가 AB 지점)을 보인다(2026-11-27 사용자)
+                        ACO_StovlControl st = Stovls != null && v < Stovls.Length ? Stovls[v] : null;
+                        float thr = st != null && st.InStovl() ? air.PlayerThrottle / Mathf.Max(air.ThrottleAfterburnerPoint, 0.01f) : air.ThrottleInput;
+                        ThrottleText.text = air.AfterburnerOn ? "AB" : "THR " + Mathf.RoundToInt(Mathf.Clamp01(thr) * 100f);
+                    }
+                }
             }
             if (StatusText)
             {
                 string s = "";
                 if (gear != null) { s += Lit(gearDown, gearDown ? "GEAR DN" : "GEAR UP") + "\n"; }
                 if (flaps != null) { s += Lit(flaps.Flaps, flaps.Flaps ? "FLAP ON" : "FLAP OFF") + "\n"; }
-                if (hook != null) { s += Lit(hook.HookDown, hook.HookDown ? "HOOK ON" : "HOOK OFF") + "\n"; }
+                ACO_StovlControl stovl = Stovls != null && v < Stovls.Length ? Stovls[v] : null;
+                if (hook != null && (stovl == null || !stovl.HookBlocked())) { s += Lit(hook.HookDown, hook.HookDown ? "HOOK ON" : "HOOK OFF") + "\n"; }
+                bool stovlOn = stovl != null && !_passenger && stovl.InStovl();
+                bool stovlBlink = stovl != null && !_passenger && stovl.Transitioning();
+                if (stovlOn)
+                {
+                    // 저속 모드(6-372): 노즐 각도 · 상승(+)/하강(-) 속도 — 단위는 다른 HUD 글자처럼 m/s 그대로. "STOVL" 자체는 가운데 아래 노란 글자(StovlText)
+                    float vs = stovl.HudVertSpeed;
+                    s += "NOZ " + Mathf.RoundToInt(stovl.NozzleDegrees()) + "\n" + "VS " + (vs >= 0f ? "+" : "") + vs.ToString("0.0") + "\n";
+                }
+                if (StovlText) { SetActive(StovlText.gameObject, (stovlOn || stovlBlink) && (!stovlBlink || Time.time % 0.6f < 0.35f)); }
                 bool airborne = air != null && !air.Taxiing;
                 if (brake != null && airborne && brake.BrakeInput > 0.1f)
                 {
@@ -673,7 +1082,7 @@ namespace ACO
                     s += (Time.time % 1f < 0.6f ? "<color=#FFD050>AIRBRAKE</color>" : "") + "\n";
                 }
                 // 지원 호출 경고(조건이 안 맞을 때 — "TANKER: BANK UNDER 45", "STRIKE: NO LASER SPOT" 등): 깜빡인다
-                ACO_DFUNC_Support supAlert = Supports != null && v < Supports.Length ? Supports[v] : null;
+                ACO_DFUNC_Support supAlert = !_passenger && Supports != null && v < Supports.Length ? Supports[v] : null;
                 string alert = supAlert != null ? supAlert.GetAlert() : "";
                 if (alert != "") { s += (Time.time % 1f < 0.7f ? "<color=#FFD050>" + alert + "</color>" : "") + "\n"; }
                 StatusText.text = s;
@@ -684,6 +1093,12 @@ namespace ACO
                 float hp = air.FullHealth > 0f ? Mathf.Clamp01(air.Health / air.FullHealth) : 0f;
                 if (HpText) { HpText.text = "HP " + Mathf.RoundToInt(hp * 100f) + "%"; }
                 if (HpFill) { Vector3 s = HpFill.localScale; s.x = Mathf.Max(hp, 0.001f); HpFill.localScale = s; }
+            }
+            if (IlsText)
+            {
+                bool ils = _ilsDist >= 0f;
+                SetActive(IlsText.gameObject, ils);
+                if (ils) { IlsText.text = "ICLS " + (Units != null ? Units.Distance(_ilsDist) : Mathf.RoundToInt(_ilsDist) + "m"); }
             }
             if (PipperRangeText)
             {
@@ -705,6 +1120,15 @@ namespace ACO
             string mark = "";
             string names = "";
             string counts = "";
+            if (_passenger)
+            {
+                // 뒷자리: 후방석 미사일 한 줄(6-363)
+                ACO_DFUNC_Missile wso = WsoMissiles[v];
+                AmmoText.text = "MSL\n";
+                if (AmmoMarkText) { AmmoMarkText.text = ">\n"; }
+                if (AmmoCountText) { AmmoCountText.text = (wso != null ? wso.GetAmmo().ToString() : "-") + "\n"; }
+                return;
+            }
             DFUNC_Gun gun = Guns != null && v < Guns.Length ? Guns[v] : null;
             if (gun != null)
             {
@@ -757,5 +1181,19 @@ namespace ACO
         }
 
         private string Mark(bool selected) { return selected ? ">\n" : "\n"; }
+
+        /// HUD AOA(6-299): SAV와 같은 식(피치 · 요 각을 따로 구해 절댓값 큰 쪽, 피치는 ZeroLiftAoA를 뺀다)에
+        /// 공기 속도 + 기수 방향 AoaLowSpeedBias × (1 − 속도 / AoaBiasFadeSpeed) — 정지 · 저속에서 미세한 속도로 값이 튀지 않게. 그 속도 위는 SAV 값과 같다.
+        private float DisplayAoa(SaccAirVehicle air)
+        {
+            Transform t = air.VehicleTransform;
+            if (t == null) { return air.AngleOfAttack; }
+            Vector3 fwd = t.forward;
+            float bias = AoaBiasFadeSpeed > 0f ? AoaLowSpeedBias * Mathf.Clamp01(1f - air.AirSpeed / AoaBiasFadeSpeed) : 0f;
+            Vector3 vel = air.AirVel + fwd * bias;
+            float pitch = Vector3.SignedAngle(fwd, Vector3.ProjectOnPlane(vel, t.right), t.right) - air.ZeroLiftAoA;
+            float yaw = Vector3.SignedAngle(fwd, Vector3.ProjectOnPlane(vel, t.up), t.up);
+            return Mathf.Max(Mathf.Abs(pitch), Mathf.Abs(yaw));
+        }
     }
 }

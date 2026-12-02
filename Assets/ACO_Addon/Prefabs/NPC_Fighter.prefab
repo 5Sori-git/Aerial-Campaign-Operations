@@ -5211,6 +5211,7 @@ MonoBehaviour:
   FireSound: {fileID: 1611820410534860017}
   ShooterFlight: {fileID: 8374105969983717166}
   InheritShooterVelocity: 1
+  ShooterPlatform: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 6
   EffectiveAngle: 3
@@ -5221,6 +5222,7 @@ MonoBehaviour:
   MinDamageInterval: 0.1
   MaxDamageInterval: 0.5
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -10573,7 +10575,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -10652,6 +10654,11 @@ MonoBehaviour:
   MaxAvoidClimbAngle: 55
   AltitudeSettleTime: 2
   SinkLeadTime: 0.8
+  MaxAltitude: 12192
+  CeilingSettleTime: 4
+  FieldRadius: 25000
+  FieldSoftMargin: 1500
+  FieldTurnBoost: 2.5
 --- !u!114 &9040117746691864341
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10708,6 +10715,8 @@ MonoBehaviour:
   Net: {fileID: 6242442683066278762}
   Ace: {fileID: 0}
   GroundAttacker: 0
+  Drone: 0
+  SpawnFx: {fileID: 0}
   MarkerLabel: FTR
   RookieVisuals:
   - {fileID: 8165389971917905688}
@@ -10727,13 +10736,18 @@ MonoBehaviour:
   BodyColliders: []
   PlayerVehicles: []
   Flares: {fileID: 0}
-  RookieFlareChance: 0.05
-  VeteranFlareChance: 0.25
-  AceFlareChance: 0.5
+  RookieFlareChance: 0.1
+  VeteranFlareChance: 0.44
+  AceFlareChance: 0.75
   RespawnPoint: {fileID: 0}
   TargetLayers:
     serializedVersion: 2
     m_Bits: 33554432
+  AirTargetBonus: 0
+  AirPriorityLayers:
+    serializedVersion: 2
+    m_Bits: 536870912
+  SkipCityVehicles: 0
   DetectRange: 2500
   LoseTargetRange: 3500
   RetargetInterval: 0.5
@@ -10832,7 +10846,11 @@ MonoBehaviour:
   HandoffToEngagedPlayer: 1
   HandoffHoldTime: 2
   HandoffCooldown: 5
-  SmoothTime: 0.5
+  HandoffHitGuard: 2
+  SendOnManeuverChange: 1
+  ManeuverFollowUpDelay: 0.15
+  SmoothTime: 0.8
+  KeepVelocityOnCorrect: 1
   HardSnapDistance: 200
   DebugNetwork: 0
 --- !u!114 &1539409839194565117
@@ -10975,8 +10993,10 @@ MonoBehaviour:
   AAMMaxTargetDistance: 6000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 3697451406933362917, guid: 603186772b65bf94cbf05fd05a274111, type: 3}
   LaunchPoints:
@@ -11006,6 +11026,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 8374105969983717166}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &8331962586892104305
 MonoBehaviour:
   m_ObjectHideFlags: 0

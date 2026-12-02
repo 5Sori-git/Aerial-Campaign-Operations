@@ -72,6 +72,13 @@
         "grit": 4.0,
         "hiss": 0.04
       }
+    },
+    "allycrew": {
+      "id": "mRGgdYwUDIAVVVLHDf4T",
+      "name": "carrier crew (6-209 — 목소리 자체에 무전 느낌이 있어 필터 없음)",
+      "settings": {
+        "stability": 0.5
+      }
     }
   },
   "lines": [
@@ -919,6 +926,24 @@
       "text": "[calm] Guardian drone returning to base."
     },
     {
+      "id": "support_wingmen_call",
+      "speaker": "awacs",
+      "path": "Support/Support_WingmenCall.mp3",
+      "text": "[confident, steady] Wingmen inbound. Forming up on you."
+    },
+    {
+      "id": "support_wingmen_down",
+      "speaker": "awacs",
+      "path": "Support/Support_WingmenDown.mp3",
+      "text": "[alarmed, urgent] Wingman down!"
+    },
+    {
+      "id": "support_wingmen_end",
+      "speaker": "awacs",
+      "path": "Support/Support_WingmenEnd.mp3",
+      "text": "[calm, professional] Wingmen are bingo fuel. RTB."
+    },
+    {
       "id": "launch_foxtwo",
       "speaker": "awacs",
       "path": "Launch/Launch_FoxTwo.mp3",
@@ -1244,6 +1269,867 @@
       "settings": {
         "stability": 0.0
       }
+    },
+    {
+      "id": "submarine_clear",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_Clear.mp3",
+      "text": "[relieved, triumphant] Leviathan confirmed destroyed. The carrier is safe. [proud] Outstanding work, all aircraft!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_fail",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_Fail.mp3",
+      "text": "[grim, quiet] The carrier is lost... [heavy] All aircraft, divert to the nearest airfield.",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l01",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L01.mp3",
+      "text": "[alarmed, urgent] Multiple launches detected! Sub-launched cruise missiles, inbound on our carrier! [commanding] All aircraft, return to the fleet and intercept!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l02",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L02.mp3",
+      "text": "[cold, calm, menacing] Leviathan to all tubes. [quiet] Bury that carrier.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_n05",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_N05.mp3",
+      "text": "[alert, urgent] Sonar has a large submerged contact closing on the fleet! [commanding] All aircraft, return to the carrier and fly cap!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_n06",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_N06.mp3",
+      "text": "[quiet, cold, predatory] Periscope depth. [slow, satisfied] There she is... the carrier. [calm order] Flood all tubes.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_n07",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_N07.mp3",
+      "text": "[commanding, fierce] All tubes, fire! [cold fury] Bury that carrier!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_n08",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_N08.mp3",
+      "text": "[alarmed, urgent] Vampire, vampire! Cruise missiles launched from the sub! [commanding] Splash them before they reach the carrier!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_n09",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_N09.mp3",
+      "text": "[urgent] The sub is launching drones! [sharp warning] Watch your six!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_n10",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_N10.mp3",
+      "text": "[cold, clipped] Drones away. [dismissive] Keep them off my back.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_n11",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_N11.mp3",
+      "text": "[alert] More drones from the sub!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l03",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L03.mp3",
+      "text": "[urgent] Vampire, vampire! Missiles inbound!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l04",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L04.mp3",
+      "text": "[urgent warning] Missiles are pulling up for a terminal dive! Splash them before they come down on the carrier!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l05",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_L05.mp3",
+      "text": "[shaken, then steady] We're hit! Damage control's on it. [determined] We'll hold. You just stop the next one!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l06",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_L06.mp3",
+      "text": "[strained, over alarms] Hull integrity critical... [steady, sincere] but nobody's left their post. Every one of us is counting on you!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l07",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L07.mp3",
+      "text": "[calm, resolute] Launch tubes are empty. Surface the boat. [cold] We finish this ourselves.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_l08",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L08.mp3",
+      "text": "[focused] Its missiles are spent. It has to come up to fight. Watch for the sonar marks!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l09",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L09.mp3",
+      "text": "[alert] Sonar contact! It's surfacing inside the marked circle!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l10",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L10.mp3",
+      "text": "[urgent] The sub has surfaced! Hit it before it dives!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l11",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L11.mp3",
+      "text": "[crisp, commanding] Damaged mounts back online. [cold] Engage!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_l12",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L12.mp3",
+      "text": "[warning] It repaired its guns while it was under. Watch yourselves!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l13",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L13.mp3",
+      "text": "[urgent] It's diving! Torpedo in the water, headed for the carrier!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l14",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L14.mp3",
+      "text": "[shouting, fanatical] Blow all ballast! Ramming speed! [manic, feverish] One carrier, and this war ends tomorrow. Ten million lives saved, and all it costs is ours! [laughing madly] This isn't suicide. It's salvation!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_l15",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L15.mp3",
+      "text": "[alarmed] It's going to ram the carrier! [disbelief] That captain's lost his mind. [urgent] Sink it before it hits!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l16",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L16.mp3",
+      "text": "[urgent] Torpedoes in the water! Sink it before it fires again!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l17",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L17.mp3",
+      "text": "[choking, desperate] No... so close... [broken, bitter] ten million people... [hateful whisper] they'll die because of you...!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_l18",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L18.mp3",
+      "text": "[excited] Leviathan is sinking! Splash the sub!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l19",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_L19.mp3",
+      "text": "[proud, steady] It's down! The whole crew's cheering on the flight deck. [grateful] Thank you, all of you!",
+      "model": "eleven_v4",
+      "mix": {
+        "voice": "Tools/aco_sub_l19_voice_src.mp3",
+        "cheer": "Tools/aco_sub_cheer_src.mp3"
+      }
+    },
+    {
+      "id": "submarine_l20",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_L20.mp3",
+      "text": "[panicked, over alarms] We're going under! Abandon ship!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l21",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L21.mp3",
+      "text": "[ecstatic, unhinged] Do you see it? Peace, floating right there! [laughing] History will remember us as saviors!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_l22",
+      "speaker": "awacs",
+      "path": "Submarine/Submarine_L22.mp3",
+      "text": "[urgent] Two kilometers to the carrier! Stop that sub!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l23",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_L23.mp3",
+      "text": "[calm, resolute] Nobody's running. [firm] We trust you!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l24",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L24.mp3",
+      "text": "[screaming, ecstatic] For the ten million!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_l25",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_L25.mp3",
+      "text": "[shouting, impact] Collision! It rammed us... [desperate] we're going down!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_l26",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_L26.mp3",
+      "text": "[frenzied, shouting] Fix those guns! Weld the hatches shut if you have to! [manic] Today we save ten million!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "submarine_n01",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_N01.mp3",
+      "text": "[relieved, then commanding] Missiles are done. [brisk orders] Deck crew, clear the flight deck! Hangar, load ordnance for our pilots! [warm, steady] We'll have a deck waiting for you. [firm] Go hunt that sub!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_n02",
+      "speaker": "allycrew",
+      "path": "Submarine/Submarine_N02.mp3",
+      "text": "[sharp, eager] Aye aye, sir! [busy, shouting over noise] Clearing the deck, ordnance coming up!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_n03",
+      "speaker": "ally",
+      "path": "Submarine/Submarine_N03.mp3",
+      "text": "[calm, steely] It's coming straight for us. [commanding] Damage control teams, stand by! [resolute] Our pilots will stop it. [commanding] Helm, hold course!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "submarine_n04",
+      "speaker": "allycrew",
+      "path": "Submarine/Submarine_N04.mp3",
+      "text": "[firm, steady under pressure] Aye aye, sir! Holding course!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "convoy_ambush",
+      "speaker": "awacs",
+      "path": "Convoy/Convoy_Ambush.mp3",
+      "text": "[urgent] Enemy reinforcements inbound! Cover the convoy!"
+    },
+    {
+      "id": "convoy_final",
+      "speaker": "awacs",
+      "path": "Convoy/Convoy_Final.mp3",
+      "text": "[urgent] Enemy reinforcements inbound! Get the convoy home!"
+    },
+    {
+      "id": "amphibious_strike",
+      "speaker": "awacs",
+      "path": "Amphibious/Amphibious_Strike.mp3",
+      "text": "[urgent] Enemy reinforcements inbound! Cover the landing craft!"
+    },
+    {
+      "id": "precision_start",
+      "speaker": "awacs",
+      "path": "Precision/Precision_Start.mp3",
+      "text": "[serious, focused] Enemy command vehicles are hiding in the city among civilian traffic. Fly low and get eyes on before you shoot."
+    },
+    {
+      "id": "precision_hostile",
+      "speaker": "awacs",
+      "path": "Precision/Precision_Hostile.mp3",
+      "text": "[firm, clear] Hostile vehicle confirmed. Weapons free on that one only."
+    },
+    {
+      "id": "precision_enemydown",
+      "speaker": "awacs",
+      "path": "Precision/Precision_EnemyDown.mp3",
+      "text": "[satisfied, brief] Hostile vehicle destroyed."
+    },
+    {
+      "id": "precision_civhit",
+      "speaker": "awacs",
+      "path": "Precision/Precision_CivHit.mp3",
+      "text": "[sharp, alarmed] Civilian vehicle hit! Watch your fire!"
+    },
+    {
+      "id": "precision_civlast",
+      "speaker": "awacs",
+      "path": "Precision/Precision_CivLast.mp3",
+      "text": "[angry, stern warning] That's two civilians down. One more and we abort the operation!"
+    },
+    {
+      "id": "precision_clear",
+      "speaker": "awacs",
+      "path": "Precision/Precision_Clear.mp3",
+      "text": "[relieved, approving] All hostile vehicles are down. Clean work, all aircraft."
+    },
+    {
+      "id": "precision_fail",
+      "speaker": "awacs",
+      "path": "Precision/Precision_Fail.mp3",
+      "text": "[grim, disappointed] Too many civilian casualties. We're calling off the operation. All aircraft, return to base."
+    },
+    {
+      "id": "tunnel_start",
+      "speaker": "awacs",
+      "path": "Tunnel/Tunnel_Start.mp3",
+      "text": "[serious, urgent] Enemy TELs are hiding inside the tunnel. They'll roll out one at a time. Don't let them launch!"
+    },
+    {
+      "id": "tunnel_emerge",
+      "speaker": "awacs",
+      "path": "Tunnel/Tunnel_Emerge.mp3",
+      "text": "[alarmed, fast] A TEL is rolling out of the tunnel! Hit it before it sets up!"
+    },
+    {
+      "id": "cic_waypoint",
+      "speaker": "awacs",
+      "path": "Cic/Cic_Waypoint.mp3",
+      "text": "[crisp, matter-of-fact] Datalink. Coordinates received."
+    },
+    {
+      "id": "cic_uav",
+      "speaker": "awacs",
+      "path": "Cic/Cic_Uav.mp3",
+      "text": "[calm] UAV en route to your mark."
+    },
+    {
+      "id": "cic_wingmen_call",
+      "speaker": "awacs",
+      "path": "Cic/Cic_WingmenCall.mp3",
+      "text": "[confident, steady] Wingmen inbound to the marked area. Holding cap."
+    },
+    {
+      "id": "cic_wingmen_end",
+      "speaker": "awacs",
+      "path": "Cic/Cic_WingmenEnd.mp3",
+      "text": "[calm, professional] Wingmen bingo fuel. Leaving the area."
+    },
+    {
+      "id": "cic_cruise_launch",
+      "speaker": "allycrew",
+      "path": "Cic/Cic_CruiseLaunch.mp3",
+      "text": "[sharp, eager] Aye aye, sir! [shouting over noise] Cruise missiles away!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "caliburn_l01",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L01.mp3",
+      "text": "[reverent, ecstatic whisper] Let there be light. [rising, fervent] Caliburn opens its eye... [zealous, triumphant] and this sky will be cleansed.",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l02",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L02.mp3",
+      "text": "[alert, urgent] Optical weapon tower detected! [focused] Its jammers are shielding the power grid. Find the three ECM vehicles and take them out!"
+    },
+    {
+      "id": "caliburn_l03",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L03.mp3",
+      "text": "[calm, instructive] Your missiles won't lock the vents while the jammers are up. [firm] ECM vehicles first!"
+    },
+    {
+      "id": "caliburn_l04",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L04.mp3",
+      "text": "[focused] ECM vehicle down!"
+    },
+    {
+      "id": "caliburn_l05",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L05.mp3",
+      "text": "[firm, focused] One jammer left. [urgent] Take it out!"
+    },
+    {
+      "id": "caliburn_l06",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L06.mp3",
+      "text": "[cold, fervent] You tore away our veil? [rising, zealous] Then face the light unshielded.",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l07",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L07.mp3",
+      "text": "[relieved, then urgent] Jamming is down! The exhaust vents on the power towers are exposed. Hit them!"
+    },
+    {
+      "id": "caliburn_l08",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L08.mp3",
+      "text": "[focused] Vent destroyed!"
+    },
+    {
+      "id": "caliburn_l09",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L09.mp3",
+      "text": "[urgent] Last vent! [firm] Knock it out!"
+    },
+    {
+      "id": "caliburn_l11",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L11.mp3",
+      "text": "[alarmed, urgent] Laser lock on one of you! Break hard, don't fly straight!"
+    },
+    {
+      "id": "caliburn_l13",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L13.mp3",
+      "text": "[urgent] Reflector net forming! Watch the blue lines and find a gap!"
+    },
+    {
+      "id": "caliburn_l14",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L14.mp3",
+      "text": "[focused] Reflector down!"
+    },
+    {
+      "id": "caliburn_l15",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L15.mp3",
+      "text": "[shaken, then defiant] The mirrors are broken... [fervent] but the light needs no mirrors!",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l16",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L16.mp3",
+      "text": "[satisfied] All reflectors are down. No more nets!"
+    },
+    {
+      "id": "caliburn_l17",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L17.mp3",
+      "text": "[warning] Their guns around the tower are back online. Watch the low approach!"
+    },
+    {
+      "id": "caliburn_l18",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L18.mp3",
+      "text": "[commanding, zealous] Faithful, take wing! [fervent] Guard Caliburn!",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l19",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L19.mp3",
+      "text": "[alert] Enemy fighters inbound over the tower!"
+    },
+    {
+      "id": "caliburn_l20",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L20.mp3",
+      "text": "[ecstatic, reverent] Pour everything into the lens. [solemn, booming] The light is judgment.",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l21",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L21.mp3",
+      "text": "[urgent, instructive] All vents down! The lens overheats after every shot. Hit it the moment it fires!"
+    },
+    {
+      "id": "caliburn_l22",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L22.mp3",
+      "text": "[excited, urgent] The lens is glowing red! Hit it now!"
+    },
+    {
+      "id": "caliburn_l23",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L23.mp3",
+      "text": "[alert, urgent] Lens is open again. Strike now!"
+    },
+    {
+      "id": "caliburn_l24",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L24.mp3",
+      "text": "[desperate, fervent] The vessel cracks, but the light endures! [screaming] Give it everything!",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l25",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L25.mp3",
+      "text": "[encouraging] The lens is cracking! Keep it up!"
+    },
+    {
+      "id": "caliburn_l26",
+      "speaker": "enemy",
+      "path": "Caliburn/Caliburn_L26.mp3",
+      "text": "[broken, despairing whisper] No... the light... [sobbing] it is leaving us!",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "caliburn_l27",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L27.mp3",
+      "text": "[urgent] Lens destroyed! Get clear, the tower is coming down!"
+    },
+    {
+      "id": "caliburn_l28",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_L28.mp3",
+      "text": "[relieved, proud] The tower is down. Outstanding work, all aircraft."
+    },
+    {
+      "id": "caliburn_start",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_Start.mp3",
+      "text": "[serious] Optical weapon tower detected. Its jammers are shielding the power grid. [urgent] Take out the ECM vehicles first!"
+    },
+    {
+      "id": "caliburn_clear",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_Clear.mp3",
+      "text": "[proud] The tower is down. All aircraft, outstanding work."
+    },
+    {
+      "id": "caliburn_fail",
+      "speaker": "awacs",
+      "path": "Caliburn/Caliburn_Fail.mp3",
+      "text": "[grim] We could not bring down the tower. [heavy] All units, withdraw."
+    },
+    {
+      "id": "breakingpoint_l01",
+      "speaker": "enemy",
+      "path": "BreakingPoint/BreakingPoint_L01.mp3",
+      "text": "[commanding, aggressive] All squadrons, converge on the zone. [cold] Sweep them from the sky.",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "breakingpoint_l02",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_L02.mp3",
+      "text": "[alert, urgent] Multiple bandits closing on the zone. It's going to be a furball. [firm] Stay with your wingman."
+    },
+    {
+      "id": "breakingpoint_l03",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_L03.mp3",
+      "text": "[alert] More bandits inbound. [tense] They keep throwing fighters at us."
+    },
+    {
+      "id": "breakingpoint_l04",
+      "speaker": "enemy",
+      "path": "BreakingPoint/BreakingPoint_L04.mp3",
+      "text": "[furious, shouting] Losses are irrelevant. Send everything we have!",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "breakingpoint_l05",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_L05.mp3",
+      "text": "[focused] They're taking losses, but they keep coming. [firm] Keep the pressure on."
+    },
+    {
+      "id": "breakingpoint_l06",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_L06.mp3",
+      "text": "[excited, urgent] Just a few more kills and their air wing breaks!"
+    },
+    {
+      "id": "breakingpoint_l07",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_L07.mp3",
+      "text": "[tense, urgent] We lost a wingman! [firm] Keep fighting!"
+    },
+    {
+      "id": "breakingpoint_l08",
+      "speaker": "enemy",
+      "path": "BreakingPoint/BreakingPoint_L08.mp3",
+      "text": "[desperate, strained] Too many losses... [breaking] All units, disengage!",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "breakingpoint_l09",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_L09.mp3",
+      "text": "[triumphant] They're breaking off! The enemy air wing is in full retreat!"
+    },
+    {
+      "id": "breakingpoint_start",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_Start.mp3",
+      "text": "[serious] Enemy is committing its entire air wing to this sector. [firm] Bleed them until they break."
+    },
+    {
+      "id": "breakingpoint_clear",
+      "speaker": "awacs",
+      "path": "BreakingPoint/BreakingPoint_Clear.mp3",
+      "text": "[proud] Airspace is ours. Their air wing is broken. Outstanding work."
+    },
+    {
+      "id": "hydra_l01",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L01.mp3",
+      "text": "[alert, urgent] Two contacts, low and fast, Mach two on the waves! [tense] Strategic bombers, heading for the carrier!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l02",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L02.mp3",
+      "text": "[cold, confident, unhurried] Hydra flight, weapons free. [quiet, menacing] Today a carrier goes to the bottom.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l03",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L03.mp3",
+      "text": "[firm, briefing] Listen up. Their jamming means you won't get a lock unless you're close. [commanding] Go for the engines!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l04",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L04.mp3",
+      "text": "[sharp, clipped] Bruiser!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l05",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L05.mp3",
+      "text": "[urgent, alarmed] Vampire, vampire! Inbound on the carrier, splash them!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l06",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L06.mp3",
+      "text": "[dismissive, cold amusement] Too slow.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l07",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L07.mp3",
+      "text": "[urgent] The bombers are coming around! [focused] Get on their tail while they're slow in the turn!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l08",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L08.mp3",
+      "text": "[strained, composed] Lost an engine! [firm] Hold formation!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l09",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L09.mp3",
+      "text": "[excited] Engine down! It's losing speed!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l10",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L10.mp3",
+      "text": "[grim, low] We lost a head... [cold, defiant, menacing] but a hydra doesn't die from losing one.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l11",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L11.mp3",
+      "text": "[excited, urgent] One strategic bomber down! [firm] Stay on the other one!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l12",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L12.mp3",
+      "text": "[alarmed] The last bomber just brought its defenses back online! [warning] Watch the guns!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l13",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L13.mp3",
+      "text": "[calm, clinical] Bay doors open. [cold] Release the drones.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l14",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L14.mp3",
+      "text": "[alert] Drones launching from the bomb bay!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l15",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L15.mp3",
+      "text": "[pleased, quick] Decoy destroyed! [commanding] Now go for the bomber!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l16",
+      "speaker": "ally",
+      "path": "Hydra/Hydra_L16.mp3",
+      "text": "[shaken, then commanding] We've been hit! [urgent] Damage control to the hangar deck!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l17",
+      "speaker": "ally",
+      "path": "Hydra/Hydra_L17.mp3",
+      "text": "[strained, over alarms] Hull integrity critical! [grim] We can't take much more!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_l18",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L18.mp3",
+      "text": "[cold, predatory, savoring it] The carrier's burning. [quiet] Finish it.",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l19",
+      "speaker": "enemy",
+      "path": "Hydra/Hydra_L19.mp3",
+      "text": "[shocked, breaking up, falling] Hydra is... going down...!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
+      "id": "hydra_l20",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_L20.mp3",
+      "text": "[triumphant] Both strategic bombers splashed!",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_clear",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_Clear.mp3",
+      "text": "[relieved, proud] The carrier is safe. Outstanding work, all aircraft.",
+      "model": "eleven_v4"
+    },
+    {
+      "id": "hydra_fail",
+      "speaker": "awacs",
+      "path": "Hydra/Hydra_Fail.mp3",
+      "text": "[grim] The carrier is lost... [heavy] All units, withdraw.",
+      "model": "eleven_v4"
     }
   ]
 }

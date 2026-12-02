@@ -75,8 +75,29 @@ public static partial class ACO_PrefabBuilder
     public static void DestroyAfterSetup(GameObject root)
     {
         root.SetActive(false);
-        root.hideFlags = HideFlags.HideAndDontSave;
-        EditorApplication.delayCall += () => { if (root != null) { UnityEngine.Object.DestroyImmediate(root); } };
+        // 안에 든 프리팹 인스턴스(포탑 등)를 먼저 일반 오브젝트로 푼다(6-360) — 2026-11-24 HYDRA 포탑 인스턴스 부분만 "숨김 + 빌드 제외 + 에디터 저장"(DontSaveInEditor 빠짐)으로
+        // 씬 맨 위에 남아 표적 목록의 빈 칸이 됐다. 풀어 두면 프리팹 연결이 없어 아래 표시가 그대로 남는다. 저장은 이미 끝나 프리팹 에셋에는 영향이 없다.
+        var nested = new List<GameObject>();
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (PrefabUtility.IsOutermostPrefabInstanceRoot(t.gameObject)) { nested.Add(t.gameObject); }
+        }
+        foreach (GameObject n in nested)
+        {
+            if (n != null && PrefabUtility.IsPartOfPrefabInstance(n)) { PrefabUtility.UnpackPrefabInstance(n, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction); }
+        }
+        // 자식까지 저장하지 않게 표시한다 — 루트만 표시하면 지우기 전(delayCall)에 씬을 저장할 때 루트만 빠지고 자식이 씬 맨 위에 떨어져 남는다
+        // (2026-11-14: 잠수함 빌드 직후 저장 → 무장 · SLCM 마커가 원점(모항)에 남아 순양함 VLS가 쐈다)
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) { t.gameObject.hideFlags = HideFlags.HideAndDontSave; }
+        // 지워질 때까지 숨은 고아 정리(6-360)가 건드리지 않게 기억한다. 재컴파일로 delayCall을 잃으면 이 기억도 사라져 다음 Bake · 빌드가 지운다
+        // (2026-11-24 확인: 잃은 임시 루트의 자식은 리로드 뒤 DontSaveInEditor가 빠져 — 저장하면 씬 맨 위 고아가 된다).
+        int id = root.GetInstanceID();
+        ACO_HiddenOrphanCleaner.MarkPending(id);
+        EditorApplication.delayCall += () =>
+        {
+            ACO_HiddenOrphanCleaner.ClearPending(id);
+            if (root != null) { UnityEngine.Object.DestroyImmediate(root); }
+        };
     }
 
     public static void ConfigureModelImporter(string path)

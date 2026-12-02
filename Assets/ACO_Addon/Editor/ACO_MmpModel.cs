@@ -24,7 +24,12 @@ public static partial class ACO_PrefabBuilder
     private const float MmpNozzleZ = -0.135f;    // 노즐 끝(탄체 로컬) — 엔진 불꽃·궤적 자리
     private const float MmpFlameScale = 0.35f;  // SRAAM 엔진 불꽃 대비
 
-    // aco_mmp_pod.py의 LP 0~7(앞줄부터 오른쪽·왼쪽 번갈아). 발사 지점의 앞 = 기수, 위 = 위 — 사출 방향은 모듈의 EjectDirection(아래·조금 앞)
+    // aco_mmp_pod.py의 LP 0~7(앞줄부터 오른쪽·왼쪽 번갈아). 발사 지점의 앞(z+) = 셀 축(아래에서 앞으로 17° — 포드 로컬 (0, 0.287, -0.958)), 위 = 포드 기수 쪽.
+    // SAV DFUNC_AAM처럼 탄은 발사 지점 자세 그대로 나오고 사출도 발사 지점 앞(EjectDirection (0,0,1))으로(2026-12-01 사용자 — 예전엔 앞 = 포드 기수라 탄이 정면을 본 채 아래로 떨어졌다)
+    private static readonly Quaternion MmpLaunchRotation = Quaternion.LookRotation(new Vector3(0f, 0.287f, -0.958f), new Vector3(0f, 0.958f, 0.287f));
+    /// MMP · MSMC 사출 시간(점화 전, 초). 사출 동안 DropTurnRate 200°/초로 표적 쪽으로 돈다 — 셀 축(정면 아래 73°)에서 락온 각도(40°) 끝 표적까지 113°를 다 돌 수 있게(2026-12-01 사용자).
+    /// 0.6초(이론 120°)로 실측하니 처음 0.15초가 느리고 비틀거림(±30°)이 깎아 점화 때 36°가 남았다 → 0.8초(실측 점화 무렵 거의 표적을 본다)
+    public const float MmpDropTime = 0.8f;
     private static readonly Vector3[] MmpLaunch =
     {
         new Vector3(0.064f, 0.58f, -0.77f), new Vector3(-0.064f, 0.58f, -0.77f),
@@ -221,7 +226,9 @@ public static partial class ACO_PrefabBuilder
                 var pods = new List<MeshFilter>();
                 foreach (MeshFilter mf in entity.GetComponentsInChildren<MeshFilter>(true))
                 {
-                    if (mf.sharedMesh != null && mf.sharedMesh.name == MmpMeshName) { pods.Add(mf); }
+                    // 형식별 무장 모형 사본(ACO_Airframe/Profile_X 아래 — F-35B WeaponVis 6-380)은 뺀다: 그 형식의 발사 지점은 프로필이 따로 갖는다.
+                    // 세면 E 모듈 발사 지점에 F-35B 사본 셀이 섞인다(2026-11-30 디버깅)
+                    if (mf.sharedMesh != null && mf.sharedMesh.name == MmpMeshName && mf.GetComponentInParent<ACO_AirframeProfile>(true) == null) { pods.Add(mf); }
                 }
                 sites.Add(new MmpSite { Module = module, Entity = entity, Pods = pods });
             }
@@ -252,7 +259,7 @@ public static partial class ACO_PrefabBuilder
         return list.ToArray();
     }
 
-    /// 셋업 검사: 발사 지점을 고쳐야 하는 MMP 모듈 수(포드가 있는데 발사 지점이 없거나 모듈에 안 들어간 것). 포드가 없는 기체는 세지 않는다(날개 파일런에서 쏜다).
+    /// 셋업 검사: 발사 지점을 고쳐야 하는 MMP 모듈 수(포드가 있는데 발사 지점이 없거나 모듈에 안 들어간 것 · 발사 지점이 옛 방향(포드 기수) · 사출 값이 옛것). 포드가 없는 기체는 세지 않는다(날개 파일런에서 쏜다).
     public static int MmpLaunchPointsMissing()
     {
         int n = 0;
@@ -260,9 +267,24 @@ public static partial class ACO_PrefabBuilder
         {
             if (s.Pods.Count == 0) { continue; }
             Transform[] want = MmpLaunchOrder(s.Pods);
-            if (want == null || !SameTransforms(s.Module.LaunchPoints, want)) { n++; }
+            if (want == null || !SameTransforms(s.Module.LaunchPoints, want) || !MmpModuleLaunchOk(s.Module)) { n++; continue; }
+            foreach (Transform t in want) { if (t.localRotation != MmpLaunchRotation) { n++; break; } }
         }
         return n;
+    }
+
+    /// MMP · MSMC 모듈의 사출 값: 발사 지점 앞(셀 축)으로 사출 · F-35B 레일에서도 발사 지점 자세 · 사출 시간 MmpDropTime.
+    public static void ApplyMmpLaunch(ACO_DFUNC_Missile m)
+    {
+        m.EjectDirection = Vector3.forward;
+        m.LaunchVehicleForward = false;
+        m.KeepLaunchPointDirection = true;
+        m.DropTime = MmpDropTime;
+    }
+
+    public static bool MmpModuleLaunchOk(ACO_DFUNC_Missile m)
+    {
+        return m.EjectDirection == Vector3.forward && m.KeepLaunchPointDirection && Mathf.Approximately(m.DropTime, MmpDropTime);
     }
 
     /// 셋업 검사용: MMP 모듈이 있는데 포드 외형이 없는 기체 이름(쉼표로). 없으면 빈 문자열.
@@ -311,6 +333,7 @@ public static partial class ACO_PrefabBuilder
         foreach (MmpSite s in sites)
         {
             if (s.Pods.Count == 0) { continue; }
+            bool poseChanged = false;
             var pods = new List<MeshFilter>();
             foreach (MeshFilter pod in s.Pods)
             {
@@ -333,9 +356,10 @@ public static partial class ACO_PrefabBuilder
                         if (inScene) { Undo.RegisterCreatedObjectUndo(go, "ACO MMP launch point"); }
                         t = go.transform;
                     }
+                    if (t.localPosition != MmpLaunch[i] || t.localRotation != MmpLaunchRotation || t.localScale != Vector3.one) { poseChanged = true; }
                     if (inScene) { Undo.RecordObject(t, "ACO MMP launch point"); }
                     t.localPosition = MmpLaunch[i];
-                    t.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);   // 앞 = 포드 +y(기수), 위 = 포드 +z
+                    t.localRotation = MmpLaunchRotation;   // 앞 = 셀 축, 위 = 포드 기수 쪽
                     t.localScale = Vector3.one;
                 }
                 MeshRenderer r = pod.GetComponent<MeshRenderer>();
@@ -348,9 +372,15 @@ public static partial class ACO_PrefabBuilder
             }
             if (pods.Count == 0) { continue; }
             Transform[] order = MmpLaunchOrder(pods);
-            if (order == null || SameTransforms(s.Module.LaunchPoints, order)) { continue; }
+            if (order == null) { continue; }
+            if (SameTransforms(s.Module.LaunchPoints, order) && MmpModuleLaunchOk(s.Module))
+            {
+                if (poseChanged) { fixedCount++; Debug.Log($"[ACO] '{s.Entity.name}': MMP 셀 발사 지점 방향을 셀 축으로 맞췄습니다."); }
+                continue;
+            }
             if (inScene) { Undo.RecordObject(s.Module, "ACO MMP launch points"); }
             s.Module.LaunchPoints = order;
+            ApplyMmpLaunch(s.Module);
             if (inScene) { PrefabUtility.RecordPrefabInstancePropertyModifications(s.Module); }
             EditorUtility.SetDirty(s.Module);
             fixedCount++;

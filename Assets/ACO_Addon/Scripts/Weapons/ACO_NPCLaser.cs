@@ -21,6 +21,8 @@ namespace ACO
         public LayerMask BlockLayers = 0;
         [Tooltip("빔이 닿은 곳의 불티(선택 — 월드 파티클, Emit)")]
         public ParticleSystem Sparks;
+        [Tooltip("쏘는 동안만 켜는 것(선택 — HYDRA 레이저 CIWS의 밝은 렌즈, 6-359)")]
+        public GameObject FiringGlow;
 
         private bool _on;
 
@@ -29,6 +31,7 @@ namespace ACO
             if (!_on)
             {
                 if (Beam) { Beam.enabled = false; }
+                if (FiringGlow) { FiringGlow.SetActive(false); }
                 enabled = false;
             }
         }
@@ -38,6 +41,7 @@ namespace ACO
         {
             _on = on;
             if (Beam) { Beam.enabled = on; Beam.widthMultiplier = Width; }
+            if (FiringGlow && FiringGlow.activeSelf != on) { FiringGlow.SetActive(on); }
             enabled = on;
             if (on) { Draw(); }
         }

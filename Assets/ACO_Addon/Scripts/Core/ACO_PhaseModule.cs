@@ -90,6 +90,16 @@ namespace ACO
         public VRCUrl[] BgmUrls;
         [Tooltip("BgmUrls와 같은 순서의 곡 이름 — BGM 패널에 표시(비우면 URL). 인스펙터에서 URL 옆에 넣는다")]
         public string[] BgmNames;
+        [Tooltip("BgmUrls와 같은 순서의 곡별 볼륨 배율(6-176 — 작은 음원 보정). 비거나 0 이하면 1. 플레이어 볼륨 × 배율이 1을 넘으면 1")]
+        public float[] BgmGains;
+        [Tooltip("2단계 곡 풀(6-203 — 단계가 있는 보스: GetBgmStage가 1일 때). 비우면 앞 단계 곡을 이어서 튼다")]
+        public VRCUrl[] BgmUrls2;
+        public string[] BgmNames2;
+        public float[] BgmGains2;
+        [Tooltip("3단계 곡 풀(GetBgmStage가 2일 때 — 잠수함 완전 부상). 비우면 앞 단계 곡을 이어서 튼다")]
+        public VRCUrl[] BgmUrls3;
+        public string[] BgmNames3;
+        public float[] BgmGains3;
 
         // ───────────── 오너 (관리자가 부른다) ─────────────
 
@@ -134,6 +144,8 @@ namespace ACO
 
         /// 표적 마커가 지금 목표 태그를 목표로 표시하는가(점수 할당량처럼 아무거나 잡으면 되는 페이즈는 false).
         public virtual bool MarksObjectiveTag() { return true; }
+        /// 웨이브 증원을 살아 있는 목표 대신 작전 지역(SetModuleSite) 둘레에 뿌린다 — 숨은 목표 위치가 드러나지 않게(6-270 시가지).
+        public virtual bool WaveAroundSite() { return false; }
         /// HUD에 지금 목표 태그의 호위 대상(Role VIP) 항로를 그리는가.
         public virtual bool ShowsEscortRoute() { return false; }
 
@@ -150,6 +162,17 @@ namespace ACO
         public virtual int GetClearBonus() { return ClearBonus; }
         /// 보스 페이즈인가 — 전용 곡(BgmUrls)이 없으면 ACO_Bgm의 보스 기본 풀을 튼다.
         public virtual bool IsBossPhase() { return false; }
+
+        /// 보스 칭호 · 기록 ID(6-341 — ACO_PlayerProgress 보스 목록과 같은 값, 바꾸지 않는다). "" = 보스 칭호 없음.
+        public virtual string GetAchievementId() { return ""; }
+
+        /// 교전 공역(6-333 브레이킹 포인트): 있으면 HUD 마커 ZONE · 레이더 · 조종석 지도 원.
+        public virtual bool HasZone() { return false; }
+        public virtual Vector3 GetZoneCenter() { return Vector3.zero; }
+        public virtual float GetZoneRadius() { return 0f; }
+
+        /// 지금 BGM 단계(0 = BgmUrls, 1 = BgmUrls2, 2 = BgmUrls3 — 6-203). 동기화된 값으로만 정해 모든 화면이 같은 순간에 바꾼다. 기본 0.
+        public virtual int GetBgmStage() { return 0; }
 
         /// 무전 대사: which 0 = 시작, 1 = 성공, 2 = 실패. 비면 "".
         public string GetChatterText(int which)

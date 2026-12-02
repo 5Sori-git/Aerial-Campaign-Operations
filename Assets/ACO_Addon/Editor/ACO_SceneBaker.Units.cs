@@ -241,21 +241,33 @@ public partial class ACO_SceneBaker
             }
         }
         ACO_AAGunSite[] list = sites.ToArray();
+        // 요격 관리자(6-379 — 씬에 하나, ACO → Create Intercept Hub): CIWS 목록을 넣고 무장 · 런처가 미사일에 넘기게 잇는다. 없으면 미사일이 예전 방식으로 직접 판정한다
+        ACO_InterceptHub hub = null;
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (hub == null) { hub = root.GetComponentInChildren<ACO_InterceptHub>(true); }
+        }
+        if (hub != null && !SameSites(hub.Sites, list)) { hub.Sites = list; MarkChanged(hub); }
+        if (hub == null && list.Length > 0) { Debug.LogWarning("[ACO] 미사일 요격: 요격 관리자(ACO_InterceptHub)가 없습니다 — ACO → Create Intercept Hub(없으면 미사일이 직접 판정해 함대전에서 무겁다)."); }
         int linked = 0;
+        int hubLinked = 0;
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_DFUNC_Missile c in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
+                if (c.InterceptHub != hub) { c.InterceptHub = hub; MarkChanged(c); hubLinked++; }
                 if (SameSites(c.InterceptSites, list)) { continue; }
                 c.InterceptSites = list; MarkChanged(c); linked++;
             }
             foreach (ACO_MissileLauncher c in root.GetComponentsInChildren<ACO_MissileLauncher>(true))
             {
+                if (c.InterceptHub != hub) { c.InterceptHub = hub; MarkChanged(c); hubLinked++; }
                 if (SameSites(c.InterceptSites, list)) { continue; }
                 c.InterceptSites = list; MarkChanged(c); linked++;
             }
         }
         if (linked > 0) { Debug.Log($"[ACO] 미사일 요격: 요격 CIWS {list.Length}문을 무장·런처 {linked}곳에 연결했습니다."); }
+        if (hubLinked > 0) { Debug.Log($"[ACO] 미사일 요격: 요격 관리자를 무장·런처 {hubLinked}곳에 연결했습니다."); }
     }
 
     private static bool SameSites(ACO_AAGunSite[] a, ACO_AAGunSite[] b)
@@ -269,15 +281,16 @@ public partial class ACO_SceneBaker
     /// 다른 함선 ×2. 아군 호위 유닛(ACO_EscortUnit, Hostile 아님)의 대공포(이름에 "AAGun") = 아군 요격: 아군 항공기·지상(25, 26), 사거리·반경 1.5km, 배수 1.
     /// 그 밖(지상 대공포·함포 등)은 요격하지 않는다. 기본값을 넣었으면 true. 어느 쪽이든 InterceptDefaultsApplied를 켠다.
     /// 적 CIWS 요격 수치의 판 번호. 수치를 바꾸면 올린다 — 씬·프리팹의 먼저 만든 CIWS에 Bake가 한 번 다시 넣는다.
-    public const int CiwsTuneVersion = 1;
+    public const int CiwsTuneVersion = 3;   // 3(6-350): 쉼 5.5 → 12초
 
-    /// 적 CIWS 요격 수치: AAM 최고 속도(600m/s)면 사거리를 1.5초에 지나 혼자서는 겨우 맞출 수 있고, 다음 발까지 쉰다 — 일제 사격이 뚫는다.
+    /// 적 CIWS 요격 수치(6-186, 바뀜 6-350): 빨리 잡고(반응 0.3 + 격추 0.6초) 오래 쉰다(5.5 → 12초 — 첫 일제 사격은 받아 내고 이어서 쏘면 뚫린다). 사거리는 그대로 900m — 넓히면 함대의 CIWS 범위가 겹쳐 빈틈이 없어진다.
+    /// 쉬는 시간이 재장전 6초 - 격추 0.9초 = 5.1초보다 길어 혼자서도 한 발씩 계속 쏘면 다음 발이 쉬는 틈에 들어가 뚫리고, 일제 사격은 더 쉽게 뚫는다.
     public static void ApplyEnemyCiwsTune(ACO_AAGunSite aa)
     {
         aa.InterceptRange = 900f;
-        aa.InterceptReactionTime = 0.5f;
-        aa.InterceptKillTime = 1f;
-        aa.InterceptCooldown = 1.5f;
+        aa.InterceptReactionTime = 0.3f;
+        aa.InterceptKillTime = 0.6f;
+        aa.InterceptCooldown = 12f;
         aa.InterceptTuneVersion = CiwsTuneVersion;
     }
 
@@ -316,6 +329,7 @@ public partial class ACO_SceneBaker
     }
 
     private const int TelPoolSize = 3;
+    private const int CityVehiclePoolSize = 20;   // 시가지 정밀 타격 적 3 + 민간 14 + 여유(6-270)
 
     /// 유닛 풀에 없는 필수 유닛(프리팹 이름). Setup Check가 보여 주고 [고치기]가 AddPoolUnits로 넣는다.
     public static List<string> MissingPoolUnits(Transform poolRoot)
@@ -324,6 +338,8 @@ public partial class ACO_SceneBaker
         if (poolRoot.GetComponentInChildren<ACO_FlyingFortress>(true) == null) { missing.Add("NPC_Fortress"); }
         int tels = poolRoot.GetComponentsInChildren<ACO_TelUnit>(true).Length;
         for (int i = tels; i < TelPoolSize; i++) { missing.Add("NPC_TEL"); }
+        int cars = poolRoot.GetComponentsInChildren<ACO_CityVehicle>(true).Length;
+        for (int i = cars; i < CityVehiclePoolSize; i++) { missing.Add(ACO_PrefabBuilder.CityVehiclePrefab); }
         bool hasFlagship = false;
         foreach (ACO_EscortUnit e in poolRoot.GetComponentsInChildren<ACO_EscortUnit>(true)) { if (e.Role == ACO_EscortUnit.ROLE_FLAGSHIP) { hasFlagship = true; } }
         if (!hasFlagship) { missing.Add("NPC_Flagship"); }
@@ -331,7 +347,11 @@ public partial class ACO_SceneBaker
         foreach (ACO_Warship s in poolRoot.GetComponentsInChildren<ACO_Warship>(true)) { if (s.ReservedForFleet) { hasCarrier = true; } }
         if (!hasCarrier) { missing.Add("NPC_Carrier"); }
         if (poolRoot.GetComponentInChildren<ACO_Railgun>(true) == null) { missing.Add("NPC_Railgun"); }
+        if (poolRoot.GetComponentInChildren<ACO_LaserTower>(true) == null) { missing.Add(ACO_PrefabBuilder.LaserTowerName); }
         if (poolRoot.GetComponentInChildren<ACO_LandShip>(true) == null) { missing.Add(ACO_PrefabBuilder.LandShipPrefab); }
+        if (poolRoot.GetComponentInChildren<ACO_Submarine>(true) == null) { missing.Add(ACO_PrefabBuilder.SubmarinePrefab); }
+        int hydras = poolRoot.GetComponentsInChildren<ACO_HydraBomber>(true).Length;
+        for (int i = hydras; i < 2; i++) { missing.Add(ACO_PrefabBuilder.HydraPrefab); }
         return missing;
     }
 
@@ -360,9 +380,43 @@ public partial class ACO_SceneBaker
             case "NPC_Flagship": return ACO_PrefabBuilder.BuildFlagship();
             case "NPC_Carrier": return ACO_PrefabBuilder.BuildCarrier();
             case "NPC_Railgun": return ACO_PrefabBuilder.BuildRailgun();
+            case ACO_PrefabBuilder.LaserTowerName: return ACO_PrefabBuilder.BuildLaserTower();
             case ACO_PrefabBuilder.LandShipPrefab: return ACO_PrefabBuilder.BuildLandShip();
+            case ACO_PrefabBuilder.SubmarinePrefab: return ACO_PrefabBuilder.BuildSubmarine();
+            case ACO_PrefabBuilder.HydraPrefab: return ACO_PrefabBuilder.BuildHydra();
+            case ACO_PrefabBuilder.CityVehiclePrefab: return ACO_PrefabBuilder.BuildCityVehicle();
         }
         return null;
+    }
+
+    /// 잠수함 ↔ 보스 페이즈(동기화된 단계 · 자리), 모항(HomeBase) · 명단(게임 진행) · 무전.
+    private static void BakeSubmarine()
+    {
+        ACO_Submarine sub = Object.FindObjectOfType<ACO_Submarine>(true);
+        ACO_PhaseSubmarine phase = Object.FindObjectOfType<ACO_PhaseSubmarine>(true);
+        if (sub == null) { return; }
+        if (phase == null) { Debug.LogWarning("[ACO] 잠수함: 페이즈 모듈(ACO_PhaseSubmarine)이 없습니다.", sub); return; }
+        if (sub.Phase != phase) { sub.Phase = phase; MarkChanged(sub); }
+        ACO_Chatter chatter = Object.FindObjectOfType<ACO_Chatter>(true);
+        Transform home = HomeBase();
+        ACO_GameFlow flow = Object.FindObjectOfType<ACO_GameFlow>(true);
+        if (phase.Chatter != chatter || phase.HomeBase != home || phase.Flow != flow)
+        {
+            phase.Chatter = chatter;
+            phase.HomeBase = home;
+            phase.Flow = flow;
+            MarkChanged(phase);
+        }
+        if (home == null) { Debug.LogWarning("[ACO] 잠수함: 모항(HomeBase)을 찾지 못했습니다 — SLCM이 원점을 노립니다.", phase); }
+        // 순양함 CIWS의 SLCM 붙잡기 · 항모 화재는 모항 방어 공용 부품(BakeCarrierDefense, 6-359 ①)
+        // 보조 동체 소형 레일건(6-204): 폭발 지역 피해가 레이더(내 기체)를 본다
+        ACO_RadarContacts contacts = Object.FindObjectOfType<ACO_RadarContacts>(true);
+        foreach (ACO_MiniRailgun mini in sub.GetComponentsInChildren<ACO_MiniRailgun>(true))
+        {
+            if (mini.Contacts == contacts) { continue; }
+            mini.Contacts = contacts;
+            MarkChanged(mini);
+        }
     }
 
 
@@ -387,6 +441,40 @@ public partial class ACO_SceneBaker
                 MarkChanged(mini);
             }
         }
+    }
+
+    /// 레이저 탑(6-331) ↔ 보스 페이즈(동기화된 단계 · 시간표 · 시드), 참가자 기체(레이더 접촉), 지면 레이어 · 해수면(생성기 값), 무전.
+    private static void BakeLaserTower()
+    {
+        ACO_LaserTower tower = Object.FindObjectOfType<ACO_LaserTower>(true);
+        ACO_PhaseLaserTower phase = Object.FindObjectOfType<ACO_PhaseLaserTower>(true);
+        if (tower == null) { return; }
+        if (phase == null) { Debug.LogWarning("[ACO] 레이저 탑: 페이즈 모듈(ACO_PhaseLaserTower)이 없습니다.", tower); return; }
+        ACO_RadarContacts contacts = Object.FindObjectOfType<ACO_RadarContacts>(true);
+        if (tower.Phase != phase || tower.Contacts != contacts) { tower.Phase = phase; tower.Contacts = contacts; MarkChanged(tower); }
+        ACO_Chatter chatter = Object.FindObjectOfType<ACO_Chatter>(true);
+        if (phase.Chatter != chatter) { phase.Chatter = chatter; MarkChanged(phase); }
+        ACO_MissionGenerator generator = Object.FindObjectOfType<ACO_MissionGenerator>(true);
+        if (generator != null)
+        {
+            int ground = generator.GroundLayers.value & ~(1 << ACO_PrefabBuilder.LayerFortressHull);
+            if (tower.GroundLayers.value != ground || !Mathf.Approximately(tower.SeaLevel, generator.SeaLevel))
+            {
+                tower.GroundLayers = ground;
+                tower.SeaLevel = generator.SeaLevel;
+                MarkChanged(tower);
+            }
+        }
+    }
+
+    /// 브레이킹 포인트(6-333): 무전 · 지원 관리자(아군 2기).
+    private static void BakeBreakingPoint()
+    {
+        ACO_PhaseBreakingPoint phase = Object.FindObjectOfType<ACO_PhaseBreakingPoint>(true);
+        if (phase == null) { return; }
+        ACO_Chatter chatter = Object.FindObjectOfType<ACO_Chatter>(true);
+        ACO_SupportManager support = Object.FindObjectOfType<ACO_SupportManager>(true);
+        if (phase.Chatter != chatter || phase.Support != support) { phase.Chatter = chatter; phase.Support = support; MarkChanged(phase); }
     }
 
     /// 육상전함 ↔ 보스 페이즈(동기화된 항로·단계), 지면 레이어·해수면(생성기 값), 소형 레일건 레이더, 프리팹에 직접 놓은 VLS·CIWS를 부위로.
@@ -439,6 +527,23 @@ public partial class ACO_SceneBaker
             if (u.TargetHealth != null && u.BaseHealth != u.TargetHealth.Health) { u.BaseHealth = u.TargetHealth.Health; MarkChanged(u); changed++; }
         }
         foreach (ACO_Warship u in Object.FindObjectsOfType<ACO_Warship>(true))
+        {
+            if (u.TargetHealth != null && u.BaseHealth != u.TargetHealth.Health) { u.BaseHealth = u.TargetHealth.Health; MarkChanged(u); changed++; }
+        }
+        // 숙련도가 없는 유닛 · 부위의 고정 최대 체력(6-249) — 생성기가 스폰 때마다 모든 화면에 넣는다
+        foreach (ACO_EscortUnit u in Object.FindObjectsOfType<ACO_EscortUnit>(true))
+        {
+            if (u.TargetHealth != null && u.BaseHealth != u.TargetHealth.Health) { u.BaseHealth = u.TargetHealth.Health; MarkChanged(u); changed++; }
+        }
+        foreach (ACO_StaticTarget u in Object.FindObjectsOfType<ACO_StaticTarget>(true))
+        {
+            if (u.TargetHealth != null && u.BaseHealth != u.TargetHealth.Health) { u.BaseHealth = u.TargetHealth.Health; MarkChanged(u); changed++; }
+        }
+        foreach (ACO_TelUnit u in Object.FindObjectsOfType<ACO_TelUnit>(true))
+        {
+            if (u.TargetHealth != null && u.BaseHealth != u.TargetHealth.Health) { u.BaseHealth = u.TargetHealth.Health; MarkChanged(u); changed++; }
+        }
+        foreach (ACO_FortressPart u in Object.FindObjectsOfType<ACO_FortressPart>(true))
         {
             if (u.TargetHealth != null && u.BaseHealth != u.TargetHealth.Health) { u.BaseHealth = u.TargetHealth.Health; MarkChanged(u); changed++; }
         }

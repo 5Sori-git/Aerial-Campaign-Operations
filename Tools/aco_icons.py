@@ -28,6 +28,23 @@ class Canvas:
                     if c > a[i]:
                         a[i] = c if c < 1.0 else 1.0
 
+    def cut(self, x0, y0, x1, y1, f):  # f가 덮는 만큼 지운다(앞에 놓을 그림 둘레에 틈을 낼 때)
+        k = self.k
+        ix0 = max(0, int(self.ox + x0 * k) - 2); ix1 = min(self.w - 1, int(self.ox + x1 * k) + 2)
+        iy0 = max(0, int(self.oy + y0 * k) - 2); iy1 = min(self.h - 1, int(self.oy + y1 * k) + 2)
+        a = self.a
+        for py in range(iy0, iy1 + 1):
+            uy = (py + 0.5 - self.oy) / k
+            row = py * self.w
+            for px in range(ix0, ix1 + 1):
+                ux = (px + 0.5 - self.ox) / k
+                c = f(ux, uy)
+                if c > 0.0:
+                    i = row + px
+                    keep = 1.0 - c
+                    if a[i] > keep:
+                        a[i] = keep if keep > 0.0 else 0.0
+
     def cov(self, signed):  # signed distance(단위, 안 = 음수) → 덮임
         c = 0.5 - signed * self.k
         return 0.0 if c <= 0.0 else (1.0 if c >= 1.0 else c)
@@ -187,6 +204,24 @@ def i_ammo(c):
     for x in (20, 40, 60):
         missile(c, x, 50, -90, 80, 5, 14, 5, 12, fill=True)
     seg(c, (82, 38), (82, 62)); seg(c, (70, 50), (94, 50))
+
+
+def gun_round(c, cx, top, bottom, hw):
+    # 기관포탄 한 발(채움): 둥근 탄두 + 탄피 + 아래 테(림). 미사일(뾰족 · 날개)과 실루엣이 다르게 짧고 굵다.
+    case_top = top + (bottom - top) * 0.42
+    ph = hw * 0.78
+    fill_poly(c, [(cx - ph, case_top), (cx - ph, case_top - 5), (cx - ph * 0.75, top + 9), (cx - ph * 0.35, top + 2.5),
+                  (cx, top), (cx + ph * 0.35, top + 2.5), (cx + ph * 0.75, top + 9), (cx + ph, case_top - 5), (cx + ph, case_top)])
+    fill_poly(c, [(cx - hw, case_top + 3), (cx + hw, case_top + 3), (cx + hw, bottom - 5), (cx - hw, bottom - 5)])
+    fill_poly(c, [(cx - hw - 1.5, bottom - 3.5), (cx + hw + 1.5, bottom - 3.5), (cx + hw + 1.5, bottom), (cx - hw - 1.5, bottom)])
+
+
+def i_gun_ammo(c):
+    # 기관포 탄약(6-257): 탄띠로 묶인 포탄 세 발 + "더하기"(미사일 탄수 ammo 아이콘과 구분)
+    for x in (16, 37, 58):
+        gun_round(c, x, 14, 84, 7.5)
+    seg(c, (6, 62), (68, 62), 3.5); seg(c, (6, 74), (68, 74), 3.5)
+    seg(c, (84, 38), (84, 62)); seg(c, (72, 50), (96, 50))
 
 
 def i_turn(c):
@@ -466,6 +501,17 @@ def i_w_rgp(c):
         seg(c, (x, y), (x + l, y), 3)
 
 
+def i_w_tlp(c):
+    # 전술 레이저 포드(6-357): 포드(앞쪽 렌즈) → 굵은 빔 → 빔 끝에 닿은 적기와 불꽃
+    rrect(c, 4, 38, 32, 62, 7)
+    fill_circle(c, 32, 50, 5)
+    seg(c, (38, 50), (70, 50), 8)
+    for a in (110, 150, 210, 250):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        seg(c, (72 + ca * 8, 50 + sa * 8), (72 + ca * 15, 50 + sa * 15), 3.5)
+    jet(c, 86, 50, 0.26, fill=True)
+
+
 def i_w_none(c):
     circle(c, 50, 50, 38)
     seg(c, (23, 77), (77, 23))
@@ -522,6 +568,93 @@ def i_sup_guardian(c):
         cx, cy = 80, 20
         a = math.radians(ang)
         seg(c, (cx + r0 * math.cos(a), cy + r0 * math.sin(a)), (cx + r1 * math.cos(a), cy + r1 * math.sin(a)), 3.5)
+
+
+def i_sup_wingmen(c):
+    # 아군 편대(6-273): 앞에 테두리 기체(나) + 뒤 양옆에 채운 기체 둘(편대)
+    jet(c, 50, 34, 0.40, w=5)
+    jet(c, 22, 68, 0.34, fill=True)
+    jet(c, 78, 68, 0.34, fill=True)
+
+
+def ellipse_pts(cx, cy, rx, ry, step=6.0):
+    return [(cx + rx * math.cos(math.radians(a)), cy + ry * math.sin(math.radians(a))) for a in range(0, 360, int(step))]
+
+
+def i_cic_waypoint(c):
+    # CIC 웨이포인트(6-275): 땅 위 점선 고리 + 가운데에서 솟은 기둥 + 위의 채운 마름모(HUD 목적지 표시)
+    pts = ellipse_pts(50, 80, 34, 10, 10.0)
+    for i in range(0, len(pts), 2):
+        seg(c, pts[i], pts[(i + 1) % len(pts)], 4.5)
+    fill_circle(c, 50, 80, 4)
+    seg(c, (50, 80), (50, 46), 5)
+    fill_poly(c, [(50, 10), (66, 28), (50, 46), (34, 28)])
+
+
+def i_cic_wingmen(c):
+    # CIC 지역 편대(6-275): 점선 구역 고리 + 그 안을 도는 채운 기체 둘
+    dashed_arc_to(c, 50, 52, 40, 0, 360, 9.0, 4.5)
+    jet(c, 36, 44, 0.30, fill=True)
+    jet(c, 64, 62, 0.30, fill=True)
+    seg(c, (47, 52), (53, 52), 3.5); seg(c, (50, 49), (50, 55), 3.5)
+
+
+def i_cic_drone(c):
+    # CIC 정찰 드론(6-275): 가운데 드론(위에서 본 모습) + 둘레를 도는 궤도 화살표
+    shape(c, GUARD_HALF, 50, 52, 0.46, fill=True)
+    arc(c, 50, 52, 40, 200, 500, 5)
+    a = math.radians(140)
+    head(c, (50 + 40 * math.cos(a), 52 + 40 * math.sin(a)), 140 + 90, 14.0, 28.0)
+
+
+def i_cic_cruise(c):
+    # CIC cruise missile salvo (6-276): three missiles flying up-right toward a target reticle
+    circle(c, 76, 26, 13, 5)
+    for a, b in (((76, 6), (76, 15)), ((76, 37), (76, 46)), ((56, 26), (65, 26)), ((87, 26), (96, 26))):
+        seg(c, a, b, 5)
+    for (x, y) in ((20, 52), (35, 67), (50, 82)):   # side by side, perpendicular to the flight direction
+        missile(c, x, y, -45, 38, 3.5, 9, 4, 6, fill=True)
+
+
+def i_sup_radio(c):
+    # 지원(탭 · 로드아웃 지원 구획): 휴대 무전기 + 안테나 끝에서 퍼지는 전파
+    rrect(c, 30, 40, 68, 94, 7)
+    seg(c, (40, 40), (40, 18), 6)
+    fill_circle(c, 40, 17, 4)
+    rrect(c, 37, 48, 61, 62, 3, 4)
+    for y in (71, 79, 87):
+        seg(c, (38, y), (60, y), 4)
+    for r in (13, 23):
+        arc(c, 40, 18, r, -38, 38, 5)
+
+
+def dashed_path(c, pts, dash=7.0, gap=5.0, w=5.0):
+    """꺾은선 pts를 따라 길이 기준 점선."""
+    on, left = True, dash
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        L = math.hypot(b[0] - a[0], b[1] - a[1]); t = 0.0
+        while t < L:
+            e = min(t + left, L)
+            if on:
+                seg(c, (a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L),
+                    (a[0] + (b[0] - a[0]) * e / L, a[1] + (b[1] - a[1]) * e / L), w)
+            left -= e - t; t = e
+            if left <= 1e-6:
+                on = not on; left = dash if on else gap
+
+
+def i_free_flight(c):
+    # 자유 비행: 아래 왼쪽에서 S자로 굽이치며 올라온 점선 궤적 + 그 끝에서 오른쪽 위로 날아오르는 기체
+    def p(t): return (10 + 44 * t, 92 - 38 * t - 8 * math.sin(2 * math.pi * t))
+    pts = [p(i / 40.0) for i in range(41)]
+    dashed_path(c, pts, 7.0, 5.5, 5.5)
+    (x0, y0), (x1, y1) = pts[-2], pts[-1]
+    ang = math.degrees(math.atan2(y1 - y0, x1 - x0)) + 90   # JET은 기수가 위(-y)
+    d = math.hypot(x1 - x0, y1 - y0); ux, uy = (x1 - x0) / d, (y1 - y0) / d
+    s = 0.42
+    cx, cy = x1 + ux * (44 * s + 4), y1 + uy * (44 * s + 4)
+    fill_poly(c, xform([(x - 50, y - 50) for x, y in JET], cx, cy, ang, s))
 
 
 def i_cm_pod(c):
@@ -730,6 +863,28 @@ def i_decal(c):
         fill_circle(c, x, y, r)
 
 
+def i_crate(c):
+    # 보급 상자(6-367 가챠): 둥근 운반 케이스 — 몸통 · 뚜껑 경계선 · 위 손잡이 · 앞 걸쇠 두 개
+    rrect(c, 10, 34, 90, 86, 9)
+    seg(c, (10, 52), (90, 52), 5)
+    rrect(c, 36, 22, 64, 34, 4, 5)
+    for x in (30, 70):
+        fill_poly(c, [(x - 5, 46), (x + 5, 46), (x + 5, 62), (x - 5, 62)])
+
+
+def i_mileage(c):
+    # 마일리지(6-367 가챠): 동전 + 가운데 별 + 오른쪽 위 더하기
+    circle(c, 44, 56, 32)
+    pts = []
+    for k in range(10):
+        r = 18 if k % 2 == 0 else 7.5
+        a = math.radians(-90 + k * 36)
+        pts.append((44 + r * math.cos(a), 56 + r * math.sin(a)))
+    fill_poly(c, pts)
+    seg(c, (84, 8), (84, 32), 6)
+    seg(c, (72, 20), (96, 20), 6)
+
+
 def i_download(c):
     # 불러오기: 받침으로 내려오는 화살표
     seg(c, (50, 10), (50, 56), 8)
@@ -792,6 +947,195 @@ def i_gun_reset(c):
     head(c, (10, 44), 280, 18)
 
 
+# ───────────── 조종사 기록 · 칭호(6-341) ─────────────
+
+def star_pts(cx, cy, R, r, n=5, rot=-90.0):
+    pts = []
+    for i in range(n * 2):
+        rad = R if i % 2 == 0 else r
+        a = math.radians(rot + i * 180.0 / n)
+        pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
+    return pts
+
+
+def crown(c, cx, cy, s=1.0, fill=False, w=W):
+    # 왕관: 가운데(cx, cy) 기준 폭 68 · 높이 50(s = 1)
+    pts = [(-34, 25), (-34, -13), (-17, 5), (0, -25), (17, 5), (34, -13), (34, 25)]
+    pts = [(cx + x * s, cy + y * s) for x, y in pts]
+    if fill: fill_poly(c, pts)
+    else: poly(c, pts, w)
+
+
+def pilot(c, cx, cy, s=1.0, w=W):
+    # 조종사 머리 + 어깨
+    circle(c, cx, cy - 9 * s, 8 * s, w)
+    arc(c, cx, cy + 20 * s, 17 * s, 200, 340, w)
+
+
+def i_rec_level(c):
+    # 레벨: 계급장 쉐브론 셋
+    for y in (32, 54, 76):
+        poly(c, [(18, y), (50, y - 22), (82, y)], 9, False)
+
+
+def i_rec_clears(c):
+    # 미션 성공: 깃발 + 체크
+    seg(c, (24, 10), (24, 92), 7)
+    poly(c, [(24, 14), (76, 14), (64, 31), (76, 48), (24, 48)], 6, True)
+    poly(c, [(44, 72), (56, 84), (82, 58)], 9, False)
+
+
+def i_rec_clears5(c):
+    # 5페이즈 성공: 올라가는 막대 다섯 + 별
+    for i in range(5):
+        x = 12 + i * 16
+        top = 82 - i * 11
+        fill_poly(c, [(x, 90), (x + 11, 90), (x + 11, top), (x, top)])
+    fill_poly(c, star_pts(83, 22, 13, 5.5))
+
+
+def i_rec_kills(c):
+    # 누적 격추: 조준 레티클 안의 전투기
+    circle(c, 50, 50, 36, 6)
+    for a, b in (((50, 4), (50, 20)), ((50, 80), (50, 96)), ((4, 50), (20, 50)), ((80, 50), (96, 50))):
+        seg(c, a, b, 6)
+    jet(c, 50, 50, 0.36, True)
+
+
+def i_rec_flight(c):
+    # 비행 시간: 스톱워치 + 날개
+    circle(c, 50, 56, 24, 6)
+    seg(c, (50, 24), (50, 32), 7); seg(c, (42, 22), (58, 22), 7)
+    seg(c, (50, 56), (50, 40), 6); seg(c, (50, 56), (62, 62), 6)
+    for sx in (1, -1):
+        seg(c, (50 + 28 * sx, 50), (50 + 46 * sx, 40), 6)
+        seg(c, (50 + 28 * sx, 58), (50 + 44 * sx, 52), 5)
+        seg(c, (50 + 27 * sx, 66), (50 + 40 * sx, 64), 4)
+
+
+def radar_scope(c, cx, cy, r, w=W):
+    circle(c, cx, cy, r, w)
+    circle(c, cx, cy, r * 0.5, w * 0.7)
+    seg(c, (cx, cy), (cx + r * 0.72, cy - r * 0.72), w)
+    fill_circle(c, cx - r * 0.35, cy + r * 0.2, w * 0.9)
+
+
+def i_rec_cicbest(c):
+    # CIC 한 미션 최고: 레이더 스코프 + 별
+    radar_scope(c, 44, 56, 34, 6)
+    fill_poly(c, star_pts(80, 20, 15, 6.5))
+
+
+def i_rec_cickills(c):
+    # CIC 누적: 레이더 스코프 + 누적 막대
+    radar_scope(c, 38, 42, 28, 6)
+    for i, h in enumerate((14, 24, 36)):
+        x = 66 + i * 11
+        fill_poly(c, [(x, 92), (x + 8, 92), (x + 8, 92 - h), (x, 92 - h)])
+    seg(c, (10, 92), (94, 92), 5)
+
+
+def i_rec_boss(c):
+    # 보스(분류 제목): 왕관
+    crown(c, 50, 48, 1.15, w=7)
+    seg(c, (14, 88), (86, 88), 7)
+    fill_circle(c, 50, 54, 6)
+
+
+def i_rec_boss_kill(c):
+    # 보스 사냥꾼: 레티클 안의 왕관
+    circle(c, 50, 50, 38, 6)
+    for a, b in (((50, 4), (50, 18)), ((50, 82), (50, 96)), ((4, 50), (18, 50)), ((82, 50), (96, 50))):
+        seg(c, a, b, 6)
+    crown(c, 50, 52, 0.62, fill=True)
+
+
+def i_rec_boss_s(c):
+    # 보스 정복자(S랭크): 왕관 + S
+    crown(c, 50, 24, 0.62, fill=True)
+    poly(c, [(64, 56), (57, 51), (43, 51), (36, 58), (39, 66), (50, 71), (61, 76), (64, 84), (57, 91), (43, 91), (36, 86)], 8, False)
+
+
+def i_rec_boss_solo(c):
+    # 보스 단독 정복자: 왕관 + 조종사 하나
+    crown(c, 50, 24, 0.62, fill=True)
+    pilot(c, 50, 72, 1.0, 6)
+
+
+def i_rec_boss_party(c):
+    # 보스 공략대: 왕관 + 조종사 넷
+    crown(c, 50, 22, 0.62, fill=True)
+    for x in (17, 39, 61, 83):
+        pilot(c, x, 74, 0.62, 5)
+
+
+def i_rec_role_multirole(c):
+    # 멀티롤: 가운데 기체 + 위로 올라가는 미사일(대공) + 땅으로 내려가는 미사일(대지)
+    jet(c, 50, 46, 0.46, fill=True)
+    missile(c, 18, 20, -135, 34, 5, 10, 7, 9)
+    missile(c, 82, 74, 45, 34, 5, 10, 7, 9)
+    seg(c, (70, 95), (98, 95), 5)
+
+
+def i_rec_role_arsenal(c):
+    # 무기고: 받침 위에 미사일 셋 + 폭탄
+    for x in (14, 34, 54):
+        missile(c, x, 48, -90, 66, 5, 12, 7, 10)
+    bomb(c, 80, 56, 0.55, w=5)
+    seg(c, (4, 90), (96, 90), 7)
+
+
+def person_shape(cx, cy, s, grow=0.0):
+    # 사람 모양(채움, 정면): 머리 원 + 둥근 어깨. (cx, cy) = 머리 중심. 반환 = 덮임 함수 f(c, x, y)
+    hr = 11 * s + grow
+    bx, by, br = cx, cy + 32 * s, 21 * s + grow   # 어깨 반원 중심 · 반지름
+    def f(c, x, y):
+        d_head = math.hypot(x - cx, y - cy) - hr
+        # 어깨: 반원(위쪽) ∩ y <= by + grow
+        d_body = max(math.hypot(x - bx, y - by) - br, (y - by) - (6 * s + grow))
+        return c.cov(min(d_head, d_body))
+    box = (cx - 24 * s - grow, cy - hr - 1, cx + 24 * s + grow, by + 8 * s + grow)
+    return f, box
+
+
+def person(c, cx, cy, s=1.0, gap=0.0):
+    # 사람 모양을 그린다. gap > 0이면 먼저 둘레를 그만큼 지워 뒤 그림과 틈을 낸다(앞에 선 사람)
+    if gap > 0.0:
+        fg, bg = person_shape(cx, cy, s, gap)
+        c.cut(*bg, lambda x, y: fg(c, x, y))
+    f, box = person_shape(cx, cy, s)
+    c.region(*box, lambda x, y: f(c, x, y))
+
+
+def crew_pair(c):
+    # 앞뒤 두 사람(뒷사람은 조금 위 · 왼쪽, 앞사람이 가린다) — 뒷자리 칭호 공통
+    person(c, 26, 30, 0.9)
+    person(c, 44, 46, 1.0, gap=4.0)
+
+
+def i_rec_wso_kills(c):
+    # 뒷자리 격추: 앞뒤 두 사람 + 오른쪽 조준점
+    crew_pair(c)
+    circle(c, 82, 46, 14, 5)
+    for a, b in (((82, 26), (82, 34)), ((82, 58), (82, 66)), ((62, 46), (70, 46)), ((94, 46), (100, 46))):
+        seg(c, a, b, 5)
+    fill_circle(c, 82, 46, 3.5)
+
+
+def i_rec_wso_best(c):
+    # 후방석 한 미션 최고: 앞뒤 두 사람 + 오른쪽 별(CIC 최고와 같은 별)
+    crew_pair(c)
+    fill_poly(c, star_pts(82, 40, 17, 7.5))
+
+
+REC_ICONS = [
+    ("rec_level", i_rec_level), ("rec_clears", i_rec_clears), ("rec_clears5", i_rec_clears5), ("rec_kills", i_rec_kills),
+    ("rec_flight", i_rec_flight), ("rec_cicbest", i_rec_cicbest), ("rec_cickills", i_rec_cickills), ("rec_boss", i_rec_boss),
+    ("rec_boss_kill", i_rec_boss_kill), ("rec_boss_s", i_rec_boss_s), ("rec_boss_solo", i_rec_boss_solo), ("rec_boss_party", i_rec_boss_party),
+    ("rec_role_multirole", i_rec_role_multirole), ("rec_role_arsenal", i_rec_role_arsenal),
+    ("rec_wso_kills", i_rec_wso_kills), ("rec_wso_best", i_rec_wso_best),
+]
+
 ICONS = [
     ("hull", i_hull), ("mobility", i_mobility), ("engine", i_engine), ("fuel", i_fuel), ("stability", i_stability),
     ("damage", i_damage), ("ammo", i_ammo), ("turn", i_turn), ("lock_speed", i_lock_speed), ("lock_range", i_lock_range),
@@ -802,16 +1146,22 @@ ICONS = [
     ("weapon_4agm", i_w_4agm), ("weapon_lagm", i_w_lagm), ("weapon_laam", i_w_laam), ("weapon_sasm", i_w_sasm),
     ("weapon_qaam", i_w_qaam), ("weapon_hpaa", i_w_hpaa), ("weapon_hvaa", i_w_hvaa),
     ("weapon_flak", i_w_flak), ("weapon_ccaa", i_w_ccaa), ("weapon_adam", i_w_adam), ("weapon_lasm", i_w_lasm),
-    ("weapon_lgb", i_w_lgb), ("weapon_lgr", i_w_lgr), ("weapon_scm", i_w_scm), ("weapon_ecm", i_w_ecm), ("weapon_mmp", i_w_mmp), ("weapon_rgp", i_w_rgp),
+    ("weapon_lgb", i_w_lgb), ("weapon_lgr", i_w_lgr), ("weapon_scm", i_w_scm), ("weapon_ecm", i_w_ecm), ("weapon_mmp", i_w_mmp), ("weapon_rgp", i_w_rgp), ("weapon_tlp", i_w_tlp),
     ("lock", i_lock), ("credits", i_credits), ("cm_pod", i_cm_pod), ("tab_supply", i_tab_supply),
-    ("sup_strike", i_sup_strike), ("sup_tanker", i_sup_tanker), ("sup_guardian", i_sup_guardian),
+    ("sup_strike", i_sup_strike), ("sup_tanker", i_sup_tanker), ("sup_guardian", i_sup_guardian), ("sup_wingmen", i_sup_wingmen),
+    ("sup_radio", i_sup_radio), ("free_flight", i_free_flight),
+    ("cic_waypoint", i_cic_waypoint), ("cic_wingmen", i_cic_wingmen), ("cic_drone", i_cic_drone), ("cic_cruise", i_cic_cruise),
     ("hangar", i_hangar), ("upgrade", i_upgrade), ("roster", i_roster), ("ready", i_ready), ("launch", i_launch),
     ("operation", i_operation), ("phases", i_phases), ("terrain", i_terrain), ("reroll", i_reroll), ("leave", i_leave),
     ("power", i_power), ("screen", i_screen), ("target", i_target), ("camera", i_camera), ("score", i_score),
-    ("decal", i_decal), ("download", i_download), ("swap", i_swap), ("size", i_size), ("rotate", i_rotate), ("flip", i_flip),
-    ("mirror", i_mirror), ("clear", i_clear), ("hide", i_hide), ("gun_reset", i_gun_reset),
+    ("decal", i_decal), ("crate", i_crate), ("mileage", i_mileage), ("download", i_download), ("swap", i_swap), ("size", i_size), ("rotate", i_rotate), ("flip", i_flip),
+    ("mirror", i_mirror), ("clear", i_clear), ("hide", i_hide), ("gun_reset", i_gun_reset), ("gun_ammo", i_gun_ammo),
     ("phase_1", i_phase_1), ("phase_2", i_phase_2), ("phase_3", i_phase_3), ("phase_4", i_phase_4), ("phase_5", i_phase_5),
 ]
+ICONS += REC_ICONS
+# 세 번째 인자 = 이름 앞부분(그것만 다시 만든다 — 예: rec_)
+if len(sys.argv) > 3:
+    ICONS = [i for i in ICONS if i[0].startswith(sys.argv[3])]
 
 
 def write_png(path, w, h, rows_rgba):

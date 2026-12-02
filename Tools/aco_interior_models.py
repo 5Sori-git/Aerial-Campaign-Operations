@@ -2270,7 +2270,7 @@ def corridor_room():
     put("Int_Junction", bay(1), Y0 + 0.02, 1.15)
     put("Int_Plate_7", bay(1), Y0 + 0.02, 0.9)
     put("Int_ValveBank", bay(3) - 0.7, Y0 + 0.02, 1.2)
-    put_picture(put, 2, bay(4), Y0 + 0.02, 1.75, 0)
+    put_picture(put, 4, bay(4), Y0 + 0.02, 1.75, 0)   # 브리핑실과 겹치지 않는 사진(6-222)
     put("Int_Breaker", bay(5), Y0 + 0.02, 1.62)
     put("Int_VestRack", bay(7) - 0.55, Y0 + 0.02, 1.9)
     put("Int_Socket", bay(8), Y0 + 0.02, 0.5)
@@ -2287,7 +2287,7 @@ def corridor_room():
     put("Int_Plate_10", bay(2), Y1 - 0.02, 1.75, 180)
     put("Int_Speaker", bay(2), Y1 - 0.02, 2.14, 180)
     put("Int_CableCoil", bay(5), Y1 - 0.02, 1.7, 180)
-    put_picture(put, 3, bay(6), Y1 - 0.02, 1.75, 180)
+    put_picture(put, 6, bay(6), Y1 - 0.02, 1.75, 180)
     put("Int_Plate_4", hangar_x, Y1 - 0.02, 2.27, 180)
     # 양 끝
     put("Int_Plate_3", X1 - 0.02, west, 2.27, 90)
@@ -2369,7 +2369,8 @@ VOLUMES = (
     ((5.9, -2.1, 0.0), (6.3, -0.9, 2.2)), ((5.9, 1.6, 0.0), (6.3, 2.8, 2.2)), ((9.5, 0.8, 0.0), (10.7, 1.2, 2.2)), ((15.9, 0.8, 0.0), (17.1, 1.2, 2.2)),
     ((11.0, 3.2, 0.0), (14.0, 3.4, 2.6)),      # 복도에서 게시 공간으로 이어지는 입구
 )
-KEEP_FACES = ("Int_ClockHour", "Int_ClockMinute", "Int_ClockSecond")     # 도는 바늘
+# 도는 바늘 · TV(6-237 — 받침 목 앞면이 TV 틀에 반쯤 묻혀 숨은 면으로 지워졌다. 틀 아래로 보이는 부분까지 사라져 안이 들여다보였다)
+KEEP_FACES = ("Int_ClockHour", "Int_ClockMinute", "Int_ClockSecond", "Int_Tv")
 VOLUME_MARGIN = 0.015
 HIDDEN_GAP = 0.008      # 이 거리 안에서 막히는 방향은 보이지 않는 방향으로 친다
 

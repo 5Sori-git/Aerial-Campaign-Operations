@@ -33,6 +33,9 @@ public static partial class ACO_PrefabBuilder
     }
 
     /// 플레이어 특수무장용 무유도 폭탄(UGB)과 로켓(RKT). 콜라이더 없음(명중은 Linecast). 범위 피해는 ACO_Ordnance.
+    /// 폭탄 탄도(6-349): 저항 0.10 · 수명 60초 · 물려받는 속도 510m/s(마하 1.5) — 최대 약 5km, 고고도 투하는 낙하가 오래 걸린다.
+    public const float BombDrag = 0.10f, BombLifetime = 60f, BombMaxInheritSpeed = 510f;
+
     public static GameObject BuildBomb()
     {
         EnsurePrefabFolder();
@@ -41,7 +44,9 @@ public static partial class ACO_PrefabBuilder
         o.LaunchSpeed = 0f;
         o.Acceleration = 0f;
         o.GravityScale = 1f;
-        o.Drag = 0.02f;
+        o.Drag = BombDrag;                       // 6-349: 0.02 → 0.10
+        o.MaxLifetime = BombLifetime;            // 6-349: 30 → 60초
+        o.MaxInheritSpeed = BombMaxInheritSpeed; // 6-349: 마하 1.5
         o.ArmTime = 0.6f;
         o.Damage = 150f;
         o.SplashRadius = 35f;
@@ -578,7 +583,7 @@ public static partial class ACO_PrefabBuilder
         ai.BaseHealth = 150f;
         flight.CruiseSpeed = 120f;
         flight.MaxSpeed = 220f;
-        ai.Flares.FlareSalvos = 2;
+        ai.Flares.FlareSalvos = 6;   // 2 → 6(2026-12-01 사용자)
         ai.Gun.DamagePerTick = 8f;
         ai.MissileLauncher.LockTime = 2.5f;
         ai.MissileLauncher.NumMissiles = 4;
@@ -635,7 +640,7 @@ public static partial class ACO_PrefabBuilder
     {
         EnsurePrefabFolder();
         return BuildStaticTargetPrefab("NPC_Bunker", "Bunker", new Vector3(18f, 5f, 18f),
-            health: 400f, armor: 4f, noDamageBelow: 20f, score: 800, chimney: false);
+            health: 400f, armor: 4f, noDamageBelow: 0f, score: 800, chimney: false);   // 6-256: 기총도 먹힌다(예전 문턱 20 — 기총 면역)
     }
 
     /// 전함(고가치 표적): 본체 120m + VLS 2 + 함포 1 + CIWS 2. VLS용 콜드런치 미사일이 없으면 같이 만든다.
@@ -818,7 +823,7 @@ public static partial class ACO_PrefabBuilder
         escort.HideAfterCrash = new GameObject[] { model };
         escort.DropEffects = new ParticleSystem[] { supplies, troopers };
         escort.GearHeight = 3f; // 동체 아래면(-3m)이 활주로에 닿게
-        escort.Flares = AddFlareDispenser(root, escort, health, new Vector3(0f, -2f, -18f), 0.5f, 6);
+        escort.Flares = AddFlareDispenser(root, escort, health, new Vector3(0f, -2f, -18f), 0.55f, 15);   // 횟수 15 = 프리팹에서 맞춘 값(생성기는 6이었다 — 2026-12-01 검토)   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(프리팹 0.33 → 0.55)
 
         return SaveAndCleanup(root, $"{PrefabDir}/NPC_Transport.prefab");
     }
@@ -882,7 +887,7 @@ public static partial class ACO_PrefabBuilder
         unit.DisableCollidersOnDeath = new Collider[] { fuselageCol, wingCol };
         unit.HideAfterCrash = new GameObject[] { model };
         unit.DropEffects = new ParticleSystem[] { bombs };
-        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, -1.5f, -15f), 0.5f, 6);
+        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, -1.5f, -15f), 0.36f, 6);   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(프리팹 0.2 → 0.36)
 
         // 방어 기총: 상부(앞쪽, 전방위) + 꼬리(뒤를 본다). 별도 체력·락온 마커·콜라이더 없음 — 기총을 맞히면 폭격기가 맞는다.
         GameObject top = CreateBomberTurret(root.transform, "TopTurret", new Vector3(0f, 2.5f, 5f), 0f);
@@ -1059,6 +1064,9 @@ public static partial class ACO_PrefabBuilder
 
     /// 전차(적 지상 유닛): 대공포 포대 구조를 그대로 쓰되 포탑은 느리고 낮게, 표적은 아군 지상(레이어 26 — 콘보이, 플레이어 지상 차량),
     /// 사격은 묵직한 단발(체류 1.5초 뒤 한 발 35). 이동은 ACO_MobileUnit가 생성기 항로를 따라간다.
+    /// 장갑 표적(전차 · 벙커 — 6-351): 직격이 아니고 20m 밖에서 터진 범위 피해는 이 배율만 받는다.
+    public const float ArmorSplash = 0.5f;
+
     public static GameObject BuildTank()
     {
         EnsurePrefabFolder();
@@ -1097,6 +1105,7 @@ public static partial class ACO_PrefabBuilder
         tank.Turret = turret;
         tank.ScoreValue = spec.Score;
         tank.MarkerLabel = spec.Label;
+        tank.ArmorSplashScale = ArmorSplash;   // 6-351: 20m 밖 범위 피해 0.5배
         health.ExplodeOther = new UdonSharp.UdonSharpBehaviour[] { turret, tank };
         entity.ExtensionUdonBehaviours = new UdonSharp.UdonSharpBehaviour[] { turret };
 
@@ -1416,7 +1425,7 @@ public static partial class ACO_PrefabBuilder
         unit.ShowOnDeath = new GameObject[] { deathFx };
         unit.HideOnDeath = new GameObject[0];
         unit.DisableCollidersOnDeath = new Collider[] { col };
-        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, 0.5f, -4f), 0.6f, 6);
+        unit.Flares = AddFlareDispenser(root, unit, health, new Vector3(0f, 0.5f, -4f), 0.84f, 6);   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.6 → 0.84)
 
         int targets = (1 << LayerEnemyGround) | (1 << LayerEnemyAir);
         GameObject gun = CreateShipTurret(root.transform, "ChinGun", new Vector3(0f, 0f, 4f), 0f, targets, 2000f, 6f);
@@ -1519,8 +1528,14 @@ public static partial class ACO_PrefabBuilder
         return BuildShipPrefab(DestroyerSpec(), LoadOrBuildVlsMissile());
     }
 
+    /// 함선 VLS 미사일 기본값 = ACO_Missile_VLS_HOT(사용자 — 6-215. 직접 추적 핫 런치, 손으로 맞춘 연출). 없으면 예전 ACO_Missile_VLS(비례항법)를 쓰거나 만든다.
+    public const string VlsMissileDefault = "ACO_Missile_VLS_HOT";
+
     private static GameObject LoadOrBuildVlsMissile()
     {
+        GameObject hot = AssetDatabase.LoadAssetAtPath<GameObject>(PathOf(VlsMissileDefault));
+        if (hot != null) { return hot; }
+        Debug.LogWarning("[ACO] " + VlsMissileDefault + " 프리팹이 없어 ACO_Missile_VLS를 씁니다.");
         GameObject vls = AssetDatabase.LoadAssetAtPath<GameObject>(PathOf("ACO_Missile_VLS"));
         return vls != null ? vls : BuildVlsMissilePrefab();
     }
@@ -1604,6 +1619,7 @@ public static partial class ACO_PrefabBuilder
         // 표적 마커 약어(3글자): Factory → FAC, Bunker → BNK
         st.MarkerLabel = targetName == "Bunker" ? "BNK" : targetName.Substring(0, Mathf.Min(3, targetName.Length)).ToUpperInvariant();
         st.ScoreValue = score;
+        st.ArmorSplashScale = targetName == "Bunker" ? ArmorSplash : 1f;   // 6-351: 벙커만
         st.HideOnDeath = new GameObject[] { body };
         st.ShowOnDeath = new GameObject[] { rubble };
         // 잔해에 미사일이 계속 터지지 않게 히트박스를 끈다.
@@ -1660,7 +1676,11 @@ public static partial class ACO_PrefabBuilder
 
     private static GameObject BuildFighterPrefab(GameObject missilePrefab)
     {
-        return SaveAndCleanup(CreateFighterObject("NPC_Fighter", missilePrefab), $"{PrefabDir}/NPC_Fighter.prefab");
+        GameObject root = CreateFighterObject("NPC_Fighter", missilePrefab);
+        // 일반 전투기 플레어 확률(프리팹에서 맞춘 0.05/0.25/0.5를 생성기에도) → 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2
+        ACO_NPCFighterAI fai = root.GetComponent<ACO_NPCFighterAI>();
+        if (fai != null) { fai.RookieFlareChance = 0.1f; fai.VeteranFlareChance = 0.44f; fai.AceFlareChance = 0.75f; }
+        return SaveAndCleanup(root, $"{PrefabDir}/NPC_Fighter.prefab");
     }
 
     /// NPC 전투기 오브젝트(저장 전). 일반 전투기와 슈퍼에이스가 같이 쓴다.
@@ -2103,13 +2123,13 @@ public static partial class ACO_PrefabBuilder
         public bool ReservedForFleet;
     }
 
-    // 장갑 4: SAV 미사일 직격 = 최대 체력의 25%. 기총(파티클 10/4 = 2.5)은 NoDamageBelow 3에 걸려 선체엔 안 들어간다.
+    // 장갑 4: SAV 미사일 직격 = 최대 체력의 25%. 기총(파티클 10/4 = 2.5)도 선체에 들어간다(6-256 — 예전엔 NoDamageBelow 3에 걸려 면역).
     private static ShipSpec BattleshipSpec()
     {
         return new ShipSpec
         {
             PrefabName = "NPC_Warship", TargetName = "Cruiser", Label = "CG", HighValue = true, Score = 1500,
-            Health = 1000f, Armor = 4f, NoDamageBelow = 3f, PartHullDamage = 0.12f,
+            Health = 1000f, Armor = 4f, NoDamageBelow = 0f, PartHullDamage = 0.12f,
             CruiseSpeed = 12f, CruiseRadius = 2500f, EscortSpacing = 500f,
             HullSize = new Vector3(16f, 9f, 120f),
             BridgeSize = new Vector3(10f, 10f, 24f), BridgeCenter = new Vector3(0f, 11f, -5f),
@@ -2131,7 +2151,7 @@ public static partial class ACO_PrefabBuilder
         return new ShipSpec
         {
             PrefabName = "NPC_Destroyer", TargetName = "Destroyer", Label = "DD", HighValue = false, Score = 500,
-            Health = 500f, Armor = 2.5f, NoDamageBelow = 3f, PartHullDamage = 0.2f,
+            Health = 500f, Armor = 2.5f, NoDamageBelow = 0f, PartHullDamage = 0.2f,
             CruiseSpeed = 14f, CruiseRadius = 1500f, EscortSpacing = 350f,
             HullSize = new Vector3(11f, 7f, 80f),
             BridgeSize = new Vector3(8f, 7f, 14f), BridgeCenter = new Vector3(0f, 8f, -2f),
@@ -2539,6 +2559,8 @@ public static partial class ACO_PrefabBuilder
         // NPC 전투기·에이스는 공중 파괴 효과·파편을 넣는다(효과 프리팹이 있을 때 — 새로 만든 에이스에 빠져 있었다)
         if (root.GetComponent<ACO_NPCFighterAI>() != null) { ACO_FxBuilder.ApplyDeathFxTo(root); }
         ACO_SyncModeFixer.FixHierarchy(root, false);
+        // 미리 보기 격추는 모든 NPC · 표적에서 끈다(6-248) — 빌더가 붙인 SaccTarget은 SAV 기본값(켜짐)이라 다시 만들 때마다 켜져 Setup Check 경고가 났다(2026-11-24: HYDRA · 잠수함 · 레일건 · 레이저 타워)
+        foreach (SaccTarget t in root.GetComponentsInChildren<SaccTarget>(true)) { t.PredictExplosion = false; }
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
         DestroyAfterSetup(root);
         return prefab;

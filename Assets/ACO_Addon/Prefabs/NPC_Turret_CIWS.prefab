@@ -488,7 +488,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -576,14 +576,15 @@ MonoBehaviour:
     m_Bits: 1610612736
   InterceptRange: 900
   DefenseRadius: 600
-  InterceptReactionTime: 0.5
-  InterceptKillTime: 0.7
+  InterceptReactionTime: 0.3
+  InterceptKillTime: 0.6
   OtherDefenseFactor: 2
   EcmHub: {fileID: 0}
   EcmAimFactor: 3
   EcmInterceptFactor: 1.5
-  InterceptCooldown: 3
-  InterceptTuneVersion: 1
+  InterceptCooldown: 12
+  SilentIntercept: 0
+  InterceptTuneVersion: 3
   InterceptDefaultsApplied: 1
   SleepMargin: 3000
   SleepCheckInterval: 1
@@ -681,6 +682,7 @@ MonoBehaviour:
   EntityControl: {fileID: 3682277537577671764}
   Muzzle: {fileID: 8738750369649034484}
   VisualParticle: {fileID: 3155020420510238389}
+  Laser: {fileID: 0}
   FireSound: {fileID: 1510325581613597937}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
@@ -694,6 +696,7 @@ MonoBehaviour:
   MinDamageInterval: 0.1
   MaxDamageInterval: 0.4
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049

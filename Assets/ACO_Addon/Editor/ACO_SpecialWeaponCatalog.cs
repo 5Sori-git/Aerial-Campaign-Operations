@@ -24,6 +24,7 @@ public static class ACO_SpecialWeaponCatalog
     {
         public string Id, Name, Desc, Icon, Projectile;
         public int Price, Order;
+        public int Prestige;   // 0 = 일반 무장, n = 프레스티지 n 이상이면 열림(사지 않는다)
         public System.Action<ACO_DFUNC_Missile> Preset;
         public bool Ccip;
     }
@@ -34,26 +35,29 @@ public static class ACO_SpecialWeaponCatalog
     // 격납고 설명(6-151 — 부제 \n 한두 문장, 브리핑식, 정확한 수치는 쓰지 않는다). 정의를 새로 만들 때와 Setup Check hangar-texts-1이 쓴다
     private static readonly System.Collections.Generic.Dictionary<string, string> Descriptions = new System.Collections.Generic.Dictionary<string, string>
     {
-        { "4AAM", "MULTI-TARGET AAM\nLOCKS UP TO FOUR AIRCRAFT AT ONCE AND FIRES ONE MISSILE AT EACH. SHORT LOCK RANGE." },
-        { "UGB", "UNGUIDED BOMB\nFREE-FALL BOMBS. AIM WITH THE CCIP PIPPER." },
-        { "RKT", "ROCKET LAUNCHER\nUNGUIDED ROCKET SALVOS FOR GROUND TARGETS. DEEP MAGAZINE, QUICK RELOAD." },
-        { "LGB", "LASER-GUIDED BOMB\nLOCK A GROUND TARGET AND RELEASE. THE BOMB STEERS ITSELF ONTO IT WITH A WIDE BLAST." },
-        { "LGR", "LASER-GUIDED ROCKETS\nLOCKED ROCKETS CORRECT IN FLIGHT AND HIT HARDER THAN PLAIN ROCKETS. SLOWER TO RELOAD." },
+        { "4AAM", "MULTI-TARGET AAM\nLOCKS UP TO FOUR AIRCRAFT AT ONCE AND FIRES ONE MISSILE AT EACH. LONGER LOCK RANGE THAN STANDARD MISSILES." },
+        { "UGB", "UNGUIDED BOMB\nFREE-FALL BOMBS. AIM WITH THE CCIP PIPPER. THE WIDEST BLAST OF ANY BOMB." },
+        { "RKT", "ROCKET LAUNCHER\nUNGUIDED ROCKETS FOR GROUND TARGETS. HOLD TO FIRE - UP TO 8 ROCKETS LOADED AT A TIME." },
+        { "LGB", "LASER-GUIDED BOMB\nLOCK A GROUND TARGET AND RELEASE - THE BOMB STEERS ONTO IT. NARROW BLAST, BUT THE HARDEST-HITTING SINGLE BOMB." },
+        { "LGR", "LASER-GUIDED ROCKETS\nLOCKED ROCKETS CORRECT IN FLIGHT ONTO THE TARGET. RELIABLE HITS, BUT FEWER ROCKETS AND A SLOWER RELOAD." },
         { "4AGM", "MULTI-TARGET AGM\nLOCKS UP TO FOUR GROUND TARGETS AND FIRES ONE MISSILE AT EACH." },
         { "LAGM", "LONG-RANGE AGM\nHEAVY MISSILE THAT HITS GROUND TARGETS FROM OUTSIDE THEIR AIR DEFENSE RANGE. NARROW, SLOW LOCK." },
         { "LASM", "LONG-RANGE ANTI-SHIP MISSILE\nSEA-SKIMS INTO SHIPS AT HIGH SPEED WITH A HEAVY WARHEAD. SHIP CIWS CANNOT STOP IT." },
         { "SCM", "STAND-OFF CLUSTER MISSILE\nOPENS ABOVE THE TARGET AND SCATTERS BOMBLETS OVER A WIDE AREA. FEW ROUNDS, LONG RELOAD." },
         { "MMP", "MICRO-MISSILE POD\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MICRO-MISSILES BETWEEN THEM. LIGHT WARHEADS, SHORT REACH." },
         { "RGP", "RAIL GUN POD\nHYPERSONIC SLUG THAT HITS HARD AT VERY LONG RANGE. A NARROW INSTANT LOCK AIMS IT. LONG CHARGE BETWEEN SHOTS." },
+        { "RGPD", "DUAL RAIL GUN POD (PRESTIGE ★I)\nTWO RAIL GUNS, ONE ON EACH WING, FIRE IN TURN. SAME HIT AS THE RAIL GUN POD WITH MORE SLUGS. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
+        { "MSMC", "MULTI-PURPOSE SATURATION MISSILE CANISTER (PRESTIGE ★II)\nLOCKS UP TO EIGHT AIR OR GROUND TARGETS AND SPLITS 16 MISSILES BETWEEN THEM - HEAVIER WARHEADS AND 1.5X THE AMMO OF THE MICRO-MISSILE POD. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
         { "FLAK", "PROXIMITY-FUSED ROCKETS\nHOLD TO FIRE UNGUIDED ROCKETS THAT BURST NEAR ANY ENEMY AIRCRAFT." },
-        { "SASM", "AERIAL SUPPRESSION AAM\nLARGE PROXIMITY BLAST THAT ALSO CATCHES NEARBY AIRCRAFT. SHORT LOCK RANGE." },
-        { "LAAM", "LONG-RANGE AAM\nLOCKS AIRCRAFT FROM BEYOND VISUAL RANGE. NARROW, SLOW LOCK." },
+        { "SASM", "AERIAL SUPPRESSION AAM\nA VERY WIDE PROXIMITY FUSE - EVEN A MISSILE THAT SLIPS PAST STILL BURSTS AND DAMAGES. SHORT LOCK RANGE." },
+        { "LAAM", "LONG-RANGE AAM\nLOCKS AIRCRAFT FROM BEYOND VISUAL RANGE. SLOW OFF THE RAIL, BUT THE FASTEST OF ALL AT LONG RANGE. SLOW LOCK." },
         { "QAAM", "QUICK MANEUVER AAM\nWIDE, FAST LOCK AND EXTREME TURN RATE FOR CLOSE DOGFIGHTS. SHORT RANGE." },
-        { "HVAA", "HIGH-VELOCITY AAM\nVERY FAST AND HARD TO OUTRUN, BUT TURNS WIDE." },
-        { "CCAA", "COUNTER-COUNTERMEASURE AAM\nIGNORES FLARES. FAST AND HARD-HITTING, BUT SHORT-RANGED, SLOW TO LOCK AND TURNS WIDE." },
-        { "HPAA", "HIGH-POWER AAM\nOVERSIZED WARHEAD WITH A WIDE PROXIMITY FUSE." },
+        { "HVAA", "HIGH-VELOCITY AAM\nHITS TOP SPEED RIGHT OFF THE RAIL - THE QUICKEST TO REACH CLOSE TARGETS. TURNS WIDE." },
+        { "CCAA", "COUNTER-COUNTERMEASURE AAM\nIGNORES FLARES AND DECOYS - THE ACE HUNTER. NARROW LOCK, LONG RELOAD." },
+        { "HPAA", "HIGH-POWER AAM\nHEAVY WARHEAD THAT HITS FAR HARDER THAN OTHER AAMS, WITH A WIDER BLAST AS A BONUS. LONG RELOAD." },
         { "ADAM", "AREA DENIAL AIR MUNITION\nDROPS, THEN HUNTS THE NEAREST AIRCRAFT. HUGE BLAST, FEW ROUNDS." },
         { "ECM", "ELECTRONIC WARFARE POD\nBRIEFLY JAMS THE AREA AROUND YOU. BREAKS ENEMY LOCKS AND MISSILES, THROWS OFF AA GUNS." },
+        { "TLP", "TACTICAL LASER POD\nFIRES A BEAM STRAIGHT AHEAD FOR A FEW SECONDS. KEEP IT ON AIR OR GROUND TARGETS - IT SNAPS TO A TARGET RIGHT ON YOUR NOSE. NO INTERCEPTION, NO DECOYS." },
     };
 
     public static string DescriptionFor(string id, string fallback) { return Descriptions.TryGetValue(id, out string d) ? d : fallback; }
@@ -103,26 +107,34 @@ public static class ACO_SpecialWeaponCatalog
                 Projectile = null, Desc = "ELECTRONIC WARFARE POD\n5KM JAMMING FOR 10S - BREAKS ENEMY MISSILES AND LOCKS, DISRUPTS AA GUNS" },
             new Example { Id = "SCM", Name = "SCM", Order = 170, Price = 14000, Icon = "weapon_scm", Preset = ApplySCM,
                 Projectile = P + "ACO_Missile_SCM.prefab", Desc = "STAND-OFF CLUSTER MISSILE\nBURSTS ABOVE THE TARGET - SCATTERS BOMBLETS OVER A WIDE AREA" },
-            new Example { Id = "MMP", Name = "MMP", Order = 190, Price = 17000, Icon = "weapon_mmp", Preset = ApplyMMP,
+            new Example { Id = "MMP", Name = "MMP", Order = 190, Price = 50000, Icon = "weapon_mmp", Preset = ApplyMMP,
                 Projectile = P + "ACO_Missile_MMP.prefab", Desc = "MICRO-MISSILE POD\nLOCKS UP TO 8 AIR OR GROUND TARGETS - 16 MISSILES SPLIT AMONG THEM" },
-            new Example { Id = "RGP", Name = "RGP", Order = 200, Price = 18000, Icon = "weapon_rgp", Preset = ApplyRGP,
+            // 프레스티지 ★1(2026-11-26): 듀얼 레일건 — 가운데 파일런 양쪽 레일건 + 바깥 작은 파일런 양쪽 축전기, 슬롯 2(좌우 번갈아), 15발. 사지 않고 프레스티지로 열린다
+            new Example { Id = "RGPD", Name = "RGP-D", Order = 205, Price = 0, Prestige = 1, Icon = "weapon_rgp", Preset = ApplyRGPD,
+                Projectile = P + "ACO_Missile_RGP.prefab", Desc = "DUAL RAIL GUN POD - PRESTIGE ★I\nTWO RAIL GUNS, TWO SHOTS BEFORE RECHARGE, 15 SLUGS" },
+            // 프레스티지 ★2(2026-12-01): 다용도 포화 미사일 캐니스터 — MMP 강화판(발사 방식 같음), 전방 2×2 · 하방 45° 2연장 앞뒤 셀 캐니스터 둘, 한 번에 16발 · 총 96발 · 피해 100 · 락온 5km. 사지 않고 프레스티지로 열린다
+            new Example { Id = "MSMC", Name = "MSMC", Order = 195, Price = 0, Prestige = 2, Icon = "weapon_mmp", Preset = ApplyMSMC,
+                Projectile = P + "ACO_Missile_MSMC.prefab", Desc = "SATURATION MISSILE CANISTER - PRESTIGE ★II\nLOCKS UP TO 8 AIR OR GROUND TARGETS - 16 MISSILES SPLIT AMONG THEM, 96 PER SORTIE" },
+            new Example { Id = "RGP", Name = "RGP", Order = 200, Price = 50000, Icon = "weapon_rgp", Preset = ApplyRGP,
                 Projectile = P + "ACO_Missile_RGP.prefab", Desc = "RAIL GUN POD\nHYPERSONIC SLUG - INSTANT NARROW LOCK AIMS IT, 10 KM, RECHARGES IN 8 S" },
             new Example { Id = "FLAK", Name = "FLAK", Order = 140, Price = 9000, Icon = "weapon_flak", Preset = ApplyFLAK,
                 Projectile = P + "ACO_Rocket.prefab", Desc = "PROXIMITY-FUSED AIR-TO-AIR ROCKETS\nUNGUIDED - BURSTS NEAR ANY ENEMY AIRCRAFT" },
             new Example { Id = "SASM", Name = "SASM", Order = 70, Price = 10000, Icon = "weapon_sasm", Preset = ApplySASM,
                 Projectile = P + "ACO_Missile_SRAAM.prefab", Desc = "SHORT-RANGE AERIAL SUPPRESSION AAM\nHUGE PROXIMITY BLAST - ALSO HITS NEARBY AIRCRAFT" },
             new Example { Id = "LAAM", Name = "LAAM", Order = 60, Price = 12000, Icon = "weapon_laam", Preset = ApplyLAAM,
-                Projectile = P + "ACO_Missile_AAM.prefab", Desc = "LONG-RANGE AAM\nLOCKS AIR TARGETS FROM BEYOND VISUAL RANGE" },
+                Projectile = P + "ACO_Missile_AAM.prefab", Desc = "LONG-RANGE AAM\nBEYOND VISUAL RANGE - SLOW START, FASTEST AT LONG RANGE" },
             new Example { Id = "QAAM", Name = "QAAM", Order = 80, Price = 15000, Icon = "weapon_qaam", Preset = ApplyQAAM,
                 Projectile = P + "ACO_Missile_SRAAM.prefab", Desc = "QUICK MANEUVER AAM\nWIDE SEEKER, EXTREME TURN RATE FOR DOGFIGHTS" },
             new Example { Id = "HVAA", Name = "HVAA", Order = 90, Price = 13000, Icon = "weapon_hvaa", Preset = ApplyHVAA,
-                Projectile = P + "ACO_Missile_AAM.prefab", Desc = "HIGH-VELOCITY AAM\nVERY FAST - HARD TO OUTRUN, LESS AGILE" },
+                Projectile = P + "ACO_Missile_AAM.prefab", Desc = "HIGH-VELOCITY AAM\nTOP SPEED RIGHT OFF THE RAIL - LESS AGILE" },
             new Example { Id = "CCAA", Name = "CCAA", Order = 150, Price = 16000, Icon = "weapon_ccaa", Preset = ApplyCCAA,
-                Projectile = P + "ACO_Missile_AAM.prefab", Desc = "COUNTER-COUNTERMEASURE AAM\nIGNORES FLARES AND CHAFF - SLOW LOCK, LESS AGILE" },
+                Projectile = P + "ACO_Missile_AAM.prefab", Desc = "COUNTER-COUNTERMEASURE AAM\nIGNORES FLARES AND DECOYS - NARROW LOCK, LONG RELOAD" },
             new Example { Id = "HPAA", Name = "HPAA", Order = 100, Price = 14000, Icon = "weapon_hpaa", Preset = ApplyHPAA,
                 Projectile = P + "ACO_Missile_AAM.prefab", Desc = "HIGH-POWER AAM\nHUGE WARHEAD AND WIDE PROXIMITY FUSE" },
             new Example { Id = "ADAM", Name = "ADAM", Order = 160, Price = 18000, Icon = "weapon_adam", Preset = ApplyADAM,
                 Projectile = P + "ACO_Missile_AAM.prefab", Desc = "AREA DENIAL AIR MUNITION\nDROPS, THEN HUNTS THE NEAREST AIRCRAFT - HUGE BLAST" },
+            new Example { Id = "TLP", Name = "TLP", Order = 210, Price = 50000, Icon = "weapon_tlp", Preset = ApplyTLP,
+                Projectile = null, Desc = "TACTICAL LASER POD\n5S BEAM, 150/S - SNAPS TO A TARGET ON YOUR NOSE" },
         };
     }
 
@@ -185,6 +197,10 @@ public static class ACO_SpecialWeaponCatalog
         if (!ACO_PrefabBuilder.Exists("ACO_Rocket")) { ACO_PrefabBuilder.BuildRocket(); }
         if (!ACO_PrefabBuilder.Exists("ACO_Missile_SCM")) { ACO_PrefabBuilder.BuildScmMissile(); }
         if (!ACO_PrefabBuilder.Exists("ACO_Missile_MMP")) { ACO_PrefabBuilder.BuildMmpMissile(); }
+        if (!ACO_PrefabBuilder.Exists("ACO_Missile_MSMC") && ACO_PrefabBuilder.BuildMsmcMissile() == null)
+        {
+            Debug.LogWarning("[ACO] MSMC 탄체를 만들지 못해(모델 확인) MSMC 예제는 탄 없이 만들어집니다 — 모델을 고친 뒤 예제를 다시 만드세요(덮어쓰기).");
+        }
         if (!ACO_PrefabBuilder.Exists("ACO_Missile_RGP")) { ACO_PrefabBuilder.BuildRgpSlug(); }
         int made = 0;
         foreach (Example e in Examples())
@@ -199,9 +215,10 @@ public static class ACO_SpecialWeaponCatalog
             def.DisplayName = e.Name;
             def.Description = DescriptionFor(e.Id, e.Desc);
             def.Price = e.Price;
+            def.PrestigeRequired = e.Prestige;
             def.SortOrder = e.Order;
             def.Icon = ACO_HUDBuilder.LoadIcon(e.Icon);
-            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP") { def.Category = ACO_WeaponCategory.Other; }
+            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP" || e.Id == "RGPD" || e.Id == "MSMC") { def.Category = ACO_WeaponCategory.Other; }
 
             var modGo = new GameObject("Module");
             modGo.transform.SetParent(root.transform, false);
@@ -268,25 +285,33 @@ public static class ACO_SpecialWeaponCatalog
         m.SplashRadius = 100f; m.MinSplashFraction = 0.6f;
     }
 
-    /// LGB(Laser-Guided Bomb): UGB와 같은 투하·피해(150)인데 락온한 지상 표적으로 속도 방향을 돌려 떨어진다(초당 10도, 시커 90도).
-    /// 대신 장전이 느리고(10초, UGB 4초) 범위가 좁다(60m, UGB 200m). 락온 없이 떨어뜨리면 UGB처럼 자유 낙하(CCIP 표시).
+    /// LGB(Laser-Guided Bomb): 락온한 지상 표적으로 속도 방향을 돌려 떨어진다(초당 10도, 시커 90도). 한 발이 가장 센 정밀 폭탄(6-261) —
+    /// 피해 500 · 범위 50m · 12발 · 장전 10초(풀업 1250 · 125m · 24발 — 구축함 · 순양함 직격 1발). 락온 없이 떨어뜨리면 UGB처럼 자유 낙하(CCIP 표시).
+    public const float LgbDamage = 500f, LgbSplash = 50f, LgbLockRange = 4000f;
+    public const int LgbAmmo = 12;
     private static void ApplyLGB(ACO_DFUNC_Missile m)
     {
         ACO_PlayerMissileSetup.ApplyBombPreset(m);
-        GuidedOrdnance(m, 5000f, 45f, 10f, 5f);
+        GuidedOrdnance(m, LgbLockRange, 45f, 10f, 5f);   // 6-349: 5km → 4km(폭탄 최대 거리 약 5km)
         m.SlotReloadTime = 10f;
-        m.SplashRadius = 60f;
+        m.Damage = LgbDamage;
+        m.SplashRadius = LgbSplash;
+        m.MaxAmmo = LgbAmmo;
     }
 
     /// LGR(Laser-Guided Rocket): RKT와 같은 연사·피해(100)인데 락온한 지상 표적으로 휘어 날아간다(초당 30도). 누르고 있으면 락온한 한 표적에 연달아.
-    /// 대신 장전이 느리고(8초, RKT 3초) 범위가 좁다(15m, RKT 50m). 락온 없이 쏘면 RKT처럼 곧게.
+    /// 확실히 맞는 대신 장전이 느리고(6초, RKT 4초) 범위가 좁고(15m) 탄수가 적다(60발, RKT 72). 6-261: 유도형 짝(LGB · LGR)은 무유도형(UGB · RKT)의
+    /// 약 5/6 총량, 짝 안에선 로켓이 폭탄보다 화력이 높고 총량은 같다 — 풀업 LGR 약 667/초 · 30,000(LGB 500/초 · 30,000). 락온 없이 쏘면 RKT처럼 곧게.
+    public const int LgrAmmo = 60;
+    public const float LgrReload = 6f;
     private static void ApplyLGR(ACO_DFUNC_Missile m)
     {
         ACO_PlayerMissileSetup.ApplyRocketPreset(m);
         GuidedOrdnance(m, 3000f, 30f, 30f, 4f);
         m.FireInterval = 0.15f;
-        m.SlotReloadTime = 8f;
+        m.SlotReloadTime = LgrReload;
         m.SplashRadius = 15f;
+        m.MaxAmmo = LgrAmmo;
     }
 
     /// 유도 폭탄·로켓 공통: 지상 표적(레이어 30) 락온 1초, 락온 없이도 쏜다(무유도), 표적 마커 중심 근접 폭발 반경.
@@ -316,11 +341,11 @@ public static class ACO_SpecialWeaponCatalog
         m.SkimTerminalDistance = 500f;
     }
 
-    /// ECM(전자전 포드): 미사일 대신 재밍. 10초 켜고 20초 재충전, 반경 5km(ACO_RadarContacts.EcmRange). 슬롯 하나, 탄 없음.
+    /// ECM(전자전 포드): 미사일 대신 재밍. 20초 켜고(2026-11-18 10 → 20, 6-281) 20초 재충전, 반경 5km(ACO_RadarContacts.EcmRange). 슬롯 하나, 탄 없음.
     private static void ApplyECM(ACO_DFUNC_Missile m)
     {
         m.EcmMode = true;
-        m.EcmDuration = 10f;
+        m.EcmDuration = ACO_PrefabTuning.EcmDuration;
         m.SlotReloadTime = 20f;
         m.SlotCount = 1;
         m.MaxAmmo = 1;
@@ -330,6 +355,65 @@ public static class ACO_SpecialWeaponCatalog
         m.AllowUnguidedFire = true;
         m.AllowFiringWhenGrounded = false;
         m.NumPreInstantiated = 1;
+    }
+
+    /// TLP 탄수(1회 = 5초 × 초당 150 = 750) — 4 → 8회(사용자 "레이저 8발로", 출격당 최대 6,000).
+    public const int TlpAmmo = 8;
+    /// TLP 초당 피해(150 → 200 — 사용자 "명중이 절반쯤일 것" — 계속 대고 있어야 하는 대신 총화력은 RGP보다 위).
+    public const float TlpDps = 200f;
+    /// TLP 빔 사거리(6 → 10km — 사용자). 조준 보정(락온)은 6km 그대로 — 6~10km는 기수 정면으로 곧게.
+    public const float TlpRange = 10000f;
+
+    /// TLP(전술 레이저 포드, 6-357): 트리거 한 번에 탄 하나 — 5초 동안 기수 정면 6km 빔, 초당 150(0.1초 틱마다 15). TlpAmmo(8)회, 빔이 끝난 뒤 6초 재충전.
+    /// 조준 보정: 락온 2° · 즉시(락온 시간 0) — 기수 2° 안의 적에게 빔이 붙는다(HUD 락온 표시도 그대로). 공중 · 지상 모두, CIWS · 기만체 무시.
+    /// 강화 없음(격납고 OTHER). 빔 연출은 ACO_NPCLaser(자식 LaserBeam — 청백색, 지형에서 끊김 · 불티). 소리는 기체 쪽 TLP 외형 설치(ACO_TlpModel)가 모듈 자식 LaserSound로 넣는다(정의엔 비움).
+    public static void ApplyTLP(ACO_DFUNC_Missile m)
+    {
+        m.LaserMode = true;
+        m.LaserDuration = 5f;
+        m.LaserDps = TlpDps;
+        m.LaserTick = 0.1f;
+        m.LaserRange = TlpRange;
+        m.LaserRadius = 4f;
+        m.LaserHitLayers = (1 << 29) | (1 << 30) | (1 << 17);
+        m.SlotCount = 1;
+        m.MaxAmmo = TlpAmmo;
+        m.SlotReloadTime = 6f;
+        m.UpgradeFamily = ACO_UpgradeFamily.None;
+        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(8 → 12회 — 사용자 "TLP도 엑스트라 아모 적용", 계속 대고 있어야 하는 대신 총화력은 RGP보다 위)
+        m.TargetLayers = (1 << 29) | (1 << 30);
+        m.MaxLockTargets = 1;
+        m.LockRange = 6000f;
+        m.LockAngle = 2f;
+        m.LockTime = 0f;
+        m.CrossLockIndicator = true;
+        m.AllowUnguidedFire = true;
+        m.AllowFiringWhenGrounded = false;
+        m.HoldToFire = false;
+        m.NumPreInstantiated = 1;
+        m.Missile = null;
+        m.LaserBeam = BuildLaserBeam(m.transform, m.ObstacleLayers.value);
+    }
+
+    /// 레이저 포드 빔(자식 LaserBeam — ACO_NPCLaser + LineRenderer + 불티). 이미 있으면 값만 맞춘다. 무장 모듈이 매 프레임 자리 · 방향 · 길이를 넣는다.
+    public static ACO_NPCLaser BuildLaserBeam(Transform module, int blockLayers)
+    {
+        Transform t = module.Find("LaserBeam");
+        ACO_NPCLaser laser = t != null ? t.GetComponent<ACO_NPCLaser>() : null;
+        if (laser == null)
+        {
+            var go = new GameObject("LaserBeam");
+            go.transform.SetParent(module, false);
+            laser = go.AddUdonSharpComponent<ACO_NPCLaser>();
+            laser.Beam = ACO_PrefabBuilder.LunaBeam(go.transform, "Beam", new Color(0.85f, 1f, 1f), new Color(0.2f, 0.85f, 1f), 1.2f);
+            laser.Sparks = ACO_FxBuilder.BuildLaserSparks(go.transform);
+        }
+        laser.Muzzle = null;
+        laser.Length = 6000f;
+        laser.Width = 1.2f;
+        laser.BlockLayers = blockLayers;
+        EditorUtility.SetDirty(laser);
+        return laser;
     }
 
     /// SCM(Stand-off Cluster Missile): 멀리서(6km) 락온해 쏘면 느리게(550) 날아가 표적 위로 올라갔다 내리꽂으며, 표적 420m 앞에서 터져 자탄 16발을 뿌린다(ACO_Dispenser — 탄체 프리팹 값).
@@ -344,7 +428,7 @@ public static class ACO_SpecialWeaponCatalog
     }
 
     /// MMP(Micro-Missile Pod): 공중·지상 표적을 8개까지 락온(0.8초씩, 3.5km·40도). 쏘면 장전된 16발이 0.07초 간격으로 락온한 표적들에 차례로 나뉘어 나간다
-    /// (8개면 2발씩, 1개면 16발 모두). 미사일은 포드 아랫면 셀에서 아래로 사출(14m/s)돼 0.35초 떨어지며 표적 쪽으로 기수를 돌린 뒤 점화한다.
+    /// (8개면 2발씩, 1개면 16발 모두). 미사일은 포드 아랫면 셀 축(발사 지점 z+ — 정면 아래 73°)을 본 채 그 방향으로 사출(14m/s)돼 0.8초 떨어지며 표적 쪽으로 기수를 돌린 뒤 점화한다(2026-12-01 ApplyMmpLaunch).
     /// 한 발은 작다(피해 60, 범위 8m) — 전투기는 2발, 무리 지은 지상 표적을 한 번에. 16슬롯 / 64발 / 15초. 락온 없이는 쏘지 않는다.
     /// 강화를 받지 않는다(UpgradeFamily None — 16발이 다 강화되면 너무 세다). 격납고 분류는 OTHER.
     /// 발사 지점은 포드 외형의 셀(셋업 검사 [고치기]) — 포드가 없으면 날개 파일런에서 나간다.
@@ -355,22 +439,49 @@ public static class ACO_SpecialWeaponCatalog
         m.OneMissilePerTarget = false;
         m.MissileSplash = true;
         m.SplashRadius = 8f; m.MinSplashFraction = 0.5f;
-        m.DropTime = 0.35f;
         m.EjectSpeed = 14f;
         m.DropTurnRate = 200f;
+        ACO_PrefabBuilder.ApplyMmpLaunch(m);   // 셀 축으로 사출 · 사출 0.8초(2026-12-01 사용자 — 예전 0.35초는 70°만 돌았다)
         m.SalvoInterval = 0.07f;
         m.MissileLifetime = 7f;
         m.NumPreInstantiated = 8;
         m.UpgradeFamily = ACO_UpgradeFamily.None;
-        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(16 → 24발)
+        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(총 탄약 ×1.5 — 64 → 96발. 한 번에 쏘는 16발은 그대로)
+    }
+
+    /// MSMC(다용도 포화 미사일 캐니스터 — 프레스티지 ★2, 2026-12-01 사용자 "발수는 mmp의 1.5배 · 피해 110 · 재장전 동일 · EXTRA AMMO도 받게"
+    /// → "장전 막대가 아니라 총 탄약량을 1.5배"): MMP와 같은 방식(8표적 락온 · 한 번에 16발 · 사출 뒤 점화 · 비틀거림)에 총 탄약 96(1.5배) · 한 발 피해 100(처음 110 → 2026-12-01 사용자 100) · 락온 5km(MMP 3.5km).
+    /// 사출은 셀 축으로(발사 지점 앞 — 전방 셀은 앞, 하방 셀은 앞 · 아래 45°). 강화 없음(MMP처럼), EXTRA AMMO는 받는다(MMP처럼).
+    private static void ApplyMSMC(ACO_DFUNC_Missile m)
+    {
+        ApplyMMP(m);
+        m.MaxAmmo = 96;
+        m.Damage = 100f;      // 110 → 100(2026-12-01 사용자)
+        m.LockRange = 5000f;  // 3.5 → 5km(2026-12-01 사용자 "락온거리를 좀 늘리자" — 미사일은 14초 · 900m/s라 약 10km까지 난다)
+        // 2026-12-01 사용자 "미사일 비행시간 2배, 속도 1.5배" → "최고속도는 900으로": 수명 7 → 14초, 최고 속도 800 → 900m/s
+        // (가속도 450 → 506 — 최고 속도까지 걸리는 시간은 MMP와 같게)
+        m.MissileLifetime = 14f;
+        m.MaxSpeed = 900f;
+        m.Acceleration = 506f;
     }
 
     /// RGP(레일건 포드): 초고속 단발탄(4000m/s, 10km를 2.5초). 락온은 좁고(2.5도) 즉시 — 락온하면 발사 순간 표적의 예상 자리로 겨눠 쏘고(SnapAimAtLaunch),
     /// 날아가는 동안은 약하게만 보정한다(6도/초 — 급기동하면 빗나간다). 락온이 없으면 기수 정면으로 곧게. 플레어·채프에 속지 않는다.
-    /// 공중·지상 모두. 한 발 피해 350(전투기는 한 발), 범위는 작다(6m). 16발, 한 발 쏠 때마다 8초 재충전. 강화 없음, 격납고 OTHER.
+    /// 공중·지상 모두. 한 발 피해 370(전투기는 한 발), 범위는 작다(6m). 10발(출격당 최대 3,700 — EXTRA AMMO면 15발 · 5,550), 한 발 쏠 때마다 8초 재충전. 강화 없음, 격납고 OTHER.
+    /// (처음 350 · 16발 → 기체 · 정의 프리팹에서 370 · 10발로 바뀐 값에 맞췄다.)
+    /// 듀얼 레일건(프레스티지 ★1): 한 발 성능은 RGP와 같고 슬롯 2(좌우 포구 번갈아 — 각 슬롯 8초 재충전) · 탄약 1.5배(15발).
+    private static void ApplyRGPD(ACO_DFUNC_Missile m)
+    {
+        // RGP 그대로(락 없이 발사 · 근접 폭발 피해 · 탄속에 기체 속도 안 더함 · 폭발 6m) — 슬롯 · 탄수만 바꾼다.
+        // (2026-11-26 디버깅: 예전엔 Guided를 다시 불러 무유도 발사 · 폭발 피해 · InheritVelocity가 일반 미사일 값으로 덮였다)
+        ApplyRGP(m);
+        m.SlotCount = 2;
+        m.MaxAmmo = 15;            // EXTRA AMMO 15 → 22발
+    }
+
     private static void ApplyRGP(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 1, 16, 8f, 10000f, 2.5f, 0.05f, 350f, 4000f, 0f, 6f, 6f);
+        Guided(m, false, 1, 1, 10, 8f, 10000f, 2.5f, 0.05f, 370f, 4000f, 0f, 6f, 6f);
         m.TargetLayers = (1 << 29) | (1 << 30);
         m.GuidanceMode = 1;               // 예측 조준(리드)
         m.AllowUnguidedFire = true;
@@ -384,7 +495,7 @@ public static class ACO_SpecialWeaponCatalog
         m.MissileLifetime = 3f;
         m.NumPreInstantiated = 2;
         m.UpgradeFamily = ACO_UpgradeFamily.None;
-        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(16 → 24발)
+        m.TakesExtraAmmo = true;   // EXTRA AMMO 소모품은 받는다(10 → 15발)
     }
 
     /// Setup Check(mmp-other-1): 이미 만든 MMP를 격납고 OTHER 분류·강화 없음으로 — 정의 프리팹, 기체 프리팹의 Module_MMP, 씬에서 덮어쓴 값, 격납고 목록.
@@ -447,11 +558,99 @@ public static class ACO_SpecialWeaponCatalog
         EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
     }
 
+    /// Setup Check(bomb-ballistics-1, 6-349): LGB 락온 거리 5km → 4km — 정의 프리팹, 기체 프리팹의 LGB 칸, 씬에서 덮어쓴 값. 예전 값(5000)일 때만.
+    public static void TuneLgbLockRange()
+    {
+        string defPath = $"{Folder}/ACO_Special_LGB.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(defPath) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(defPath);
+            try
+            {
+                ACO_SpecialWeaponDef def = root.GetComponent<ACO_SpecialWeaponDef>();
+                ACO_DFUNC_Missile dm = def != null ? def.Module as ACO_DFUNC_Missile : null;
+                if (dm != null && Mathf.Approximately(dm.LockRange, 5000f))
+                {
+                    dm.LockRange = LgbLockRange;
+                    PrefabUtility.SaveAsPrefabAsset(root, defPath);
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        var prefabs = new List<string>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special special in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+            {
+                string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(special.gameObject);
+                if (!string.IsNullOrEmpty(path) && !prefabs.Contains(path)) { prefabs.Add(path); }
+            }
+        }
+        int n = 0;
+        foreach (string path in prefabs)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                bool changed = false;
+                foreach (ACO_DFUNC_Special special in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+                {
+                    ACO_DFUNC_Missile m = SlotModule(special, "LGB");
+                    if (m != null && Mathf.Approximately(m.LockRange, 5000f)) { m.LockRange = LgbLockRange; changed = true; n++; }
+                }
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special special in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+            {
+                ACO_DFUNC_Missile m = SlotModule(special, "LGB");
+                if (m == null || !Mathf.Approximately(m.LockRange, 5000f)) { continue; }
+                Undo.RecordObject(m, "ACO LGB lock range");
+                m.LockRange = LgbLockRange;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+                EditorUtility.SetDirty(m);
+            }
+        }
+        SyncLoadouts();
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] LGB 락온 거리 4km: 기체 칸 {n}곳.");
+    }
+
+    /// Setup Check(premium-price-1): 특전 무기(MMP · RGP) 정의 프리팹의 가격을 카탈로그 가격(50000)으로. 이미 산 사람은 그대로(보유만 저장). 뒤에 Bake.
+    public static void TunePremiumPrices()
+    {
+        foreach (Example e in Examples())
+        {
+            if (e.Id != "MMP" && e.Id != "RGP") { continue; }
+            string defPath = $"{Folder}/ACO_Special_{e.Id}.prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(defPath) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(defPath);
+            try
+            {
+                ACO_SpecialWeaponDef def = root.GetComponent<ACO_SpecialWeaponDef>();
+                if (def != null && def.Price != e.Price)
+                {
+                    def.Price = e.Price;
+                    PrefabUtility.SaveAsPrefabAsset(root, defPath);
+                    Debug.Log($"[ACO] 특수무장 {e.Id} 가격을 {e.Price} CR로 바꿨습니다. Bake 하세요.");
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+    }
+
     /// Setup Check(other-extra-ammo-1): 이미 만든 MMP·RGP가 EXTRA AMMO 소모품(탄수 ×1.5)을 받게 한다 — 정의 프리팹, 기체 프리팹의 슬롯 모듈, 씬에서 덮어쓴 값.
     /// 강화 계열(None)과 다른 값은 그대로.
-    public static void TuneOtherExtraAmmo()
+    public static void TuneOtherExtraAmmo() { TuneExtraAmmo(new string[] { "MMP", "RGP" }); }
+
+    /// Setup Check(tlp-extra-ammo-1): TLP도 EXTRA AMMO를 받게 한다(8 → 12회).
+    public static void TuneTlpExtraAmmo() { TuneExtraAmmo(new string[] { "TLP" }); }
+
+    private static void TuneExtraAmmo(string[] ids)
     {
-        string[] ids = { "MMP", "RGP" };
         foreach (string id in ids)
         {
             string defPath = $"{Folder}/ACO_Special_{id}.prefab";
@@ -491,7 +690,7 @@ public static class ACO_SpecialWeaponCatalog
                         if (m != null && !m.TakesExtraAmmo) { m.TakesExtraAmmo = true; changed = true; }
                     }
                 }
-                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); Debug.Log($"[ACO] {path}: MMP·RGP가 EXTRA AMMO를 받게 했습니다."); }
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); Debug.Log($"[ACO] {path}: {string.Join("·", ids)}가 EXTRA AMMO를 받게 했습니다."); }
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
@@ -522,7 +721,7 @@ public static class ACO_SpecialWeaponCatalog
         {
             case "QAAM": case "SASM": case "HPAA": case "CCAA": return ACO_LaunchCall.FoxTwo;
             case "4AAM": case "LAAM": case "HVAA": case "ADAM": return ACO_LaunchCall.FoxThree;
-            case "MMP": return ACO_LaunchCall.Drive;
+            case "MMP": case "MSMC": return ACO_LaunchCall.Drive;
             case "4AGM": return ACO_LaunchCall.Rifle;
             case "LAGM": return ACO_LaunchCall.Magnum;
             case "SCM": return ACO_LaunchCall.Greyhound;
@@ -530,6 +729,7 @@ public static class ACO_SpecialWeaponCatalog
             case "UGB": case "LGB": return ACO_LaunchCall.Pickle;
             case "RKT": case "LGR": case "FLAK": return ACO_LaunchCall.Rockets;
             case "RGP": return ACO_LaunchCall.Spear;
+            case "RGPD": return ACO_LaunchCall.Spear;
             case "ECM": return ACO_LaunchCall.Music;
         }
         return ACO_LaunchCall.None;
@@ -639,10 +839,12 @@ public static class ACO_SpecialWeaponCatalog
         m.SplashRadius = 50f; m.MinSplashFraction = 0.6f;
     }
 
-    /// LAAM: 먼 거리 대공(10km). 락온 2초, 빠르다(1200).
+    /// LAAM: 장거리 요격 대공. 락온 7km(락온 거리 풀업 17.5km) · 2초. 6-262: 느리게 출발해(가속 200) 멀리 갈수록 가장 빨라진다(최고 2400 — HVAA 1900보다 빠름).
+    /// 7km 약 6.9초, 17.5km 약 11.8초(기체 250m/s 발사, 멈춘 표적). 선회 110 — 최고 속도에서 반경 약 1.25km라 직진하는 폭격기·수송기 요격용.
+    public const float LaamSpeed = 2400f, LaamAccel = 200f, LaamTurn = 110f;
     private static void ApplyLAAM(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 2, 16, 10f, 10000f, 45f, 2f, 200f, 1200f, 320f, 90f, 12f);
+        Guided(m, false, 1, 2, 16, 10f, 7000f, 45f, 2f, 200f, LaamSpeed, LaamAccel, LaamTurn, 12f);
     }
 
     /// QAAM: 근접전. 넓은 탐색(60도), 빠른 락온(0.5초), 매우 큰 선회율(360).
@@ -651,10 +853,11 @@ public static class ACO_SpecialWeaponCatalog
         Guided(m, false, 1, 2, 16, 8f, 2000f, 60f, 0.5f, 200f, 900f, 400f, 360f, 9f);
     }
 
-    /// HVAA: 고속(1900). 매우 빠르지만 덜 돌고 피해가 작다.
+    /// HVAA: 고속(1900). 6-262: 가속 1500 — 약 1초 만에 최고 속도, 단거리(2km)에서 가장 빨리 꽂힌다(1km 약 1.0초). 덜 돈다(70).
+    public const float HvaaAccel = 1500f;
     private static void ApplyHVAA(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 2, 16, 10f, 2000f, 45f, 1.5f, 130f, 1900f, 700f, 70f, 10f);
+        Guided(m, false, 1, 2, 24, 10f, 2000f, 45f, 1.5f, 200f, 1900f, HvaaAccel, 70f, 10f);
     }
 
     /// HPAA: 고위력(400). 넓은 근접 신관(20m), 장전이 느리다.
@@ -663,8 +866,11 @@ public static class ACO_SpecialWeaponCatalog
         Guided(m, false, 1, 2, 12, 14f, 2000f, 45f, 1.5f, 400f, 800f, 300f, 90f, 20f);
     }
 
-    /// FLAK: 무유도 대공 로켓. 누르고 있으면 0.12초마다 연사, 적 항공기 마커 중심이 12m 안을 지나면 터져 범위(20m)로 맞힌다.
-    /// 락온이 없어 기총처럼 앞을 겨눠 쏜다 — 편대·폭격기·헬기 상대. 강화는 특수 대공 탭(피해·탄수·장전).
+    /// FLAK: 무유도 대공 로켓. 누르고 있으면 0.12초마다 연사, 적 항공기 마커 중심이 100m 안에 드는 순간 터져 범위(150m)로 맞힌다.
+    /// 락온이 없어 기총처럼 앞을 겨눠 쏜다 — 편대·폭격기·헬기 상대, 플레어와 무관. 강화는 특수 대공 탭(피해·탄수·장전).
+    /// 6-263: 피해 30 → 50. 신관이 거의 늘 범위 가장자리(약 95m)에서 터져 실제 약 절반(25)이 들어간다 — 전투기 8발, 에이스(600) 24발,
+    /// 총 약 1,350(ADAM 1,200과 비슷). 풀업 약 62/발 · 250/초(무유도라 에이스엔 실제로 절반쯤 — CCAA 167/초 근처, 대에이스는 CCAA).
+    public const float FlakDamage = 50f;
     private static void ApplyFLAK(ACO_DFUNC_Missile m)
     {
         m.UpgradeFamily = ACO_UpgradeFamily.SpecialAAM;
@@ -674,24 +880,28 @@ public static class ACO_SpecialWeaponCatalog
         m.HoldToFire = true;
         m.FireInterval = 0.12f;
         m.SlotCount = 6;
-        m.MaxAmmo = 60;
+        m.MaxAmmo = 54;
         m.SlotReloadTime = 3f;
-        m.Damage = 90f;
-        m.SplashRadius = 20f;
-        m.MinSplashFraction = 0.4f;
+        m.Damage = FlakDamage;
+        m.SplashRadius = 150f;
+        m.MinSplashFraction = 0.2f;
         m.MaxSpeed = 900f;
         m.Acceleration = 900f;
-        m.ProximityRadius = 12f;
+        m.GuidanceMode = 0;
+        m.CrossLockIndicator = true;
+        m.ProximityRadius = 100f;
         m.ProximityAnyEnemy = true;
         m.InheritVelocity = true;
         m.AllowFiringWhenGrounded = false;
         m.NumPreInstantiated = 8;
     }
 
-    /// CCAA(Counter-Countermeasure AAM): 대응책 대응 시커라 플레어·채프·노칭이 통하지 않는다. 대신 락온이 느리고(2.5초) 좁으며(30도) 덜 돈다(70).
+    /// CCAA(Counter-Countermeasure AAM): 대응책 대응 시커라 플레어·채프·노칭(에이스 태양·코브라 미끼 포함)이 통하지 않는 대에이스 무장.
+    /// 6-262 상향: 락온 2.5 → 1.5초, 선회 70 → 90. 대가는 좁은 락온 각도(30도)와 긴 장전(12초). 유도는 직접 추적(비례항법은 동기화 탓에 오히려 덜 맞는다).
+    public const float CcaaLockTime = 1.5f, CcaaTurn = 90f;
     private static void ApplyCCAA(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 2, 12, 12f, 2000f, 30f, 2.5f, 200f, 900f, 300f, 70f, 9f);
+        Guided(m, false, 1, 2, 20, 12f, 2000f, 30f, CcaaLockTime, 200f, 900f, 300f, CcaaTurn, 9f);
         m.IgnoreCountermeasures = true;
     }
 
@@ -776,7 +986,7 @@ public static class ACO_SpecialWeaponCatalog
     public static bool EcmSoundMissing()
     {
         ACO_RadarContacts contacts = FindEcmHub();
-        return contacts != null && contacts.transform.Find("EcmSound") == null;
+        return contacts != null && (contacts.transform.Find("EcmSound") == null || contacts.transform.Find("EnemyJamSound") == null);
     }
 
     /// ECM 설치: 먼저 들어간 모듈의 미사일을 비우고, 구역 안에서 들리는 2D 루프를 만든다. 연결은 Bake가 한다.
@@ -799,6 +1009,7 @@ public static class ACO_SpecialWeaponCatalog
             soundObj.SetParent(contacts.transform, false);
             Undo.RegisterCreatedObjectUndo(soundObj.gameObject, "ACO ECM sound");
         }
+        EnsureEnemyJamSound(contacts);
         AudioSource sound = soundObj.GetComponent<AudioSource>();
         if (sound == null) { sound = soundObj.gameObject.AddComponent<AudioSource>(); }
         if (sound.clip != null) { return; }
@@ -810,6 +1021,28 @@ public static class ACO_SpecialWeaponCatalog
         EditorUtility.SetDirty(sound);
     }
 
+
+    /// 적 재밍 구역 소리(6-332): ECM 루프를 낮은 음 · 작게 — 아군 ECM(ECM SUPPORT)과 귀로 구분된다. 연결은 Bake가 한다.
+    private static void EnsureEnemyJamSound(ACO_RadarContacts contacts)
+    {
+        Transform t = contacts.transform.Find("EnemyJamSound");
+        if (t == null)
+        {
+            t = new GameObject("EnemyJamSound").transform;
+            t.SetParent(contacts.transform, false);
+            Undo.RegisterCreatedObjectUndo(t.gameObject, "ACO enemy jam sound");
+        }
+        AudioSource a = t.GetComponent<AudioSource>();
+        if (a == null) { a = t.gameObject.AddComponent<AudioSource>(); }
+        if (a.clip != null) { return; }
+        a.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(EcmLoopPath);
+        a.loop = true;
+        a.playOnAwake = false;
+        a.spatialBlend = 0f;
+        a.volume = 0.35f;
+        a.pitch = 0.62f;
+        EditorUtility.SetDirty(a);
+    }
 
     /// 씬의 모든 특수무장 슬롯에 없는 모듈을 넣는다(새 예제 정의부터 만든다). 넣은 수.
     /// 기체가 프리팹이면 기체 프리팹 파일에 넣는다 — 씬의 기체는 프리팹을 따라간다(슬롯 배열을 씬에서 덮어쓴 기체는 되돌린다: SyncSceneSlots).
@@ -1000,13 +1233,15 @@ public static class ACO_SpecialWeaponCatalog
         var prices = Pad(loadout.SpecialPrices, n, i => 0);
         var icons = Pad(loadout.SpecialIcons, n, i => ACO_HUDBuilder.SpecialIcon(ids[i]));
         var cats = Pad(loadout.SpecialCategories, n, i => ACO_Loadout.CAT_OTHER);
+        bool hasPreview = loadout.PreviewVisuals != null && loadout.PreviewVisuals.Length > 0;
+        var previews = Pad(loadout.PreviewVisuals, n, i => (GameObject)null);
         int added = 0;
         foreach (ACO_SpecialWeaponDef d in defs)
         {
             int k = ids.IndexOf(d.Id);
             if (k < 0)
             {
-                ids.Add(d.Id); names.Add(""); descs.Add(""); prices.Add(0); icons.Add(null); cats.Add(ACO_Loadout.CAT_OTHER);
+                ids.Add(d.Id); names.Add(""); descs.Add(""); prices.Add(0); icons.Add(null); cats.Add(ACO_Loadout.CAT_OTHER); previews.Add(null);
                 k = ids.Count - 1;
                 added++;
             }
@@ -1033,8 +1268,29 @@ public static class ACO_SpecialWeaponCatalog
         prices = order.ConvertAll(i => prices[i]);
         icons = order.ConvertAll(i => icons[i]);
         cats = order.ConvertAll(i => cats[i]);
+        previews = order.ConvertAll(i => previews[i]);
+        bool statsChanged = SyncLoadoutStats(loadout, ids, defs);
+        if (hasPreview && AlignPreviewVisuals(loadout, ids, previews))
+        {
+            Undo.RecordObject(loadout, "ACO special preview");
+            loadout.PreviewVisuals = previews.ToArray();
+            statsChanged = true;
+            ACO_F35BStudio.LinkLoadouts();   // F-35B 무장 미리보기도 같은 순서로(6-376 4e)
+        }
+        // 프레스티지 무장: 목록 순서대로 필요한 횟수(정의에 없는 ID = 0)
+        var prest = ids.ConvertAll(id => { ACO_SpecialWeaponDef d = defs.Find(x => x.Id == id); return d != null ? Mathf.Max(d.PrestigeRequired, 0) : 0; });
+        if (!Same(loadout.SpecialPrestige, prest))
+        {
+            Undo.RecordObject(loadout, "ACO special prestige");
+            loadout.SpecialPrestige = prest.ToArray();
+            statsChanged = true;
+        }
         if (Same(loadout.SpecialIds, ids) && Same(loadout.SpecialNames, names) && Same(loadout.SpecialDescriptions, descs)
-            && Same(loadout.SpecialPrices, prices) && Same(loadout.SpecialIcons, icons) && Same(loadout.SpecialCategories, cats)) { return 0; }
+            && Same(loadout.SpecialPrices, prices) && Same(loadout.SpecialIcons, icons) && Same(loadout.SpecialCategories, cats))
+        {
+            if (statsChanged) { PrefabUtility.RecordPrefabInstancePropertyModifications(loadout); EditorUtility.SetDirty(loadout); }
+            return 0;
+        }
         Undo.RecordObject(loadout, "ACO special catalog");
         loadout.SpecialIds = ids.ToArray();
         loadout.SpecialNames = names.ToArray();
@@ -1045,6 +1301,129 @@ public static class ACO_SpecialWeaponCatalog
         PrefabUtility.RecordPrefabInstancePropertyModifications(loadout);
         EditorUtility.SetDirty(loadout);
         return added;
+    }
+
+    /// 미리보기 무장 이름이 ID와 다른 묶음(예전 씬 이름).
+    private static readonly Dictionary<string, string> PreviewAlias = new Dictionary<string, string> { { "RKT", "Rocket" } };
+
+    /// 격납고 미리보기 목록(PreviewVisuals — 전시 기체 WeaponVis 아래 무장 묶음)을 목록 순서에 맞춘다(2026-11-26: RGP-D가 TLP 앞에 끼면서 손으로 맞춘 목록이 한 칸 밀렸다).
+    /// 칸마다 WeaponVis 아래 이름(앞뒤 공백 무시)이 ID(또는 별칭)인 묶음. 없으면 원래 칸을 두되, 그 묶음 이름이 다른 무장 ID면 비운다(경고). previews를 고치고 바뀌었으면 true.
+    private static bool AlignPreviewVisuals(ACO_Loadout loadout, List<string> ids, List<GameObject> previews)
+    {
+        Transform vis = null;
+        foreach (GameObject g in loadout.PreviewVisuals) { if (g != null && g.transform.parent != null) { vis = g.transform.parent; break; } }
+        if (vis == null) { return false; }
+        var byName = new Dictionary<string, GameObject>();
+        foreach (Transform c in vis) { string key = c.name.Trim(); if (!byName.ContainsKey(key)) { byName[key] = c.gameObject; } }
+        for (int i = 0; i < ids.Count; i++)
+        {
+            string want = PreviewAlias.TryGetValue(ids[i], out string alias) ? alias : ids[i];
+            if (byName.TryGetValue(want, out GameObject g)) { previews[i] = g; continue; }
+            GameObject cur = previews[i];
+            if (cur != null && ids.Contains(cur.name.Trim()) && cur.name.Trim() != ids[i])
+            {
+                Debug.LogWarning($"[ACO] 격납고 '{loadout.name}' 미리보기: {ids[i]} 칸에 다른 무장 묶음 '{cur.name}'이 있어 비웁니다 — '{vis.name}' 아래에 '{ids[i]}' 묶음을 두세요.", loadout);
+                previews[i] = null;
+            }
+            else if (cur == null) { Debug.LogWarning($"[ACO] 격납고 '{loadout.name}' 미리보기: '{vis.name}' 아래에 '{ids[i]}' 묶음이 없습니다.", loadout); }
+        }
+        return !Same(loadout.PreviewVisuals, previews);
+    }
+
+    /// 무장 상세 수치(6-353): 정의 모듈 · 탄 프리팹에서 읽어 격납고 배열(ids 순서)에 넣는다. 바뀌었으면 true(기록은 부른 쪽).
+    private static bool SyncLoadoutStats(ACO_Loadout loadout, List<string> ids, List<ACO_SpecialWeaponDef> defs)
+    {
+        int n = ids.Count;
+        var dmg = new float[n]; var salvo = new int[n]; var splash = new float[n]; var ammo = new int[n]; var reload = new float[n];
+        var lockR = new float[n]; var maxR = new float[n]; var turn = new float[n]; var fam = new int[n]; var flags = new int[n];
+        var speed = new float[n]; var accel = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            fam[i] = -1;
+            ACO_SpecialWeaponDef d = defs.Find(x => x.Id == ids[i]);
+            ACO_DFUNC_Missile m = d != null ? d.Module : null;
+            if (m == null) { flags[i] = ACO_Loadout.STAT_F_NOSTATS; continue; }
+            if (m.EcmMode)
+            {
+                // 재밍 포드: 범위(레이더 허브 EcmRange — 없으면 5km) · 가동 시간 · 재충전. 강화 없음
+                ACO_RadarContacts hub = Object.FindObjectOfType<ACO_RadarContacts>(true);
+                maxR[i] = hub != null ? hub.EcmRange : 5000f;
+                dmg[i] = m.EcmDuration;
+                reload[i] = m.SlotReloadTime;
+                flags[i] = ACO_Loadout.STAT_F_ECM;
+                continue;
+            }
+            if (m.LaserMode)
+            {
+                // 레이저 포드(6-357): 초당 피해 · 조사 시간(StatSplash 자리 — 범위 피해가 없다) · 탄수 · 재충전 · 사거리. 강화 없음, CIWS · 기만체 무시
+                dmg[i] = m.LaserDps;
+                splash[i] = m.LaserDuration;
+                ammo[i] = m.MaxAmmo;
+                reload[i] = m.SlotReloadTime;
+                maxR[i] = m.LaserRange;
+                lockR[i] = m.LockRange;   // 조준 보정(락온) 거리
+                flags[i] = ACO_Loadout.STAT_F_LASER | ACO_Loadout.STAT_F_NO_CIWS | ACO_Loadout.STAT_F_DECOY_IMMUNE;
+                continue;
+            }
+            dmg[i] = m.Damage;
+            salvo[i] = m.OneMissilePerTarget ? Mathf.Max(m.MaxLockTargets, 1) : 1;
+            splash[i] = m.SplashRadius;
+            ammo[i] = m.MaxAmmo;
+            reload[i] = m.SlotReloadTime;
+            turn[i] = m.TurnRate;
+            switch (m.UpgradeFamily)
+            {
+                case ACO_UpgradeFamily.SpecialAAM: fam[i] = ACO_PlayerProgress.FAMILY_SP_AAM; break;
+                case ACO_UpgradeFamily.SpecialAGM: fam[i] = ACO_PlayerProgress.FAMILY_SP_AGM; break;
+                case ACO_UpgradeFamily.SpecialBomb: fam[i] = ACO_PlayerProgress.FAMILY_SP_BOMB; break;
+                case ACO_UpgradeFamily.Missile: fam[i] = ACO_PlayerProgress.FAMILY_MISSILE; break;
+            }
+            bool guided = m.TargetLayers.value != 0;
+            bool air = guided && (m.TargetLayers.value & (1 << 30)) == 0;
+            int f = 0;
+            if (guided) { f |= ACO_Loadout.STAT_F_LOCK; lockR[i] = m.LockRange; }
+            if (guided && m.AllowUnguidedFire) { f |= ACO_Loadout.STAT_F_UNGUIDED; }
+            if (air) { f |= ACO_Loadout.STAT_F_AIR; }
+            ACO_Ordnance o = m.Missile != null ? m.Missile.GetComponent<ACO_Ordnance>() : null;
+            // 탄 최고 속도 · 가속도: 미사일 = 모듈 값(초기 속도가 더 크면 그것 — RGP), 로켓 = 모듈 · 탄 중 큰 최고 속도, 폭탄 = 없음(물려받는 속도로 떨어진다)
+            if (o == null) { speed[i] = Mathf.Max(m.MaxSpeed, m.MuzzleSpeed); accel[i] = m.Acceleration; }
+            else if (o.Acceleration > 0f || m.Acceleration > 0f) { speed[i] = Mathf.Max(m.MaxSpeed, o.MaxSpeed); accel[i] = m.Acceleration > 0f ? m.Acceleration : o.Acceleration; }
+            else if (o.MaxInheritSpeed > 0f) { speed[i] = o.MaxInheritSpeed; f |= ACO_Loadout.STAT_F_DROP; }   // 폭탄: 투하 때 물려받는 속도 상한(6-349 — 마하 1.5)
+            if (o != null)
+            {
+                f |= ACO_Loadout.STAT_F_NO_CIWS;
+                if (o.Acceleration <= 0f)
+                {
+                    // 폭탄: 물려받는 속도 상한 / 저항 — 수명 안에서 날아가는 수평 거리 상한
+                    float v = o.MaxInheritSpeed > 0f ? o.MaxInheritSpeed : 340f;
+                    maxR[i] = o.Drag > 0f ? v / o.Drag * (1f - Mathf.Exp(-o.Drag * Mathf.Max(o.MaxLifetime, 1f))) : v * Mathf.Max(o.MaxLifetime, 1f);
+                }
+                else { maxR[i] = Mathf.Max(m.MaxSpeed, o.MaxSpeed) * Mathf.Max(o.MaxLifetime, 1f); }
+            }
+            else
+            {
+                // 유도 미사일(ACO_Missile): 적 CIWS는 적 항공기 · 지상(29, 30)을 노린 미사일을 막는다 — 공대공도 함선 근처 표적이면 요격된다. LASM은 함선 상대로는 안 된다
+                f |= m.SeaSkim ? ACO_Loadout.STAT_F_CIWS_IMMUNE : ACO_Loadout.STAT_F_CIWS;
+                // 기만체: 유도 미사일은 플레어 · 연막에 속는다(ACO_FlareDispenser — 전투기 플레어, 호위 유닛 연막). IgnoreCountermeasures면 무시
+                if (guided) { f |= m.IgnoreCountermeasures ? ACO_Loadout.STAT_F_DECOY_IMMUNE : ACO_Loadout.STAT_F_DECOY; }
+            }
+            flags[i] = f;
+        }
+        bool changed = !SameArr(loadout.StatDamage, dmg) || !SameArr(loadout.StatSalvo, salvo) || !SameArr(loadout.StatSplash, splash) || !SameArr(loadout.StatAmmo, ammo)
+            || !SameArr(loadout.StatReload, reload) || !SameArr(loadout.StatLockRange, lockR) || !SameArr(loadout.StatMaxRange, maxR) || !SameArr(loadout.StatTurn, turn)
+            || !SameArr(loadout.StatFamily, fam) || !SameArr(loadout.StatFlags, flags) || !SameArr(loadout.StatSpeed, speed) || !SameArr(loadout.StatAccel, accel);
+        if (!changed) { return false; }
+        Undo.RecordObject(loadout, "ACO special stats");
+        loadout.StatDamage = dmg; loadout.StatSalvo = salvo; loadout.StatSplash = splash; loadout.StatAmmo = ammo; loadout.StatReload = reload;
+        loadout.StatLockRange = lockR; loadout.StatMaxRange = maxR; loadout.StatTurn = turn; loadout.StatFamily = fam; loadout.StatFlags = flags; loadout.StatSpeed = speed; loadout.StatAccel = accel;
+        return true;
+    }
+
+    private static bool SameArr<T>(T[] a, T[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length) { return false; }
+        for (int i = 0; i < a.Length; i++) { if (!Equals(a[i], b[i])) { return false; } }
+        return true;
     }
 
     /// 정의의 격납고 분류(ACO_Loadout.CAT_*). Auto면 모듈의 강화 계열로.
@@ -1087,7 +1466,7 @@ public static class ACO_SpecialWeaponCatalog
         if (entity == null) { return null; }
         foreach (ACO_DFUNC_Missile m in entity.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
         {
-            if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { return m; }
+            if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null && !m.HeadAim) { return m; }   // 후방석 미사일(6-362, HeadAim)은 일반 미사일이 아니다
         }
         return null;
     }
@@ -1103,7 +1482,7 @@ public static class ACO_SpecialWeaponCatalog
         if (m == null) { Object.DestroyImmediate(go); return false; }
 
         bool ordnance = m.Missile != null && m.Missile.GetComponent<ACO_Ordnance>() != null;
-        if (m.Missile == null && !m.EcmMode) { m.Missile = primary.Missile; }   // ECM은 쏠 것이 없다
+        if (m.Missile == null && !m.EcmMode && !m.LaserMode) { m.Missile = primary.Missile; }   // ECM · 레이저는 쏠 것이 없다
         m.SAVControl = primary.SAVControl;
         m.HUDControl = primary.HUDControl;
         m.TargetingTransform = primary.TargetingTransform;
@@ -1181,6 +1560,10 @@ public static class ACO_SpecialWeaponCatalog
         EditorUtility.SetDirty(special);
         EditorUtility.SetDirty(m);
         if (m.AmmoText != null || m.AmmoTextTMPUGUI != null) { ACO_PlayerMissileSetup.BuildSlotBars(m); }
+        // HUD · MFD 탄종 글자(원본 'SP.W' · 'MFD_SP.W' 복제 — 예전엔 비워 두어 새 무장(RGP-D)을 고르면 글자가 안 바뀌었다, 2026-11-26)
+        GameObject hudT = ACO_DFUNC_SpecialEditor.FindInVehicle(special, ACO_DFUNC_SpecialEditor.HudTemplateName);
+        GameObject mfdT = ACO_DFUNC_SpecialEditor.FindInVehicle(special, ACO_DFUNC_SpecialEditor.MfdTemplateName);
+        if (hudT != null || mfdT != null) { ACO_DFUNC_SpecialEditor.BuildLabels(special, hudT, mfdT, true); }
         Debug.Log($"[ACO] '{entity.name}': 특수무장 모듈 {def.Id}를 넣었습니다(정의 '{def.name}').", m);
         return true;
     }
@@ -1198,6 +1581,55 @@ public static class ACO_SpecialWeaponCatalog
     {
         var list = new List<T>(array ?? new T[0]) { item };
         return list.ToArray();
+    }
+
+    /// 셋업 검사: 씬 기체 슬롯에서 HUD · MFD 탄종 글자가 빠진 모듈 수.
+    public static int CountMissingLabels()
+    {
+        int n = 0;
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special s in root.GetComponentsInChildren<ACO_DFUNC_Special>(true)) { n += ACO_DFUNC_SpecialEditor.CountMissingLabels(s); }
+        }
+        return n;
+    }
+
+    /// [고치기]: 글자가 빠진 슬롯의 기체 프리팹마다 HUD · MFD 탄종 글자를 만든다(있는 글자는 이름만 다시 맞춘다).
+    public static void BuildMissingLabels()
+    {
+        var paths = new List<string>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special s in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+            {
+                if (ACO_DFUNC_SpecialEditor.CountMissingLabels(s) == 0) { continue; }
+                SaccEntity e = s.GetComponentInParent<SaccEntity>(true);
+                string p = e != null ? PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(e.gameObject) : null;
+                if (string.IsNullOrEmpty(p))
+                {
+                    Debug.Log("[ACO] " + ACO_DFUNC_SpecialEditor.BuildLabels(s, ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.HudTemplateName),
+                        ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.MfdTemplateName), true));
+                    continue;
+                }
+                if (!paths.Contains(p)) { paths.Add(p); }
+            }
+        }
+        foreach (string p in paths)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                var log = new System.Text.StringBuilder();
+                foreach (ACO_DFUNC_Special s in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+                {
+                    log.Append(ACO_DFUNC_SpecialEditor.BuildLabels(s, ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.HudTemplateName),
+                        ACO_DFUNC_SpecialEditor.FindInVehicle(s, ACO_DFUNC_SpecialEditor.MfdTemplateName), true)).Append(' ');
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, p);
+                Debug.Log($"[ACO] 특수무장 HUD · MFD 글자: {p} — {log}");
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
     }
 
     /// 셋업 검사용: 설치가 필요한 정의 수(격납고 목록이나 어떤 기체 슬롯에 없는 ID).

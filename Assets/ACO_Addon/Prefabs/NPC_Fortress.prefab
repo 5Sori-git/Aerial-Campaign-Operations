@@ -4958,7 +4958,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 1
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -10325,14 +10325,14 @@ MonoBehaviour:
     PrefabModifications: []
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 260876872474405547}
-  Health: 1200
+  Health: 1800
   RespawnDelay: 0
   ExplodeOther:
   - {fileID: 6033328769703026649}
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -10386,6 +10386,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 2788229892836923615}
   TargetHealth: {fileID: 7211042815723594998}
+  BaseHealth: 0
   ScoreValue: 800
   MarkerLabel: ENG
   LockMarkers:
@@ -10397,6 +10398,8 @@ MonoBehaviour:
   ShowOnDeath:
   - {fileID: 29244739843324926}
   - {fileID: 690504242615196646}
+  SplashScale: 1
+  JammedLabel: 
 --- !u!114 &2788229892836923615
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15495,14 +15498,14 @@ MonoBehaviour:
     PrefabModifications: []
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 1613980640204436014}
-  Health: 1200
+  Health: 1800
   RespawnDelay: 0
   ExplodeOther:
   - {fileID: 229611718204266302}
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -15556,6 +15559,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 397399965360502005}
   TargetHealth: {fileID: 669034029386957596}
+  BaseHealth: 0
   ScoreValue: 800
   MarkerLabel: ENG
   LockMarkers:
@@ -15567,6 +15571,8 @@ MonoBehaviour:
   ShowOnDeath:
   - {fileID: 2042991724688955725}
   - {fileID: 6182232572472001970}
+  SplashScale: 1
+  JammedLabel: 
 --- !u!114 &397399965360502005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15932,14 +15938,14 @@ MonoBehaviour:
     PrefabModifications: []
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 3398524522996460935}
-  Health: 1200
+  Health: 1800
   RespawnDelay: 0
   ExplodeOther:
   - {fileID: 2719378164593516238}
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -15993,6 +15999,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 478937987595044489}
   TargetHealth: {fileID: 1995909816665586789}
+  BaseHealth: 0
   ScoreValue: 800
   MarkerLabel: ENG
   LockMarkers:
@@ -16004,6 +16011,8 @@ MonoBehaviour:
   ShowOnDeath:
   - {fileID: 8906533188173278207}
   - {fileID: 8621711800407685514}
+  SplashScale: 1
+  JammedLabel: 
 --- !u!114 &478937987595044489
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -46934,14 +46943,14 @@ MonoBehaviour:
     PrefabModifications: []
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 2344110785926091237}
-  Health: 1200
+  Health: 1800
   RespawnDelay: 0
   ExplodeOther:
   - {fileID: 2646718872714904783}
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -46995,6 +47004,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 3153922009279054271}
   TargetHealth: {fileID: 1011032410117879263}
+  BaseHealth: 0
   ScoreValue: 800
   MarkerLabel: ENG
   LockMarkers:
@@ -47006,6 +47016,8 @@ MonoBehaviour:
   ShowOnDeath:
   - {fileID: 1276372188473147251}
   - {fileID: 8093538011588159961}
+  SplashScale: 1
+  JammedLabel: 
 --- !u!114 &3153922009279054271
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -62325,7 +62337,7 @@ MonoBehaviour:
     PrefabModifications: []
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 5218347410412253564}
-  Health: 4000
+  Health: 3000
   RespawnDelay: 0
   ExplodeOther:
   - {fileID: 4275684754820815268}
@@ -62333,7 +62345,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -62420,7 +62432,8 @@ MonoBehaviour:
   PoseOwner: {fileID: 6942728310654307275}
   PartHullDamage: 0
   PartCheckInterval: 0.25
-  PartSplashScale: 1
+  PartSplashScale: 0.1
+  CoreSplashScale: 1
   CoreSplashImmune: 1
   CruiseSpeed: 0
   CruiseRadius: 2500
@@ -62539,7 +62552,7 @@ MonoBehaviour:
   BobPeriod: 40
   BankAngle: 4
   EngineLossTilt: 2.5
-  DiveSpeed: 60
+  DiveSpeed: 49
   DiveMinTime: 110
   DiveEndHeight: 150
   TurnRadius: 2000
