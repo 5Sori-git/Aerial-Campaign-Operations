@@ -313,6 +313,124 @@ namespace ACO
         [NetworkCallable]
         public void NetConsumableVisuals(byte mask) { ShowConsumables(mask); }
 
+        // ───────────── 동료 락온 표시(6-393) ─────────────
+        // 2인승(F형)에서 조종사 ↔ 후방석이 지금 고른 무기로 락온을 시도하는 표적을 서로의 화면에 주황 테두리로 보여 준다(표시만 — 락온엔 영향 없음).
+        // 보내는 쪽: ACO_TargetMarkers가 매 프레임 CrewPublish로 칸별 코드를 넘긴다(코드 = 유닛 번호 + 1, 락온되면 CREW_LOCKED 비트, 0 = 빈 칸).
+        //  다른 좌석이 비었으면 보내지 않는다. 바뀌면 CREW_SEND_GAP마다만, 비어 있지 않으면 CREW_RESEND마다 다시(늦게 앉은 · 놓친 경우).
+        //  16비트 8칸을 int 4개에 담아 Others로(NetCrewLocks — 음수를 short로 바꾸지 않고 비트로만 다룬다).
+        // 받는 쪽: 보낸 사람이 지금 이 기체의 다른 좌석인지 확인하고 둔다. CREW_CHECK마다 좌석을 다시 보고, 오래 안 오면 지운다.
+        public const int CREW_SLOTS = 8;
+        public const int CREW_LOCKED = 0x8000;
+        public const int CREW_UNIT_MASK = 0x7FFF;
+        private const float CREW_SEND_GAP = 0.3f;
+        private const float CREW_RESEND = 3f;
+        private const float CREW_CHECK = 0.5f;
+        private const float CREW_STALE = 7.5f;
+        private int[] _crewSent = new int[CREW_SLOTS];
+        private bool _crewSentAny;
+        private float _crewSentAt = -100f;
+        private int _crewSentTo = -1;
+        private int[] _crewIn = new int[CREW_SLOTS];
+        private bool _crewInAny;
+        private int _crewInFrom = -1;
+        private float _crewInAt;
+        private bool _crewInPilot;
+        private bool _crewCheckLoop;
+
+        /// 이 화면의 나와 같은 기체의 다른 좌석(조종석 ↔ 후방석)에 앉은 플레이어 ID — 2인승이 아니거나 내가 안 탔거나 비었으면 -1.
+        private int CrewPartnerId()
+        {
+            if (!EntityControl || !Airframe || !Airframe.IsTwoSeat()) { return -1; }
+            int mine = EntityControl.MySeat;
+            if (mine < 0) { return -1; }
+            int pilotSeat = EntityControl.PilotSeat;
+            if (mine == pilotSeat) { return Airframe.RearPlayerId(); }
+            if (mine != Airframe.RearSeatIndex()) { return -1; }
+            int[] seated = EntityControl.SeatedPlayers;
+            return seated != null && pilotSeat >= 0 && pilotSeat < seated.Length ? seated[pilotSeat] : -1;
+        }
+
+        /// 표적 마커가 매 프레임 부른다: 지금 고른 무기의 칸별 코드(길이 CREW_SLOTS). 락온을 안 하고 있으면(보낸 것도 비었으면) 바로 끝난다.
+        public void CrewPublish(int[] codes)
+        {
+            if (codes == null) { return; }
+            bool any = false;
+            bool same = true;
+            for (int k = 0; k < CREW_SLOTS; k++)
+            {
+                int c = codes[k];
+                if (c != 0) { any = true; }
+                if (c != _crewSent[k]) { same = false; }
+            }
+            if (!any && !_crewSentAny) { return; }
+            int partner = CrewPartnerId();
+            if (partner < 0)
+            {
+                // 다른 좌석이 비었다 — 보내지 않는다. 누가 앉으면 '바뀜'으로 바로 보낸다
+                if (_crewSentAny) { for (int k = 0; k < CREW_SLOTS; k++) { _crewSent[k] = 0; } _crewSentAny = false; }
+                return;
+            }
+            if (partner != _crewSentTo) { same = false; }
+            float now = Time.time;
+            if (!same) { if (now - _crewSentAt < CREW_SEND_GAP) { return; } }
+            else if (!any || now - _crewSentAt < CREW_RESEND) { return; }
+            for (int k = 0; k < CREW_SLOTS; k++) { _crewSent[k] = codes[k]; }
+            _crewSentAny = any;
+            _crewSentAt = now;
+            _crewSentTo = partner;
+            SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetCrewLocks), CrewPack(0), CrewPack(2), CrewPack(4), CrewPack(6));
+        }
+
+        private int CrewPack(int k) { return (_crewSent[k] & 0xFFFF) | ((_crewSent[k + 1] & 0xFFFF) << 16); }
+
+        [NetworkCallable]
+        public void NetCrewLocks(int a, int b, int c, int d)
+        {
+            if (!EntityControl) { return; }   // 초기화(SaccEntity가 넣기) 전에 온 이벤트
+            VRCPlayerApi from = NetworkCalling.CallingPlayer;
+            if (!Utilities.IsValid(from) || from.playerId != CrewPartnerId()) { return; }
+            CrewUnpack(0, a);
+            CrewUnpack(2, b);
+            CrewUnpack(4, c);
+            CrewUnpack(6, d);
+            bool any = false;
+            for (int k = 0; k < CREW_SLOTS; k++) { if (_crewIn[k] != 0) { any = true; break; } }
+            _crewInAny = any;
+            _crewInFrom = from.playerId;
+            _crewInAt = Time.time;
+            _crewInPilot = EntityControl.MySeat != EntityControl.PilotSeat;   // 내가 후방석이면 보낸 사람은 조종사
+            if (any && !_crewCheckLoop)
+            {
+                _crewCheckLoop = true;
+                SendCustomEventDelayedSeconds(nameof(_CrewCheck), CREW_CHECK);
+            }
+        }
+
+        private void CrewUnpack(int k, int v)
+        {
+            _crewIn[k] = v & 0xFFFF;
+            _crewIn[k + 1] = (v >> 16) & 0xFFFF;
+        }
+
+        /// 받은 동료 락온을 지울 때: 보낸 사람이 그 좌석을 떠났다 · 내가 내렸다 · 오래 안 왔다(보내는 쪽은 비어 있지 않으면 3초마다 다시 보낸다).
+        public void _CrewCheck()
+        {
+            if (_crewInAny && (CrewPartnerId() != _crewInFrom || Time.time - _crewInAt > CREW_STALE))
+            {
+                for (int k = 0; k < CREW_SLOTS; k++) { _crewIn[k] = 0; }
+                _crewInAny = false;
+            }
+            if (!_crewInAny) { _crewCheckLoop = false; return; }
+            SendCustomEventDelayedSeconds(nameof(_CrewCheck), CREW_CHECK);
+        }
+
+        /// 표적 마커가 읽는다: 동료(다른 좌석)가 락온을 시도하는 표적이 있는가 · 칸 k 코드(0 = 빈 칸) · 보낸 사람이 조종사인가.
+        public bool HasCrewLocks() { return _crewInAny; }
+        public int GetCrewCode(int k) { return k >= 0 && k < CREW_SLOTS ? _crewIn[k] : 0; }
+        /// 칸 코드 배열 그대로(읽기만 — 매 프레임 칸마다 부르면 behaviour 사이 호출이 8번이라 한 번에 받는다). 길이 CREW_SLOTS
+        public int[] GetCrewCodes() { return _crewIn; }
+        public bool CrewFromPilot() { return _crewInPilot; }
+
         private bool KeepSpec() { return Progress && Progress.FreeFlight && !_exploded; }
 
         // 내리면(모든 클라이언트) 끈다
@@ -525,6 +643,11 @@ namespace ACO
             return values != null && i >= 0 && i < values.Length ? values[i] : fallback;
         }
 
+        /// 지금 적용된 하이알파 추력편향 중 강화분(기체 자체 값 제외, 8단계 미만 · 내림 = 0). ApplyHighAlpha가 쓴다.
+        [System.NonSerialized] public float HighAlphaPitchTvcNow;
+        [System.NonSerialized] public float HighAlphaYawTvcNow;
+        [System.NonSerialized] public float HighAlphaRollTvcNow;
+
         /// 하이알파(6-179): 기동성 단계에 따라 SAV 실속각 · 고받음각 조종력 · TVC(엔진이 켜져 있으면 남는 최소 조종력)를 올린다. level 0이면 원래 값.
         /// SAV는 엔진을 켤 때 TVC를 *Start 값으로 되돌리므로 그 값도 같이 바꾼다(엔진이 꺼져 있으면 지금 값은 0 그대로).
         private void ApplyHighAlpha(int level)
@@ -544,6 +667,10 @@ namespace ACO
                 yawTvc = Mathf.Max(At(HighAlphaYawTvc, tier, 0f), _baseYawTvc);
                 rollTvc = Mathf.Max(At(HighAlphaRollTvc, tier, 0f), _baseRollTvc);
             }
+            // 강화분만(기체 자체 값 제외) — F-35B 일반 비행은 기체 추력편향 0 + 이 값(ACO_StovlControl, 2026-12-02 사용자 A안)
+            HighAlphaPitchTvcNow = tier >= 0 ? At(HighAlphaPitchTvc, tier, 0f) : 0f;
+            HighAlphaYawTvcNow = tier >= 0 ? At(HighAlphaYawTvc, tier, 0f) : 0f;
+            HighAlphaRollTvcNow = tier >= 0 ? At(HighAlphaRollTvc, tier, 0f) : 0f;
             AirVehicle.MaxAngleOfAttackPitch = stall;
             AirVehicle.HighPitchAoaMinControl = control;
             AirVehicle.SetProgramVariable("PitchThrustVecMultiStart", pitchTvc);

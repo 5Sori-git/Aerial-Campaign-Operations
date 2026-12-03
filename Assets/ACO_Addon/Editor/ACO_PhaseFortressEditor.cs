@@ -54,6 +54,7 @@ public class ACO_PhaseFortressEditor : Editor
         "등장", "일제 발사 ({left} = 방위)", "종말 상승 시작 (한 번)", "항모 피격", "항모 위기", "SLCM 소진", "소나 원",
         "부상", "부상 (무장 수리됨)", "잠항 · 어뢰", "완전 부상 (충각 돌격 시작)", "어뢰 (대비책 — 돌격 길이 막혔을 때)", "격침",
         "항모 침몰 (SLCM · 어뢰)", "돌격 접근 경고", "충돌 (항모 격침)", "돌격 중 무장 수리",
+        "첫 일제 발사", "첫 무인기 사출", "무인기 사출", "긴급 잠항 (어뢰 없음)",
     };
     private static readonly string[] SubmarineSpeakers = { "적 함장", "AWACS", "항모", "-", "-", "항모 승무원" };
     // ACO_PhaseLaserTower.SIT_* 순서(칼리번 6-331)
@@ -70,6 +71,13 @@ public class ACO_PhaseFortressEditor : Editor
         "(쓰지 않음)", "첫 접촉 (적이 공역에 들어옴)", "새 웨이브", "킬 절반", "남은 킬 5 · 3 · 1 ({left})", "아군 격추 (한 기마다)", "(쓰지 않음)", "적 물러남 (목표 달성)",
     };
     private static readonly string[] BreakingPointSpeakers = { "적 공군", "AWACS", "아군 (쓰지 않음)" };
+    // ACO_Phase8294.SIT_* 순서(2026-12-02 — 위장 대사는 화자 "아군" = AllyName 8294SQ · 하늘색)
+    private static readonly string[] Sq8294Situations =
+    {
+        "합류 (배치 직후 — 아군인 척)", "위장 중 접근 (ApproachDistance 안)", "정체 공개 (끊김 자막 뒤)", "공개 뒤 도발 (TauntDelay초)",
+        "편대 절반 (4기 이하)", "마지막 한 기", "편대원 격추 (DownLineGap 간격)",
+    };
+    private static readonly string[] Sq8294Speakers = { "적 (공개 뒤)", "AWACS", "아군 (위장)" };
     private bool _showBgm2 = true;
     private bool _showBgm3 = true;
     private static readonly string[] Speakers = { "적", "AWACS" };
@@ -88,6 +96,7 @@ public class ACO_PhaseFortressEditor : Editor
         if (t is ACO_PhaseSubmarine) { return SubmarineSituations; }
         if (t is ACO_PhaseLaserTower) { return LaserTowerSituations; }
         if (t is ACO_PhaseBreakingPoint) { return BreakingPointSituations; }
+        if (t is ACO_Phase8294) { return Sq8294Situations; }
         return Situations;
     }
 
@@ -98,6 +107,7 @@ public class ACO_PhaseFortressEditor : Editor
         if (t is ACO_PhaseSubmarine) { return SubmarineSpeakers; }
         if (t is ACO_PhaseLaserTower) { return LaserTowerSpeakers; }
         if (t is ACO_PhaseBreakingPoint) { return BreakingPointSpeakers; }
+        if (t is ACO_Phase8294) { return Sq8294Speakers; }
         return Speakers;
     }
 
@@ -113,6 +123,12 @@ public class ACO_PhaseFortressEditor : Editor
             ACO_BgmPoolGUI.Draw(serializedObject, "BgmUrls", "BgmNames", "BgmGains", "BGM 1단계 — SLCM 방어 (비우면 보스 기본 풀)", ref _showBgm);
             ACO_BgmPoolGUI.Draw(serializedObject, "BgmUrls2", "BgmNames2", "BgmGains2", "BGM 2단계 — 간헐 부상 (비우면 1단계 곡을 잇는다)", ref _showBgm2);
             ACO_BgmPoolGUI.Draw(serializedObject, "BgmUrls3", "BgmNames3", "BgmGains3", "BGM 3단계 — 완전 부상 · 충각 돌격 (비우면 앞 단계 곡을 잇는다)", ref _showBgm3);
+        }
+        else if (target is ACO_Phase8294)
+        {
+            // 위장 중엔 0단계(BgmUrls) 곡이 나온다 — 보스 곡을 넣으면 정체가 드러난다. 공개 뒤 곡은 BgmUrls2(GetBgmStage 1)
+            ACO_BgmPoolGUI.Draw(serializedObject, "BgmUrls", "BgmNames", "BgmGains", "BGM 위장 중 (비우면 일반 페이즈 풀 — 보스 곡을 넣으면 정체가 드러난다)", ref _showBgm);
+            ACO_BgmPoolGUI.Draw(serializedObject, "BgmUrls2", "BgmNames2", "BgmGains2", "BGM 정체 공개 뒤 (비우면 위장 중 곡 — 그것도 비면 보스 기본 풀)", ref _showBgm2);
         }
         else { ACO_BgmPoolGUI.Draw(serializedObject, "BgmUrls", "BgmNames", "BgmGains", "이 페이즈 전용 BGM (비우면 보스 기본 풀)", ref _showBgm); }
 

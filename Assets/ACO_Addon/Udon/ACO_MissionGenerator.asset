@@ -44,7 +44,7 @@ MonoBehaviour:
       Data: 
     - Name: 
       Entry: 12
-      Data: 327
+      Data: 328
     - Name: 
       Entry: 7
       Data: 
@@ -18206,13 +18206,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _carrierLaunch
+      Data: _squadFormation
     - Name: $v
       Entry: 7
       Data: 917|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _carrierLaunch
+      Data: _squadFormation
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 73
@@ -18255,19 +18255,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _resendA
+      Data: _carrierLaunch
     - Name: $v
       Entry: 7
       Data: 919|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _resendA
+      Data: _carrierLaunch
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 837
+      Data: 73
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 492
+      Data: 73
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -18304,13 +18304,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _resendB
+      Data: _resendA
     - Name: $v
       Entry: 7
       Data: 921|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _resendB
+      Data: _resendA
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 837
@@ -18353,19 +18353,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _resendAHead
+      Data: _resendB
     - Name: $v
       Entry: 7
       Data: 923|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _resendAHead
+      Data: _resendB
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 32
+      Data: 837
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 32
+      Data: 492
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -18402,13 +18402,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _resendACount
+      Data: _resendAHead
     - Name: $v
       Entry: 7
       Data: 925|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _resendACount
+      Data: _resendAHead
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 32
@@ -18451,13 +18451,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _resendBHead
+      Data: _resendACount
     - Name: $v
       Entry: 7
       Data: 927|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _resendBHead
+      Data: _resendACount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 32
@@ -18500,10 +18500,59 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _resendBCount
+      Data: _resendBHead
     - Name: $v
       Entry: 7
       Data: 929|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: _resendBHead
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 32
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 32
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 930|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: _resendBCount
+    - Name: $v
+      Entry: 7
+      Data: 931|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
       Data: _resendBCount
@@ -18527,7 +18576,7 @@ MonoBehaviour:
       Data: false
     - Name: _fieldAttributes
       Entry: 7
-      Data: 930|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+      Data: 932|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
         mscorlib
     - Name: 
       Entry: 12

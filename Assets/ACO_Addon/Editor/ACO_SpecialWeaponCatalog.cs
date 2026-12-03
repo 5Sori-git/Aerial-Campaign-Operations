@@ -434,7 +434,8 @@ public static class ACO_SpecialWeaponCatalog
     /// 발사 지점은 포드 외형의 셀(셋업 검사 [고치기]) — 포드가 없으면 날개 파일런에서 나간다.
     private static void ApplyMMP(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 8, 16, 64, 15f, 3500f, 40f, 0.8f, 60f, 800f, 450f, 140f, 8f);
+        // 최고 속도 500 · 선회 120 · 근접 3m = 정의 · 기체 프리팹 값(2026-12-03 사용자 "프리펩기준으로" — 카탈로그는 800 · 140 · 8m였다)
+        Guided(m, false, 8, 16, 64, 15f, 3500f, 40f, 0.8f, 60f, 500f, 450f, 120f, 3f);
         m.TargetLayers = (1 << 29) | (1 << 30);
         m.OneMissilePerTarget = false;
         m.MissileSplash = true;
@@ -450,19 +451,23 @@ public static class ACO_SpecialWeaponCatalog
     }
 
     /// MSMC(다용도 포화 미사일 캐니스터 — 프레스티지 ★2, 2026-12-01 사용자 "발수는 mmp의 1.5배 · 피해 110 · 재장전 동일 · EXTRA AMMO도 받게"
-    /// → "장전 막대가 아니라 총 탄약량을 1.5배"): MMP와 같은 방식(8표적 락온 · 한 번에 16발 · 사출 뒤 점화 · 비틀거림)에 총 탄약 96(1.5배) · 한 발 피해 100(처음 110 → 2026-12-01 사용자 100) · 락온 5km(MMP 3.5km).
+    /// → "장전 막대가 아니라 총 탄약량을 1.5배"): MMP와 같은 방식(8표적 락온 · 한 번에 16발 · 사출 뒤 점화 · 비틀거림)에 총 탄약 96(1.5배) · 한 발 피해 120(처음 110 → 2026-12-01 사용자 100 → 2026-12-03 사용자 120) · 락온 5km(MMP 3.5km) · 선회 140 · 근접 15m · 범위 20m(MMP 120 · 3m · 8m).
     /// 사출은 셀 축으로(발사 지점 앞 — 전방 셀은 앞, 하방 셀은 앞 · 아래 45°). 강화 없음(MMP처럼), EXTRA AMMO는 받는다(MMP처럼).
     private static void ApplyMSMC(ACO_DFUNC_Missile m)
     {
         ApplyMMP(m);
         m.MaxAmmo = 96;
-        m.Damage = 100f;      // 110 → 100(2026-12-01 사용자)
+        m.Damage = 120f;      // 110 → 100(2026-12-01 사용자) → 120(2026-12-03 사용자 "발당 120", Setup Check msmc-damage-120-1)
+        m.TurnRate = 140f;         // 정의 · 기체 프리팹 값(MMP 120보다 잘 돈다 — 2026-12-03 MMP를 프리팹 값으로 맞추며 따로 적음)
+        m.ProximityRadius = 15f;   // 8 → 15m(2026-12-03 사용자 "신관이랑 범위피해 15, 20으로", Setup Check msmc-fuse-splash-1) — MMP 3m
+        m.SplashRadius = 20f;      // 8 → 20m(같은 때) — 가장자리 50%는 MMP와 같다
         m.LockRange = 5000f;  // 3.5 → 5km(2026-12-01 사용자 "락온거리를 좀 늘리자" — 미사일은 14초 · 900m/s라 약 10km까지 난다)
         // 2026-12-01 사용자 "미사일 비행시간 2배, 속도 1.5배" → "최고속도는 900으로": 수명 7 → 14초, 최고 속도 800 → 900m/s
-        // (가속도 450 → 506 — 최고 속도까지 걸리는 시간은 MMP와 같게)
+        // 가속도 450 → 506(최고 속도까지 걸리는 시간은 MMP와 같게) → 4000(2026-12-03 사용자 "가속하자마자 거의 바로 최고속도에" —
+        // 점화 뒤 약 0.2초에 900m/s, Setup Check msmc-accel-1)
         m.MissileLifetime = 14f;
         m.MaxSpeed = 900f;
-        m.Acceleration = 506f;
+        m.Acceleration = 4000f;
     }
 
     /// RGP(레일건 포드): 초고속 단발탄(4000m/s, 10km를 2.5초). 락온은 좁고(2.5도) 즉시 — 락온하면 발사 순간 표적의 예상 자리로 겨눠 쏘고(SnapAimAtLaunch),
@@ -645,6 +650,98 @@ public static class ACO_SpecialWeaponCatalog
     /// Setup Check(other-extra-ammo-1): 이미 만든 MMP·RGP가 EXTRA AMMO 소모품(탄수 ×1.5)을 받게 한다 — 정의 프리팹, 기체 프리팹의 슬롯 모듈, 씬에서 덮어쓴 값.
     /// 강화 계열(None)과 다른 값은 그대로.
     public static void TuneOtherExtraAmmo() { TuneExtraAmmo(new string[] { "MMP", "RGP" }); }
+
+    /// Setup Check(msmc-damage-120-1): MSMC 한 발 피해 100 → 120(2026-12-03 사용자 "발당 120") — 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 덮어쓰기.
+    public static void TuneMsmcDamage120()
+    {
+        TuneSpecialModule("MSMC", "피해 120", m =>
+        {
+            if (m.Damage == 120f) { return false; }
+            m.Damage = 120f;
+            return true;
+        });
+    }
+
+    /// Setup Check(msmc-fuse-splash-1): MSMC 근접 신관 8 → 15m · 범위 피해 8 → 20m(2026-12-03 사용자 "신관이랑 범위피해 15, 20으로").
+    public static void TuneMsmcFuseSplash()
+    {
+        TuneSpecialModule("MSMC", "근접 15m · 범위 20m", m =>
+        {
+            if (m.ProximityRadius == 15f && m.SplashRadius == 20f) { return false; }
+            m.ProximityRadius = 15f;
+            m.SplashRadius = 20f;
+            return true;
+        });
+    }
+
+    /// Setup Check(msmc-accel-1): MSMC 가속도 506 → 4000(2026-12-03 사용자 "가속하자마자 거의 바로 최고속도에") — 점화 뒤 약 0.2초에 900m/s.
+    public static void TuneMsmcAccel()
+    {
+        TuneSpecialModule("MSMC", "가속도 4000", m =>
+        {
+            if (m.Acceleration == 4000f) { return false; }
+            m.Acceleration = 4000f;
+            return true;
+        });
+    }
+
+    /// 특수무장 id의 모듈 값을 바꾼다 — 정의 프리팹, 씬에 놓인 기체의 프리팹(슬롯 모듈), 씬에서 덮어쓴 값까지. set은 바꿨으면 true.
+    private static void TuneSpecialModule(string id, string label, System.Func<ACO_DFUNC_Missile, bool> set)
+    {
+        string defPath = $"{Folder}/ACO_Special_{id}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(defPath) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(defPath);
+            try
+            {
+                ACO_SpecialWeaponDef def = root.GetComponent<ACO_SpecialWeaponDef>();
+                if (def != null && def.Module != null && set(def.Module))
+                {
+                    PrefabUtility.SaveAsPrefabAsset(root, defPath);
+                    Debug.Log($"[ACO] {defPath}: {id} {label}");
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        var prefabs = new List<string>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special special in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+            {
+                string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(special.gameObject);
+                if (!string.IsNullOrEmpty(path) && !prefabs.Contains(path)) { prefabs.Add(path); }
+            }
+        }
+        foreach (string path in prefabs)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                bool changed = false;
+                foreach (ACO_DFUNC_Special special in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+                {
+                    ACO_DFUNC_Missile m = SlotModule(special, id);
+                    if (m != null && set(m)) { changed = true; }
+                }
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); Debug.Log($"[ACO] {path}: {id} {label}"); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        // 씬에서 값을 덮어썼거나 프리팹이 아닌 기체
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Special special in root.GetComponentsInChildren<ACO_DFUNC_Special>(true))
+            {
+                ACO_DFUNC_Missile m = SlotModule(special, id);
+                if (m == null) { continue; }
+                Undo.RecordObject(m, "ACO " + id + " tune");
+                if (!set(m)) { continue; }
+                PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+                EditorUtility.SetDirty(m);
+            }
+        }
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+    }
 
     /// Setup Check(tlp-extra-ammo-1): TLP도 EXTRA AMMO를 받게 한다(8 → 12회).
     public static void TuneTlpExtraAmmo() { TuneExtraAmmo(new string[] { "TLP" }); }

@@ -300,6 +300,7 @@ public static class ACO_PhaseModuleSetup
         ACO_PhaseSubmarine.SIT_RAM_REPAIR,
         ACO_PhaseSubmarine.SIT_DRONE_FIRST,
         ACO_PhaseSubmarine.SIT_DRONE,
+        ACO_PhaseSubmarine.SIT_CRASH_DIVE,
     };
     private static readonly int[] SubmarineLineSpeaker =
     {
@@ -323,6 +324,7 @@ public static class ACO_PhaseModuleSetup
         ACO_PhaseBoss.SPEAKER_ENEMY,
         ACO_PhaseBoss.SPEAKER_AWACS,
         ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_ENEMY,
     };
     // 페이즈 시작 대사(StartText — 6-236). 음성은 Submarine_N05(ACO_VoiceLines가 StartClip에 넣는다).
     public const string SubmarineStartLine = "Sonar has a large submerged contact closing on the fleet! All aircraft, return to the carrier and fly CAP!";
@@ -362,6 +364,7 @@ public static class ACO_PhaseModuleSetup
         "Fix those guns! Weld the hatches shut if you have to! Today we save ten million!",
         "The sub is launching drones! Watch your six!",   // 6-217: 부상 때 사출 무인기 — AWACS만(6-219: 적 "Drones away…"는 뺐다)
         "More drones from the sub!",
+        "Critical damage! Emergency dive!",   // 2026-12-02 긴급 잠항(사용자 "임계 손상, 긴급 잠항하라!") — 적 함장, 음성 Submarine_N12
     };
 
     /// 잠수함 페이즈 이름 · 배너 · 성공/실패 글자 · 화자 이름과 상황별 대사 표를 넣는다(음성은 비운다 — 자막만).
@@ -525,6 +528,74 @@ public static class ACO_PhaseModuleSetup
         ACO_VoiceLines.ApplyPhase(m);
         Finish(m);
         Debug.Log("[ACO] SHADE 편대 페이즈 모듈 Phase_Shade를 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    /// 8294SQ 페이즈(6-382 — 없으면 만든다). 3 · 4번째 페이즈의 공중 보스 — IFF 위장 에이스 8기(아군인 척 다가와 공개, AWACS 통신 두절), 실패 조건 없음.
+    /// 대사 흐름(사용자 2026-12-02): AWACS "아군기 공역 접근" → 8294SQ 아군 채널 합류(모듈 CheckInText) → 공개 때 AWACS가 전파 간섭을 알리다 간섭원을 말하기 전에 끊김 → 복구 뒤 "8294는 스파이였다 · 잘 버텨 줬다".
+    public static void Ensure8294(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_Phase8294>(true) != null) { return; }
+        ACO_Phase8294 m = Create<ACO_Phase8294>(manager, "Phase_8294");
+        Setup(m, "ACE SQUADRON - 8294SQ", "", 1, false,
+            "All aircraft, friendly aircraft approaching the airspace.",
+            "...Link restored. All aircraft, do you read? 8294 were spies... Good work holding out.",
+            "");
+        m.BonusOnly = false;
+        m.PhaseWeights = new[] { 0f, 0f, 1f, 1f, 0f };   // 3 · 4번째 페이즈만(사용자 2026-12-02)
+        m.ClearBonus = 16000;
+        m.Aces = ACO_PrefabBuilder.Pool8294;
+        m.LinkLostClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ACO_Addon/Audio/Generated/ACO_Radio_Static_Loop.wav");
+        Apply8294Texts(m);   // 화자 이름 · 색 · 대사 표 + 음성(8294SQ/* — 있으면, 끊김은 목소리 + 잡음으로 바꾼다)
+        Finish(m);
+        Debug.Log("[ACO] 8294SQ 페이즈 모듈 Phase_8294를 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    /// 8294SQ 대사 표(2026-12-02 — 다른 보스와 같은 형식으로 옮김, ACO_Phase8294.SIT_* 순서). 음성 8294SQ_CheckIn … _Down과 같은 순서.
+    private static readonly int[] Sq8294LineEvent = { 0, 1, 2, 3, 4, 5, 6 };
+    private static readonly int[] Sq8294LineSpeaker =
+    {
+        ACO_PhaseBoss.SPEAKER_ALLY, ACO_PhaseBoss.SPEAKER_ALLY, ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_ENEMY,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_ENEMY,
+    };
+    private static readonly string[] Sq8294LineText =
+    {
+        "AWACS, this is 8294 Squadron. We're here to support you. Joining up now.",
+        "AWACS, we have the friendlies on radar. Closing in to join.",
+        "8294, drop the act. Weapons free.",
+        "Two years we flew your colors. You never once asked who we were.",
+        "Half the squadron... They're better than the files said.",
+        "Just me now. Then I'll make it count.",
+        "For the homeland...",
+    };
+
+    /// 8294SQ 화자 이름 · 색과 대사 표를 넣고 음성을 채운다(손으로 고친 대사는 덮어쓴다). 위장 대사는 아군(8294SQ · 하늘색), 공개 뒤는 적(8294SQ · 빨강).
+    public static void Apply8294Texts(ACO_Phase8294 m)
+    {
+        m.EnemyName = "8294SQ";
+        m.EnemyColor = new Color(1f, 0.35f, 0.3f, 1f);
+        m.AllyName = "8294SQ";
+        m.AllyColor = new Color(0.5f, 0.8f, 1f, 1f);
+        m.LineEvent = (int[])Sq8294LineEvent.Clone();
+        m.LineSpeaker = (int[])Sq8294LineSpeaker.Clone();
+        m.LineText = (string[])Sq8294LineText.Clone();
+        m.LineClip = new AudioClip[Sq8294LineText.Length];
+        ACO_VoiceLines.ApplyPhase(m);
+        EditorUtility.SetDirty(m);
+    }
+
+    /// Setup Check 8294-lines-1: 씬 8294SQ 모듈의 대사를 표 형식으로(Apply8294Texts — 손으로 고친 대사는 덮어쓴다).
+    public static void Tune8294Texts()
+    {
+        int n = 0;
+        foreach (ACO_Phase8294 m in Object.FindObjectsOfType<ACO_Phase8294>(true))
+        {
+            Undo.RecordObject(m, "ACO 8294 lines");
+            Apply8294Texts(m);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
+            n++;
+        }
+        Debug.Log($"[ACO] 8294SQ 대사 표({Sq8294LineText.Length}줄)와 음성을 모듈 {n}개에 넣었습니다. 씬을 저장하세요.");
     }
 
     /// 레이저 에이스 페이즈(없으면 만든다). 4·5번째 페이즈의 공중 보스(단독 에이스 — 2단계에 탄도미사일). 사일로 연출(IcbmSite)이 없으면 만든다.
@@ -744,6 +815,7 @@ public static class ACO_PhaseModuleSetup
         ACO_PhaseLuna luna = manager.GetComponentInChildren<ACO_PhaseLuna>(true);
         if (luna == null || !StrikeComplete(luna)) { missing.Add("Phase_Luna"); }
         if (manager.GetComponentInChildren<ACO_PhaseMrS>(true) == null) { missing.Add("Phase_MrS"); }
+        if (manager.GetComponentInChildren<ACO_Phase8294>(true) == null) { missing.Add("Phase_8294"); }
         if (manager.GetComponentInChildren<ACO_PhaseSubmarine>(true) == null) { missing.Add("Phase_Submarine"); }
         if (manager.GetComponentInChildren<ACO_PhasePrecision>(true) == null) { missing.Add("Phase_Precision"); }
         if (manager.GetComponentInChildren<ACO_PhaseTunnel>(true) == null) { missing.Add("Phase_Tunnel"); }
@@ -775,6 +847,7 @@ public static class ACO_PhaseModuleSetup
         EnsureShade(manager);
         EnsureLuna(manager);
         EnsureMrS(manager);
+        Ensure8294(manager);
         EnsureSubmarine(manager);
         EnsureHydra(manager);
         EnsurePrecision(manager);

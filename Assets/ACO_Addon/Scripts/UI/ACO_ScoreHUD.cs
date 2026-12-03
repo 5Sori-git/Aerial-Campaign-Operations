@@ -58,6 +58,7 @@ namespace ACO
         private int _lastExtensionMs = -1;  // -1 = 아직 기준 없음
         private int _lastCleared;
         private int _lastPhaseType;
+        private int _lastBannerRev;   // 페이즈 모듈 배너 판(GetBannerRevision — 6-382 8294SQ 정체 공개 때 배너를 다시)
 
         public override void PostLateUpdate()
         {
@@ -234,6 +235,7 @@ namespace ACO
                 _lastPhaseIndex = phase;
                 _lastCleared = cleared;
                 _lastPhaseType = Manager.GetCurrentPhaseType();
+                _lastBannerRev = BannerRevision();
                 return;
             }
             if (cleared > _lastCleared)
@@ -258,18 +260,30 @@ namespace ACO
             // 배치가 안 돼 같은 페이즈가 다른 종류로 바뀌면 다시 알린다.
             int currentType = Manager.GetCurrentPhaseType();
             bool changed = phase == _lastPhaseIndex && phase >= 0 && Manager.IsPhaseActive() && currentType != _lastPhaseType;
-            if (phase > _lastPhaseIndex || changed)
+            int rev = BannerRevision();
+            // 같은 페이즈인데 모듈이 배너를 고쳤다(8294SQ 정체 공개) — 빨간 배너로 다시
+            bool revised = !changed && phase == _lastPhaseIndex && phase >= 0 && Manager.IsPhaseActive() && rev != _lastBannerRev;
+            if (phase > _lastPhaseIndex || changed || revised)
             {
                 _lastPhaseIndex = phase;
                 _lastPhaseType = currentType;
+                _lastBannerRev = rev;
                 int type = currentType;
                 string location = Manager.GetPhaseLocation();
                 ShowBanner("PHASE " + (phase + 1) + "/" + Manager.GetPhaseCount() + "  " + Manager.GetPhaseName(type)
                     + "\n<size=60%>" + Manager.GetPhaseDescription(type)
                     + "   x" + Manager.GetScoreMultiplier().ToString("0.0#")
                     + (location.Length > 0 ? "\n" + location : "") + "</size>",
-                    new Color(1f, 0.85f, 0.3f, TextAlpha), PhaseBannerTime);
+                    revised && rev > 0 ? new Color(1f, 0.3f, 0.25f, TextAlpha) : new Color(1f, 0.85f, 0.3f, TextAlpha), PhaseBannerTime);
             }
+        }
+
+        /// 지금 페이즈 모듈의 배너 판(페이즈 중이 아니면 0).
+        private int BannerRevision()
+        {
+            if (!Manager.IsPhaseActive()) { return 0; }
+            ACO_PhaseModule m = Manager.GetModule(Manager.GetCurrentPhaseType());
+            return m != null ? m.GetBannerRevision() : 0;
         }
 
         private void ShowBanner(string text, Color color, float seconds)

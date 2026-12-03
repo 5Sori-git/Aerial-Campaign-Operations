@@ -197,7 +197,16 @@ namespace ACO
             if (Cam) { Cam.depthTextureMode = DepthTextureMode.Depth; }
             if (RainRenderer)
             {
-                _rainMat = RainRenderer.material;
+                // 눈(6-394): 날씨 눈 머티리얼 사본을 먼저 만들고 비로 되돌린다 — 종류가 바뀌면 sharedMaterial만 바꿔 끼운다
+                if (Rain && Rain.SnowMaterial)
+                {
+                    Material rainShared = RainRenderer.sharedMaterial;
+                    RainRenderer.sharedMaterial = Rain.SnowMaterial;
+                    _snowMat = RainRenderer.material;
+                    RainRenderer.sharedMaterial = rainShared;
+                }
+                _rainBaseMat = RainRenderer.material;
+                _rainMat = _rainBaseMat;
                 RainRenderer.enabled = false;
             }
             SetResolution(StartFHD);
@@ -421,19 +430,35 @@ namespace ACO
             Clouds.SetFogViewer(want, want ? Cam.transform.position : Vector3.zero);
         }
 
-        // 관전 카메라의 비
+        // 관전 카메라의 비 · 눈(_rainMat = 지금 끼운 쪽)
         private Material _rainMat;
+        private Material _rainBaseMat;
+        private Material _snowMat;
+        private bool _snowShown;
         private float _rainNow;
         private Vector3 _rainLast;
         private bool _rainHasLast;
         private Vector3 _rainVel;
 
-        /// 비: 날씨 세기로 내리되 구름 위·지붕 아래는 카메라 자리로 판단한다. 빗줄기는 카메라 속도(컷이 바뀐 순간이동은 빼고)로 늘어난다.
+        /// 비 · 눈: 날씨 세기로 내리되 구름 위·지붕 아래는 카메라 자리로 판단한다. 빗줄기는 카메라 속도(컷이 바뀐 순간이동은 빼고)로 늘어난다.
+        /// 눈이 오면 같은 렌더러에 눈 머티리얼 — 종류가 바뀌면 지금 것이 다 사라진 뒤 바꾼다.
         private void UpdateRain(float dt)
         {
             if (!Rain || !RainRenderer || !_rainMat) { return; }
             Vector3 p = Cam.transform.position;
-            float target = p.y > Rain.MaxAltitude || Rain.InShelter(p) ? 0f : Rain.Intensity;
+            bool wantSnow = Rain.SnowIntensity > 0f;
+            float want = wantSnow ? (_snowMat ? Rain.SnowIntensity : 0f) : Rain.Intensity;
+            float target = p.y > Rain.MaxAltitude || Rain.InShelter(p) ? 0f : want;
+            if (wantSnow != _snowShown)
+            {
+                target = 0f;
+                if (_rainNow <= 0f)
+                {
+                    _snowShown = wantSnow;
+                    _rainMat = _snowShown && _snowMat ? _snowMat : _rainBaseMat;
+                    RainRenderer.sharedMaterial = _rainMat;
+                }
+            }
             _rainNow = Mathf.MoveTowards(_rainNow, target, dt / Mathf.Max(Rain.FadeTime, 0.01f));
             bool on = _rainNow > 0.001f;
             if (RainRenderer.enabled != on) { RainRenderer.enabled = on; }

@@ -10,7 +10,7 @@ namespace ACO
     ///  - 기체 앞 고정(시준): 루트를 매 프레임 내 머리 위치 + 기체 자세에 두고, Distance(m) 앞 판(Canvas)에 그린다. 판의 1단위 = 시야각 1°(가운데 기준, Scale 배).
     ///    피치 래더·속도 벡터·기총 피퍼는 실제 방향을 판에 투영(접평면 — 기체 기준 x/z, y/z)하므로 바깥 풍경과 정확히 겹친다. 맨 위에 겹쳐 그린다(ZTest Always), UI 레이어(사진에 안 찍힌다).
     ///  - 표시: 위 일자형 헤딩 테이프, 왼쪽 속도(kt) 테이프 + 그 옆 스로틀(추력 막대, 애프터버너 구간), 오른쪽 고도(ft) 테이프 + 낮으면 전파고도(R),
-    ///    피치 래더(10° — 양쪽 끝에 숫자, 위는 실선·아래는 점선), 속도 벡터, G, 받음각(랜딩기어를 내렸을 때만), 상태(GEAR·FLAP·HOOK, 에어브레이크를 펴면 AIRBRAKE),
+    ///    피치 래더(10° — 양쪽 끝에 숫자, 위는 실선·아래는 점선), 속도 벡터, G, 받음각(기어와 상관없이 항상), 상태(GEAR·FLAP·HOOK, 에어브레이크를 펴면 AIRBRAKE),
     ///    잔탄(GUN·MSL·SP·FLR 한 줄씩, 고른 무장에 >), HP 막대, 고른 ACO 무장의 장전 슬롯 막대(잔탄 왼쪽 — 가로로 얇은 막대를 쌓는다), 조준 표시(고른 무장 — 기총 작은 십자 + 피퍼, 유도무기·폭탄 W, 무유도 로켓 십자).
     ///  - 기총 피퍼: 기수 앞 적기(PipperTargetAngle 안, GunRange 안 — 가장 기수 가까운 것) 거리에서 탄이 닿는 시간 t를 구하고,
     ///    피퍼 = 지금 쏜 탄의 t초 뒤 자리(탄속 + 내 속도 물려받기 + 중력) − 적기 속도 × t. 적기를 피퍼에 겹치면(지금 자리 + 속도 × t = 탄 자리) 맞는다. 적기가 없으면 PipperDefaultRange 거리의 탄 자리.
@@ -111,6 +111,10 @@ namespace ACO
         public TextMeshPro EcmText;
         [Tooltip("적 재밍 구역 안에서 깜빡이는 JAMMED(6-332)")]
         public TextMeshPro JamText;
+        [Tooltip("8294SQ 정체 공개 직후 깜빡이는 빨간 IFF MISMATCH(6-387 — HUD 가운데 위, ECM SUPPORT 아래)")]
+        public TextMeshPro IffText;
+        [Tooltip("8294SQ 페이즈(Bake) — IffAlert를 읽는다")]
+        public ACO_Phase8294 Iff8294;
         [Tooltip("잔탄 세 칸: 고른 무장 쉐브론 | 무장 이름(AmmoText) | 수(오른쪽 맞춤) — 한 줄씩")]
         public TextMeshPro AmmoMarkText;
         public TextMeshPro AmmoText;
@@ -131,6 +135,12 @@ namespace ACO
         [Tooltip("HUD 그늘 메시(Canvas 자식, ACO/RadarVertexColor · ZTest Always · 렌더 큐 3990 — HUD 선 · 글자 뒤). 스크립트가 크기별 메시를 만든다(6-302)")]
         public MeshFilter ShadeFilter;
         public MeshRenderer ShadeRenderer;
+        [Tooltip("ECM 노이즈 판(6-385 — Canvas 자식, ACO/HudNoise · HUD 선 위). 적 재밍 구역 안에서만 켜고 세기(Contacts.LocalJamStrength)만큼 진하게")]
+        public MeshRenderer JamNoise;
+        // ECM 노이즈 최대 진하기(재밍 세기 1 — 재머 바로 옆). 사용자 2026-12-02 "인지될 정도로만" — 0.35 → 0.12. 코드가 값을 정한다(인스펙터에 두지 않는다)
+        [System.NonSerialized] public float JamNoiseMaxAlpha = 0.12f;
+        [Tooltip("노이즈가 세기를 따라가는 빠르기(초당 — 0.5초쯤에 걸쳐 켜지고 꺼진다)")]
+        public float JamNoiseFollow = 2f;
 
         [Header("값")]
         public float HeadingScale = 0.35f;     // 단위/도
@@ -142,9 +152,8 @@ namespace ACO
         [Tooltip("한 줄에 놓는 장전 막대 수 — 슬롯이 이보다 많으면(MMP 16) 2행으로 나눈다(위 줄 먼저)")]
         public int SlotRowMax = 8;
         [Tooltip("장전 막대 2행일 때 줄 간격(단위 — 막대 높이 2.6보다 조금 크게, 둘째 줄은 아래)")]
-        public float SlotRowSpacing = 3f;        [Tooltip("피치 래더 간격(판 단위 / 각도 1°) — 0.5 = 10°마다 5단위(창 ±10.5에 약 ±21°). HUD 크기와 상관없다. 1 / (BaseScale × Scale)이면 실제 각도(바깥 수평선과 겹친다)")]
-        [Range(0.2f, 3f)] public float LadderScale = 0.5f;
-        [Tooltip("래더 칸을 보이는 창(단위, 가운데 기준 ±)")]
+        public float SlotRowSpacing = 3f;
+        [Tooltip("래더 칸을 보이는 창(단위, 가운데 기준 ±) — 래더는 실제 각도(6-391: 접평면 투영 그대로, 바깥 수평선과 겹친다)")]
         public Vector2 LadderWindow = new Vector2(11f, 10.5f);
         [Tooltip("전파고도를 보이는 높이(ft) 아래")]
         public float RadarAltBelow = 2500f;
@@ -197,6 +206,9 @@ namespace ACO
         private Color[] _textOrig;   // 처음 글자 색(녹색이었는지 — HUD 색을 바꿀 대상)
         private Color _tint;
         private bool _tintSet;
+        private Material _jamMat;
+        private float _jamShown;
+        private float _jamApplied = -1f;
         private int[] _headingVal;
         private int[] _speedVal;
         private int[] _altVal;
@@ -214,6 +226,18 @@ namespace ACO
         private bool _started;
         private Vector3 _ladderFlat = Vector3.forward;
         private float _ilsDist = -1f;
+        // 6-391 테이프: 눈금을 슬롯 자리에 고정하고 부모(HeadingTape · SpeedTape · AltTape)만 옮긴다. 부모가 다르면(null) 예전처럼 눈금마다
+        private Transform[] _tapeRoot;
+        private Vector3[] _tapeHome;
+        private float[] _tapeBaseTick;
+        // 6-391 무장 조준 판정 캐시: 기체 · 다이얼 선택이 그대로면 0.25초마다만 다시 판정
+        private int _selV = -2;
+        private int _selR = -2;
+        private int _selL = -2;
+        private float _selRecheck;
+        // 6-391 장전 막대: 슬롯 수 · 무장이 바뀔 때만 다시 배치
+        private int _slotN = -1;
+        private ACO_DFUNC_Missile _slotW;
 
         void Start()
         {
@@ -234,7 +258,34 @@ namespace ACO
             _headingVal = NewVals(HeadingTicks);
             _speedVal = NewVals(SpeedTicks);
             _altVal = NewVals(AltTicks);
+            _tapeRoot = new Transform[3];
+            _tapeHome = new Vector3[3];
+            _tapeBaseTick = new float[3];
+            InitTape(0, HeadingTicks, 5f, HeadingScale, true);
+            InitTape(1, SpeedTicks, 10f, SpeedScale, false);
+            InitTape(2, AltTicks, 100f, AltScale, false);
             SetShown(false);
+        }
+
+        /// 6-391: 눈금이 모두 한 부모 아래면 눈금을 슬롯 자리((i − 가운데) × 간격)에 놓고 부모를 기억한다 — 매 프레임 부모 하나만 옮긴다.
+        private void InitTape(int k, Transform[] ticks, float step, float unitsPer, bool horizontal)
+        {
+            _tapeBaseTick[k] = -1e9f;
+            if (ticks == null || ticks.Length == 0 || !ticks[0]) { return; }
+            Transform root = ticks[0].parent;
+            if (root == null) { return; }
+            int n = ticks.Length;
+            for (int i = 1; i < n; i++) { if (!ticks[i] || ticks[i].parent != root) { return; } }
+            int half = n / 2;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 lp = ticks[i].localPosition;
+                float slot = (i - half) * step * unitsPer;
+                if (horizontal) { lp.x = slot; } else { lp.y = slot; }
+                ticks[i].localPosition = lp;
+            }
+            _tapeRoot[k] = root;
+            _tapeHome[k] = root.localPosition;
         }
 
         private int[] NewVals(Transform[] a)
@@ -277,10 +328,10 @@ namespace ACO
             float seaLevel = air != null ? air.SeaLevel : 0f;
             float ft = (vt.position.y - seaLevel) * FT;
 
-            UpdateTape(HeadingTicks, HeadingLabels, _headingVal, heading, 5f, 10, HeadingScale, true, 360);
-            UpdateTape(SpeedTicks, SpeedLabels, _speedVal, kt, 10f, 50, SpeedScale, false, 0);
-            UpdateTape(AltTicks, AltLabels, _altVal, ft, 100f, 500, AltScale, false, 0);
-            UpdateLadder(inv, fwd, vt.up, scale);
+            UpdateTape(0, HeadingTicks, HeadingLabels, _headingVal, heading, 5f, 10, HeadingScale, true, 360);
+            UpdateTape(1, SpeedTicks, SpeedLabels, _speedVal, kt, 10f, 50, SpeedScale, false, 0);
+            UpdateTape(2, AltTicks, AltLabels, _altVal, ft, 100f, 500, AltScale, false, 0);
+            UpdateLadder(inv, fwd, scale);
             UpdateVelocityMarker(inv, vel, scale);
             UpdateIls(v, air, vt.position);
             UpdateThrottle(v, air);
@@ -288,6 +339,7 @@ namespace ACO
             UpdatePipper(v, inv, head, vt, vel, scale);
             UpdateSlotBars();
             UpdateRadarAlt(vt.position);
+            UpdateJamNoise();
 
             _textTimer -= Time.deltaTime;
             if (_textTimer <= 0f)
@@ -318,10 +370,10 @@ namespace ACO
             Vector3 fwd = rot * Vector3.forward;
             float heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             if (heading < 0f) { heading += 360f; }
-            UpdateTape(HeadingTicks, HeadingLabels, _headingVal, heading, 5f, 10, HeadingScale, true, 360);
-            UpdateTape(SpeedTicks, SpeedLabels, _speedVal, 450f, 10f, 50, SpeedScale, false, 0);
-            UpdateTape(AltTicks, AltLabels, _altVal, 12000f, 100f, 500, AltScale, false, 0);
-            UpdateLadder(inv, fwd, rot * Vector3.up, scale);
+            UpdateTape(0, HeadingTicks, HeadingLabels, _headingVal, heading, 5f, 10, HeadingScale, true, 360);
+            UpdateTape(1, SpeedTicks, SpeedLabels, _speedVal, 450f, 10f, 50, SpeedScale, false, 0);
+            UpdateTape(2, AltTicks, AltLabels, _altVal, 12000f, 100f, 500, AltScale, false, 0);
+            UpdateLadder(inv, fwd, scale);
             UpdateVelocityMarker(inv, fwd * 230f, scale);
             SetActive(IlsGroup, false);
             if (IlsText) { SetActive(IlsText.gameObject, false); }
@@ -646,21 +698,36 @@ namespace ACO
         // ───────────── 테이프 ─────────────
 
         /// 눈금 테이프: 지금 값 가운데, step마다 눈금, labelEvery마다 숫자(눈금 자식 글자). horizontal = 헤딩(가로), 아니면 세로. wrap > 0이면 값을 감는다(헤딩 0~360).
-        private void UpdateTape(Transform[] ticks, TextMeshPro[] labels, int[] shown, float value, float step, int labelEvery, float unitsPer, bool horizontal, int wrap)
+        /// 6-391: 눈금 i의 자리 = 슬롯(i − 가운데) × 간격 + (기준 눈금 − 값) × 배율 — 뒤 항은 모든 눈금이 같아서 부모(k번 테이프)만 옮기고,
+        /// 숫자 · 긴 눈금은 기준 눈금이 바뀐 프레임에만 다시 본다. 부모를 못 쓰면(InitTape 실패) 예전처럼 눈금마다 옮긴다.
+        private void UpdateTape(int k, Transform[] ticks, TextMeshPro[] labels, int[] shown, float value, float step, int labelEvery, float unitsPer, bool horizontal, int wrap)
         {
             if (ticks == null) { return; }
             int n = ticks.Length;
             float baseTick = Mathf.Floor(value / step) * step;
             int half = n / 2;
+            Transform root = _tapeRoot != null ? _tapeRoot[k] : null;
+            if (root != null)
+            {
+                Vector3 rp = _tapeHome[k];
+                float shift = (baseTick - value) * unitsPer;
+                if (horizontal) { rp.x += shift; } else { rp.y += shift; }
+                root.localPosition = rp;
+                if (baseTick == _tapeBaseTick[k]) { return; }
+                _tapeBaseTick[k] = baseTick;
+            }
             for (int i = 0; i < n; i++)
             {
                 Transform t = ticks[i];
                 if (!t) { continue; }
                 float tv = baseTick + (i - half) * step;
-                float off = (tv - value) * unitsPer;
-                Vector3 lp = t.localPosition;
-                if (horizontal) { lp.x = off; } else { lp.y = off; }
-                t.localPosition = lp;
+                if (root == null)
+                {
+                    float off = (tv - value) * unitsPer;
+                    Vector3 lp = t.localPosition;
+                    if (horizontal) { lp.x = off; } else { lp.y = off; }
+                    t.localPosition = lp;
+                }
                 int iv = Mathf.RoundToInt(tv);
                 if (wrap > 0) { iv = ((iv % wrap) + wrap) % wrap; }
                 if (labels == null || i >= labels.Length || !labels[i] || shown[i] == iv) { continue; }
@@ -678,45 +745,50 @@ namespace ACO
         // ───────────── 피치 래더·속도 벡터 ─────────────
 
         /// 래더 칸: 기준 방위 쪽의 고도각 a 지점과 그 옆(수평) 지점을 투영 — 가운데·기울기를 정한다. 창 밖이면 숨긴다.
-        /// 기준 방위 = 기수의 수평 성분. 수직 가까이(|기수 y| 0.94 → 0.995, 약 70° → 84°)에선 기수의 수평 성분이 0에 가까워 조금만 흔들려도
-        /// 방위가 빙글 돌므로, 기체 위쪽을 빼서(fwd − up × fwd.y) 배 쪽 방위로 옮겨 간다 — 수직에서 머물거나 롤해도 래더가 기체에 붙어 돌지 않는다.
-        private void UpdateLadder(Quaternion inv, Vector3 fwd, Vector3 vup, float scale)
+        /// 기준 방위 = 기수의 수평 성분(각 칸의 고도각 원에서 기수에 가장 가까운 자리 — 기수 고도각의 칸이 늘 가운데를 지난다).
+        /// 수직 2° 안(수평 성분 < sin 2° ≈ 0.035)에선 수평 성분이 작아 조금만 흔들려도 방위가 빙글 돌므로, 직전 방위에서 수평 성분 비율만큼만 따라간다 —
+        /// 머리 위를 넘으면(루프) 기수 방위가 반대가 되어 수평 성분이 반을 넘는 약 89°에서 한 번 뒤집힌다(실제 HUD처럼).
+        /// 예전(배 쪽 방위로 옮김 — 70° → 84°)은 롤하면 기수 고도각 칸이 가운데에서 밀리고, 머리 위를 넘은 뒤 98~106°에서 래더가 비었다가 튀었다(2026-12-03).
+        private void UpdateLadder(Quaternion inv, Vector3 fwd, float scale)
         {
             if (Rungs == null || RungAngles == null) { return; }
-            float w = Mathf.InverseLerp(0.94f, 0.995f, Mathf.Abs(fwd.y));
-            Vector3 refDir = fwd - vup * (fwd.y * w);
-            Vector3 flat = new Vector3(refDir.x, 0f, refDir.z);
-            if (flat.sqrMagnitude < 0.000001f) { flat = _ladderFlat; }
-            flat = flat.normalized;   // Udon: 지역 Vector3에 Normalize()를 불러도 값이 바뀌지 않는다(복사본에 적용) — 꼭 대입한다
+            Vector3 nose = new Vector3(fwd.x, 0f, fwd.z);
+            float nm = nose.magnitude;
+            Vector3 flat = _ladderFlat;
+            if (nm > 0.000001f)
+            {
+                nose = nose / nm;
+                float k = Mathf.Clamp01(nm / 0.035f);
+                Vector3 v = _ladderFlat * (1f - k) + nose * k;
+                flat = v.sqrMagnitude < 0.000001f ? nose : v.normalized;   // Udon: Normalize()는 복사본에 적용 — 꼭 대입한다
+            }
             _ladderFlat = flat;
             Vector3 right = Vector3.Cross(Vector3.up, flat);
+            // 6-391 래더 간격 = 실제 각도: 투영 자리(접평면) 그대로 — 속도 벡터 · 피퍼처럼 바깥 수평선과 겹친다(예전 1° = 0.5단위 압축은 뺐다).
+            // 걸러내기: 칸 방향과 기수 사이 각도는 고도각 차이 |a − 피치| 이상이고, 창 대각선에 닿는 각도는 atan(대각선 × TAN1 × 크기) —
+            // 그보다 1° 넘게 벌어진 칸은 창에 들어올 수 없어 끄기만 하고 계산을 건너뛴다(19칸 → 1~3칸)
+            float pitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float reach = Mathf.Atan(LadderWindow.magnitude * TAN1 * scale) * Mathf.Rad2Deg + 1f;
             for (int i = 0; i < Rungs.Length && i < RungAngles.Length; i++)
             {
                 Transform r = Rungs[i];
                 if (!r) { continue; }
-                float a = RungAngles[i] * Mathf.Deg2Rad;
+                float ad = RungAngles[i];
+                if (Mathf.Abs(ad - pitch) > reach)
+                {
+                    if (r.gameObject.activeSelf) { r.gameObject.SetActive(false); }
+                    continue;
+                }
+                float a = ad * Mathf.Deg2Rad;
                 Vector3 d = flat * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a);
                 Vector2 c, c2;
                 bool ok1 = Project(inv, d, scale, out c);
                 bool ok = Project(inv, d + right * 0.05f, scale, out c2) && ok1;
-                // 래더 간격: 투영 자리를 가운데에서의 각도(도 — 접평면은 멀수록 늘어나므로 각도로 고르게)로 바꿔 1° = LadderScale 단위로 놓는다.
-                // HUD 크기와 상관없이 판 위 간격이 같다(판 단위로 정한다). 실제 각도보다 좁으면 기수를 들어도 천천히 움직인다
-                // (실제 수평선과는 안 겹친다 — 속도 벡터·피퍼는 그대로 실제 방향).
-                Vector2 pos = c;
-                if (ok)
-                {
-                    float m = c.magnitude;
-                    if (m > 0.0001f)
-                    {
-                        float deg = Mathf.Atan(m * TAN1 * scale) * Mathf.Rad2Deg;
-                        pos = c * (deg * LadderScale / m);
-                    }
-                }
-                ok = ok && Mathf.Abs(pos.x) < LadderWindow.x && Mathf.Abs(pos.y) < LadderWindow.y;
+                ok = ok && Mathf.Abs(c.x) < LadderWindow.x && Mathf.Abs(c.y) < LadderWindow.y;
                 if (r.gameObject.activeSelf != ok) { r.gameObject.SetActive(ok); }
                 if (!ok) { continue; }
                 Vector2 dir = c2 - c;
-                r.localPosition = new Vector3(pos.x, pos.y, 0f);
+                r.localPosition = new Vector3(c.x, c.y, 0f);
                 r.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
             }
         }
@@ -857,6 +929,19 @@ namespace ACO
         /// 고른 무장(오른쪽 → 왼쪽 다이얼): 기총 = 작은 십자 + 피퍼, ACO 무장 = W 또는 십자(무유도 로켓), SAV 폭탄·미사일 = W.
         private void UpdateSelection(int v)
         {
+            if (!_passenger)
+            {
+                // 6-391: 같은 기체 · 같은 다이얼 선택이면 0.25초마다만 다시 판정(타입 이름 비교 · 특수무장 모듈 조회가 매 프레임이던 것)
+                SaccEntity se = Vehicles[v];
+                int rs = se.RStickSelection;
+                int ls = se.LStickSelection;
+                if (v == _selV && rs == _selR && ls == _selL && Time.time < _selRecheck) { return; }
+                _selV = v;
+                _selR = rs;
+                _selL = ls;
+                _selRecheck = Time.time + 0.25f;
+            }
+            else { _selV = -2; }
             _sight = SIGHT_NONE;
             _selectedAco = null;
             if (_passenger)
@@ -992,21 +1077,31 @@ namespace ACO
             ACO_DFUNC_Missile w = _selectedAco;
             bool on = w != null && SlotBars != null;
             if (SlotGroup) { SetActive(SlotGroup, on); }
-            if (!on) { return; }
+            if (!on) { _slotN = -1; return; }
             int n = Mathf.Min(w.GetSlotCount(), SlotBars.Length);
-            // 한 줄에 SlotRowMax개까지 — 넘으면 2행(위 줄 = 앞 슬롯, 아래 줄 = 나머지, 열 수는 반씩)
-            int rowMax = Mathf.Max(SlotRowMax, 1);
-            int cols = n > rowMax ? (n + 1) / 2 : n;
-            for (int i = 0; i < SlotBars.Length; i++)
+            if (n != _slotN || w != _slotW)
             {
-                bool show = i < n;
-                if (SlotBars[i]) { SetActive(SlotBars[i].gameObject, show); }
-                if (!show) { continue; }
-                // 세로 막대를 왼쪽부터 늘어놓고 마지막 막대가 잔탄 글자 바로 옆(묶음 기준점)에 오게
-                int row = i / Mathf.Max(cols, 1);
-                int col = i - row * cols;
-                int rowCount = row == 0 ? cols : n - cols;
-                SlotBars[i].localPosition = new Vector3(-(rowCount - 1 - col) * SlotSpacing, -row * SlotRowSpacing, 0f);
+                // 6-391: 배치(켜기 · 자리)는 슬롯 수 · 무장이 바뀔 때만
+                _slotN = n;
+                _slotW = w;
+                // 한 줄에 SlotRowMax개까지 — 넘으면 2행(위 줄 = 앞 슬롯, 아래 줄 = 나머지, 열 수는 반씩)
+                int rowMax = Mathf.Max(SlotRowMax, 1);
+                int cols = n > rowMax ? (n + 1) / 2 : n;
+                for (int i = 0; i < SlotBars.Length; i++)
+                {
+                    if (!SlotBars[i]) { continue; }
+                    bool show = i < n;
+                    SetActive(SlotBars[i].gameObject, show);
+                    if (!show) { continue; }
+                    // 세로 막대를 왼쪽부터 늘어놓고 마지막 막대가 잔탄 글자 바로 옆(묶음 기준점)에 오게
+                    int row = i / Mathf.Max(cols, 1);
+                    int col = i - row * cols;
+                    int rowCount = row == 0 ? cols : n - cols;
+                    SlotBars[i].localPosition = new Vector3(-(rowCount - 1 - col) * SlotSpacing, -row * SlotRowSpacing, 0f);
+                }
+            }
+            for (int i = 0; i < n; i++)
+            {
                 if (SlotFills != null && i < SlotFills.Length && SlotFills[i])
                 {
                     // 아래 → 위로 찬다
@@ -1017,6 +1112,24 @@ namespace ACO
             }
         }
 
+        /// ECM 노이즈(6-385): 적 재밍 세기를 부드럽게 따라가며 HUD 정전기 판의 진하기 · 색(HUD 색 · 밝기)을 넣는다. 0이면 판을 끈다. HUD 설정 'ECM 노이즈'가 꺼지면 없음.
+        private void UpdateJamNoise()
+        {
+            if (!JamNoise) { return; }
+            float target = Contacts != null && Contacts.JamNoiseEnabled && Contacts.LocalEnemyJammed ? Contacts.LocalJamStrength : 0f;
+            _jamShown = Mathf.MoveTowards(_jamShown, target, JamNoiseFollow * Time.deltaTime);
+            bool on = _jamShown > 0.005f;
+            if (JamNoise.gameObject.activeSelf != on) { JamNoise.gameObject.SetActive(on); }
+            if (!on) { return; }
+            if (_jamMat == null) { _jamMat = JamNoise.material; _jamApplied = -1f; }
+            if (Mathf.Abs(_jamShown - _jamApplied) < 0.01f) { return; }
+            _jamApplied = _jamShown;
+            Color c = _tintSet ? _tint : new Color(0.6f, 1f, 0.7f, 1f);
+            c.a = Mathf.Clamp(Brightness, 0.1f, 1f);
+            _jamMat.SetColor("_Color", c);
+            _jamMat.SetFloat("_Strength", _jamShown * JamNoiseMaxAlpha / 0.35f);   // 셰이더 Strength 1 = 평균 진하기 약 0.3(밝은 점은 더 진하다)
+        }
+
         // ───────────── 글자 ─────────────
 
         private void UpdateTexts(int v, SaccAirVehicle air, float heading, float kt, float ft)
@@ -1024,6 +1137,7 @@ namespace ACO
             if (HeadingText) { HeadingText.text = (Mathf.RoundToInt(heading) % 360).ToString("000"); }
             if (EcmText) { SetActive(EcmText.gameObject, Contacts != null && Contacts.LocalJammed); }
             if (JamText) { SetActive(JamText.gameObject, Contacts != null && Contacts.LocalEnemyJammed && Time.time % 0.8f < 0.55f); }
+            if (IffText) { SetActive(IffText.gameObject, Iff8294 != null && Iff8294.IffAlert && Time.time % 0.5f < 0.32f); }
             if (SpeedText) { SpeedText.text = Mathf.RoundToInt(kt).ToString(); }
             if (AltText) { AltText.text = Mathf.RoundToInt(ft).ToString(); }
             if (RadarAltText)
@@ -1044,8 +1158,9 @@ namespace ACO
                 if (GText) { SetActive(GText.gameObject, true); GText.text = "G " + air.VertGs.ToString("0.0"); }
                 if (AoaText)
                 {
-                    SetActive(AoaText.gameObject, gearDown);
-                    if (gearDown) { AoaText.text = "AOA " + (_passenger ? Mathf.Abs(air.AngleOfAttack) : DisplayAoa(air)).ToString("0.0"); }
+                    // 기어를 올려도 보인다(2026-12-03 사용자 "aoa표기 기어넣었을때도 나오게") — 예전엔 기어를 내렸을 때만
+                    SetActive(AoaText.gameObject, true);
+                    AoaText.text = "AOA " + (_passenger ? Mathf.Abs(air.AngleOfAttack) : DisplayAoa(air)).ToString("0.0");
                 }
                 if (ThrottleText)
                 {

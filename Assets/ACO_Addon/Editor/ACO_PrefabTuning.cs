@@ -1630,6 +1630,13 @@ public static class ACO_PrefabTuning
         new Entry { Id = "tlp-range-1", Text = "TLP 빔 사거리 6 → 10km(조준 보정 · 락온은 6km 그대로 — 6~10km는 기수 정면으로 곧게): 플레이어 기체 프리팹 Module_TLP · 특수무장 정의 프리팹, 씬 기체가 덮어쓴 값은 지운다", Apply = TuneTlpRange },
         new Entry { Id = "tlp-extra-ammo-1", Text = "TLP도 EXTRA AMMO 소모품을 받습니다(탄수 ×1.5 — 8 → 12회, 출격당 최대 6,000 → 9,000). 강화 트리는 그대로 받지 않습니다(정의 프리팹 · 기체 프리팹 슬롯 모듈)", Apply = ACO_SpecialWeaponCatalog.TuneTlpExtraAmmo },
         new Entry { Id = "carrier-defense-1", Text = "모항 방어 공용 부품(6-359 ①): 항모 화재 · 순양함 CIWS의 SLCM 붙잡기를 잠수함에서 공용 부품(CarrierDefense)으로 옮겼습니다 — 잠수함 프리팹(NPC_Submarine)에 남은 옛 항모 화재(CarrierFire)를 지웁니다. 공용 부품은 Setup Check [고치기]로 만들고 Bake 하세요", Apply = TuneCarrierDefenseMove },
+        new Entry { Id = "8294-lines-1", Text = "8294SQ 대사를 다른 보스와 같은 상황별 대사 표로 옮깁니다(2026-12-02 — 합류 · 접근 · 공개 · 도발 · 절반 · 마지막 · 격추 7줄, 위장 대사는 화자 아군 = 8294SQ 하늘색). 손으로 고친 대사는 덮어씁니다", Apply = ACO_PhaseModuleSetup.Tune8294Texts },
+        new Entry { Id = "npc-engine-volume-2", Text = "NPC 전투기 · 에이스 엔진 소리 볼륨 0.7 → 0.4(폭격기 · 수송기 · 공격헬기 · 드론은 그대로)", Apply = ACO_EngineSounds.ApplyAll },
+        new Entry { Id = "f35b-gear-reset-1", Text = "F-35B 기어를 올린 채 재출격 · 리스폰하면 기어가 올라간 채로 보이던 것: F-35B 모델 애니메이터가 꺼질 때 기본 자세로 돌아가게 합니다(E 프리팹, F-35B 모델이 없으면 건너뜀)", Apply = ACO_F35BInstaller.ApplyGearResetOnDisable },
+        new Entry { Id = "msmc-damage-120-1", Text = "MSMC 한 발 피해 100 → 120(출격당 총 9,600 → 11,520). 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 기체", Apply = ACO_SpecialWeaponCatalog.TuneMsmcDamage120 },
+        new Entry { Id = "msmc-fuse-splash-1", Text = "MSMC 근접 신관 8 → 15m · 범위 피해 8 → 20m(가장자리 50% 그대로). 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 기체", Apply = ACO_SpecialWeaponCatalog.TuneMsmcFuseSplash },
+        new Entry { Id = "msmc-accel-1", Text = "MSMC 가속도 506 → 4000 — 점화하자마자 약 0.2초 만에 최고 속도 900m/s(예전 약 1.7초). 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 기체", Apply = ACO_SpecialWeaponCatalog.TuneMsmcAccel },
+        new Entry { Id = "8294-flares-4-1", Text = "8294SQ 플레어 6 → 4번(사용자 2026-12-03): NPC_8294 프리팹 플레어 장치, 씬 인스턴스의 덮어쓴 값은 지운다. 뒤에 씬 저장", Apply = Tune8294Flares },
     };
 
     /// tlp-range-1(6-357): TLP 빔 사거리 → TlpRange(10km). 락온(조준 보정) 6km는 그대로.
@@ -2510,6 +2517,33 @@ public static class ACO_PrefabTuning
         }
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         Debug.Log($"[ACO] 정밀 타격 식별 300m · UAV 700m(6-290): Phase_Precision {n}곳을 바꿨습니다. 씬을 저장하세요.");
+    }
+
+    /// 8294-flares-4-1: 8294SQ 한 기당 플레어 횟수 6 → 4(빌더 ACO_8294Builder도 4).
+    public static void Tune8294Flares()
+    {
+        const string path = PrefabDir + "/NPC_8294.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_FlareDispenser f in root.GetComponentsInChildren<ACO_FlareDispenser>(true)) { f.FlareSalvos = 4; n++; }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_FlareDispenser f in FindInScene<ACO_FlareDispenser>())
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(f)) { continue; }
+            if (PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(f) != path) { continue; }
+            Revert(f, "FlareSalvos");
+            s++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 8294SQ 플레어 4번: 프리팹 플레어 장치 {n}개, 씬 인스턴스 {s}개의 덮어쓴 값을 지웠습니다. 씬을 저장하세요.");
     }
 
     /// wingman-flare-quiet-1(6-289): 아군 편대 플레어는 무전을 내지 않는다.

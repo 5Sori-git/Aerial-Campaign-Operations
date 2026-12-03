@@ -84,6 +84,19 @@ namespace ACO
         [System.NonSerialized] public bool LocalEnemyJammed;
         /// 내 기체의 락온 속도 배율(구역 밖 1) — ACO_DFUNC_Missile이 락온을 쌓을 때 곱한다.
         [System.NonSerialized] public float LocalLockFactor = 1f;
+
+        [Header("ECM 노이즈 (6-385 — 적 재머 구역 안의 화면 방해)")]
+        [Tooltip("내 기체 자리의 적 재밍 세기(0~1): 재머마다 1 − 거리 ÷ 반경 중 가장 큰 값(겹쳐도 하나). RefreshInterval마다 — 비행 HUD 노이즈 · 표적 마커 흔들림이 읽는다")]
+        [System.NonSerialized] public float LocalJamStrength;
+        [Tooltip("켜면 화면 노이즈(HUD 정전기 · 마커 흔들림 · 레이더 깜빡임). HUD 설정 'ECM 노이즈'(로컬)가 바꾼다")]
+        public bool JamNoiseEnabled = true;
+        // 레이더 점 깜빡임 확률 = 세기 × JamFlickerChance(접촉 갱신 때마다), 재밍 경고음 볼륨 = 원래 볼륨 × (JamSoundMinVolume ~ 1).
+        // 사용자 2026-12-02 "인지될 정도로만" — 깜빡임 25% → 10%. 코드가 값을 정한다
+        [System.NonSerialized] public float JamFlickerChance = 0.1f;
+        [System.NonSerialized] public float JamSoundMinVolume = 0.3f;
+        /// 레이더 점을 이번 갱신 동안 숨기는가(ECM 노이즈 — HUD 레이더 · 조종석 지도가 그릴 때 건너뛴다). 접촉 갱신(RefreshContact) 때 정한다.
+        [System.NonSerialized] public bool[] JamFlicker;
+        private float _jamSoundVolume = -1f;
         private bool _ecmOn;
 
         /// ECM이 켜졌다(모든 클라이언트) — 켜진 동안만 거리를 잰다.
@@ -108,6 +121,21 @@ namespace ACO
                 if ((j.GetCenter() - pos).sqrMagnitude <= j.Radius * j.Radius && j.LockSpeedFactor < f) { f = j.LockSpeedFactor; }
             }
             return f;
+        }
+
+        /// 적 재밍 세기(6-385): 살아 있는 재머마다 1 − 거리 ÷ 반경(구역 밖 0) 중 가장 큰 값.
+        public float EnemyJamStrength(Vector3 pos)
+        {
+            if (EnemyJammers == null) { return 0f; }
+            float s = 0f;
+            for (int i = 0; i < EnemyJammers.Length; i++)
+            {
+                ACO_EnemyJammer j = EnemyJammers[i];
+                if (j == null || !j.IsJamming() || j.Radius <= 0f) { continue; }
+                float v = 1f - Vector3.Distance(j.GetCenter(), pos) / j.Radius;
+                if (v > s) { s = v; }
+            }
+            return s;
         }
 
         /// 이 자리가 재밍 구역 안인가. 아무도 안 켰으면 바로 false.
@@ -168,6 +196,7 @@ namespace ACO
             Targets = new Transform[total];
             Kinds = new int[total];
             Visible = new bool[total];
+            JamFlicker = new bool[total];
             _source = new int[total];
             _index = new int[total];
             _air = new bool[total];
@@ -255,6 +284,12 @@ namespace ACO
             float lockFactor = LocalVehicle != null ? EnemyLockFactor(LocalVehicle.transform.position) : 1f;
             bool enemyJammed = lockFactor < 0.999f;
             LocalLockFactor = lockFactor;
+            LocalJamStrength = enemyJammed ? EnemyJamStrength(LocalVehicle.transform.position) : 0f;
+            if (EnemyJamSound)
+            {
+                if (_jamSoundVolume < 0f) { _jamSoundVolume = EnemyJamSound.volume; }
+                if (enemyJammed) { EnemyJamSound.volume = _jamSoundVolume * Mathf.Lerp(JamSoundMinVolume, 1f, LocalJamStrength); }   // 가까울수록 크게(6-385)
+            }
             if (enemyJammed != LocalEnemyJammed)
             {
                 LocalEnemyJammed = enemyJammed;
@@ -294,6 +329,8 @@ namespace ACO
 
         private void RefreshContact(int k)
         {
+            // ECM 노이즈(6-385): 이번 갱신 동안 이 점을 숨길지(그리는 쪽이 건너뛴다)
+            JamFlicker[k] = JamNoiseEnabled && LocalJamStrength > 0f && Random.value < LocalJamStrength * JamFlickerChance;
             Transform t = Targets[k];
             int src = _source[k];
             if (t == null || !t.gameObject.activeInHierarchy) { Visible[k] = false; return; }
@@ -320,6 +357,12 @@ namespace ACO
             if (src == SRC_GROUND && Generator.IsCityContactHidden(_index[k])) { Visible[k] = false; return; }   // 미확인 · 민간 도시 차량(6-270)
             Visible[k] = true;
             bool friendly = src == SRC_ESCORT && !Generator.EscortUnits[_index[k]].Hostile;
+            if (src == SRC_FIGHTER)
+            {
+                // IFF 위장(6-382 8294SQ): 정체를 드러내기 전엔 아군 접촉
+                ACO_NPCFighterAI f = Generator.Fighters[_index[k]];
+                if (f != null && f.Ace != null && f.Ace.IsDisguised()) { friendly = true; }
+            }
             bool objective = !friendly && Generator.GetUnitTag(cat, _index[k]) != 0;
             if (_source[k] == SRC_GROUND && Generator.IsTelUnit(_index[k])) { _air[k] = Generator.IsTelAirborne(_index[k]); }   // 탄도탄이 뜨면 공중
             if (friendly) { Kinds[k] = _air[k] ? KIND_FRIENDLY_AIR : KIND_FRIENDLY_GROUND; }

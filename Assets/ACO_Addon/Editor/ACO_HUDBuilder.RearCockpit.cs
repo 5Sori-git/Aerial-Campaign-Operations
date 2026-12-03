@@ -59,6 +59,7 @@ public partial class ACO_HUDBuilder
         Vector3 legendPos = new Vector3(RearMainCenter.x, (legendTop + legendBottom) * 0.5f, RearMainCenter.z - RearFront);
         TextMeshPro legend = RearText(screens.transform, "rear.legend", legendPos, new Vector2(RearMainSize.x - 0.012f, legendTop - legendBottom), 0.16f, font, TextAlignmentOptions.Center, "");
         LocLabel3D(legend, "rear.legend");
+        RearFixSize(legend, Langs("rear.legend", "{0}", "", ""));
 
         // ② RWR: 고리 두 개 + 가운데 내 기체 + 미사일 · 락온 표시
         var rwr = new GameObject("Rwr");
@@ -91,14 +92,35 @@ public partial class ACO_HUDBuilder
         rc.LockMarks = locks;
         Vector3 rwrTextPos = new Vector3(RearLeftCenter.x, RearLeftCenter.y + RearMpcdSize.y * 0.5f - 0.009f, RearLeftCenter.z - RearFront);
         rc.RwrText = RearText(screens.transform, "RwrText", rwrTextPos, new Vector2(RearMpcdSize.x - 0.006f, 0.014f), 0.1f, font, TextAlignmentOptions.Center, "RWR");
+        // 가장 긴 경우(ACO_RearCockpit.UpdateRwr와 같은 꼴): 미사일 8발 · 99,999m / LOCKED / CLEAR — 세 언어
+        var rwrSamples = new List<string>();
+        rwrSamples.AddRange(Langs("rear.msl", "RWR  <color=#FF4433>{0}</color>  <size=80%>99,999m</size>", "8", ""));
+        rwrSamples.AddRange(Langs("rear.lock", "RWR  <color=#FFD133>{0}</color>", "", ""));
+        rwrSamples.AddRange(Langs("rear.clear", "RWR  <color=#59FF73>{0}</color>", "", ""));
+        RearFixSize(rc.RwrText, rwrSamples);
 
         // ③ 미션 상황 · ④ 비행 정보 · ⑤ 조종사
         rc.MissionText = RearText(screens.transform, "MissionText", new Vector3(RearRightCenter.x, RearRightCenter.y, RearRightCenter.z - RearFront),
             RearMpcdSize - new Vector2(0.008f, 0.01f), 0.14f, font, TextAlignmentOptions.MidlineLeft, "");
+        // 미션 상황 4줄(UpdateMission과 같은 꼴) — 페이즈 · 표적 · 시간 · 격추 자릿수는 넉넉히
+        var missionSamples = new List<string>();
+        string[] ph = Langs("rear.phase", "{0}", "26", "26"), tg = Langs("rear.targets", "{0}", "888", "888"), tm = Langs("rear.time", "{0}", "59:59", ""), kl = Langs("rear.kills", "{0}", "8888", "");
+        for (int i = 0; i < ph.Length; i++) { missionSamples.Add(ph[i] + "\n" + tg[i] + "\n" + tm[i] + "\n" + kl[i]); }
+        missionSamples.AddRange(Langs("rear.freeflight", "{0}", "", ""));
+        missionSamples.AddRange(Langs("rear.nomission", "{0}", "", ""));
+        RearFixSize(rc.MissionText, missionSamples);
         // ④ 위 작은 화면: 전방 카메라(6-363 — 비행 정보 글자 대신. 비행 정보는 뒷자리 시선 HUD가 보여 준다). 카메라는 뒷자리에 앉은 화면에서만 켠다(ACO_RearCockpit)
         rc.ForwardCamera = BuildRearForwardCamera(root.transform, screens.transform);
         rc.PilotText = RearText(screens.transform, "PilotText", new Vector3(RearLowCenter.x, RearLowCenter.y, RearLowCenter.z - RearFront),
             RearLowSize - new Vector2(0.008f, 0.008f), 0.12f, font, TextAlignmentOptions.MidlineLeft, "");
+        // 조종사 칸 5줄(UpdatePilot · GameFlow.LoadoutLines와 같은 꼴): 보통 길이 TAC 네임 · VRChat 이름 · 무장 · 지원 — 더 긴 이름은 끝이 잘린다
+        var pilotSamples = new List<string>();
+        string[] slot = Langs("flow.slot.num", "{0}", "4", ""), sp = Langs("flow.slot.special", "{0}", "MSMC", ""), sup = Langs("flow.slot.support", "{0}", "GUARDIAN DRONE x3", "");
+        for (int i = 0; i < slot.Length; i++)
+        {
+            pilotSamples.Add(slot[i] + "  <color=#9FD8FF>F/A-18F</color>\n<color=#9FD8FF>CALLSIGN0000</color>\nPlayerName0000\n<size=95%>" + sp[i] + "\n" + sup[i] + "</size>");
+        }
+        RearFixSize(rc.PilotText, pilotSamples);
 
         screens.SetActive(false);
         ACO_SyncModeFixer.FixHierarchy(root, true);
@@ -175,11 +197,45 @@ public partial class ACO_HUDBuilder
     private static TextMeshPro RearText(Transform parent, string name, Vector3 pos, Vector2 size, float maxSize, TMP_FontAsset font, TextAlignmentOptions align, string text)
     {
         TextMeshPro t = MakeText(parent, name, pos, maxSize, RearGreen, align, size, new Vector2(0.5f, 0.5f), font, font.material, text);
-        t.enableAutoSizing = true;
+        // 고정 크기(2026-12-03 사용자 — 자동 크기 맞춤이면 0.15초마다 바뀌는 숫자 폭을 따라 글자가 커졌다 작아졌다 했다). 크기는 RearFixSize가 가장 긴 경우에 맞춘다
+        t.enableAutoSizing = false;
         t.fontSizeMax = maxSize;
         t.fontSizeMin = maxSize * 0.35f;
         t.overflowMode = TextOverflowModes.Truncate;
         return t;
+    }
+
+    /// 표본 글자(가장 긴 경우 — 세 언어)가 모두 칸에 들어가는 가장 큰 고정 크기(최대 fontSizeMax, 최소 fontSizeMin). 더 긴 실제 글자는 끝이 잘린다.
+    private static void RearFixSize(TextMeshPro t, IList<string> samples)
+    {
+        float max = t.fontSizeMax;
+        t.enableAutoSizing = false;
+        t.fontSize = max;
+        Vector2 box = t.rectTransform.rect.size;
+        float k = 1f;
+        foreach (string s in samples)
+        {
+            if (string.IsNullOrEmpty(s)) { continue; }
+            Vector2 pv = t.GetPreferredValues(s);
+            if (pv.x > 0.0001f) { k = Mathf.Min(k, box.x / pv.x); }
+            if (pv.y > 0.0001f) { k = Mathf.Min(k, box.y / pv.y); }
+        }
+        t.fontSize = Mathf.Max(max * k * 0.97f, t.fontSizeMin);
+    }
+
+    /// 번역 표 키의 한 · 영 · 일 문장을 wrap의 {0}에 넣는다(문장 안 {0} · {1}은 a · b). 표에 없으면 영어 키 이름 대신 빈 목록.
+    private static string[] Langs(string key, string wrap, string a, string b)
+    {
+        ACO_LocalizationSetup.Table table = ACO_LocalizationSetup.Load();
+        if (!table.Index.TryGetValue(key, out int i)) { Debug.LogWarning($"[ACO] 뒷좌석 화면 글자 크기: 번역 표에 {key}가 없습니다."); return new string[0]; }
+        string[] src = { table.Ko[i], table.En[i], table.Ja[i] };
+        var list = new List<string>();
+        foreach (string s in src)
+        {
+            if (string.IsNullOrEmpty(s)) { continue; }
+            list.Add(wrap.Replace("{0}", s.Replace("{0}", a).Replace("{1}", b)));
+        }
+        return list.ToArray();
     }
 
     private static MeshRenderer RearRenderer(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos)

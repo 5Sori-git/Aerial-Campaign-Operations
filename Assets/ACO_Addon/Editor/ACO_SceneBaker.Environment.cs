@@ -99,6 +99,9 @@ public partial class ACO_SceneBaker
                 if (gen != null && (l.SeaLevel != gen.SeaLevel || l.GroundLayers != gen.GroundLayers)) { l.SeaLevel = gen.SeaLevel; l.GroundLayers = gen.GroundLayers; lc = true; }
                 if (lc) { MarkChanged(l); }
             }
+            // 6-396: 착함 등화 밝기 — 생성기(ACO_DeckLightsBuilder)가 만든 머티리얼
+            Material deck = ACO_DeckLightsBuilder.Find() != null ? ACO_DeckLightsBuilder.LoadMaterial() : null;
+            if (w.DeckLights != deck) { w.DeckLights = deck; MarkChanged(w); }
             if (w.Rain != null)
             {
                 ACO_RadarContacts contacts = Object.FindObjectOfType<ACO_RadarContacts>(true);

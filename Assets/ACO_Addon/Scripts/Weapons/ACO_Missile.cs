@@ -202,6 +202,7 @@ namespace ACO
         [System.NonSerialized] public ACO_AAGunSite[] InterceptSites;
         // 요격 관리자(6-379 — 런처가 넣는다): 있으면 발사 때 등록하고 요격 판정은 관리자가 한다(HubSlot >= 0). 없거나 꽉 찼으면 예전처럼 직접(UpdateIntercept).
         [System.NonSerialized] public ACO_InterceptHub InterceptHub;
+        [System.NonSerialized] public ACO_HitSyncWatch HitWatch;   // 유령 표적 복구(6-384 — 쏠 때 플레이어 무장이 넣는다)
         [System.NonSerialized] public int HubSlot = -1;
         // 플레이어 ECM(NPC 런처가 넣는다): 재밍 구역 안에 ECM_BREAK초 머물면 표적을 놓친다. 0.25초마다만 묻는다.
         [System.NonSerialized] public ACO_RadarContacts EcmHub;
@@ -1445,8 +1446,24 @@ namespace ACO
 
         /// 피해를 넣기 전에 공격자를 직접 적는다. SaccTarget은 오너가 아닌 쏜 사람 화면에서 격추를 미리 판정해(PredictExplode) 자기 피해 이벤트를 버리므로
         /// 한 방에 부순 표적은 LastHitByPlayer가 비어 작전판에 UNKNOWN으로 뜨고 개인 점수도 빠진다(SAV 파일은 고치지 않는다).
+        /// 무적 의심 복구(2026-12-02): 맞은 표적이 이 화면에서 '죽음'으로 잘못 남아 있으면(SaccTarget.dead인데 체력 > 0 — 지난 미션의 격침 상태를 소유자 동기화로 못 지움)
+        /// SAV가 이 화면의 피해를 버린다(배는 떠 있는데 내 탄만 안 먹음). 죽음 표시를 풀어(체력 그대로 다시 읽기) 피해가 들어가게 한다. 체력 0이면 진짜 격침 — 그대로.
+        private void FixStaleDead(SaccTarget t)
+        {
+            if (t == null || t.Health <= 0f) { return; }
+            object d = t.GetProgramVariable("dead");
+            if (d != null && (bool)d)
+            {
+                t.SendCustomEvent("_onDeserialization");
+                VRCPlayerApi o = Networking.GetOwner(t.gameObject);
+                Debug.Log("[ACO_SYNC] 무적 의심 복구: " + t.gameObject.name + " 체력 " + t.Health.ToString("F0") + "/" + t.FullHealth.ToString("F0") + ", 오너 " + (Utilities.IsValid(o) ? o.displayName : "?"));
+            }
+            if (HitWatch != null) { HitWatch.Note(t); }   // 유령 표적 확인(6-384) — 맞힌 뒤 소유자 동기화가 안 오면 다시 보내기 요청
+        }
+
         private void NoteHit(SaccTarget target)
         {
+            FixStaleDead(target);
             target.LastHitByPlayer = Networking.LocalPlayer;
             target.LastHitWeaponType = StaticWeaponType();
         }

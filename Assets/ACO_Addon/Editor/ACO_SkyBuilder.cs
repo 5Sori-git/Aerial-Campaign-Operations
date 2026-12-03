@@ -176,6 +176,7 @@ public static class ACO_SkyBuilder
         if (weather.Sun == null) { weather.Sun = FindSun(); }
         EditorUtility.SetDirty(weather);
         EnsureStormParts(weather);
+        EnsureSnowParts(weather);
 
         if (!RenderSettings.fog)
         {
@@ -184,7 +185,7 @@ public static class ACO_SkyBuilder
         EditorSceneManagerMarkDirty(sky.scene);
         Selection.activeGameObject = sky;
         Debug.Log($"[ACO] 하늘: 구름 메시 {VariantCount}종 + 풀 {PoolSize}개, 빗방울 {RainDrops}개, 날씨(태양: {(weather.Sun != null ? weather.Sun.name : "없음")}). "
-            + "구름 자리와 날씨(맑음/구름 많음/안개/비)는 육각 지형 시드로 정해진다 — 리롤하면 바뀐다. 테스트는 ACO_Weather.ForcedWeather.", sky);
+            + "구름 자리와 날씨(맑음/구름 많음/안개/비/폭풍/눈)는 육각 지형 시드로 정해진다 — 리롤하면 바뀐다. 테스트는 ACO_Weather.ForcedWeather.", sky);
     }
 
     public static bool Exists() { return FindRoot(SkyName) != null; }
@@ -380,6 +381,91 @@ public static class ACO_SkyBuilder
             made = true;
         }
         return made;
+    }
+
+    // ───────────── 눈 (6-394) ─────────────
+
+    private const string SnowMaterialPath = GeneratedDir + "/ACO_Snow.mat";
+    private const string SnowSoundPath = "Assets/ACO_Addon/Audio/Generated/ACO_Wind_Loop.wav";
+
+    /// 눈 날씨에 빠진 것이 있는가 — 눈 머티리얼 · 눈 소리, 날씨 배열 길이(예전 씬은 5칸).
+    public static bool NeedsSnowParts(ACO_Weather weather)
+    {
+        if (weather == null) { return false; }
+        if (weather.Rain != null && (weather.Rain.SnowMaterial == null || weather.Rain.SnowSound == null)) { return true; }
+        return Short(weather.Weights) || Short(weather.WeatherNames) || Short(weather.CloudCoverage) || Short(weather.CloudDarkness)
+            || Short(weather.FogDensityScale) || Short(weather.FogTint) || Short(weather.RainIntensity) || Short(weather.SnowIntensity)
+            || Short(weather.SunScale) || Short(weather.CloudLayer) || Short(weather.LightningAmount) || Short(weather.WindowGlow);
+    }
+
+    private static bool Short(System.Array a) { return a == null || a.Length < ACO_Weather.WEATHER_COUNT; }
+
+    /// 눈 날씨 부품: 눈 머티리얼(Generated/ACO_Snow.mat — 셰이더 ACO/Snow) · 눈 소리(비 아래 "SnowSound", 바람 루프),
+    /// 날씨 배열을 WEATHER_COUNT칸으로 늘린다(앞 칸은 그대로, 늘어난 칸은 ACO_Weather 기본값). 하나라도 바꿨으면 true.
+    public static bool EnsureSnowParts(ACO_Weather weather)
+    {
+        if (weather == null) { return false; }
+        bool made = false;
+        ACO_Rain rain = weather.Rain;
+        if (rain != null && (rain.SnowMaterial == null || rain.SnowSound == null))
+        {
+            Undo.RecordObject(rain, "ACO snow");
+            if (rain.SnowMaterial == null) { rain.SnowMaterial = LoadOrCreate(SnowMaterialPath, "ACO/Snow", null); }
+            if (rain.SnowSound == null)
+            {
+                Transform t = rain.transform.Find("SnowSound");
+                if (t == null)
+                {
+                    var go = new GameObject("SnowSound");
+                    Undo.RegisterCreatedObjectUndo(go, "ACO snow");
+                    go.transform.SetParent(rain.transform, false);
+                    t = go.transform;
+                }
+                AudioSource a = t.GetComponent<AudioSource>();
+                if (a == null) { a = t.gameObject.AddComponent<AudioSource>(); }
+                a.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(SnowSoundPath);
+                a.playOnAwake = false;
+                a.loop = true;
+                a.spatialBlend = 0f;
+                a.volume = 0f;
+                a.priority = 160;
+                if (a.clip == null) { Debug.LogWarning($"[ACO] 눈 소리({SnowSoundPath})를 찾지 못했습니다 — SnowSound에 바람 루프를 직접 넣으세요.", a); }
+                rain.SnowSound = a;
+            }
+            PrefabUtility.RecordPrefabInstancePropertyModifications(rain);
+            EditorUtility.SetDirty(rain);
+            made = true;
+        }
+        if (NeedsSnowParts(weather))
+        {
+            // 늘어난 칸 = ACO_Weather 필드 기본값(WX_* 순서: 맑음, 구름 많음, 안개, 비, 폭풍, 눈)
+            Undo.RecordObject(weather, "ACO snow");
+            weather.Weights = Grow(weather.Weights, new[] { 4f, 3f, 1.5f, 1.5f, 0.8f, 1.5f });
+            weather.WeatherNames = Grow(weather.WeatherNames, new[] { "CLEAR", "CLOUDY", "FOG", "RAIN", "STORM", "SNOW" });
+            weather.CloudCoverage = Grow(weather.CloudCoverage, new[] { 0.25f, 0.85f, 0.4f, 1f, 1f, 1f });
+            weather.CloudDarkness = Grow(weather.CloudDarkness, new[] { 0f, 0.2f, 0.1f, 0.65f, 0.9f, 0.3f });
+            weather.FogDensityScale = Grow(weather.FogDensityScale, new[] { 1f, 2.2f, 18f, 7f, 9f, 6f });
+            weather.FogTint = Grow(weather.FogTint, new[] { new Color(1f, 1f, 1f, 1f), new Color(0.88f, 0.9f, 0.93f, 1f), new Color(1.05f, 1.05f, 1.05f, 1f), new Color(0.62f, 0.65f, 0.7f, 1f), new Color(0.48f, 0.5f, 0.56f, 1f), new Color(0.9f, 0.93f, 0.98f, 1f) });
+            weather.RainIntensity = Grow(weather.RainIntensity, new[] { 0f, 0f, 0f, 0.85f, 1f, 0f });
+            weather.SnowIntensity = Grow(weather.SnowIntensity, new[] { 0f, 0f, 0f, 0f, 0f, 1f });
+            weather.SunScale = Grow(weather.SunScale, new[] { 1f, 0.75f, 0.6f, 0.45f, 0.3f, 0.6f });
+            weather.CloudLayer = Grow(weather.CloudLayer, new[] { 0, 0, 2, 1, 1, 1 });
+            weather.LightningAmount = Grow(weather.LightningAmount, new[] { 0f, 0f, 0f, 0f, 1f, 0f });
+            weather.WindowGlow = Grow(weather.WindowGlow, new[] { 0f, 0f, 0f, 1f, 1.3f, 0.6f });
+            PrefabUtility.RecordPrefabInstancePropertyModifications(weather);
+            EditorUtility.SetDirty(weather);
+            made = true;
+        }
+        return made;
+    }
+
+    /// 짧은 배열을 기본값 길이로 늘린다 — 있던 칸은 그대로 둔다.
+    private static T[] Grow<T>(T[] a, T[] defaults)
+    {
+        if (a != null && a.Length >= defaults.Length) { return a; }
+        var r = (T[])defaults.Clone();
+        if (a != null) { for (int i = 0; i < a.Length; i++) { r[i] = a[i]; } }
+        return r;
     }
 
     private static AudioClip[] LoadClips(string prefix)

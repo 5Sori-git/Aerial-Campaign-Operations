@@ -5,6 +5,7 @@
 //  - 디테일: 가까이(_DetailScale)와 멀리(_DetailScale2) 두 배율로 섞어 반복 무늬를 숨기고, 멀어지면 잔결을 줄인다
 //  - 노멀: 디테일 노멀 두 배율 + 경사 치마를 위쪽으로 눕혀(_SlopeFlatten) 윗면과 치마 사이 음영 꺾임(육각 윤곽)을 줄인다
 //  - 비(전역 _UdonACOWet — ACO_Rain): 젖으면 어둡고 윗면에 물기 광택
+//  - 눈 날씨(전역 _UdonACOSnow — ACO_Rain, 6-394): 위를 보는 면(윗면·완만한 치마)을 높이와 상관없이 눈으로 덮는다. 절벽·물가(해수면 위 몇 m)·물속은 그대로
 // 메시에 UV·탄젠트가 없어도 된다(정점 함수가 탄젠트를 만든다 — 기둥은 회전 없이 놓인다). GPU 인스턴싱 켬.
 Shader "ACO/HexTerrain"
 {
@@ -74,6 +75,8 @@ Shader "ACO/HexTerrain"
         float _DetailStrength, _NormalStrength, _NormalStrength2, _SlopeFlatten, _Smoothness, _SnowSmoothness;
         // 젖은 지면(ACO_Rain이 VRChat 셰이더 전역으로 넣는다 — 비가 오면 서서히 0 → 1, 그치면 천천히 마른다)
         float _UdonACOWet;
+        // 쌓인 눈(눈 날씨 — 0 → 1로 쌓이고 그치면 녹는다)
+        float _UdonACOSnow;
 
         struct Input
         {
@@ -151,6 +154,9 @@ Shader "ACO/HexTerrain"
             float3 sandCol = lerp(_WetSandColor.rgb, _SandColor.rgb, smoothstep(1, 6, h));
             col = lerp(col, sandCol, beach);
             float snow = Band(hj + (d1.r - 0.5) * 60, _SnowHeight, _BlendWidth) * smoothstep(0.6, 0.8, ny);
+            // 눈 날씨: 위를 보는 면 전부(가장자리는 결로 들쭉날쭉), 물가 몇 m는 젖은 모래로 남긴다
+            float cover = _UdonACOSnow * smoothstep(0.55, 0.8, ny + (d1.r - 0.5) * 0.12) * smoothstep(1.5, 5, h + (d1.g - 0.5) * 3);
+            snow = max(snow, cover);
             col = lerp(col, _SnowColor.rgb, snow);
 
             // 절벽: 높이 줄무늬(지층) + 균열

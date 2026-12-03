@@ -369,6 +369,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -400,6 +401,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &6232150619768514859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -419,7 +421,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 2
   serializedProgramAsset: {fileID: 11400000, guid: 62b552e8e3808bb42b789f1c4f5dfbc2,
     type: 2}
   programSource: {fileID: 11400000, guid: 66acdeaa9a451a240b7d3b2619726010, type: 2}
@@ -1111,6 +1113,7 @@ MonoBehaviour:
   FireSound: {fileID: 0}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
   MaxRange: 1500
   FireStartAngle: 6
   EffectiveAngle: 2
@@ -1333,6 +1336,7 @@ MonoBehaviour:
   FireSound: {fileID: 0}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
   MaxRange: 1500
   FireStartAngle: 6
   EffectiveAngle: 2
@@ -1560,6 +1564,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -1591,6 +1596,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &1591488388135284287
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1610,7 +1616,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 2
   serializedProgramAsset: {fileID: 11400000, guid: 62b552e8e3808bb42b789f1c4f5dfbc2,
     type: 2}
   programSource: {fileID: 11400000, guid: 66acdeaa9a451a240b7d3b2619726010, type: 2}
@@ -1816,6 +1822,7 @@ MonoBehaviour:
   FireSound: {fileID: 0}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
   MaxRange: 1500
   FireStartAngle: 6
   EffectiveAngle: 2
@@ -2259,7 +2266,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: 0f802b13eca5d084a8e4ecd2867eaa53,
     type: 2}
   programSource: {fileID: 11400000, guid: b1f98066e6f60304e9d574097d4f0413, type: 2}
@@ -2319,7 +2326,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: f46d2ab9204a005449a6335c32aa0f57,
     type: 2}
   programSource: {fileID: 11400000, guid: b9b1cfc14f614b34387380a039819c18, type: 2}
@@ -2399,7 +2406,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: eec81edec5bb2eb4e9bdd6f8eb72ec6b,
     type: 2}
   programSource: {fileID: 11400000, guid: 6595b68fcd15ed74386b5c38653b7a45, type: 2}
@@ -3010,6 +3017,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -3041,6 +3049,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &680206457704538681
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3060,7 +3069,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 2
   serializedProgramAsset: {fileID: 11400000, guid: 62b552e8e3808bb42b789f1c4f5dfbc2,
     type: 2}
   programSource: {fileID: 11400000, guid: 66acdeaa9a451a240b7d3b2619726010, type: 2}
@@ -3301,7 +3310,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: 0f802b13eca5d084a8e4ecd2867eaa53,
     type: 2}
   programSource: {fileID: 11400000, guid: b1f98066e6f60304e9d574097d4f0413, type: 2}
@@ -3361,7 +3370,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: f46d2ab9204a005449a6335c32aa0f57,
     type: 2}
   programSource: {fileID: 11400000, guid: b9b1cfc14f614b34387380a039819c18, type: 2}
@@ -3441,7 +3450,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: eec81edec5bb2eb4e9bdd6f8eb72ec6b,
     type: 2}
   programSource: {fileID: 11400000, guid: 6595b68fcd15ed74386b5c38653b7a45, type: 2}
@@ -3625,6 +3634,7 @@ MonoBehaviour:
   FireSound: {fileID: 0}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
   MaxRange: 1500
   FireStartAngle: 6
   EffectiveAngle: 2
@@ -10032,7 +10042,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: 0f802b13eca5d084a8e4ecd2867eaa53,
     type: 2}
   programSource: {fileID: 11400000, guid: b1f98066e6f60304e9d574097d4f0413, type: 2}
@@ -10092,7 +10102,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: f46d2ab9204a005449a6335c32aa0f57,
     type: 2}
   programSource: {fileID: 11400000, guid: b9b1cfc14f614b34387380a039819c18, type: 2}
@@ -10172,7 +10182,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: eec81edec5bb2eb4e9bdd6f8eb72ec6b,
     type: 2}
   programSource: {fileID: 11400000, guid: 6595b68fcd15ed74386b5c38653b7a45, type: 2}
@@ -10437,6 +10447,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -10468,6 +10479,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &7847160769078542641
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10487,7 +10499,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 2
   serializedProgramAsset: {fileID: 11400000, guid: 62b552e8e3808bb42b789f1c4f5dfbc2,
     type: 2}
   programSource: {fileID: 11400000, guid: 66acdeaa9a451a240b7d3b2619726010, type: 2}
@@ -10789,7 +10801,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: 0f802b13eca5d084a8e4ecd2867eaa53,
     type: 2}
   programSource: {fileID: 11400000, guid: b1f98066e6f60304e9d574097d4f0413, type: 2}
@@ -10849,7 +10861,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: f46d2ab9204a005449a6335c32aa0f57,
     type: 2}
   programSource: {fileID: 11400000, guid: b9b1cfc14f614b34387380a039819c18, type: 2}
@@ -10929,7 +10941,7 @@ MonoBehaviour:
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
-  _syncMethod: 0
+  _syncMethod: 3
   serializedProgramAsset: {fileID: 11400000, guid: eec81edec5bb2eb4e9bdd6f8eb72ec6b,
     type: 2}
   programSource: {fileID: 11400000, guid: 6595b68fcd15ed74386b5c38653b7a45, type: 2}
@@ -37080,6 +37092,7 @@ MonoBehaviour:
   ExternalPose: 0
   PoseOwner: {fileID: 0}
   PartHullDamage: 0.05
+  PartHullDamages: []
   PartCheckInterval: 0.25
   PartSplashScale: 0.1
   CoreSplashScale: 0.4

@@ -223,6 +223,27 @@ public partial class ACO_SetupValidator
         {
             Add(g, WARN, "캐노피 빗방울이나 번개가 없습니다.", main, () => ACO_SkyBuilder.EnsureStormParts(main));
         }
+        if (ACO_SkyBuilder.NeedsSnowParts(main))
+        {
+            Add(g, WARN, "눈 날씨(6-394) 부품이 없습니다 — 눈 머티리얼 · 눈 소리 · 날씨 배열 6칸.", main, () => ACO_SkyBuilder.EnsureSnowParts(main));
+        }
+        if (ACO_DeckLightsBuilder.Missing())
+        {
+            Add(g, WARN, "항모 착함 등화(6-396 — 경사갑판 중심선 · 가장자리 · LRLS)가 없습니다. [고치기] = 만들기(그 뒤 Bake가 날씨 밝기를 잇는다).", null, ACO_DeckLightsBuilder.Build);
+        }
+        else if (ACO_DeckLightsBuilder.Stale())
+        {
+            Add(g, WARN, "항모 착함 등화가 지금 ILS 축(비행 HUD IlsAim · IlsDir)과 다릅니다 — Bake로 착함 방향이 바뀌었습니다. [고치기] = 다시 만들기.", ACO_DeckLightsBuilder.Find(), ACO_DeckLightsBuilder.Build);
+        }
+        if (ACO_CarrierRadioBuilder.Missing())
+        {
+            Add(g, WARN, "항모 LSO 발판 · 함교 무전 구역(6-398 — SAV 무전 구역 구 2개)이 없습니다. [고치기] = 만들기(그 뒤 Bake가 SAV 무전 기지에 잇는다).", null, ACO_CarrierRadioBuilder.Build);
+        }
+        List<string> oldDeco = ACO_DecoBuilder.MaterialsNeedingDecoShader();
+        if (oldDeco.Count > 0)
+        {
+            Add(g, WARN, $"지형 장식 머티리얼 {oldDeco.Count}개가 ACO/Deco가 아닙니다 — 눈 날씨에 시가지 지붕이 안 덮입니다(6-395). [고치기] = 셰이더만 바꾸기(값 · 프리팹 그대로).", null, ACO_DecoBuilder.UpgradeDecoShaders);
+        }
     }
 
     private static void SetSkyActive(ACO_Weather weather, bool on)

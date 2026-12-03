@@ -1129,6 +1129,9 @@ public static class ACO_F35BInstaller
             if (mir == null) { mir = model.AddUdonSharpComponent<ACO_AnimatorMirror>(); }
             mir.Source = eV.GetComponent<Animator>();
             mir.Target = model.GetComponent<Animator>();
+            // 꺼질 때 기본 자세로(2026-12-03 — 기어를 올린 채 모델이 꺼졌다 켜지면(리스폰 · 재출격) 애니메이터가 올린 자세를 기본값으로 다시 잡아
+            // 기어 레이어 instantgeardown(빈 상태 · Write Defaults)이 올린 자세를 써 넣었다 — 기어를 내려도 올라간 채로 보였다)
+            if (mir.Target != null) { mir.Target.writeDefaultValuesOnDisable = true; }
             mir.ForceFalse = new[] { "hashigo" };   // 사다리는 접어 둔다
             // HF 시동 순서 · 화면 배경 · 계기판 켜짐(E 애니메이터엔 EngineStarting이 없다), 급유 프로브(급유기가 SAV 애니메이터 PROBE를 켠다 → HF probe — 2026-11-30 사용자 "35용 급유 프로브")
             mir.AliasFrom = new[] { "EngineOn", "PROBE" }; mir.AliasTo = new[] { "EngineStarting", "probe" };
@@ -2182,6 +2185,27 @@ public static class ACO_F35BInstaller
     }
 
     /// Setup Check: F-35B 프로필이 있는가(모델 파일이 없으면 해당 없음).
+    /// f35b-gear-reset-1(2026-12-03): F-35B 모델 애니메이터가 꺼질 때 기본 자세로 돌아가게 한다(E 프리팹). 기어를 올린 채 모델이 꺼졌다 켜지면
+    /// 올린 자세가 새 기본값이 되어 재출격 때 기어가 올라간 채로 보이던 것. 설치를 다시 하지 않고 이 값만 넣는다(설치 도구도 넣는다).
+    public static void ApplyGearResetOnDisable()
+    {
+        if (!ModelAvailable()) { Debug.Log("[ACO] F-35B 모델이 없어 건너뜁니다"); return; }
+        GameObject root = PrefabUtility.LoadPrefabContents(ACO_AirframeInstaller.EPath);
+        int n = 0;
+        try
+        {
+            foreach (ACO_AnimatorMirror mir in root.GetComponentsInChildren<ACO_AnimatorMirror>(true))
+            {
+                if (mir.Target == null || mir.Target.writeDefaultValuesOnDisable) { continue; }
+                mir.Target.writeDefaultValuesOnDisable = true;
+                n++;
+            }
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, ACO_AirframeInstaller.EPath); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        Debug.Log($"[ACO] F-35B 모델 애니메이터 '꺼질 때 기본 자세' 켬: {n}개");
+    }
+
     public static bool Installed()
     {
         if (!ModelAvailable()) { return true; }

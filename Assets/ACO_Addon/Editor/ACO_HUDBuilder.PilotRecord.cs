@@ -11,7 +11,7 @@ using ACO;
 public partial class ACO_HUDBuilder
 {
     public const string PilotRecordPrefabName = "ACO_PilotRecord";
-    public const int PilotRecordRows = 80;   // 탭 하나의 목록 줄(6-361 — 일반 57(6-365 뒷자리 칭호 9 + 제목 2 포함) · 보스 55(11종 × 제목 1 + 칭호 4) 중 긴 쪽 + 여유)
+    public const int PilotRecordRows = 80;   // 탭 하나의 목록 줄(6-361 — 일반 57(6-365 뒷자리 칭호 9 + 제목 2 포함) · 보스 60(12종 × 제목 1 + 칭호 4 — 6-382 8294SQ) 중 긴 쪽 + 여유)
     private const float PilotListTop = 390f;   // 목록 창 위(탭 줄 아래) — 아래는 -790
     private const float PilotRowH = 96f;
 

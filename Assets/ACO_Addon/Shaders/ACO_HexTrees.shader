@@ -61,10 +61,11 @@ Shader "ACO/HexTrees"
         float _FadeStart, _FadeEnd, _Wind;
         fixed4 _ConiferColor, _BroadleafColor, _DryLeafColor, _TrunkColor;
         float _UdonACOWet;   // 비에 젖으면 조금 어둡게(ACO_Rain이 VRChat 셰이더 전역으로 넣는다)
+        float _UdonACOSnow;  // 눈 날씨(6-394): 잎의 위를 보는 면을 하얗게
 
         struct Input
         {
-            float4 tree;   // x = 침엽수(1)/활엽수(0), y = 밝기 무작위, z = 메마름 노이즈
+            float4 tree;   // x = 침엽수(1)/활엽수(0), y = 밝기 무작위, z = 메마름 노이즈, w = 월드 노멀 위쪽(눈)
             float4 vcol;   // r = 아래쪽 어둡게(AO), a = 잎(1)/줄기(0)
         };
 
@@ -129,7 +130,7 @@ Shader "ACO/HexTrees"
 
             v.vertex.xyz = base + shape * H;   // H = 0이면 모든 정점이 밑동에 모여 안 그려진다
             v.normal = normalize(nrm);
-            o.tree = float4(conifer, r4, m1.g, 0);
+            o.tree = float4(conifer, r4, m1.g, normalize(mul((float3x3)unity_ObjectToWorld, v.normal)).y);
             o.vcol = v.color;
         }
 
@@ -139,6 +140,8 @@ Shader "ACO/HexTrees"
             float dry = smoothstep(1 - _DryAmount - 0.15, 1 - _DryAmount + 0.15, IN.tree.z);
             leaf = lerp(leaf, _DryLeafColor.rgb, dry * 0.45 * (1 - IN.tree.x));
             leaf *= 0.8 + 0.4 * IN.tree.y;
+            // 눈: 잎의 위를 보는 면(줄기는 그대로)
+            leaf = lerp(leaf, float3(0.88, 0.9, 0.94), _UdonACOSnow * smoothstep(0.05, 0.55, IN.tree.w) * 0.9);
             o.Albedo = lerp(_TrunkColor.rgb, leaf, IN.vcol.a) * IN.vcol.r * (1 - 0.2 * _UdonACOWet);
         }
         ENDCG

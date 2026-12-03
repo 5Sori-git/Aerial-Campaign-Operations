@@ -323,6 +323,8 @@ public static class ACO_AirframeInstaller
         if (rc == null) { return true; }
         Camera cam = rc.ForwardCamera;   // 예전 화면(위 비행 정보 글자)에는 전방 카메라가 없다
         if (cam == null) { return false; }
+        // 글자 고정 크기(2026-12-03 — 예전 판은 자동 크기 맞춤이라 숫자가 바뀔 때마다 글자가 커졌다 작아졌다)
+        foreach (TMPro.TMP_Text t in rc.GetComponentsInChildren<TMPro.TMP_Text>(true)) { if (t.enableAutoSizing) { return false; } }
         RenderTexture rt = cam.targetTexture;
         return rt != null && rt.depth >= ACO_HUDBuilder.RearCamDepthBits   // DX11은 24를 32로 보고한다
             && Mathf.Approximately(cam.nearClipPlane, ACO_HUDBuilder.RearCamNear) && Mathf.Approximately(cam.farClipPlane, ACO_HUDBuilder.RearCamFar)

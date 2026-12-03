@@ -363,7 +363,8 @@ public partial class ACO_SceneBaker
     }
 
     /// ILS(6-201): 착함 와이어(이름이 ArrestingCable로 시작)를 착함 방향으로 줄 세워 가운데 것(4개면 선미에서 셋째)을 목표점으로,
-    /// 가장 먼 두 와이어를 이은 수평 방향(함수 쪽 — HomeBase 앞과 같은 쪽)을 착함 방향으로 넣는다. 와이어가 없으면 비운다(ILS 꺼짐).
+    /// 가장 먼 두 와이어를 이은 수평 방향(함수 쪽 — HomeBase 앞과 같은 쪽)을 착함 방향으로 넣는다 — 항모 모델 HZI_CVN-30이 있으면 칠해진 경사갑판선 방향(6-396).
+    /// 와이어가 없으면 비운다(ILS 꺼짐).
     private static void LinkIls(ACO_FlightHud hud)
     {
         var cables = new List<Transform>();
@@ -394,6 +395,9 @@ public partial class ACO_SceneBaker
             Vector3 along = dir;
             cables.Sort((p, q) => Vector3.Dot(p.position, along).CompareTo(Vector3.Dot(q.position, along)));
             aim = cables[cables.Count / 2];
+            // 칠해진 경사갑판선이 있으면 그 방향(6-396 — 와이어를 이은 선은 갑판선보다 1.1° 틀어져 있었다)
+            Vector3 painted = ACO_DeckLightsBuilder.PaintedDeckDir();
+            if (painted != Vector3.zero) { dir = Vector3.Dot(painted, dir) < 0f ? -painted : painted; }
         }
         else if (cables.Count == 1 && home != null)
         {
@@ -406,7 +410,8 @@ public partial class ACO_SceneBaker
         if (aim == null) { Debug.LogWarning("[ACO] 비행 HUD ILS: 착함 와이어(이름이 ArrestingCable로 시작하는 오브젝트)를 찾지 못해 ILS가 나오지 않습니다.", hud); return; }
         float heading = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
         if (heading < 0f) { heading += 360f; }
-        Debug.Log($"[ACO] 비행 HUD ILS: 와이어 {cables.Count}개 — 목표점 '{aim.name}', 착함 방위 {heading:0}°.", hud);
+        Debug.Log($"[ACO] 비행 HUD ILS: 와이어 {cables.Count}개 — 목표점 '{aim.name}', 착함 방위 {heading:0.0}°"
+            + (ACO_DeckLightsBuilder.PaintedDeckDir() != Vector3.zero ? "(항모 모델의 칠해진 경사갑판선)." : "(와이어를 이은 선)."), hud);
     }
 
     /// 좌석 재조정 ↔ 점수 HUD(안내 문구).
@@ -1176,6 +1181,15 @@ public partial class ACO_SceneBaker
             grouped.AddRange(byVehicle[v]);
         }
         if (loose.Count > 0) { groupVehicles.Add(null); groupStart.Add(grouped.Count); groupCount.Add(loose.Count); grouped.AddRange(loose); }
+        // 동료 락온 표시(6-393): 묶음과 같은 순서로 그 기체의 ACO_VehicleUpgrades(네트워크 이벤트를 주고받는다)
+        var upByVehicle = new Dictionary<SaccFlightAndVehicles.SaccEntity, ACO_VehicleUpgrades>();
+        foreach (ACO_VehicleUpgrades up in Object.FindObjectsOfType<ACO_VehicleUpgrades>(true))
+        {
+            SaccFlightAndVehicles.SaccEntity own = up.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+            if (own != null && !upByVehicle.ContainsKey(own)) { upByVehicle[own] = up; }
+        }
+        var groupUps = new List<ACO_VehicleUpgrades>();
+        foreach (SaccFlightAndVehicles.SaccEntity v in groupVehicles) { groupUps.Add(v != null && upByVehicle.TryGetValue(v, out var gu) ? gu : null); }
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_TargetMarkers markers in root.GetComponentsInChildren<ACO_TargetMarkers>(true))
@@ -1184,6 +1198,7 @@ public partial class ACO_SceneBaker
                 markers.WeaponVehicles = groupVehicles.ToArray();
                 markers.WeaponStart = groupStart.ToArray();
                 markers.WeaponCount = groupCount.ToArray();
+                markers.WeaponVehicleUpgrades = groupUps.ToArray();
                 PrefabUtility.RecordPrefabInstancePropertyModifications(markers);
                 EditorUtility.SetDirty(markers);
             }

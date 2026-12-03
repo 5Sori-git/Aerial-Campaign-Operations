@@ -36,6 +36,7 @@ set.row.range	표시 거리	RANGE	表示範囲
 set.row.blip	점 크기	BLIP SIZE	点のサイズ
 set.row.cloud	구름 품질	CLOUD QUALITY	雲の品質
 set.row.pilottags	조종사 이름표	PILOT TAGS	パイロットタグ
+set.row.ecmnoise	ECM 노이즈	ECM NOISE	ECMノイズ
 set.row.language	언어	LANGUAGE	言語
 set.row.darkness	진하기	DARKNESS	濃さ
 set.row.pipper	건 피퍼 크기	GUN PIPPER SIZE	ガンパイパーサイズ
@@ -504,6 +505,7 @@ flow.wx.1	흐림	CLOUDY	曇り
 flow.wx.2	안개	FOG	霧
 flow.wx.3	비	RAIN	雨
 flow.wx.4	폭풍	STORM	嵐
+flow.wx.5	눈	SNOW	雪
 # 2단계 — 작전판 · 하이스코어(log.*), BGM(bgm.*), TAC 네임 · 헐넘버(tac.*), 데칼 스튜디오(decal.*), 관전 패널(spec.*), 크레딧(credits.*)
 log.title	작전 기록	OPERATION LOG	作戦記録
 log.awaiting	미션 대기 중	AWAITING MISSION	ミッション待機中
@@ -546,6 +548,7 @@ bgm.off	BGM 꺼짐	BGM OFF	BGM オフ
 bgm.volume	음량  {0}%	VOLUME  {0}%	音量  {0}%
 bgm.dyn.on	상황별 BGM  켜짐	DYNAMIC BGM  ON	ダイナミックBGM  オン
 bgm.dyn.off	상황별 BGM  꺼짐	DYNAMIC BGM  OFF	ダイナミックBGM  オフ
+bgm.reload	다시 불러오기	RELOAD	再読み込み
 video.sound.near	영상 소리: 근처	VIDEO SOUND: NEAR	動画の音: 近く
 video.sound.global	영상 소리: 글로벌	VIDEO SOUND: GLOBAL	動画の音: グローバル
 mirror.toggle	거울 켜기 / 끄기	MIRROR ON / OFF	ミラー オン / オフ
@@ -822,6 +825,16 @@ radio.mrs.09	순식간에 반전했다! 태양 쪽으로 쫓아가지 마라!	He
 radio.mrs.10	명중했지만 치명상이 아니다! 엔진과 조종석을 계속 우리 사선에서 비켜 내고 있다. 기동으로 손상을 통제하고 있어!	He's hit, but nothing vital! He keeps turning his engines and cockpit away from our fire. He's doing damage control by flying!	命中したが致命傷じゃない！エンジンとコクピットを射線から外し続けている。機動でダメージコントロールしているのか！
 radio.phasemrs.01	신규 접촉, 적기 하나, 기종 불명! 태양을 등지고 온다. 미사일 조심해라!	New contact, single bandit, unknown type! He's coming out of the sun. Watch your missiles!	新たな反応、敵機一、機種不明！太陽を背にして来るぞ。ミサイルに注意しろ！
 radio.phasemrs.02	적 에이스 격추! 훌륭한 비행이었다, 전 항공기!	The enemy ace is down! Outstanding flying, all aircraft!	敵エース撃墜！見事な飛行だ、全機！
+radio.phase8294.01	전 항공기, 아군기가 공역으로 접근 중.	All aircraft, friendly aircraft approaching the airspace.	全機、友軍機が空域に接近中。
+radio.phase8294.02	……통신 복구. 전 항공기, 들리나? 8294는 스파이였다…… 잘 버텨 줬다.	...Link restored. All aircraft, do you read? 8294 were spies... Good work holding out.	……通信回復。全機、聞こえるか？8294はスパイだった……よく持ちこたえてくれた。
+radio.phase8294.03	전 항공기, 전파 간섭이 심하다…… 간섭원은……	All aircraft, heavy radio interference... The source is...	全機、電波干渉が激しい……干渉源は……
+radio.phase8294.04	8294, 연극은 끝이다. 무기 사용 자유.	8294, drop the act. Weapons free.	8294、芝居は終わりだ。兵装使用自由。
+radio.phase8294.05	AWACS, 여기는 8294 비행대. 지원하러 왔다. 지금 합류한다.	AWACS, this is 8294 Squadron. We're here to support you. Joining up now.	AWACS、こちら8294飛行隊。支援に来た。これより合流する。
+radio.phase8294.06	AWACS, 아군을 레이더에 잡았다. 합류하러 접근 중.	AWACS, we have the friendlies on radar. Closing in to join.	AWACS、友軍をレーダーで捉えた。合流のため接近中。
+radio.phase8294.07	2년 동안 너희 깃발을 달고 날았다. 우리가 누군지 한 번도 묻지 않더군.	Two years we flew your colors. You never once asked who we were.	2年間、お前たちの旗を掲げて飛んできた。俺たちが何者か、一度も聞かなかったな。
+radio.phase8294.08	비행대 절반이… 자료에 적힌 것보다 잘하는군.	Half the squadron... They're better than the files said.	飛行隊の半分が……資料に書かれていたより手強い。
+radio.phase8294.09	이제 나 하나다. 그렇다면 값지게 끝내 주지.	Just me now. Then I'll make it count.	残ったのは俺一人か。ならば、価値ある最期にしてやる。
+radio.phase8294.10	조국을 위해……	For the homeland...	祖国のために……
 radio.lunaace.01	거기 가만히 있어. 금방 끝내 줄게... 아름답게.	Stay right there. I'll make it quick... and beautiful.	そこでじっとしてて。すぐに終わらせてあげる……綺麗にね。
 radio.lunaace.02	아직이야. 넌 나한테 손 못 대.	Not yet. You don't get to touch me.	まだよ。あなたには触れさせない。
 radio.lunaace.03	오늘 밤 도시가 참 밝네. 더 밝게 만들어 줄게.	The city is so bright tonight. Let me make it brighter.	今夜の街はとても明るいわね。もっと明るくしてあげる。
@@ -1157,6 +1170,7 @@ radio.phasesubmarine.34	뱀파이어, 뱀파이어! 잠수함에서 순항미사
 radio.phasesubmarine.35	잠수함이 무인기를 사출한다! 후방 주의!	The sub is launching drones! Watch your six!	潜水艦が無人機を射出している! 後方に注意!
 radio.phasesubmarine.36	무인기 발진. 놈들을 떼어 내라.	Drones away. Keep them off my back.	無人機、発進。奴らを引き剥がせ。
 radio.phasesubmarine.37	잠수함에서 무인기 추가 사출!	More drones from the sub!	潜水艦から無人機、追加射出!
+radio.phasesubmarine.38	임계 손상! 긴급 잠항하라!	Critical damage! Emergency dive!	損傷甚大! 緊急潜航せよ!
 radio.phaseintercept.01	적 폭격기가 도시로 향하고 있다! 도착하기 전에 요격하라!	Enemy bombers are heading for the city! Intercept them before they arrive!	敵爆撃機が街へ向かっている！到着前に迎撃しろ！
 radio.phaseintercept.02	폭격기 전멸! 도시는 무사하다.	All bombers down! The city is safe.	爆撃機全滅！街は無事だ。
 radio.phaseintercept.03	도시가 폭격당했다... 임무 실패. 전 부대, 철수하라.	The city has been bombed... Mission failed. All units, withdraw.	街が爆撃された……任務失敗。全部隊、撤退せよ。
@@ -1361,3 +1375,8 @@ title.boss_hydra_kill	히드라 사냥꾼	HYDRA HUNTER	ハイドラハンター
 title.boss_hydra_s	히드라 정복자	HYDRA CONQUEROR	ハイドラの征服者
 title.boss_hydra_solo	히드라 처형인	HYDRA EXECUTIONER	ハイドラの処刑人
 title.boss_hydra_party	히드라 공략대	HYDRA STRIKE TEAM	ハイドラ攻略隊
+title.boss.8294sq	8294SQ	8294SQ	8294SQ
+title.boss_8294sq_kill	8294SQ 사냥꾼	8294SQ HUNTER	8294SQハンター
+title.boss_8294sq_s	8294SQ 정복자	8294SQ CONQUEROR	8294SQの征服者
+title.boss_8294sq_solo	8294SQ 처형인	8294SQ EXECUTIONER	8294SQの処刑人
+title.boss_8294sq_party	8294SQ 공략대	8294SQ STRIKE TEAM	8294SQ攻略隊

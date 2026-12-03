@@ -77,7 +77,11 @@ namespace ACO
         [Header("2페이즈 A — 간헐 부상")]
         public float SubmergedTime = 15f;   // 6-207: 25 → 15(소나 원은 그 마지막 SonarLead초)
         public float RiseTime = 5f;
-        public float SurfaceTime = 45f;
+        public float SurfaceTime = 15f;   // 2026-12-02 45 → 15(사용자 "부상 길이를 짧게" — 리바이어던이 한 번 떠올라 바로 격침되던 것)
+        [Tooltip("긴급 잠항(2026-12-02): 이번 부상에서 선체가 최대 체력의 이 비율만큼 깎이면 남은 수상 시간을 버리고 곧바로 잠항한다 — 이때는 어뢰를 쏘지 않는다")]
+        [Range(0.01f, 1f)] public float CrashDiveDamage = 0.2f;
+        [Tooltip("긴급 잠항을 정한 순간에서 이만큼(초) 뒤에 잠항을 시작한다 — 다른 화면에 동기화가 닿기 전에 시작하면 깊이가 튀었다")]
+        public float CrashDiveLead = 0.5f;
         public float DiveTime = 5f;
         [Tooltip("부상할 때 되살리는 무장 수(부서진 것 중 무작위, 0 = 모두) — 충각 돌격의 수리는 모두")]
         public int SurfaceRepairCount = 3;
@@ -116,13 +120,13 @@ namespace ACO
         [Tooltip("선체 체력이 이 비율 아래가 되면 완전 부상")]
         [Range(0.05f, 0.95f)] public float FinalRatio = 0.3f;   // 6-208: 20 → 30%
         [Tooltip("충각 돌격(6-203): 완전 부상부터 항모 뱃전에 닿기까지(초) — 거리와 상관없이 같다(속도를 거리에 맞춘다). 닿으면 항모 격침 = 미션 실패")]
-        public float RamTime = 150f;
+        public float RamTime = 70f;   // 2026-12-02 150 → 70(사용자 "돌진 속도를 훨씬 빠르게" — 6~14km면 약 90~210m/s)
         [Tooltip("돌격 처음 이만큼(초) 동안 가속하며 항모 쪽으로 돈다")]
-        public float RamAccelTime = 15f;
+        public float RamAccelTime = 8f;   // 2026-12-02 15 → 8
         [Tooltip("닿는 판정 유예(초) — 마지막 순간 격침의 피해 이벤트가 늦게 올 수 있다")]
         public float RamGrace = 0.5f;
         [Tooltip("돌격 중 부서진 무장을 되살리는 간격(초)")]
-        public float RamRepairInterval = 30f;
+        public float RamRepairInterval = 20f;   // 2026-12-02 30 → 20(돌격이 70초로 짧아져)
         [Tooltip("돌격 중 한 번에 되살리는 무장 수(무작위, 0 이하 = 모두 — 6-224). 돌격을 시작할 때는 모두 되살린다")]
         public int RamRepairCount = 3;
         [Tooltip("항모에서 이 거리(m) 안이면 접근 경고 대사")]
@@ -177,6 +181,7 @@ namespace ACO
         public const int SIT_FIRST_SALVO = 17;   // 첫 일제 발사(6-211 — 표에 없으면 SIT_SALVO)
         public const int SIT_DRONE_FIRST = 18;   // 첫 무인기 사출(6-217 — 표에 없으면 SIT_DRONE)
         public const int SIT_DRONE = 19;         // 그 뒤 무인기 사출
+        public const int SIT_CRASH_DIVE = 20;    // 긴급 잠항(2026-12-02 — 한 번 부상에 CrashDiveDamage만큼 깎임, 어뢰 없음)
         public const int MAX_DRONE_HATCH = 2;    // 사출구 수(잠수함 프리팹 DroneLaunchPoints와 같다)
 
         [Header("상황별 대사 표 (같은 순서의 배열 — 한 줄 = 대사 하나)")]
@@ -228,6 +233,10 @@ namespace ACO
         [UdonSynced] private int[] _droneMs = new int[MAX_DRONE_HATCH];   // 사출구마다 이번 사출 시각(0 = 없음) — 덮개 연출도 이 시각으로
         [UdonSynced] private int _droneDone;                              // 이번 주기에 사출한 사출구(비트)
         [UdonSynced] private int _droneWaves;                             // 사출한 무리 수(대사)
+        [UdonSynced] private int _surfHullCycle = -1;                     // 부상 시작 선체 비율을 적은 주기
+        [UdonSynced] private float _surfHull = 1f;                        // 이번 부상을 시작할 때 선체 비율(긴급 잠항 기준)
+        [UdonSynced] private int _crashCycle = -1;                        // 긴급 잠항한 주기
+        [UdonSynced] private float _crashLen;                             // 그 주기의 실제 수상 시간(초)
 
         // 오너 지역 상태
         private Vector3[] _plan = new Vector3[MAX_SALVO];
@@ -253,6 +262,7 @@ namespace ACO
         private bool _saidLost;
         private bool _saidRamNear;
         private int _saidDroneWaves;
+        private int _saidCrash = -1;
 
         private ACO_Submarine Sub() { return Generator != null ? Generator.Submarine : null; }
 
@@ -377,6 +387,10 @@ namespace ACO
             for (int k = 0; k < MAX_DRONE_HATCH; k++) { _droneMs[k] = 0; }
             _droneDone = 0;
             _droneWaves = 0;
+            _surfHullCycle = -1;
+            _surfHull = 1f;
+            _crashCycle = -1;
+            _crashLen = 0f;
             _sunkMs = 0;
             _downMs = 0;
             _lostMs = 0;
@@ -556,9 +570,16 @@ namespace ACO
         {
             float tc = (now - _cycleMs) * 0.001f;
             float surfStart = SubmergedTime + RiseTime;
-            float diveStart = surfStart + SurfaceTime;
+            float diveStart = surfStart + GetSurfaceLen();
             float end = diveStart + DiveTime;
             bool changed = false;
+            // 긴급 잠항 기준: 떠오르기 시작할 때(그 전엔 물속이라 맞지 않는다) 선체 비율을 적는다
+            if (tc >= SubmergedTime && _surfHullCycle != _cycleIndex)
+            {
+                _surfHullCycle = _cycleIndex;
+                _surfHull = sub.GetHullRatio();
+                changed = true;
+            }
             if (tc >= surfStart + RepairDelay && _repairedCycle != _cycleIndex)
             {
                 _repairedCycle = _cycleIndex;
@@ -571,6 +592,25 @@ namespace ACO
             if (tc >= surfStart && tc < diveStart + 1f && !sub.IsHullDestroyed() && sub.GetHullRatio() <= FinalRatio)
             {
                 StartFinal(now, sub);
+                return true;
+            }
+            // 긴급 잠항(2026-12-02): 수상 중 이번 부상에서 CrashDiveDamage만큼 깎이면 남은 수상 시간을 버리고 지금 잠항한다(어뢰 없음 — 아래 잠항 어뢰를 건너뛴다).
+            // 충각 전환(위)이 먼저. 주기 시간표는 이 주기의 수상 시간(_crashLen)만 줄인다 — 다음 주기는 이 잠항이 끝난 뒤부터 센다.
+            if (tc >= surfStart && tc < diveStart && _crashCycle != _cycleIndex && _surfHullCycle == _cycleIndex
+                && !sub.IsHullDestroyed() && _surfHull - sub.GetHullRatio() >= CrashDiveDamage)
+            {
+                _crashCycle = _cycleIndex;
+                // 0.5초 앞으로 잡는다(검토 2026-12-02): 다른 화면은 한 번 동기화가 늦게 알아 잠항 곡선 가운데로 깊이 · 기울기가 튀었다
+                _crashLen = Mathf.Min(Mathf.Max(tc - surfStart, 0f) + CrashDiveLead, SurfaceTime);
+                // 떠오르자마자(RepairDelay 안) 잠항하면 수리가 잠항 중(무장이 꺼진 깊이)으로 밀려 네트워크 부활이 버려졌다 — 아직 물 위인 지금 한다(검토 2026-12-02)
+                if (_repairedCycle != _cycleIndex)
+                {
+                    _repairedCycle = _cycleIndex;
+                    if (sub.RepairSome(SurfaceRepairCount) > 0) { _repairCount++; }
+                }
+                // 아직 안 나간 무인기 사출은 취소(StartFinal과 같다) — 다음 판정(1초 뒤)까지 남아 있으면 모든 화면에서 사출 덮개 · 소리만 났다(검토 2026-12-02)
+                for (int k = 0; k < MAX_DRONE_HATCH; k++) { if ((_droneDone & (1 << k)) == 0) { _droneMs[k] = 0; } }
+                Debug.Log("[ACO] 잠수함: 긴급 잠항(부상 " + _crashLen.ToString("F1") + "초, 선체 " + Mathf.RoundToInt(_surfHull * 100f) + " → " + Mathf.RoundToInt(sub.GetHullRatio() * 100f) + "%)");
                 return true;
             }
             // 전투 무인기(6-217): 다 떠오르고 DroneDelay초 뒤 이번 사출을 정한다(떠 있는 수가 상한이면 모자라는 만큼, 풀에 쉬는 만큼만).
@@ -588,7 +628,7 @@ namespace ACO
             if (tc >= diveStart && _torpCycle != _cycleIndex)
             {
                 _torpCycle = _cycleIndex;
-                if (DiveTorpedoCount > 0) { AddTorpedo(now, sub.GetPosition(), DiveTorpedoCount); }
+                if (DiveTorpedoCount > 0 && _crashCycle != _cycleIndex) { AddTorpedo(now, sub.GetPosition(), DiveTorpedoCount); }
                 changed = true;
             }
             if (tc >= end)
@@ -609,7 +649,9 @@ namespace ACO
             float surf = TableTime(SIT_SURFACE, LineEvent, LineText, LineClip);
             float lines = _cycleIndex == 0 ? surf : Mathf.Max(surf, TableTime(SIT_REPAIR, LineEvent, LineText, LineClip));
             float launch = Mathf.Max(DroneDelay + DroneDoorLead, lines + DroneLineGap + (_cycleIndex == 0 ? DroneFirstExtra : 0f));
-            return launch - DroneDoorLead;
+            // 수상 15초(6-386)에선 대사가 길면 마지막 사출이 잠항 판정(1초 간격) 뒤로 밀려 취소될 수 있다 — 마지막 사출이 수상 끝 1.5초 전 안에 들게 당긴다
+            float latest = SurfaceTime - 1.5f - DroneSpacing * (MAX_DRONE_HATCH - 1);
+            return Mathf.Max(Mathf.Min(launch, latest), DroneDelay + DroneDoorLead) - DroneDoorLead;
         }
 
         /// 무인기 사출(6-217): 시각이 된 사출구마다 생성기에 1기를 띄우게 한다(태그 없음 — 공중 요새 해치 증원처럼). cancel이면 남은 사출을 지운다.
@@ -975,6 +1017,8 @@ namespace ACO
 
         public int GetCarrierHp() { return _carrierHp; }
         public int GetCycleMs() { return _cycleMs; }
+        /// 이번 주기의 수상 시간(초) — 긴급 잠항한 주기면 그때까지, 아니면 SurfaceTime.
+        public float GetSurfaceLen() { return _crashCycle == _cycleIndex ? _crashLen : SurfaceTime; }
         /// 사출구 k의 이번 사출 시각(0 = 없음) — 덮개 연출(6-217).
         public int GetDroneMs(int k) { return IsLive() && k >= 0 && k < MAX_DRONE_HATCH ? _droneMs[k] : 0; }
         public Vector3 GetSpot() { return _spot; }
@@ -1057,7 +1101,7 @@ namespace ACO
             if (sub.Slcms != null) { for (int i = 0; i < sub.Slcms.Length && !sprint; i++) { if (sub.Slcms[i] != null && sub.Slcms[i].IsTerminal()) { sprint = true; } } }
             bool sonar = IsSonarShown(now);
             float tc = (now - _cycleMs) * 0.001f;
-            bool surfaced = _stage == ACO_Submarine.STAGE_CYCLE && tc >= SubmergedTime + RiseTime && tc < SubmergedTime + RiseTime + SurfaceTime;
+            bool surfaced = _stage == ACO_Submarine.STAGE_CYCLE && tc >= SubmergedTime + RiseTime && tc < SubmergedTime + RiseTime + GetSurfaceLen();
             if (_lineStamp != _stamp)
             {
                 // 이 페이즈를 처음 본다: 지금 상태를 기준으로 삼는다(늦게 들어온 클라이언트가 지난 대사를 듣지 않게)
@@ -1076,6 +1120,7 @@ namespace ACO
                 _saidLost = _carrierHp <= 0;
                 _saidRamNear = _ram && GetRamDistanceLeft(now) <= RamWarnDistance;
                 _saidDroneWaves = _droneWaves;
+                _saidCrash = _crashCycle;
                 if (_stage == ACO_Submarine.STAGE_SLCM && launched == 0) { Say(SIT_START, ""); }
                 return;
             }
@@ -1156,6 +1201,11 @@ namespace ACO
                 Say(_repairCount > _saidRepairs ? SIT_REPAIR : SIT_SURFACE, "");
                 _saidRepairs = _repairCount;
             }
+            if (_crashCycle != _saidCrash)
+            {
+                _saidCrash = _crashCycle;
+                if (_crashCycle >= 0 && _stage == ACO_Submarine.STAGE_CYCLE) { Say(SIT_CRASH_DIVE, ""); }
+            }
             if (_torpNext > _saidTorps)
             {
                 _saidTorps = _torpNext;
@@ -1232,9 +1282,9 @@ namespace ACO
             }
             float tc = (now - _cycleMs) * 0.001f;
             float surfStart = SubmergedTime + RiseTime;
-            float diveStart = surfStart + SurfaceTime;
+            float diveStart = surfStart + GetSurfaceLen();
             if (tc >= surfStart && tc < diveStart) { return hull + "  SURFACE " + Clock(diveStart - tc); }
-            float next = tc < surfStart ? surfStart - tc : surfStart + (SubmergedTime + RiseTime + SurfaceTime + DiveTime) - tc;
+            float next = tc < surfStart ? surfStart - tc : diveStart + DiveTime + surfStart - tc;
             return hull + "  DIVE " + Clock(next);
         }
 

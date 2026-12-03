@@ -14,6 +14,7 @@
 //  - 물속에서 본 수면: 평소엔 뒷면을 버리고(_Cull = Back), 물속 연출(ACO_Underwater)이 내 화면의 너울 머티리얼 복사본만 _Cull = Off로 바꾼다.
 //    뒷면은 조명 없이 _UnderColor로 스스로 빛난다(바로 위일수록 밝게).
 //  - 비(전역 _UdonACORain — ACO_Rain): 가까운 바다(300m)에 빗방울 파문(격자마다 퍼지는 고리 두 겹), 수면을 거칠게 해 해 반짝임을 흐린다(_RainDull).
+//  - 눈 날씨(전역 _UdonACOSnow, 6-394): 차갑고 어두운 물빛(_SnowTint), 흐린 하늘처럼 해 반짝임을 조금 흐린다.
 // 그림자 투사 패스가 없다(깊이 텍스처에 바다 자신이 들어가지 않게). 큐 Transparent-100(불투명 다음, 깊이 씀).
 Shader "ACO/Ocean"
 {
@@ -47,6 +48,7 @@ Shader "ACO/Ocean"
         _BlotchColor ("Color blotch amount", Range(0, 1)) = 0.3
         _Smoothness ("Smoothness near", Range(0, 1)) = 0.95
         _RainDull ("Rain: smoothness loss (dull sun glint)", Range(0, 1)) = 0.6
+        _SnowTint ("Snow weather: water tint", Color) = (0.78, 0.85, 0.92, 1)
         _FarSmoothness ("Smoothness far", Range(0, 1)) = 0.82
         _FarDistance ("Far distance (m)", Float) = 8000
         _FarGlowStart ("Far brightness limit start (m)", Float) = 3000
@@ -111,6 +113,8 @@ Shader "ACO/Ocean"
         fixed4 _UnderColor;
         // 비(ACO_Rain이 VRChat 셰이더 전역으로 넣는다 — 날씨 비 세기, 0 = 비 없음): 가까운 바다에 빗방울 파문
         float _UdonACORain;
+        float _UdonACOSnow;
+        fixed4 _SnowTint;
         #ifdef _ACO_DEPTH
         UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
         #endif
@@ -266,6 +270,7 @@ Shader "ACO/Ocean"
             float facing = saturate(v.y);
             float3 col = lerp(_HorizonColor.rgb, _DeepColor.rgb, sqrt(facing));
             col *= lerp(1, 0.75 + 0.5 * patch, _BlotchColor);
+            col *= lerp(float3(1, 1, 1), _SnowTint.rgb, _UdonACOSnow);
 
             // 거품: 마루(물결 기울기가 큰 곳) × 거품 무늬 × 큰 얼룩. 너울 원판에선 너울 마루(해수면보다 높은 곳)에 조금 더
             float crest = saturate(length(bump) * 1.6);
@@ -307,7 +312,7 @@ Shader "ACO/Ocean"
 
             o.Albedo = col;
             // 비가 오면 수면이 거칠어 해 반짝임이 흐려진다(빗방울 · 흐린 하늘 — 비 0.85 · 폭풍 1에서 _RainDull만큼, 예전엔 8%라 흐린 날에도 해 반사가 밝게 남았다)
-            o.Smoothness = lerp(lerp(_Smoothness, _FarSmoothness, far), 0.3, foam) * (1 - _RainDull * _UdonACORain);
+            o.Smoothness = lerp(lerp(_Smoothness, _FarSmoothness, far), 0.3, foam) * (1 - _RainDull * max(_UdonACORain, _UdonACOSnow * 0.6));
             o.Metallic = 0;
             o.Alpha = alpha;
         }

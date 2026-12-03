@@ -254,6 +254,19 @@ public static class ACO_VoiceLines
             if (luna.LineText != null && luna.LineText.Length == 15) { c |= FillArray(ref luna.LineClip, 15, "Luna/Luna_L{0:00}", 0, 15, 2); }
         }
         else if (m is ACO_PhaseMrS) { c |= Common(m, "MrS/MrS_", false); }
+        else if (m is ACO_Phase8294 sq)
+        {
+            // 8294SQ(6-382): 시작(AWACS 아군기 접근) · 성공(통신 복구) + 합류(8294SQ 아군인 척) · 공개(편대장) · 끊김(AWACS + 잡음 — Tools/aco_linklost_mix.py)
+            c |= Common(m, "8294SQ/8294SQ_", false);
+            // 대사 표 7줄(SIT_* 순서 — 2026-12-02 표 형식으로 옮김)
+            if (sq.LineText != null && sq.LineText.Length == Sq8294Clips.Length)
+            {
+                if (sq.LineClip == null || sq.LineClip.Length != Sq8294Clips.Length) { sq.LineClip = new AudioClip[Sq8294Clips.Length]; c = true; }
+                for (int i = 0; i < Sq8294Clips.Length; i++) { c |= Fill(ref sq.LineClip[i], "8294SQ/8294SQ_" + Sq8294Clips[i]); }
+            }
+            AudioClip lost = Clip("8294SQ/8294SQ_LinkLost");
+            if (lost != null && (sq.LinkLostClip == null || sq.LinkLostClip.name == "ACO_Radio_Static_Loop")) { sq.LinkLostClip = lost; c = true; }   // 처음엔 잡음만 넣어 두었다
+        }
         else if (m is ACO_PhaseSubmarine sub)
         {
             c |= Common(m, "Submarine/Submarine_", true);
@@ -330,11 +343,14 @@ public static class ACO_VoiceLines
 
     private static readonly string[] CaliburnClips = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L11", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28" };
 
+    // 8294SQ 대사 표 줄 순서(ACO_Phase8294.SIT_*)의 음성 파일 이름
+    private static readonly string[] Sq8294Clips = { "CheckIn", "Approach", "Reveal", "Taunt", "Half", "Last", "Down" };
+
     private static readonly string[] SubmarineV4Clips =
     {
         "N06", "N07", "N08", "L03", "L04", "L05", "L06", "L07", "L08", "N01", "N02", "L09", "L10", "L11", "L12", "L13",
         "L14", "L15", "N03", "N04", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26",
-        "N09", "N11",
+        "N09", "N11", "N12",
     };
 
     private static bool Common(ACO_PhaseModule m, string prefix, bool fail)

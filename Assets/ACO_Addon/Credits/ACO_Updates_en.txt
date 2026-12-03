@@ -1,3 +1,36 @@
+<size=120%><b>2026-12-03</b></size>
+
+<b>NEW</b>
+• A new ace squadron, 8294SQ, now joins you as friendly reinforcements in phases 3 and 4
+• Added 4 new boss titles
+• Inside enemy ECM (jamming) range, a faint noise now appears on the HUD, target markers shake slightly and radar blips flicker now and then. It gets stronger the closer you are to the jammer, and the jamming warning tone gets louder. You can turn it off with "ECM NOISE" under Flight HUD in the settings panel
+• In the F/A-18F, the pilot and the rear seat can now see what each other is locking. Targets your crewmate is trying to lock get an orange frame with a PLT/WSO tag, and the frame stops blinking once locked
+• Snow has been added to the weather. On snowy days the ground, forests and the roofs of cities and villages are covered in white, and the sea turns a colder color
+• The carrier's angled deck now has landing lights. Even in fog, rain or snow you can see the deck's direction and end by its lights, and the long range line-up light (LRLS) at the stern flashes red or green depending on which way you are off the centerline (amber when on it)
+• The carrier's LSO platform and bridge now have radio zones. Just like the CIC, stand there to talk and listen over the radio
+
+<b>BOSSES</b>
+• Made the submarine boss (LEVIATHAN) tougher
+
+<b>IMPROVEMENTS</b>
+• Fixed building windows not lighting up on rainy, stormy and snowy days
+• Fixed the carrier landing guidance (ICLS) approach axis being about 1° off from the angled deck line painted on the deck
+• Rain and snow now disappear immediately when you climb above the rain cloud deck or respawn/teleport indoors
+• Fixed text on the F/A-18F rear cockpit screens constantly growing and shrinking
+• Fog no longer thickens well before you enter the rain cloud deck or the low fog layer. It now starts thickening only 10 m outside the layer and becomes full in-layer fog the moment you enter
+• In multiplayer, prevented desyncs that could make already-destroyed enemies seem unkillable or immune to damage
+• Fixed PSM (post-stall maneuvering) not working properly on the F-35B at Maneuverability upgrade level 8 and above. The high-alpha thrust vectoring from the upgrade now applies in normal flight just like on the E/F (handling at level 7 and below is unchanged)
+• Reduced the big momentary stutter when many enemies start firing missiles at once or a new enemy flight appears. Enemy missiles are now prepared ahead of time, a few at a time
+• Target markers now do even less work, so frame rates during missions are steadier
+• Reduced cases where the BGM stopped and never came back. If a track fails to load or playback stalls, it moves on to the next track, and the BGM no longer cuts out when there are many sound effects. Added a "RELOAD" button to the BGM panel
+• Lowered the engine sound of NPC fighters
+• The flight HUD pitch ladder now matches real angles. The 0° line sits on the actual horizon, with a rung every 5°
+• The flight HUD now always shows angle of attack (AOA), even with the landing gear up
+• Fixed the F/A-18 cockpit control stick moving the opposite way to your pitch input
+• Buffed the Multi-purpose Saturation Missile Canister (MSMC): damage per missile 100 → 120, proximity fuse 8 m → 15 m, blast radius 8 m → 20 m. The missiles now reach top speed almost immediately after ignition
+• The flight HUD now does less work, so frame rates in flight are steadier
+• Fixed the F-35B landing gear appearing retracted after re-sortieing or respawning with the gear up
+
 <size=120%><b>2026-12-01</b></size>
 
 <b>NEW</b>

@@ -42,6 +42,7 @@ namespace ACO
         [Tooltip("발사 후 미사일을 둘 부모. 비우면 씬 루트")]
         public Transform WorldParent;
         public int NumMissiles = 4;
+        [Tooltip("켜진 뒤 미리 만들어 두는 발 수 — 한 번에 만들지 않고 한 발씩 나눠 채운다(6-390). 실제로는 이 값과 min(NumMissiles, 4) 중 큰 값(NumMissiles 이하)")]
         public int NumPreInstantiated = 2;
         [Tooltip("연속 발사 최소 간격(초)")]
         public float FireInterval = 1.5f;
@@ -96,6 +97,16 @@ namespace ACO
         private int _launchPointIdx;
         private bool _initialized;
 
+        // 미사일 미리 채우기(6-390 — 8294SQ 공개 순간 8기가 한꺼번에 쏘며 미사일을 그 자리에서 만들어 크게 끊겼다):
+        // 켜지면 PREWARM_DELAY 뒤부터 PREWARM_GAP마다 한 발씩(기체마다 흩어서) PrewarmTarget()까지 만든다. 다 채우기 전에 쏘면 예전처럼 그 자리에서 만든다
+        private const int PREWARM_CAP = 4;
+        private const float PREWARM_DELAY_MIN = 0.5f;
+        private const float PREWARM_DELAY_MAX = 2.5f;
+        private const float PREWARM_GAP_MIN = 0.4f;
+        private const float PREWARM_GAP_MAX = 0.8f;
+        private int _created;      // 이 런처가 만든 미사일 수(날고 있는 것 포함 — 풀로 돌아온다)
+        private float _topUpAt;    // 유효한 다음 채우기 시각(이보다 이른 예약은 지난 것 — 버린다)
+
         private float _lockProgress;
         private Transform _aimMarker;
         private float _ecmCheck;
@@ -116,6 +127,7 @@ namespace ACO
         void OnEnable()
         {
             _hatchMoving = false;   // 꺼져 있던 동안 지연 이벤트가 끊겼을 수 있다
+            if (_initialized) { ScheduleTopUp(Random.Range(PREWARM_DELAY_MIN, PREWARM_DELAY_MAX)); }   // 꺼져 있던 동안 멈춘 채우기를 잇는다
         }
 
         private void Initialize()
@@ -137,11 +149,8 @@ namespace ACO
             // 미사일 풀은 "시작 시점 이후에 추가된 자식"이다. 미사일은 MoveBackToPool에서 스스로 여기로 돌아온다.
             _numChildrenStart = transform.childCount;
 
-            if (AAM)
-            {
-                int count = Mathf.Min(NumMissiles, NumPreInstantiated);
-                for (int i = 0; i < count; i++) { InstantiateMissile(); }
-            }
+            // 한 번에 만들지 않는다(6-390) — 풀에서 여러 기가 함께 켜지면 한 프레임에 수십 발을 만들어 끊겼다
+            ScheduleTopUp(Random.Range(PREWARM_DELAY_MIN, PREWARM_DELAY_MAX));
         }
 
         private GameObject InstantiateMissile()
@@ -149,7 +158,30 @@ namespace ACO
             GameObject m = Object.Instantiate(AAM);
             m.transform.SetParent(transform);
             m.SetActive(false);
+            _created++;
             return m;
+        }
+
+        private int PrewarmTarget()
+        {
+            int n = Mathf.Max(NumMissiles, 1);
+            return Mathf.Max(Mathf.Min(n, PREWARM_CAP), Mathf.Min(n, NumPreInstantiated));
+        }
+
+        private void ScheduleTopUp(float delay)
+        {
+            if (!AAM || _created >= PrewarmTarget()) { return; }
+            _topUpAt = Time.time + delay;
+            SendCustomEventDelayedSeconds(nameof(_TopUp), delay);
+        }
+
+        /// 미리 채우기 한 발(로컬 예약 — 밑줄 이름이라 네트워크로 부를 수 없다). 꺼져 있으면 멈추고 OnEnable이 잇는다.
+        public void _TopUp()
+        {
+            if (Time.time + 0.05f < _topUpAt) { return; }   // 뒤에 다시 예약됐다 — 이건 지난 예약
+            if (!gameObject.activeInHierarchy || !AAM || _created >= PrewarmTarget()) { return; }
+            InstantiateMissile();
+            ScheduleTopUp(Random.Range(PREWARM_GAP_MIN, PREWARM_GAP_MAX));
         }
 
         /// 탄약/연사 간격을 확인한다. 재장전 완료 판정도 여기서 처리하므로 Update가 필요 없다.

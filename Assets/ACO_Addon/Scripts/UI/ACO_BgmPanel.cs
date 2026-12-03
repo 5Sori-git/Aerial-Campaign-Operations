@@ -2,12 +2,13 @@ using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using VRC.SDK3.UdonNetworkCalling;
 
 namespace ACO
 {
     /// BGM 패널(동기화 없음 — 내 화면만): 볼륨 −/+(VolumeStep, 기본 10%)와 상황별 BGM 켜기/끄기. 값은 ACO_Bgm이 들고 저장한다(PlayerData).
     /// 지금 곡(NowPlayingText): ACO_Bgm이 곡·상태가 바뀔 때 SetTrack으로 알린다 — 곡 이름은 ACO_Bgm·페이즈 모듈의 *Names(비우면 URL).
-    /// 버튼(Button.onClick → SendCustomEvent "VolumeDown"/"VolumeUp"/"Toggle")이 부른다. Bake가 Bgm·Sound를 잇고 ACO_Bgm.Panels에 넣는다.
+    /// 버튼(Button.onClick → SendCustomEvent "VolumeDown"/"VolumeUp"/"Toggle"/"Reload")이 부른다. Bake가 Bgm·Sound를 잇고 ACO_Bgm.Panels에 넣는다.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_BgmPanel : UdonSharpBehaviour
     {
@@ -68,6 +69,14 @@ namespace ACO
             if (Bgm == null) { return; }
             Bgm.ToggleDynamic();
             Play(ACO_UiSound.KIND_CONFIRM);
+        }
+
+        /// 다시 불러오기(2026-12-02): 지금 상황의 곡을 처음부터 다시 불러온다.
+        public void Reload()
+        {
+            if (NetworkCalling.InNetworkCall) { return; }   // 버튼 전용 — 네트워크 호출로 모두의 BGM을 다시 부르지 못하게
+            if (Bgm == null) { return; }
+            Play(Bgm.Reload() ? ACO_UiSound.KIND_CONFIRM : ACO_UiSound.KIND_DENY);
         }
 
         private void Adjust(int direction)

@@ -4,6 +4,7 @@ using VRC.SDKBase;
 using VRC.SDK3.Components.Video;
 using VRC.SDK3.Video.Components.Base;
 using VRC.SDK3.Persistence;
+using VRC.SDK3.UdonNetworkCalling;
 
 namespace ACO
 {
@@ -74,8 +75,17 @@ namespace ACO
         [Tooltip("풀을 한 바퀴 다 실패하면(유튜브 일시 실패 등) 이만큼(초) 기다렸다 처음부터 다시 — 차례로 늘고 끝 값을 계속 쓴다(6-240). 상황이 바뀌거나 재생되면 처음부터")]
         public float[] RetryDelays = new float[] { 15f, 30f, 60f };
 
+        [Header("멈춤 감시 (2026-12-02 — 가끔 BGM이 안 나오기 시작한다는 제보)")]
+        [Tooltip("불러오기를 시작하고 이만큼(초) 동안 시작도 오류도 오지 않으면 오류로 보고 다음 곡")]
+        public float LoadTimeout = 25f;
+        [Tooltip("재생 중인데 재생 시간이 이만큼(초) 동안 늘지 않으면(스트림 끊김 — 끝 이벤트가 안 온다) 다음 곡")]
+        public float StallTimeout = 10f;
+        [Tooltip("다시 불러오기 버튼을 다시 누를 수 있기까지(초)")]
+        public float ReloadCooldown = 3f;
+
         private int _ctx = -1;
         private int _ctxStart;
+        private bool _ctxBoss;   // 보스 곡 풀인가 — 페이즈 도중에 보스가 되면(6-382 8294SQ 정체 공개) 곡을 바꾼다
         private int _ctxStage;   // 단계가 있는 보스의 BGM 단계(실제로 쓰는 단계 풀 — 6-203)
         private VRCUrl[] _pool;
         private string[] _names;      // _pool과 같은 순서의 곡 이름
@@ -103,13 +113,23 @@ namespace ACO
         private string[] _fbNames;
         private float[] _fbGains;
         private int _retries;
+        private float _loadStart;      // 지금 불러오기를 시작한 때(LoadTimeout)
+        private float _stallCheckAt;   // 다음 재생 시간 확인 때(StallTimeout — 1초마다)
+        private float _lastTime = -1f; // 지난 확인 때의 재생 시간
+        private float _stillFor;       // 재생 시간이 늘지 않은 시간
+        private float _lastReload = -100f;
 
         private const string KEY_VOLUME = "aco_bgm_volume";
         private const string KEY_ON = "aco_bgm_on";
 
         private void Start()
         {
-            if (Output != null) { Output.volume = 0f; }
+            if (Output != null)
+            {
+                Output.volume = 0f;
+                // 최우선(2026-12-02): 씬 AudioSource 1000개+ · 실제 소리 32개 — 기본 128이면 큰 교전에서 효과음에 밀려 꺼지고, 영상 소리는 곡이 바뀔 때까지 안 돌아오기도 한다
+                Output.priority = 0;
+            }
             RefreshPanels();
         }
 
@@ -169,6 +189,7 @@ namespace ACO
                 float rate = Mathf.Max(Mathf.Max(target, _vol), 0.05f) / Mathf.Max(target > _vol ? FadeInTime : FadeOutTime, 0.05f);
                 _vol = Mathf.MoveTowards(_vol, target, dt * rate);
                 if (_needLoad && !_loading && Time.time >= _nextLoad && Level() > 0f) { Load(); }
+                Watchdog();
             }
             if (Output.volume != _vol) { Output.volume = _vol; }
             RefreshTrack();
@@ -213,7 +234,9 @@ namespace ACO
                 if (want >= 2 && HasAny(m.BgmUrls3)) { stage = 2; }
                 else if (want >= 1 && HasAny(m.BgmUrls2)) { stage = 1; }
             }
-            if (ctx == _ctx && start == _ctxStart && stage == _ctxStage) { return; }
+            bool boss = m != null && m.IsBossPhase();
+            if (ctx == _ctx && start == _ctxStart && stage == _ctxStage && boss == _ctxBoss) { return; }
+            _ctxBoss = boss;
             _ctx = ctx;
             _ctxStart = start;
             _ctxStage = stage;
@@ -294,6 +317,7 @@ namespace ACO
             _needLoad = false;
             if (!HasAny(_pool) || _index < 0 || _index >= _pool.Length) { return; }
             _loading = true;
+            _loadStart = Time.time;
             _nextLoad = Time.time + LoadInterval;
             Player.Loop = CountValid(_pool) == 1;
             Player.PlayURL(_pool[_index]);
@@ -305,6 +329,69 @@ namespace ACO
             _playing = true;
             _errors = 0;
             _retries = 0;
+            ResetStall();
+        }
+
+        // ───────────── 멈춤 감시 (2026-12-02) ─────────────
+
+        private void ResetStall()
+        {
+            _lastTime = -1f;
+            _stillFor = 0f;
+            _stallCheckAt = Time.time + 1f;
+        }
+
+        /// 불러오기가 답이 없거나(LoadTimeout) 재생 시간이 멈췄으면(StallTimeout) 오류처럼 다음 곡으로. 페이드 · 전환 중에는 보지 않는다(Update가 부른다).
+        private void Watchdog()
+        {
+            if (_loading && LoadTimeout > 0f && Time.time - _loadStart > LoadTimeout)
+            {
+                Debug.LogWarning("[ACO_Bgm] load timeout " + TrackName(_index));
+                Player.Stop();
+                _loading = false;
+                TrackFailed();
+                return;
+            }
+            if (!_playing || StallTimeout <= 0f || Time.time < _stallCheckAt) { return; }
+            _stallCheckAt = Time.time + 1f;
+            float t = Player.GetTime();
+            // 반복 재생(곡 하나)이면 처음으로 돌아가며 줄어든다 — 바뀌기만 하면 움직이는 것
+            if (_lastTime >= 0f && Mathf.Abs(t - _lastTime) < 0.05f) { _stillFor += 1f; }
+            else { _stillFor = 0f; }
+            _lastTime = t;
+            if (_stillFor < StallTimeout) { return; }
+            Debug.LogWarning("[ACO_Bgm] playback stalled at " + t.ToString("0.0") + "s " + TrackName(_index));
+            Player.Stop();
+            _playing = false;
+            _index = NextValid(_index);   // 곡이 하나면 같은 곡을 다시
+            _needLoad = Level() > 0f;
+            ResetStall();
+        }
+
+        /// 불러오기 실패(오류 · 시간 초과): 다음 곡, 풀을 다 돌았으면 공용 풀 또는 기다렸다 다시(6-240).
+        private void TrackFailed()
+        {
+            _errors++;
+            if (_errors >= CountValid(_pool)) { PoolFailed(); return; }
+            _index = NextValid(_index);
+            _needLoad = true;
+        }
+
+        /// 패널 다시 불러오기 버튼: 지금 상황의 곡 풀을 처음부터 다시 잡는다(실패 대기도 버린다). 꺼져 있거나 방금 눌렀으면 false.
+        public bool Reload()
+        {
+            if (NetworkCalling.InNetworkCall) { return false; }   // 버튼 전용 — 네트워크 호출로 모두의 BGM을 다시 부르지 못하게(2026-12-03 공개 전 검토)
+            if (Level() <= 0f || Time.time - _lastReload < ReloadCooldown) { return false; }
+            _lastReload = Time.time;
+            Debug.Log("[ACO_Bgm] reload");
+            _retries = 0;
+            _nextLoad = Mathf.Min(_nextLoad, Time.time + LoadInterval);
+            if (_playing || _loading || _vol > 0f) { BeginSwitch(); }
+            // 상황을 처음 보는 것처럼 — 다음 Update의 UpdateContext가 같은 곡 풀이라도 새로 고른다
+            _ctx = -1;
+            _pool = null;
+            _needLoad = false;
+            return true;
         }
 
         public override void OnVideoEnd()
@@ -327,10 +414,7 @@ namespace ACO
                 _needLoad = true;
                 return;
             }
-            _errors++;
-            if (_errors >= CountValid(_pool)) { PoolFailed(); return; }   // 풀을 다 돌았다 — 공용 풀 또는 기다렸다 다시(6-240)
-            _index = NextValid(_index);
-            _needLoad = true;
+            TrackFailed();   // 풀을 다 돌았으면 공용 풀 또는 기다렸다 다시(6-240)
         }
 
         // ───────────── 패널 (ACO_BgmPanel) ─────────────
@@ -350,6 +434,7 @@ namespace ACO
         /// 상황별 BGM 켜기/끄기.
         public void ToggleDynamic()
         {
+            if (NetworkCalling.InNetworkCall) { return; }   // 버튼 전용 — 네트워크 호출로 모두의 BGM을 끄고 저장까지 바꾸지 못하게(2026-12-03 공개 전 검토)
             bool wasOn = Level() > 0f;
             Dynamic = !Dynamic;
             if (_restored) { PlayerData.SetBool(KEY_ON, Dynamic); }

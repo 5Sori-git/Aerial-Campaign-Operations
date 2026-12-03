@@ -163,6 +163,9 @@ namespace ACO
         /// 보스 페이즈인가 — 전용 곡(BgmUrls)이 없으면 ACO_Bgm의 보스 기본 풀을 튼다.
         public virtual bool IsBossPhase() { return false; }
 
+        /// 페이즈 배너 판(모든 클라이언트 — 동기화 값만 읽는다): 같은 페이즈에서 이 값이 바뀌면 HUD가 페이즈 배너를 다시 띄운다(6-382 8294SQ 정체 공개). 기본 0.
+        public virtual int GetBannerRevision() { return 0; }
+
         /// 보스 칭호 · 기록 ID(6-341 — ACO_PlayerProgress 보스 목록과 같은 값, 바꾸지 않는다). "" = 보스 칭호 없음.
         public virtual string GetAchievementId() { return ""; }
 

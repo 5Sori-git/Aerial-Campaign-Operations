@@ -106,6 +106,16 @@ namespace ACO
         public string HomeLabel = "CVN";
         [Tooltip("CIC 도구(6-275): 웨이포인트(목적지 마름모 + CIC WP + 거리), CIC 지역 편대 구역 중심(경유점 마름모 + CIC CAP + 거리). Bake가 넣는다")]
         public ACO_CicConsole Cic;
+        [Header("ECM 노이즈 (6-385)")]
+        [Tooltip("적 재밍 세기(LocalJamStrength) · 켜짐(JamNoiseEnabled)을 읽는다. Bake가 넣는다. 비면 노이즈 없음")]
+        public ACO_RadarContacts Contacts;
+        // 재밍 세기 1에서 표적 마커가 흔들리는 최대 각(도, 0.1초마다 새로) · 0.1초 끊길 확률 = 세기 × JamDropChance(락온 중인 표적은 끊기지 않는다).
+        // 사용자 2026-12-02 "인지될 정도로만" — 0.4° · 15% → 0.2° · 5%. 코드가 값을 정한다
+        [System.NonSerialized] public float JamJitterDegrees = 0.2f;
+        [System.NonSerialized] public float RevealJitterDegrees = 0.6f;   // 정체 공개 지지직 흔들림(6-387, 처음 최대 — 줄어든다)
+        [System.NonSerialized] public float JamDropChance = 0.05f;
+        private float _jam;
+        private int _jamBucket;
         [Tooltip("CIC 고글(6-286) — 쓰고 보는 동안 마커를 고글 카메라 기준으로 그린다. Bake가 넣는다")]
         public ACO_CicGoggles[] Goggles;
         public string CicWaypointLabel = "CIC WP";
@@ -172,6 +182,24 @@ namespace ACO
         [Tooltip("십자 크기(마커 크기 배수)")]
         public float CrossScale = 1f;
 
+        [Header("동료 락온 표시 (6-393 — 2인승 조종사 ↔ 후방석)")]
+        [Tooltip("Bake가 넣는다: WeaponVehicles와 같은 순서로 그 기체의 ACO_VehicleUpgrades(동료 락온을 주고받는다). 비거나 길이가 다르면 동료 락온을 쓰지 않는다")]
+        public ACO_VehicleUpgrades[] WeaponVehicleUpgrades;
+        [Tooltip("동료 락온 테두리 풀(주황 사각 + 왼쪽 아래 글자 PLT/WSO, 칸마다 하나). 프리팹 빌더가 만든다")]
+        public Transform[] CrewFrames;
+        public MeshRenderer[] CrewFrameRenderers;
+        public TextMeshPro[] CrewLabels;
+        public MeshRenderer[] CrewLabelRenderers;
+        [Tooltip("동료 락온 테두리 크기(그 표적 마커 크기 배수)")]
+        public float CrewFrameScale = 1.3f;
+        [Tooltip("동료 락온 테두리 깊이(표시 거리 × 이 값) — 내 락온 테두리(LockedFrameNear)보다 앞, 마름모(LockMarkNear)보다 뒤")]
+        [Range(0.8f, 1f)] public float CrewFrameNear = 0.955f;
+        [Tooltip("동료가 락온을 시도하는 동안 깜빡임(초당). 락온되면 켜진 채로")]
+        public float CrewBlinkRate = 4f;
+        [Tooltip("후방석 화면에서 조종사 락온 글자 / 조종석 화면에서 후방석 락온 글자")]
+        public string CrewPilotLabel = "PLT";
+        public string CrewWsoLabel = "WSO";
+
         [Header("체력 바 (프리팹 빌더가 채운다)")]
         [Tooltip("시선 정보 아래에 남은 체력을 바로 보여 준다")]
         public bool ShowHealthBar = true;
@@ -207,6 +235,7 @@ namespace ACO
         private int[] _unitKind;
         private string[] _unitLabel;
         private ACO_NPCFighterAI[] _unitFighter;
+        private ACO_AceBase[] _unitAce;   // 보스 에이스(위장 — 8294SQ 6-382가 아군으로 보이게)
         private int[] _unitCat;
         private int[] _unitIdx;
         private bool[] _unitObjective;
@@ -227,12 +256,16 @@ namespace ACO
         private int _weaponTotal;
         private int _weaponGroups;
         private const float WEAPON_RESCAN = 0.1f;
-        // 유닛이 하나도 안 켜져 있으면(로비 · 자유비행) 유닛 루프 · 목표 갱신을 0.5초마다만 — 배치 번호가 바뀌면 바로(2026-12-01)
-        private bool _unitsActive = true;
-        private float _unitIdleNext;
+        // 켜진 유닛 목록(6-390 — 유닛 416개를 매 프레임 모두 확인해 2.4ms): 매 프레임엔 켜진 유닛만 본다(꺼지면 그 자리에서 뺀다).
+        // 새로 켜진 유닛은 전체를 ACTIVE_SCAN_TIME에 한 바퀴씩 나눠 훑어 찾고, 배치 번호가 바뀌면 UNIT_WAKE_WINDOW 동안 매 프레임 전부 훑는다
+        // (비오너는 번호가 먼저 오고 유닛은 몇 프레임에 걸쳐 켜진다). 목록에 넣을 때 그 유닛의 목표 · 숨김 · 이름을 먼저 맞춘다
+        private int[] _activeUnit;
+        private bool[] _unitListed;
+        private int _activeCount;
+        private int _scanCursor;
         private int _idleDeploy = -1;
-        private float _idleWakeUntil;   // 배치 번호가 바뀐 뒤 이때까지는 쉬지 않고 매 프레임 찾는다(비오너는 번호가 먼저 오고 유닛은 몇 프레임에 걸쳐 켜진다)
-        private const float UNIT_IDLE_INTERVAL = 0.5f;
+        private float _idleWakeUntil;
+        private const float ACTIVE_SCAN_TIME = 0.25f;
         private const float UNIT_WAKE_WINDOW = 2f;
         private bool _dtTick;
         private string[] _dtKey = new string[8];
@@ -272,6 +305,21 @@ namespace ACO
         private int _hiddenCount;
         private bool _lockStateReady;
 
+        // 동료 락온(6-393). 보내기: 내 락온 칸 코드(유닛 + 1, 락온 비트). 받기: 지금 탄 기체의 ACO_VehicleUpgrades에서 칸별로 읽는다.
+        private int[] _crewOut = new int[MAX_LOCKS];
+        private ACO_VehicleUpgrades _crewUp;          // 지금 탄 기체(뒷자리 포함) — CREW_RESCAN마다 다시 찾는다
+        private float _crewScanAt;
+        private const float CREW_RESCAN = 0.25f;
+        private bool _crewAny;
+        private int[] _crewUnit = new int[MAX_LOCKS];     // 칸의 표적 유닛(-1 = 없음)
+        private bool[] _crewLocked = new bool[MAX_LOCKS];
+        private int[] _crewMarker = new int[MAX_LOCKS];   // 이번 프레임 그 칸 표적의 마커(-1 = 화면에 없음)
+        private Vector3[] _crewDir = new Vector3[MAX_LOCKS];
+        private float[] _crewSize = new float[MAX_LOCKS];
+        private bool[] _crewOn = new bool[MAX_LOCKS];
+        private bool[] _crewShown = new bool[MAX_LOCKS];  // 깜빡임으로 렌더러가 켜져 있는가
+        private string _crewText;
+
         // 정보 글자: 이번 프레임에 띄울 마커별 유닛/거리(-1 = 끔)
         private int[] _infoUnitFor;
         private float[] _infoDistFor;
@@ -299,6 +347,12 @@ namespace ACO
                 if (Markers[i]) { Markers[i].gameObject.SetActive(false); }
                 if (InfoLabels != null && i < InfoLabels.Length && InfoLabels[i]) { InfoLabels[i].gameObject.SetActive(false); }
                 if (HealthBars != null && i < HealthBars.Length && HealthBars[i]) { HealthBars[i].gameObject.SetActive(false); }
+            }
+            for (int k = 0; k < MAX_LOCKS; k++)
+            {
+                _crewUnit[k] = -1;
+                _crewMarker[k] = -1;
+                if (CrewFrames != null && k < CrewFrames.Length && CrewFrames[k]) { CrewFrames[k].gameObject.SetActive(false); }
             }
         }
 
@@ -332,6 +386,7 @@ namespace ACO
             _unitKind = new int[total];
             _unitLabel = new string[total];
             _unitFighter = new ACO_NPCFighterAI[total];
+            _unitAce = new ACO_AceBase[total];
             _unitCat = new int[total];
             _unitIdx = new int[total];
             _unitObjective = new bool[total];
@@ -340,6 +395,10 @@ namespace ACO
             _unitCity = new ACO_CityVehicle[total];
             _unitPart = new ACO_FortressPart[total];
             _unitTel = new ACO_TelUnit[total];
+            _activeUnit = new int[total];
+            _unitListed = new bool[total];
+            _activeCount = 0;
+            _scanCursor = 0;
             _unitCount = 0;
             _objCursor = 0;
 
@@ -428,6 +487,7 @@ namespace ACO
             _unitKind[_unitCount] = kind;
             _unitLabel[_unitCount] = label;
             _unitFighter[_unitCount] = fighter;
+            _unitAce[_unitCount] = fighter != null ? fighter.Ace : null;
             _unitCat[_unitCount] = category;
             _unitIdx[_unitCount] = index;
             _unitCity[_unitCount] = category == ACO_MissionGenerator.CAT_GROUND ? Generator.GetCityVehicle(index) : null;
@@ -443,29 +503,75 @@ namespace ACO
         private void RefreshObjectiveRange(int from, int to)
         {
             int tag = Manager != null ? Manager.GetActiveObjectiveTag() : 0;
+            for (int u = from; u < to; u++) { RefreshObjectiveUnit(u, tag); }
+        }
+
+        /// 켜진 유닛 목록을 ObjectiveRefreshInterval에 한 바퀴 돌도록 이번 프레임 몫만 갱신한다.
+        private void RefreshActiveObjectives()
+        {
+            if (_activeCount <= 0) { return; }
+            int tag = Manager != null ? Manager.GetActiveObjectiveTag() : 0;
+            int step = Mathf.Clamp(Mathf.CeilToInt(_activeCount * Time.deltaTime / Mathf.Max(ObjectiveRefreshInterval, 0.05f)), 1, _activeCount);
+            for (int s = 0; s < step; s++)
+            {
+                if (_objCursor >= _activeCount) { _objCursor = 0; }
+                RefreshObjectiveUnit(_activeUnit[_objCursor], tag);
+                _objCursor++;
+            }
+        }
+
+        /// 새로 켜진 유닛을 목록에 넣는다(배치 번호가 바뀐 직후엔 전부, 아니면 이번 프레임 몫만 훑는다).
+        private void ScanUnits()
+        {
+            if (_unitCount <= 0 || _activeUnit == null) { return; }
+            int dep = Generator != null ? Generator.GetDeployCount() : 0;
+            if (dep != _idleDeploy) { _idleDeploy = dep; _idleWakeUntil = Time.time + UNIT_WAKE_WINDOW; }
+            int from = 0;
+            int to = _unitCount;
+            if (Time.time >= _idleWakeUntil)
+            {
+                int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / ACTIVE_SCAN_TIME), 1, _unitCount);
+                from = _scanCursor;
+                to = Mathf.Min(from + step, _unitCount);
+                _scanCursor = to >= _unitCount ? 0 : to;
+            }
+            int tag = -1;
             for (int u = from; u < to; u++)
             {
-                _unitHidden[u] = _unitCat[u] == ACO_MissionGenerator.CAT_PART && Generator.IsUnitSuppressed(_unitCat[u], _unitIdx[u]);
-                // 물속의 잠수함 선체(같은 번호의 SLCM · 소나는 따로 켜지고 꺼진다)
-                if (_unitCat[u] == ACO_MissionGenerator.CAT_HVT && Generator.IsHvtHidden(_unitIdx[u]) && _unitTransform[u] == Generator.HighValueTargets[_unitIdx[u]].transform) { _unitHidden[u] = true; }
-                // TEL: 탄도탄이 뜨면 공중 표적으로 그린다
-                if (_unitCat[u] == ACO_MissionGenerator.CAT_GROUND && Generator.IsTelUnit(_unitIdx[u]))
-                {
-                    bool airborne = Generator.IsTelAirborne(_unitIdx[u]);
-                    _unitKind[u] = airborne ? KIND_AIR : KIND_GROUND;
-                    ACO_TelUnit tel = _unitTel[u];
-                    if (tel != null) { _unitLabel[u] = airborne ? tel.MissileLabel : tel.MarkerLabel; }
-                }
-                // 도시 차량: 식별 전에는 이름을 숨긴다(초점 · 락온 정보 줄도 ?)
-                ACO_CityVehicle city = _unitCity[u];
-                if (city != null) { _unitLabel[u] = city.Identified ? city.MarkerLabel : "?"; }
-                // 막힘 표시 부위: 드러나기 전엔 JAMMED
-                ACO_FortressPart jp = _unitPart[u];
-                if (jp != null) { _unitLabel[u] = jp.GetMarkerText(); }
-                if (_unitFriendly[u]) { _unitObjective[u] = false; }
-                else if (Manager == null) { _unitObjective[u] = _unitCat[u] == ACO_MissionGenerator.CAT_HVT; }
-                else { _unitObjective[u] = tag != 0 && Generator.GetUnitTag(_unitCat[u], _unitIdx[u]) == tag; }
+                if (_unitListed[u]) { continue; }
+                Transform t = _unitTransform[u];
+                if (t == null || !t.gameObject.activeInHierarchy) { continue; }
+                _unitListed[u] = true;
+                _activeUnit[_activeCount] = u;
+                _activeCount++;
+                // 그리기 전에 목표 · 숨김 · 이름을 맞춘다(지난 미션 값으로 한 프레임 그려지지 않게)
+                if (tag < 0) { tag = Manager != null ? Manager.GetActiveObjectiveTag() : 0; }
+                RefreshObjectiveUnit(u, tag);
             }
+        }
+
+        private void RefreshObjectiveUnit(int u, int tag)
+        {
+            _unitHidden[u] = _unitCat[u] == ACO_MissionGenerator.CAT_PART && Generator.IsUnitSuppressed(_unitCat[u], _unitIdx[u]);
+            // 물속의 잠수함 선체(같은 번호의 SLCM · 소나는 따로 켜지고 꺼진다)
+            if (_unitCat[u] == ACO_MissionGenerator.CAT_HVT && Generator.IsHvtHidden(_unitIdx[u]) && _unitTransform[u] == Generator.HighValueTargets[_unitIdx[u]].transform) { _unitHidden[u] = true; }
+            // TEL: 탄도탄이 뜨면 공중 표적으로 그린다
+            if (_unitCat[u] == ACO_MissionGenerator.CAT_GROUND && Generator.IsTelUnit(_unitIdx[u]))
+            {
+                bool airborne = Generator.IsTelAirborne(_unitIdx[u]);
+                _unitKind[u] = airborne ? KIND_AIR : KIND_GROUND;
+                ACO_TelUnit tel = _unitTel[u];
+                if (tel != null) { _unitLabel[u] = airborne ? tel.MissileLabel : tel.MarkerLabel; }
+            }
+            // 도시 차량: 식별 전에는 이름을 숨긴다(초점 · 락온 정보 줄도 ?)
+            ACO_CityVehicle city = _unitCity[u];
+            if (city != null) { _unitLabel[u] = city.Identified ? city.MarkerLabel : "?"; }
+            // 막힘 표시 부위: 드러나기 전엔 JAMMED
+            ACO_FortressPart jp = _unitPart[u];
+            if (jp != null) { _unitLabel[u] = jp.GetMarkerText(); }
+            if (_unitFriendly[u]) { _unitObjective[u] = false; }
+            else if (Manager == null) { _unitObjective[u] = _unitCat[u] == ACO_MissionGenerator.CAT_HVT; }
+            else { _unitObjective[u] = tag != 0 && Generator.GetUnitTag(_unitCat[u], _unitIdx[u]) == tag; }
         }
 
         private string ReadLabel(UdonSharpBehaviour unit, string fallback)
@@ -502,6 +608,8 @@ namespace ACO
             _inInterior = Interior != null && Interior.Contains(headPos);
             Vector3 headFwd = headRot * Vector3.forward;
             Vector3 headUp = headRot * Vector3.up;
+            _jam = Contacts != null && Contacts.JamNoiseEnabled ? Contacts.LocalJamStrength : 0f;   // ECM 노이즈(6-385)
+            _jamBucket = Mathf.FloorToInt(Time.time * 10f);
 
             if (_inInterior)
             {
@@ -510,45 +618,11 @@ namespace ACO
             }
             _clearedInside = false;
 
-            // 유닛이 하나도 안 켜져 있으면(로비 · 자유비행) 유닛 루프와 목표 갱신을 0.5초마다만 한다. 배치 번호가 바뀌면(미션 시작 · 증원) 바로(2026-12-01)
-            bool unitPass = true;
-            bool woke = false;
-            if (!_unitsActive)
+            // 켜진 유닛 목록(6-390): 새로 켜진 유닛을 찾아 넣고(넣을 때 목표 · 숨김 · 이름을 맞춘다), 목표 갱신은 켜진 유닛만 ObjectiveRefreshInterval에 한 바퀴
+            if (Generator != null)
             {
-                // 배치 번호가 바뀌면 UNIT_WAKE_WINDOW 동안은 매 프레임 찾는다(비오너: 번호가 먼저 오고 유닛은 2프레임 뒤부터 8개씩 켜진다 — 2026-12-01 검토)
-                int dep = Generator != null ? Generator.GetDeployCount() : 0;
-                if (dep != _idleDeploy) { _idleDeploy = dep; _idleWakeUntil = Time.time + UNIT_WAKE_WINDOW; }
-                if (Time.time >= _idleWakeUntil && Time.time < _unitIdleNext) { unitPass = false; }
-                else
-                {
-                    _unitIdleNext = Time.time + UNIT_IDLE_INTERVAL;
-                    // 켜진 유닛이 있나만 본다 — 없으면 그릴 것도 없다
-                    unitPass = false;
-                    for (int u = 0; u < _unitCount; u++)
-                    {
-                        Transform pt = _unitTransform[u];
-                        if (pt != null && pt.gameObject.activeInHierarchy) { unitPass = true; break; }
-                    }
-                    woke = unitPass;
-                }
-            }
-
-            // 목표 · 숨김 · 이름: ObjectiveRefreshInterval에 한 바퀴, 매 프레임 조금씩(예전엔 0.5초마다 유닛 전부를 한 프레임에 — 끊김)
-            if (unitPass && Generator != null && _unitCount > 0)
-            {
-                if (woke)
-                {
-                    // 쉬다가 유닛이 켜졌다 — 그리기 전에 그동안 멈춰 있던 목표 · 숨김 · 이름을 한 번에 맞춘다(지난 미션 값으로 한 프레임 그려지지 않게)
-                    RefreshObjectiveRange(0, _unitCount);
-                    _objCursor = 0;
-                }
-                else
-                {
-                    int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / Mathf.Max(ObjectiveRefreshInterval, 0.05f)), 1, _unitCount);
-                    int end = Mathf.Min(_objCursor + step, _unitCount);
-                    RefreshObjectiveRange(_objCursor, end);
-                    _objCursor = end >= _unitCount ? 0 : end;
-                }
+                ScanUnits();
+                RefreshActiveObjectives();
             }
             _dtTick = Time.time >= _dtNext;
             if (_dtTick) { _dtNext = Time.time + DIST_TEXT_INTERVAL; }
@@ -570,7 +644,8 @@ namespace ACO
                 if (FrameRenderers != null && f < FrameRenderers.Length && FrameRenderers[f]) { FrameRenderers[f].enabled = true; }
             }
             _hiddenCount = 0;
-            for (int k = 0; k < MAX_LOCKS; k++) { _lockMarker[k] = -1; _lockSize[k] = baseSize; }
+            for (int k = 0; k < MAX_LOCKS; k++) { _lockMarker[k] = -1; _lockSize[k] = baseSize; _crewMarker[k] = -1; }
+            ReadCrew();
 
             int used = 0;
             // 항모를 먼저(마커 풀이 꽉 차도 빠지지 않게)
@@ -580,19 +655,33 @@ namespace ACO
             float focusAngle = LookAngle;
             float focusDist = 0f;
 
-            int unitEnd = unitPass ? _unitCount : 0;
-            bool anyUnitActive = false;
-            for (int u = 0; u < unitEnd && used < Markers.Length; u++)
+            for (int ai = 0; ai < _activeCount && used < Markers.Length; ai++)
             {
+                int u = _activeUnit[ai];
                 Transform t = _unitTransform[u];
-                if (t == null || !t.gameObject.activeInHierarchy) { continue; }
-                anyUnitActive = true;
+                if (t == null || !t.gameObject.activeInHierarchy)
+                {
+                    // 꺼졌다(풀로 돌아감) — 목록에서 빼고 마지막 것을 이 자리로
+                    _unitListed[u] = false;
+                    _activeCount--;
+                    _activeUnit[ai] = _activeUnit[_activeCount];
+                    ai--;
+                    continue;
+                }
                 SaccTarget health = _unitHealth[u];
                 if (health != null && health.Health <= 0f) { continue; }
                 if (_unitHidden[u]) { continue; }
 
                 bool objective = _unitObjective[u];
                 bool friendly = _unitFriendly[u];
+                // IFF 위장(6-382 8294SQ): 정체를 드러내기 전엔 아군 마커 · 아군 이름(목표 색도 숨긴다)
+                ACO_AceBase ace = _unitAce[u];
+                bool disguised = ace != null && ace.IsDisguised();
+                if (disguised) { friendly = true; objective = false; }
+                // 정체 공개 지지직(6-387): 공개 직후 잠깐 아군(위장 이름 · 파랑)과 적을 초당 약 8번 번갈아 보이며 흔들린다
+                float flick = ace != null && !disguised ? ace.RevealFlicker : 0f;
+                bool flickAlly = flick > 0f && (Mathf.FloorToInt(Time.time * 16f) & 1) == 0;
+                if (flickAlly) { friendly = true; objective = false; }
                 ACO_CityVehicle city = _unitCity[u];
                 bool unknown = city != null && !city.Identified;
                 bool civilian = city != null && city.Identified && !city.IsEnemy;
@@ -600,6 +689,10 @@ namespace ACO
                 // 락온 중인 표적: 테두리를 락온 지점(락온 표적 오브젝트 — 마름모가 쫓는 자리)에 그린다(유닛 기준점과 달라 위에서 보면 어긋났다)
                 int lockK = -1;
                 for (int k = 0; k < MAX_LOCKS; k++) { if (_lockUnit[k] == u) { lockK = k; break; } }
+                // 동료(다른 좌석)가 락온을 시도하는 표적(6-393): 내 락온처럼 머리 뒤 · 재밍에도 빠지지 않는다
+                int crewK = -1;
+                if (_crewAny) { for (int k = 0; k < MAX_LOCKS; k++) { if (_crewUnit[k] == u) { crewK = k; break; } } }
+                bool keep = lockK >= 0 || crewK >= 0;
                 Vector3 point = t.position;
                 ACO_Warship anchorShip = _unitWarship[u];
                 if (anchorShip != null && anchorShip.MarkerAnchor != null) { point = anchorShip.MarkerAnchor.position; }
@@ -610,7 +703,21 @@ namespace ACO
 
                 float dist = Mathf.Sqrt(sq);
                 Vector3 dir = d / dist;
-                if (lockK < 0 && Vector3.Dot(headFwd, dir) < BEHIND_DOT) { continue; }   // 머리 뒤 — 보이지 않는다
+                if (!keep && Vector3.Dot(headFwd, dir) < BEHIND_DOT) { continue; }   // 머리 뒤 — 보이지 않는다
+                if (flick > 0f)
+                {
+                    float fa = RevealJitterDegrees * Mathf.Deg2Rad * flick;
+                    Vector3 fr = Vector3.Cross(headUp, dir);
+                    dir = (dir + fr * ((JamHash(u, 5) - 0.5f) * 2f * fa) + headUp * ((JamHash(u, 6) - 0.5f) * 2f * fa)).normalized;
+                }
+                if (_jam > 0f)
+                {
+                    // ECM 노이즈(6-385): 0.1초마다 유닛별로 살짝 흔들리고 가끔 끊긴다(락온 중인 표적은 끊기지 않는다)
+                    if (!keep && JamHash(u, 3) < _jam * JamDropChance) { continue; }
+                    float a = JamJitterDegrees * Mathf.Deg2Rad * _jam;
+                    Vector3 right = Vector3.Cross(headUp, dir);
+                    dir = (dir + right * ((JamHash(u, 1) - 0.5f) * 2f * a) + headUp * ((JamHash(u, 2) - 0.5f) * 2f * a)).normalized;
+                }
                 int kind = _unitKind[u];
                 if (friendly) { kind = kind == KIND_AIR ? KIND_FRIENDLY_AIR : KIND_FRIENDLY_GROUND; }
                 else if (unknown) { kind = KIND_UNKNOWN; }
@@ -631,7 +738,7 @@ namespace ACO
 
                 if (_markerKind[used] != kind) { SetMarkerKind(used, kind); }
                 // 아군 위 이름은 유닛마다 다를 수 있다.
-                if (friendly) { SetTopText(used, _unitLabel[u]); }
+                if (friendly) { SetTopText(used, disguised ? ace.GetAceName() : (flickAlly ? ace.GetDisguiseName() : _unitLabel[u])); }
 
                 if (lockK >= 0)
                 {
@@ -639,6 +746,12 @@ namespace ACO
                     _lockDist[lockK] = dist;
                     _lockSize[lockK] = size;
                     StyleLockMarker(used, lockK);
+                }
+                if (crewK >= 0)
+                {
+                    _crewMarker[crewK] = used;
+                    _crewDir[crewK] = dir;
+                    _crewSize[crewK] = size;
                 }
 
                 float angle = Vector3.Angle(headFwd, dir);
@@ -651,8 +764,6 @@ namespace ACO
                 }
                 used++;
             }
-
-            if (unitPass) { _unitsActive = anyUnitActive; }
 
             // 아군기: 다른 플레이어가 탄 참가자 기체 — 파란 테두리 + WINGMAN 칸 번호(목표처럼 멀리서도 보인다)
             if (ShowWingmen && Flow != null && Flow.Aircraft != null)
@@ -794,6 +905,7 @@ namespace ACO
             if (crossMarker >= 0 && crossMarker < _infoUnitFor.Length && _infoUnitFor[crossMarker] < 0) { _infoUnitFor[crossMarker] = crossUnit; _infoDistFor[crossMarker] = crossDist; }
             UpdateInfo(focusMarker, focusUnit);
             UpdateDiamonds(headPos, headUp);
+            UpdateCrew(headPos, headUp);
         }
 
         /// 지원 유닛 하나: 아군기처럼 파란 사각 테두리 + 이름(같은 화면 크기, 원근 축소). 그렸으면 used + 1.
@@ -829,6 +941,97 @@ namespace ACO
             for (int i = 0; i < _infoUnitFor.Length; i++) { _infoUnitFor[i] = -1; }
             UpdateInfo(-1, -1);
             UpdateDiamonds(headPos, headUp);
+            for (int k = 0; k < MAX_LOCKS; k++) { _crewMarker[k] = -1; }
+            UpdateCrew(headPos, headUp);
+        }
+
+        /// 동료 락온(6-393): 지금 탄 기체를 찾아(CREW_RESCAN마다) 내 락온 칸 코드를 넘기고(보낼지는 기체 쪽이 정한다), 동료 것을 읽는다.
+        private bool _crewReady;
+        private bool _crewGroupsOk;
+        private void ReadCrew()
+        {
+            if (!_crewReady)
+            {
+                _crewReady = true;
+                // 배열 null 비교 · 복사는 길이만큼 비싸 처음 한 번만(6-390 교훈)
+                int n = WeaponVehicleUpgrades != null ? WeaponVehicleUpgrades.Length : 0;
+                _crewGroupsOk = n > 0 && n == _weaponGroups;
+            }
+            if (!_crewGroupsOk) { return; }
+            if (Time.time >= _crewScanAt)
+            {
+                _crewScanAt = Time.time + CREW_RESCAN;
+                _crewUp = null;
+                for (int g = 0; g < _weaponGroups; g++)
+                {
+                    SaccEntity v = WeaponVehicles[g];
+                    if (v != null && v.InVehicle) { _crewUp = WeaponVehicleUpgrades[g]; break; }
+                }
+            }
+            if (_crewUp == null)
+            {
+                if (_crewAny) { _crewAny = false; for (int k = 0; k < MAX_LOCKS; k++) { _crewUnit[k] = -1; } }
+                return;
+            }
+            // 보내기: 칸 = 유닛 + 1(못 찾은 표적은 0), 락온되면 위 비트
+            for (int k = 0; k < MAX_LOCKS; k++)
+            {
+                int unit = _lockObj[k] != null ? _lockUnit[k] : -1;
+                _crewOut[k] = unit >= 0 && unit < ACO_VehicleUpgrades.CREW_UNIT_MASK ? (unit + 1) | (_lockLocked[k] ? ACO_VehicleUpgrades.CREW_LOCKED : 0) : 0;
+            }
+            _crewUp.CrewPublish(_crewOut);
+            // 받기
+            bool any = _crewUp.HasCrewLocks();
+            if (any)
+            {
+                int[] codes = _crewUp.GetCrewCodes();
+                for (int k = 0; k < MAX_LOCKS; k++)
+                {
+                    int c = codes[k];
+                    int unit = (c & ACO_VehicleUpgrades.CREW_UNIT_MASK) - 1;
+                    _crewUnit[k] = unit >= 0 && unit < _unitCount ? unit : -1;
+                    _crewLocked[k] = (c & ACO_VehicleUpgrades.CREW_LOCKED) != 0;
+                }
+                string text = _crewUp.CrewFromPilot() ? CrewPilotLabel : CrewWsoLabel;
+                if (text != _crewText)
+                {
+                    _crewText = text;
+                    for (int k = 0; k < MAX_LOCKS; k++) { if (CrewLabels != null && k < CrewLabels.Length && CrewLabels[k]) { CrewLabels[k].text = text; } }
+                }
+            }
+            else if (_crewAny) { for (int k = 0; k < MAX_LOCKS; k++) { _crewUnit[k] = -1; } }
+            _crewAny = any;
+        }
+
+        /// 동료 락온 테두리: 그 표적 마커와 같은 방향 · CrewFrameScale배 크기, 시도 중엔 깜빡이고(렌더러만 껐다 켠다) 락온되면 켜진 채로.
+        private void UpdateCrew(Vector3 headPos, Vector3 headUp)
+        {
+            if (CrewFrames == null) { return; }
+            int n = Mathf.Min(CrewFrames.Length, MAX_LOCKS);
+            bool blinkOn = Mathf.FloorToInt(Time.time * CrewBlinkRate * 2f) % 2 == 0;
+            for (int k = 0; k < n; k++)
+            {
+                Transform f = CrewFrames[k];
+                bool show = f != null && _crewMarker[k] >= 0;
+                if (show != _crewOn[k])
+                {
+                    _crewOn[k] = show;
+                    if (f != null) { f.gameObject.SetActive(show); }
+                }
+                if (!show) { continue; }
+                Vector3 dir = _crewDir[k];
+                float near = CrewFrameNear;
+                f.SetPositionAndRotation(headPos + dir * (DisplayDistance * near), Quaternion.LookRotation(dir, headUp));
+                float sc = _crewSize[k] * CrewFrameScale * near;
+                f.localScale = new Vector3(sc, sc, sc);
+                bool visible = _crewLocked[k] || blinkOn;
+                if (visible != _crewShown[k])
+                {
+                    _crewShown[k] = visible;
+                    if (CrewFrameRenderers != null && k < CrewFrameRenderers.Length && CrewFrameRenderers[k]) { CrewFrameRenderers[k].enabled = visible; }
+                    if (CrewLabelRenderers != null && k < CrewLabelRenderers.Length && CrewLabelRenderers[k]) { CrewLabelRenderers[k].enabled = visible; }
+                }
+            }
         }
 
         /// 무기의 락온 칸들을 읽어 칸별 표시 상태를 맞춘다. 칸의 표적이 바뀌면 깜빡임을 다시 시작하고 마름모를 새로 출발시킨다.
@@ -1277,6 +1480,13 @@ namespace ACO
                 else if (level == 2) { mat = HealthLowMaterial; }
                 HealthFillRenderers[focusMarker].sharedMaterial = mat;
             }
+        }
+
+        /// ECM 노이즈용 0~1 난수 — 유닛 · 0.1초 구간 · 용도마다 같은 값(프레임마다 바뀌지 않게).
+        private float JamHash(int i, int salt)
+        {
+            float x = Mathf.Sin(i * 12.9898f + _jamBucket * 78.233f + salt * 37.719f) * 43758.5453f;
+            return x - Mathf.Floor(x);
         }
 
         private string UnitLabel(int u)

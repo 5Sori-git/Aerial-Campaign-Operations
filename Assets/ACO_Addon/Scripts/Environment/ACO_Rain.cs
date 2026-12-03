@@ -7,13 +7,15 @@ namespace ACO
     /// 비(로컬 연출, 동기화 없음). 빗방울 메시(셰이더 ACO/Rain)가 셰이더 안에서 카메라 둘레에 끝없이 반복되고,
     /// 이 스크립트는 프레임마다 머리 위치로 따라가며 머리의 속도(= 탄 기체 속도)를 머티리얼에 넘긴다 — 빗줄기가 상대 바람 방향으로 늘어난다.
     ///  - Intensity(0~1)로 켜고 끈다(FadeTime 동안 서서히). 0이면 렌더러·소리를 끄고 아무것도 안 한다.
-    ///  - 지붕 아래와 MaxAltitude 위(구름 위)에서는 내리지 않는다. 지붕 = 머리 위로 쏜 선이 ShelterLayers(Default·Environment)에 닿음(0.2초마다),
+    ///  - 지붕 아래와 MaxAltitude 위(구름 위)에서는 내리지 않는다. 구름 위로 나가거나 순간이동하면 페이드 없이 바로 바뀐다(6-399). 지붕 = 머리 위로 쏜 선이 ShelterLayers(Default·Environment)에 닿음(0.2초마다),
     ///    또는 ShelterBoxes(손으로 놓은 상자) 안. 기체 콜라이더는 레이어 17·31이라 조종석 안에서는 걸리지 않는다.
     ///  - 캐노피 빗방울(CanopyRenderer, 셰이더 ACO/CanopyRain): 기체를 조종·탑승 중일 때(Contacts.LocalVehicle) 머리를 감싸는 구를 기체 자세로 돌려
     ///    방울이 캐노피에 붙어 흐르게 한다 — 느리면 맺혀 흘러내리고 빠르면 위로 길게 넘어간다. 비가 안 오는 곳(지붕 아래·구름층 위)에 가면 CanopyDryTime 동안 마른다.
     ///  - 날씨 비 세기를 VRChat 셰이더 전역으로 넘긴다(내가 지붕 아래·구름 위여도 날씨 값 — 바다·땅은 비를 맞고 있다):
     ///    _UdonACORain(바다 빗방울 파문 — 비 세기를 FadeTime으로 섞은 값), _UdonACOWet(젖은 땅·나무 — WetTime 동안 젖고 DryTime 동안 마른다).
-    ///  - 날씨가 쓸 API: SetIntensity.
+    ///  - 눈(6-394): 같은 렌더러·메시에 눈 머티리얼(SnowMaterial, 셰이더 ACO/Snow)을 끼운다 — 비와 눈 중 하나만. 종류가 바뀌면 지금 것이 다 사라진 뒤 바꾼다.
+    ///    지붕 아래·구름 위에선 비처럼 그친다. 소리는 SnowSound(바람). 쌓인 눈 _UdonACOSnow(지형·나무·바다 — SnowCoverTime 동안 쌓이고 SnowMeltTime 동안 녹는다).
+    ///  - 날씨가 쓸 API: SetIntensity, SetSnow.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_Rain : UdonSharpBehaviour
     {
@@ -22,7 +24,9 @@ namespace ACO
         [Range(0f, 1f)] public float Intensity = 0f;
         [Tooltip("켜고 끌 때 걸리는 시간(초)")]
         public float FadeTime = 3f;
-        [Tooltip("이 고도(월드 Y) 위에서는 비가 안 온다(구름 위)")]
+        [Tooltip("머리가 한 프레임에 이만큼(m) 넘게 움직이면 순간이동으로 보고 페이드 없이 도착한 곳 상태로 바꾼다(6-399 — 900m/s · 20fps도 45m라 오인하지 않는다)")]
+        public float TeleportSnap = 150f;
+        [Tooltip("이 고도(월드 Y) 위에서는 비가 안 온다(구름 위) — 넘는 순간 바로 끈다(6-399)")]
         public float MaxAltitude = 1500f;
         [Tooltip("지붕 아래 상자 — 이 트랜스폼의 단위 상자(위치·회전·크기 = 상자) 안에서는 비가 안 온다(격납고 등). 콜라이더가 아니라 물리에 영향 없음")]
         public Transform[] ShelterBoxes;
@@ -59,7 +63,25 @@ namespace ACO
         [Tooltip("비가 그친 뒤 다 마르는 시간(초)")]
         public float DryTime = 60f;
 
+        [Header("눈 (6-394)")]
+        [Tooltip("눈송이 머티리얼(셰이더 ACO/Snow). 비면 눈이 내리지 않는다(쌓인 눈은 그대로)")]
+        public Material SnowMaterial;
+        [Range(0f, 1f)] public float SnowIntensity = 0f;
+        [Tooltip("눈 소리 루프(바람, 2D). 세기에 맞춰 볼륨이 바뀐다")]
+        public AudioSource SnowSound;
+        public float SnowSoundVolume = 0.35f;
+        [Tooltip("눈이 와서 땅·나무가 다 덮이는 시간(초)")]
+        public float SnowCoverTime = 8f;
+        [Tooltip("눈이 그친 뒤 다 녹는 시간(초)")]
+        public float SnowMeltTime = 8f;
+
         private Material _material;
+        private Material _rainMat;
+        private Material _snowMat;
+        private bool _snowShown;
+        private int _idSnow;
+        private float _snowCover;
+        private float _sentSnow = -1f;
         private Material _canopyMat;
         private float _current;
         private float _canopy;
@@ -78,7 +100,16 @@ namespace ACO
         {
             if (RainRenderer)
             {
-                _material = RainRenderer.material;
+                // 눈 머티리얼 사본을 먼저 만들고 비 머티리얼로 되돌린다 — 종류가 바뀌면 sharedMaterial만 바꿔 끼운다
+                if (SnowMaterial)
+                {
+                    Material rainShared = RainRenderer.sharedMaterial;
+                    RainRenderer.sharedMaterial = SnowMaterial;
+                    _snowMat = RainRenderer.material;
+                    RainRenderer.sharedMaterial = rainShared;
+                }
+                _rainMat = RainRenderer.material;
+                _material = _rainMat;
                 RainRenderer.enabled = false;
             }
             if (CanopyRenderer)
@@ -87,8 +118,10 @@ namespace ACO
                 CanopyRenderer.gameObject.SetActive(false);
             }
             if (RainSound) { RainSound.volume = 0f; }
+            if (SnowSound) { SnowSound.volume = 0f; }
             _idRain = VRCShader.PropertyToID("_UdonACORain");
             _idWet = VRCShader.PropertyToID("_UdonACOWet");
+            _idSnow = VRCShader.PropertyToID("_UdonACOSnow");
             SendGlobals();
         }
 
@@ -99,21 +132,35 @@ namespace ACO
 
             VRCPlayerApi lp = Networking.LocalPlayer;
             if (!Utilities.IsValid(lp) || !_material) { return; }
-            if (Intensity <= 0f && _current <= 0f && _canopy <= 0f) { _hasLast = false; return; }
+            // 비와 눈 중 하나만 — 눈이 오면 눈(눈 머티리얼이 없으면 아무것도 안 내린다)
+            bool wantSnow = SnowIntensity > 0f;
+            float want = wantSnow ? (_snowMat ? SnowIntensity : 0f) : Intensity;
+            if (want <= 0f && _current <= 0f && _canopy <= 0f) { _hasLast = false; return; }
 
             Vector3 head = lp.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
-            float target = Intensity;
-            if (head.y > MaxAltitude || InShelter(head)) { target = 0f; }
-            _current = Mathf.MoveTowards(_current, target, dt / Mathf.Max(FadeTime, 0.01f));
+            // 순간이동(리스폰 · 함내 문 · 텔레포터 — 한 프레임에 TeleportSnap 넘게)이면 페이드 없이 도착한 곳 상태로, 층운 위(MaxAltitude)로 나가면 바로 끈다(6-399)
+            bool jump = _hasLast && (head - _lastHead).sqrMagnitude > TeleportSnap * TeleportSnap;
+            bool above = head.y > MaxAltitude;
+            float target = want;
+            if (above || InShelter(head)) { target = 0f; }
+            if (jump || above) { _current = 0f; }
+            // 종류가 바뀌면 지금 것이 다 사라진 뒤 머티리얼을 바꾼다
+            if (wantSnow != _snowShown)
+            {
+                if (_current <= 0f)
+                {
+                    _snowShown = wantSnow;
+                    _material = _snowShown && _snowMat ? _snowMat : _rainMat;
+                    RainRenderer.sharedMaterial = _material;
+                }
+                else { target = 0f; }
+            }
+            _current = jump ? target : Mathf.MoveTowards(_current, target, dt / Mathf.Max(FadeTime, 0.01f));
 
             bool on = _current > 0.001f;
             if (RainRenderer.enabled != on) { RainRenderer.enabled = on; }
-            if (RainSound)
-            {
-                RainSound.volume = _current * SoundVolume;
-                if (on && !RainSound.isPlaying) { RainSound.Play(); }
-                else if (!on && RainSound.isPlaying) { RainSound.Stop(); }
-            }
+            PlayLoop(RainSound, _snowShown ? 0f : _current * SoundVolume);
+            PlayLoop(SnowSound, _snowShown ? _current * SnowSoundVolume : 0f);
 
             // 머리 속도(순간이동·리스폰은 무시)
             if (_hasLast)
@@ -124,11 +171,23 @@ namespace ACO
             _lastHead = head;
             _hasLast = true;
 
-            UpdateCanopy(lp, head, target, dt);
+            UpdateCanopy(lp, head, _snowShown ? 0f : target, dt);
             if (!on) { return; }
             transform.position = head;
             _material.SetVector("_CamVel", new Vector4(_velocity.x, _velocity.y, _velocity.z, 0f));
             _material.SetFloat("_Intensity", _current);
+        }
+
+        private void PlayLoop(AudioSource src, float volume)
+        {
+            if (!src) { return; }
+            if (volume <= 0.0005f)
+            {
+                if (src.isPlaying) { src.Stop(); }
+                return;
+            }
+            src.volume = volume;
+            if (!src.isPlaying) { src.Play(); }
         }
 
         /// 캐노피 빗방울: 기체에 탔을 때만, 비 맞는 곳이면 빗방울이 늘고(FadeTime) 아니면 마른다(CanopyDryTime). 구는 머리 위치 + 기체 자세.
@@ -165,15 +224,20 @@ namespace ACO
             float wetTarget = Mathf.Clamp01(Intensity * 1.2f);
             float rate = wetTarget > _wet ? 1f / Mathf.Max(WetTime, 0.01f) : 1f / Mathf.Max(DryTime, 0.01f);
             _wet = Mathf.MoveTowards(_wet, wetTarget, dt * rate);
-            if (Mathf.Abs(_weatherRain - _sentRain) > 0.002f || Mathf.Abs(_wet - _sentWet) > 0.002f) { SendGlobals(); }
+            float snowTarget = SnowIntensity > 0f ? 1f : 0f;
+            float snowRate = snowTarget > _snowCover ? 1f / Mathf.Max(SnowCoverTime, 0.01f) : 1f / Mathf.Max(SnowMeltTime, 0.01f);
+            _snowCover = Mathf.MoveTowards(_snowCover, snowTarget, dt * snowRate);
+            if (Mathf.Abs(_weatherRain - _sentRain) > 0.002f || Mathf.Abs(_wet - _sentWet) > 0.002f || Mathf.Abs(_snowCover - _sentSnow) > 0.002f) { SendGlobals(); }
         }
 
         private void SendGlobals()
         {
             _sentRain = _weatherRain;
             _sentWet = _wet;
+            _sentSnow = _snowCover;
             VRCShader.SetGlobalFloat(_idRain, _weatherRain);
             VRCShader.SetGlobalFloat(_idWet, _wet);
+            VRCShader.SetGlobalFloat(_idSnow, _snowCover);
         }
 
         public bool InShelter(Vector3 p)
@@ -207,6 +271,17 @@ namespace ACO
         public void SetIntensity(float intensity)
         {
             Intensity = Mathf.Clamp01(intensity);
+        }
+
+        /// 눈 세기(0 = 눈 없음). instant면 쌓인 눈도 바로(처음 날씨 — 새로 들어온 사람도 덮인 땅부터 본다).
+        public void SetSnow(float intensity, bool instant)
+        {
+            SnowIntensity = Mathf.Clamp01(intensity);
+            if (instant)
+            {
+                _snowCover = SnowIntensity > 0f ? 1f : 0f;
+                if (_idSnow != 0) { SendGlobals(); }
+            }
         }
     }
 }

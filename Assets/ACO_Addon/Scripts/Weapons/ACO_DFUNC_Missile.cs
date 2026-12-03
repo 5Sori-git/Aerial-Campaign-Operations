@@ -133,6 +133,8 @@ namespace ACO
         public ACO_AAGunSite[] InterceptSites;
         [Tooltip("CIWS 요격 관리자(6-379) — Bake가 넣는다. 미사일에 넘긴다")]
         public ACO_InterceptHub InterceptHub;
+        [Tooltip("유령 표적 복구(6-384 — Bake가 씬의 ACO_HitSyncWatch를 넣는다). 비면 안 한다")]
+        public ACO_HitSyncWatch HitWatch;
         [Tooltip("락온 진행 표시를 마름모 대신 십자로 그린다(특수무장 — 특수무장 슬롯 안의 모듈이면 Bake가 켠다)")]
         public bool CrossLockIndicator = false;
 
@@ -1357,6 +1359,7 @@ namespace ACO
             }
 
             if (best == null || !_pilot) { return; }
+            FixStaleDead(best);
             best.LastHitByPlayer = _localPlayer;
             best.LastHitWeaponType = LASER_WEAPON_TYPE;
             best.WeaponDamageTarget(LaserDps * Mathf.Max(LaserTick, 0.02f), gameObject, LASER_WEAPON_TYPE);
@@ -1538,6 +1541,7 @@ namespace ACO
             ordnance.PoolParent = null;
             ordnance.PoolOwner = this;
             ordnance.IsShooter = isShooter;
+            ordnance.HitWatch = HitWatch;
             ordnance.MaxSpeed = maxSpeed;
             ordnance.Acceleration = acceleration;
             ordnance.ProximityRadius = ProximityAnyEnemy ? ProximityRadius : 0f;   // 강화되지 않아 받는 쪽 무장 값
@@ -1689,6 +1693,7 @@ namespace ACO
                 missile.RetargetRange = LockRange;
                 missile.InterceptSites = InterceptSites;
                 missile.InterceptHub = InterceptHub;
+                missile.HitWatch = HitWatch;
                 missile.SeaSkim = SeaSkim;
                 missile.SkimAltitude = SkimAltitude;
                 missile.SkimTerminalDistance = SkimTerminalDistance;
@@ -1939,6 +1944,21 @@ namespace ACO
             if (_slotLoaded == null || i < 0 || i >= _slotLoaded.Length || !_slotLoaded[i]) { return 0f; }
             if (SlotReloadTime <= 0f) { return 1f; }
             return Mathf.Clamp01(1f - (_slotReadyAt[i] - Time.time) / SlotReloadTime);
+        }
+
+        /// 무적 의심 복구(2026-12-02): 맞은 표적이 이 화면에서 '죽음'으로 잘못 남아 있으면(SaccTarget.dead인데 체력 > 0 — 지난 미션의 격침 상태를 소유자 동기화로 못 지움)
+        /// SAV가 이 화면의 피해를 버린다(배는 떠 있는데 내 탄만 안 먹음). 죽음 표시를 풀어(체력 그대로 다시 읽기) 피해가 들어가게 한다. 체력 0이면 진짜 격침 — 그대로.
+        private void FixStaleDead(SaccTarget t)
+        {
+            if (t == null || t.Health <= 0f) { return; }
+            object d = t.GetProgramVariable("dead");
+            if (d != null && (bool)d)
+            {
+                t.SendCustomEvent("_onDeserialization");
+                VRCPlayerApi o = Networking.GetOwner(t.gameObject);
+                Debug.Log("[ACO_SYNC] 무적 의심 복구: " + t.gameObject.name + " 체력 " + t.Health.ToString("F0") + "/" + t.FullHealth.ToString("F0") + ", 오너 " + (Utilities.IsValid(o) ? o.displayName : "?"));
+            }
+            if (HitWatch != null) { HitWatch.Note(t); }   // 유령 표적 확인(6-384) — 맞힌 뒤 소유자 동기화가 안 오면 다시 보내기 요청
         }
     }
 }

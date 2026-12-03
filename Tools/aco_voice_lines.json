@@ -1360,6 +1360,16 @@
       "model": "eleven_v4"
     },
     {
+      "id": "submarine_n12",
+      "speaker": "enemy",
+      "path": "Submarine/Submarine_N12.mp3",
+      "text": "[urgent, shouting over alarms, strained] Critical damage! [fierce, commanding] Emergency dive!",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      }
+    },
+    {
       "id": "submarine_l03",
       "speaker": "awacs",
       "path": "Submarine/Submarine_L03.mp3",
@@ -2130,6 +2140,97 @@
       "path": "Hydra/Hydra_Fail.mp3",
       "text": "[grim] The carrier is lost... [heavy] All units, withdraw.",
       "model": "eleven_v4"
+    },
+    {
+      "id": "8294sq_start",
+      "speaker": "awacs",
+      "path": "8294SQ/8294SQ_Start.mp3",
+      "model": "eleven_v4",
+      "text": "[calm, routine, informative] All aircraft, friendly aircraft approaching the airspace."
+    },
+    {
+      "id": "8294sq_checkin",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_CheckIn.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.5
+      },
+      "text": "[calm, steady, professional military radio tone, polite but reserved, measured pace] AWACS, this is eighty-two ninety-four Squadron. We're here to support you. [matter-of-fact] Joining up now."
+    },
+    {
+      "id": "8294sq_linklost",
+      "speaker": "awacs",
+      "path": "8294SQ/8294SQ_LinkLost_Voice.wav",
+      "model": "eleven_v4",
+      "text": "[puzzled, tense, radio breaking up] All aircraft, heavy radio interference... [confused, alarmed, trailing off] The source is..."
+    },
+    {
+      "id": "8294sq_reveal",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_Reveal.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[cold, low, contemptuous, the friendly warmth completely gone] Eighty-two ninety-four, drop the act. [sharp, commanding] Weapons free."
+    },
+    {
+      "id": "8294sq_clear",
+      "speaker": "awacs",
+      "path": "8294SQ/8294SQ_Clear.mp3",
+      "model": "eleven_v4",
+      "text": "[relieved, slightly out of breath] ...Link restored. All aircraft, do you read? [bitter, quiet] Eighty-two ninety-four were spies... [warm, relieved] Good work holding out."
+    },
+    {
+      "id": "8294sq_approach",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_Approach.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.5
+      },
+      "text": "[calm, steady, professional military radio tone, reserved, measured pace] AWACS, we have the friendlies on radar. [matter-of-fact] Closing in to join."
+    },
+    {
+      "id": "8294sq_taunt",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_Taunt.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[cold, quiet, contemptuous, slow] Two years we flew your colors. [mocking, icy] You never once asked who we were."
+    },
+    {
+      "id": "8294sq_half",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_Half.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[calm but surprised, tense under the breath] Half the squadron... [grudging respect] They're better than the files said."
+    },
+    {
+      "id": "8294sq_last",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_Last.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[resolute, low, steady, no fear] Just me now. [determined] Then I'll make it count."
+    },
+    {
+      "id": "8294sq_down",
+      "speaker": "enemy",
+      "path": "8294SQ/8294SQ_Down.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[strained, last breath, fading, quiet] For the homeland..."
     }
   ]
 }

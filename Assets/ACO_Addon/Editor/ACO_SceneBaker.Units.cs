@@ -196,6 +196,55 @@ public partial class ACO_SceneBaker
         if (strike != null && (strike.Phase != phase || strike.Clouds != clouds)) { strike.Phase = phase; strike.Clouds = clouds; MarkChanged(strike); }
     }
 
+    /// 8294SQ(6-382) ↔ 같은 기체의 AI(AI.Ace가 있어야 생성기가 일반 배치에서 뺀다), 풀 순서로 번호 1~8, 페이즈 모듈.
+    /// 페이즈 ↔ 무전 · 참가자 기체(게임 진행) · 편대 목록, 무전 ↔ 페이즈(AWACS 통신 두절). 생성기 풀에 없으면 알린다.
+    private static void Bake8294()
+    {
+        ACO_Phase8294 phase = Object.FindObjectOfType<ACO_Phase8294>(true);
+        ACO_Chatter chatter = Object.FindObjectOfType<ACO_Chatter>(true);
+        ACO_GameFlow flow = Object.FindObjectOfType<ACO_GameFlow>(true);
+        var generators = new List<ACO_MissionGenerator>();
+        var aces = new List<ACO_Ace8294>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            generators.AddRange(root.GetComponentsInChildren<ACO_MissionGenerator>(true));
+            aces.AddRange(root.GetComponentsInChildren<ACO_Ace8294>(true));
+        }
+        var squad = new List<ACO_Ace8294>();
+        foreach (ACO_Ace8294 ace in aces)
+        {
+            ACO_NPCFighterAI ai = ace.GetComponentInParent<ACO_NPCFighterAI>(true);
+            if (ai == null) { Debug.LogWarning($"[ACO] 8294SQ '{ace.name}'이 NPC 전투기(ACO_NPCFighterAI) 안에 있지 않습니다.", ace); continue; }
+            if (ai.Ace != ace) { ai.Ace = ace; MarkChanged(ai); }
+            SaccFlightAndVehicles.SaccTarget health = ai.TargetHealth;
+            int number = squad.Count + 1;
+            if (ace.AI != ai || ace.Phase != phase || ace.Number != number || (health != null && ace.TargetHealth != health))
+            {
+                ace.AI = ai;
+                ace.Phase = phase;
+                ace.Number = number;
+                if (health != null) { ace.TargetHealth = health; }
+                MarkChanged(ace);
+            }
+            squad.Add(ace);
+            bool pooled = false;
+            foreach (ACO_MissionGenerator g in generators) { if (g.Fighters != null && System.Array.IndexOf(g.Fighters, ai) >= 0) { pooled = true; } }
+            if (!pooled) { Debug.LogWarning($"[ACO] 8294SQ '{ai.name}'이 미션 생성기 풀(Fighters)에 없습니다 — 생성기의 UnitPoolRoot 아래로 옮기세요(8294SQ 페이즈가 안 나온다).", ai); }
+        }
+        if (chatter != null && chatter.Blackout != phase) { chatter.Blackout = phase; MarkChanged(chatter); }
+        if (phase == null) { return; }
+        ACO_Ace8294[] arr = squad.ToArray();
+        bool same = phase.Squad != null && phase.Squad.Length == arr.Length;
+        for (int i = 0; same && i < arr.Length; i++) { if (phase.Squad[i] != arr[i]) { same = false; } }
+        if (!same || phase.Chatter != chatter || phase.Flow != flow)
+        {
+            phase.Squad = arr;
+            phase.Chatter = chatter;
+            phase.Flow = flow;
+            MarkChanged(phase);
+        }
+    }
+
     /// MR. S ↔ 같은 기체의 AI(AI.Ace가 있어야 생성기가 일반 배치에서 뺀다), 무전·내 기체(레이더 접촉)·태양(날씨의 Sun — 없으면 씬의 해).
     private static void BakeMrS()
     {
@@ -268,6 +317,49 @@ public partial class ACO_SceneBaker
         }
         if (linked > 0) { Debug.Log($"[ACO] 미사일 요격: 요격 CIWS {list.Length}문을 무장·런처 {linked}곳에 연결했습니다."); }
         if (hubLinked > 0) { Debug.Log($"[ACO] 미사일 요격: 요격 관리자를 무장·런처 {hubLinked}곳에 연결했습니다."); }
+    }
+
+    /// 유령 표적 복구(6-384 — 씬에 하나, ACO → Create Hit Sync Watch): 플레이어 무장(미사일 · 폭탄 · 레이저 — 쏠 때 탄에 넘긴다) · 기총 덤 · 지원 폭격 · CIC 타격에 잇는다.
+    private static void BakeHitSyncWatch()
+    {
+        ACO_HitSyncWatch watch = null;
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (watch == null) { watch = root.GetComponentInChildren<ACO_HitSyncWatch>(true); }
+        }
+        if (watch == null) { Debug.LogWarning("[ACO] 유령 표적 복구(ACO_HitSyncWatch)가 없습니다 — ACO → Create Hit Sync Watch(없으면 맞아도 안 죽는 유령 표적을 다시 맞추지 않는다)."); }
+        else
+        {
+            // 다시 보내기 요청의 표적 번호: 씬의 SaccTarget 전부(꺼진 것 포함, 계층 순서 — 모든 클라이언트가 같은 목록)
+            var all = new List<SaccFlightAndVehicles.SaccTarget>();
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects()) { all.AddRange(root.GetComponentsInChildren<SaccFlightAndVehicles.SaccTarget>(true)); }
+            SaccFlightAndVehicles.SaccTarget[] arr = all.ToArray();
+            bool same = watch.Targets != null && watch.Targets.Length == arr.Length;
+            for (int i = 0; same && i < arr.Length; i++) { if (watch.Targets[i] != arr[i]) { same = false; } }
+            if (!same) { watch.Targets = arr; MarkChanged(watch); Debug.Log($"[ACO] 유령 표적 복구: 표적 {arr.Length}개를 목록에 넣었습니다."); }
+        }
+        int linked = 0;
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_DFUNC_Missile c in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true)) { if (c.HitWatch != watch) { c.HitWatch = watch; MarkChanged(c); linked++; } }
+            foreach (ACO_GunDamageBonus c in root.GetComponentsInChildren<ACO_GunDamageBonus>(true)) { if (c.HitWatch != watch) { c.HitWatch = watch; MarkChanged(c); linked++; } }
+            foreach (ACO_SupportManager c in root.GetComponentsInChildren<ACO_SupportManager>(true)) { if (c.HitWatch != watch) { c.HitWatch = watch; MarkChanged(c); linked++; } }
+            foreach (ACO_CicStrike c in root.GetComponentsInChildren<ACO_CicStrike>(true)) { if (c.HitWatch != watch) { c.HitWatch = watch; MarkChanged(c); linked++; } }
+        }
+        if (linked > 0) { Debug.Log($"[ACO] 유령 표적 복구: {linked}곳에 연결했습니다."); }
+    }
+
+    /// ECM 노이즈(6-385): 표적 마커가 적 재밍 세기를 읽을 레이더 접촉(ACO_RadarContacts)을 잇는다. 비행 HUD는 이미 Contacts가 있다.
+    private static void BakeJamNoise()
+    {
+        ACO_RadarContacts contacts = Object.FindObjectOfType<ACO_RadarContacts>(true);
+        ACO_Phase8294 iff = Object.FindObjectOfType<ACO_Phase8294>(true);
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_TargetMarkers m in root.GetComponentsInChildren<ACO_TargetMarkers>(true)) { if (m.Contacts != contacts) { m.Contacts = contacts; MarkChanged(m); } }
+            // IFF MISMATCH(6-387): 비행 HUD ↔ 8294SQ 페이즈
+            foreach (ACO_FlightHud f in root.GetComponentsInChildren<ACO_FlightHud>(true)) { if (f.Iff8294 != iff) { f.Iff8294 = iff; MarkChanged(f); } }
+        }
     }
 
     private static bool SameSites(ACO_AAGunSite[] a, ACO_AAGunSite[] b)

@@ -54,8 +54,19 @@ namespace ACO
             return total;
         }
 
+        // SayTableAs 우선순위(2026-12-02 — 8294SQ 표를 다른 보스와 같은 형식으로 옮기며)
+        public const int SAY_VOICE = 0;   // 보통(페이즈 · 보스 대사 — VoiceQueueDelay)
+        public const int SAY_LOW = 1;     // 잡담 급(페이즈 대사 뒤, keep초보다 밀리면 버림)
+        public const int SAY_ACE = 2;     // 에이스 잡담(잡담 급 + 최대 AceLineKeep초)
+
         /// 표에서 이 상황의 줄을 위에서 아래로 차례로 넣는다. 글자·음성이 모두 빈 줄은 건너뛴다. {left} = left.
         protected void SayTable(int situation, string left, int[] events, int[] speakers, string[] texts, AudioClip[] clips)
+        {
+            SayTableAs(situation, left, events, speakers, texts, clips, SAY_VOICE, VoiceQueueDelay);
+        }
+
+        /// SayTable과 같고 우선순위(SAY_*)와 밀려도 되는 시간(keep초)을 고른다.
+        protected void SayTableAs(int situation, string left, int[] events, int[] speakers, string[] texts, AudioClip[] clips, int mode, float keep)
         {
             if (Chatter == null || events == null || texts == null) { return; }
             int n = Mathf.Min(events.Length, texts.Length);
@@ -67,13 +78,21 @@ namespace ACO
                 if (string.IsNullOrEmpty(text) && clip == null) { continue; }
                 if (!string.IsNullOrEmpty(text) && text.Contains("{left}")) { text = Chatter.Tr(text).Replace("{left}", left); }   // 숫자가 들어가는 줄은 넣기 전에 번역(6-175)
                 int speaker = speakers != null && i < speakers.Length ? speakers[i] : SPEAKER_AWACS;
-                if (speaker == SPEAKER_ENEMY) { Chatter.SayVoice(EnemyName, EnemyColor, text, clip, VoiceQueueDelay, ACO_Chatter.CH_ENEMY); }
-                else if (speaker == SPEAKER_ALLY) { Chatter.SayVoice(AllyName, AllyColor, text, clip, VoiceQueueDelay, ACO_Chatter.CH_ALLY); }
-                else if (speaker == SPEAKER_CREW) { Chatter.SayVoice(CrewName, CrewColor, text, clip, VoiceQueueDelay, ACO_Chatter.CH_ENEMY); }
-                else if (speaker == SPEAKER_SYSTEM) { Chatter.SayVoice(SystemName, SystemColor, text, clip, VoiceQueueDelay, ACO_Chatter.CH_ENEMY); }
-                else if (speaker == SPEAKER_ALLY_CREW) { Chatter.SayVoice(AllyCrewName, AllyCrewColor, text, clip, VoiceQueueDelay, ACO_Chatter.CH_ALLY); }
-                else { Chatter.SayControl(text, clip, VoiceQueueDelay); }
+                if (speaker == SPEAKER_ENEMY) { SayAs(mode, EnemyName, EnemyColor, text, clip, keep, ACO_Chatter.CH_ENEMY); }
+                else if (speaker == SPEAKER_ALLY) { SayAs(mode, AllyName, AllyColor, text, clip, keep, ACO_Chatter.CH_ALLY); }
+                else if (speaker == SPEAKER_CREW) { SayAs(mode, CrewName, CrewColor, text, clip, keep, ACO_Chatter.CH_ENEMY); }
+                else if (speaker == SPEAKER_SYSTEM) { SayAs(mode, SystemName, SystemColor, text, clip, keep, ACO_Chatter.CH_ENEMY); }
+                else if (speaker == SPEAKER_ALLY_CREW) { SayAs(mode, AllyCrewName, AllyCrewColor, text, clip, keep, ACO_Chatter.CH_ALLY); }
+                else if (mode == SAY_VOICE) { Chatter.SayControl(text, clip, keep); }
+                else { Chatter.SayControlLow(text, clip, keep); }
             }
+        }
+
+        private void SayAs(int mode, string who, Color color, string text, AudioClip clip, float keep, int channel)
+        {
+            if (mode == SAY_LOW) { Chatter.SayLow(who, color, text, clip, keep, channel); }
+            else if (mode == SAY_ACE) { Chatter.SayAce(who, color, text, clip, keep, channel); }
+            else { Chatter.SayVoice(who, color, text, clip, keep, channel); }
         }
     }
 }

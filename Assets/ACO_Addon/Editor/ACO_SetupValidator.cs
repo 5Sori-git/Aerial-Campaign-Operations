@@ -309,6 +309,32 @@ public partial class ACO_SetupValidator : EditorWindow
                     ACO_SceneBaker.BakeNeighbors();
                 });
             }
+            // 8294SQ(6-382 — 풀에 8기, 모델은 gitignore F-15S/MTD)
+            if (Object.FindObjectOfType<ACO_Phase8294>(true) != null)
+            {
+                int n8294 = 0;
+                if (gen.Fighters != null) { foreach (ACO_NPCFighterAI f in gen.Fighters) { if (f != null && AceOf(f) != null && AceOf(f).GetAceKind() == ACO_AceBase.KIND_8294) { n8294++; } } }
+                if (n8294 >= ACO_PrefabBuilder.Pool8294) { Add(g, OK, $"8294SQ {n8294}기", gen); }
+                else
+                {
+                    ACO_MissionGenerator genRef3 = gen;
+                    int need = ACO_PrefabBuilder.Pool8294 - n8294;
+                    Add(g, WARN, $"생성기 풀의 8294SQ가 {n8294}기입니다 — 8294SQ 페이즈가 {(n8294 > 0 ? $"{n8294}기로 나온다" : "나오지 않는다")}. [고치기]는 NPC_8294 {need}기를 풀 아래에 놓는다(프리팹이 없으면 만든다 — 모델 {ACO_PrefabBuilder.Fbx8294}).", gen, () =>
+                    {
+                        Transform parent = genRef3.UnitPoolRoot != null ? genRef3.UnitPoolRoot : genRef3.transform;
+                        if (!ACO_PrefabBuilder.Exists(ACO_PrefabBuilder.Prefab8294)) { ACO_PrefabBuilder.Build8294(); }
+                        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_PrefabBuilder.PathOf(ACO_PrefabBuilder.Prefab8294));
+                        if (prefab == null) { return; }
+                        for (int k = 0; k < need; k++)
+                        {
+                            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                            Undo.RegisterCreatedObjectUndo(go, "ACO 8294");
+                        }
+                        Debug.Log($"[ACO] NPC_8294 {need}기를 생성기 풀에 넣었습니다.");
+                        ACO_SceneBaker.BakeNeighbors();
+                    });
+                }
+            }
             // 잠수함 사출 무인기(6-217 — 풀에 SubDronePoolSize기)
             if (Object.FindObjectOfType<ACO_PhaseSubmarine>(true) != null)
             {
@@ -542,7 +568,7 @@ public partial class ACO_SetupValidator : EditorWindow
         // 뒷좌석 전방 카메라(6-363): 위 작은 화면 = 기수 위 카메라(예전 비행 정보 글자는 뒷자리 시선 HUD로)
         if (!ACO_AirframeInstaller.RearCockpitCurrent())
         {
-            Add(g, WARN, "F형 뒷좌석 화면이 예전 판입니다(위 작은 화면이 비행 정보 글자) — [고치기]는 E형 프리팹의 뒷좌석 화면을 다시 만들고(전방 카메라) Bake 한다.", null, () =>
+            Add(g, WARN, "F형 뒷좌석 화면이 예전 판입니다(위 작은 화면이 비행 정보 글자, 또는 글자가 자동 크기 맞춤이라 커졌다 작아졌다 함) — [고치기]는 E형 프리팹의 뒷좌석 화면을 다시 만들고(전방 카메라 · 고정 글자 크기) Bake 한다.", null, () =>
             {
                 ACO_AirframeInstaller.RebuildRearCockpit();
                 ACO_SceneBaker.BakeNeighbors();

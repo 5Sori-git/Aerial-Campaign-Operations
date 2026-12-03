@@ -25,9 +25,11 @@ public static class ACO_EngineSounds
         "NPC_FriendlyGunship",
         "ACO_TankerDrone", "ACO_GuardianDrone",
         "NPC_MrS",
+        "NPC_8294",
     };
-    private static readonly float[] Volumes = { 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.35f, 0.35f, 0.7f };
-    private static readonly float[] Ranges = { 2500f, 2500f, 2500f, 2500f, 2500f, 2500f, 2500f, 3500f, 3500f, 3500f, 2500f, 1200f, 1200f, 2500f };
+    // 전투기 · 에이스 0.7 → 0.4(사용자 2026-12-03 — 8294SQ 8기가 한꺼번에 나오면 너무 컸다), 폭격기 · 수송기 · 공격헬기 0.7, 드론 0.35
+    private static readonly float[] Volumes = { 0.4f, 0.4f, 0.4f, 0.4f, 0.4f, 0.4f, 0.4f, 0.7f, 0.7f, 0.7f, 0.7f, 0.35f, 0.35f, 0.4f, 0.4f };
+    private static readonly float[] Ranges = { 2500f, 2500f, 2500f, 2500f, 2500f, 2500f, 2500f, 3500f, 3500f, 3500f, 2500f, 1200f, 1200f, 2500f, 2500f };
 
     public const float RocketRange = 10000f;
     public const float RocketVolume = 1f;

@@ -188,8 +188,11 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
         BakeHudSettings();
         BakeRadio();
         BakeInterior();
+        BakeCarrierRadio();
         BakeRwr();
         BakeCiws();
+        BakeHitSyncWatch();
+        BakeJamNoise();
         BakeUnderwater();
         BakeGunWater();
         BakeDebugPanels();
@@ -211,6 +214,7 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
         BakeBorderlesss();
         BakeLunas();
         BakeMrS();
+        Bake8294();
         BakeSupport();
         BakeSky();
         BakeTargetAnimators();

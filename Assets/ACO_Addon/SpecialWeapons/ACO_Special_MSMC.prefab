@@ -140,14 +140,14 @@ MonoBehaviour:
   LaunchPoints: []
   LaunchVehicleForward: 0
   KeepLaunchPointDirection: 1
-  Damage: 100
+  Damage: 120
   MaxSpeed: 900
-  Acceleration: 506
+  Acceleration: 4000
   TurnRate: 140
   GuidanceMode: 0
   NavigationConstant: 3
-  ProximityRadius: 8
-  SplashRadius: 8
+  ProximityRadius: 15
+  SplashRadius: 20
   MinSplashFraction: 0.5
   MissileSplash: 1
   FullPartSplash: 0
@@ -156,6 +156,7 @@ MonoBehaviour:
   Spectator: {fileID: 0}
   InterceptSites: []
   InterceptHub: {fileID: 0}
+  HitWatch: {fileID: 0}
   CrossLockIndicator: 1
   IgnoreCountermeasures: 0
   ProximityAnyEnemy: 0

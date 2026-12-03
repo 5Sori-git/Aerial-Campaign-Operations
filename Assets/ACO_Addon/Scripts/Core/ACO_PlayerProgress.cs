@@ -132,7 +132,7 @@ namespace ACO
         public const int BOSS_FLAG_SOLO = 2;    // 위 + 출격 1명(나) + 미션 시작부터 있었음
         public const int BOSS_FLAG_PARTY = 4;   // 위 + 출격 4명 이상 + 미션 시작부터 있었음
         // 보스 기록 ID(페이즈 모듈 GetAchievementId와 같은 값) — 순서 = 기록판 순서. 절대 바꾸지 않는다(새 보스는 끝에)
-        private string[] _bossIds = new string[] { "borderless", "luna", "twins", "shade", "mrs", "fortress", "landship", "lance", "submarine", "caliburn", "hydra" };
+        private string[] _bossIds = new string[] { "borderless", "luna", "twins", "shade", "mrs", "fortress", "landship", "lance", "submarine", "caliburn", "hydra", "8294sq" };
 
         // 소모품(CONS_* 순서). 저장 ID는 절대 바꾸거나 재사용하지 않는다(인스펙터에 두지 않는다).
         public const int CONS_ARMOR = 0;      // 장갑판: 체력 배수

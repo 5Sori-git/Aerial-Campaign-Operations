@@ -1,12 +1,18 @@
-# 미션·페이즈 — 생성기·진행·실패·게임 흐름·페이즈 모듈·난이도
+# 미션·페이즈 — 생성기·진행·페이즈 모듈·게임 흐름·점수·실패
 
 > 설계 문서의 한 분야. 목차·작성 규칙은 `Docs/DESIGN.md`. 절 번호는 예전 DESIGN.md 그대로(코드 주석의 "DESIGN.md 6-xx"가 가리키는 번호).
+
+분류: 생성기·배치 / 미션 진행·페이즈 관리 / 페이즈 모듈 / 게임 흐름·출격 / 점수·랭크·실패
+
+각 분류는 설계 절 다음에 **수정 기록**(버그 고침 · 값 조정 · 정리)을 둔다. 다른 분야에도 통하는 교훈은 [공통 설계 규칙](00_common.md)에 모았다.
+
+## 생성기·배치
 
 ### 6-2. 미션 생성기 ✅ (`ACO_MissionGenerator`)
 
 - **풀 유닛의 SaccTarget 애니메이터**: `Target.controller`의 normal 상태는 클립 없이 Write Defaults로 되살리므로, 격추된 채 꺼졌다가 다시 켜지면 애니메이터가 다시 바인딩하며 파괴된 모습(모델 끔·파괴 모델 켬·락온 표적 끔)을 기본값으로 잡아 부활해도 락온이 안 됐다. Bake(`BakeTargetAnimators`)와 NPC 프리팹 빌더가 SaccTarget 애니메이터의 **Keep Animator State On Disable**을 켠다. 또 부활 때의 `SaccTarget.RespawnTarget()`은 2프레임 뒤에 부른다(막 켠 SaccTarget은 Start 전이라 예외로 멈춘다).
 
-- **스폰 = 풀 재배치.** SAV가 `AAMTargets`를 빌드 때 굽기 때문에(2.3) 런타임 생성 유닛은 락온이 안 된다. `UnitPoolRoot`(비면 생성기 자신) 아래에 NPC를 넉넉히 미리 배치해 두면 빌드 시(또는 `ACO → Bake NPC References`) `Fighters`/`GroundUnits`로 수집된다. 풀 유닛은 씬에서 **활성**으로 둔다(Start가 한 번 돌아야 재활성화 후 동작).
+- **스폰 = 풀 재배치.** SAV가 `AAMTargets`를 빌드 때 굽기 때문에(2.3) 런타임 생성 유닛은 락온이 안 된다. `UnitPoolRoot`(비면 생성기 자신) 아래에 NPC를 넉넉히 미리 배치해 두면 빌드 시(또는 `ACO → Bake NPC References`) `Fighters`/`GroundUnits`로 수집된다. 풀 유닛은 씬에서 켜 두든 꺼 두든 된다(2026-12-03 현행화 — 지금 씬은 166기 중 NPC_8294 8기만 켜져 있고 나머지는 꺼짐). 켜진 유닛은 `HidePoolOnStart`가 2프레임 뒤 숨기고, `AddPoolUnits`([고치기])는 꺼서 넣는다. 꺼진 채 처음 켜지면 Start가 그때 돌아 최대 체력을 늦게 잡던 문제는 Bake가 굽는 `BaseHealth`(6-249)로 막는다.
 - **흐름**: 월드에 들어오면 모든 클라이언트가 풀 유닛을 숨긴다(`HidePoolOnStart`, 유닛 Start 이후 2프레임) → 게임 진행이 브리핑 미리 배치(`RequestPreviewDeploy`) · 미션 시작(`RequestStartMission()`) → 전체 배치(배경 병력) → 미션 관리자가 페이즈마다 목표 배치 · 목표 지점 증원(`ReinforceAt`). 이미 배치를 받은 유닛은 숨기지 않으므로 늦게 들어와도 안전하다. 숨김 전 2프레임 동안은 편집기 배치 위치에 보일 수 있으니 풀은 눈에 안 띄는 곳에 모아 둔다.
 - **진입점** (누구나 호출 → 오너가 실행):
   - `RequestStartMission()` — 풀 전체 부활 + 전체 배치 = 배경 병력만(지상 그룹 `BackgroundGround`, 함대 `BackgroundShipGroups`, 전차 순찰 `BackgroundTankPlatoons`, 전투기 `BackgroundFighters`) — 고가치 표적은 페이즈가 배치한다(6-4). 같은 지형에 미리 배치가 있으면 그 배치를 그대로 확정하고, 지형은 다시 만들지 않는다(6-188).
@@ -28,6 +34,50 @@
 - **실행**: 위 진입점, 생성기 오브젝트 Interact = 미션 시작(`AllowInteract`, 콜라이더 필요), `GenerateOnStart`(배치가 없을 때 오너가 미션 시작).
 - 기즈모: 공역(노랑), 집결 범위(주황 점선), 안전지대 + 여유(초록), CAP 지점(하늘색 원 + 고도), 플레이 중 사용된 유닛에 점선과 고가치 표적(★ + 방공 링 반경).
 - ⚠ 공역 기본값은 ±200km. 지형(콜라이더)이 없는 곳은 Raycast가 실패해 지상 유닛이 덜 놓인다 — 실제 지형 범위에 맞춘다. 원점에서 수십 km 이상 떨어지면 float 정밀도 때문에 렌더링/물리 떨림이 생길 수 있다.
+- **배치 대기열**(생성기, 오너 로컬): 전체 배치 요청(미리 배치/미션)은 `QueueDeploy` 하나로 합쳐 지형이 다 세워진 뒤 한 번만 한다 — 지형 대기 루프는 늘 하나, 대기 중 요청은 종류(미션 우선)·씨앗(나중 것)만 바꾼다, 미션 배치가 이미 대기 중이면 시작 요청을 무시한다. 미리 배치는 명시적인 미션 요청 없이는 절대 미션이 되지 않는다(전체 배치 번호 = 관리자의 미션 시작 신호). 예전엔 대기 중 요청마다 루프가 늘어 두 번째 배치가 미션으로 처리될 수 있었다.
+- **미리 배치**(`ACO_MissionGenerator.RequestPreviewDeploy(지형 씨앗)`): 전체 배치와 같지만 전체 배치 번호를 올리지 않아 미션 시작으로 세지 않는다(`_previewSeed` = 그 지형 씨앗, 동기화). 미션 시작(`RequestStartMission` → `StartMissionDeploy`)이 오면 같은 지형이면 **다시 배치하지 않고** 번호만 올려 그대로 확정한다. 미리 배치 도중(지형 대기 중)에 시작이 오면 끝나는 대로 확정. 씨앗을 직접 넘기는 이유: 리롤 직후엔 지형 씨앗이 아직 생성기 오너에게 동기화되지 않았을 수 있다.
+- 게임 진행이 요청한다: 월드를 연 오너가 첫 지형에(3초 뒤), 리롤마다, 미션이 끝나고 모두 내린 뒤 새 지형마다. 브리핑 동안 적 전투기는 초계를 돈다(미션 뒤 남은 병력과 같은 상태).
+
+### 6-169. NPC 작전 지역 경계 — 원점 중심 반경 25km 밖으로 나가지 않는다
+- 배경: 적기는 공역 정사각형(±20km) 바깥 5~15km(원점에서 최대 약 35km)에서 나타나 들어왔고, 날아다니는 NPC를 막는 장치가 없었다. 플레이어 루프(SAV `RepeatingWorld`)는 원이 아니라 축별 ±30km 정사각형(한 축이 30km를 넘으면 그 축만 반대편으로 60km). 지형 끝(`ACO_HexTerrain.FieldRadius`)은 씬에서 25km.
+- **경계**: 원점 중심 반경 25km(지형 끝과 같게). 루프 정사각형의 안쪽 원(30km)보다 안이라 NPC가 루프에 닿지 않는다.
+- **배치(생성기 `NpcFieldRadius` 25000 · `NpcFieldMargin` 500)**: 땅 · 바다 · 경로 자리를 고르는 함수(`SampleGround`, `IsSeaAt`, `SampleDryGround`, `RoutePointHeight`)가 24.5km 밖을 거른다 — 지상 유닛 · 시설 · 사일로 · 레일건 자리, 함대 · 바다 자리, 호위 · 콘보이 · 상륙 · 육상전함 항로가 모두 안에서만 만들어진다. 전투기(편대 · 증원 · 보스 에이스 · 형제 · SHADE)는 `MarkFighter`가 나타나는 자리와 진입 목표를 같은 방위의 24.5km 안으로 당긴다 — 바깥에서 날아 들어오던 편대는 경계 안쪽에서 나타나 들어온다. 0이면 끔.
+- **비행 중(`ACO_NPCFlightController` — NPC 전투기 · 공격기 · 모든 보스 에이스)**: `FieldRadius` 25000, `FieldSoftMargin` 1500, `FieldTurnBoost` 2.5. 23.5km를 넘어 바깥으로 가면 원하는 수평 방향을 안쪽(원점 쪽)으로 점점 돌리고(경계에서 완전히 안쪽), 25km를 넘으면 곧장 안쪽 + 선회 · 피치 · 롤 속도 ×2.5. 상승각은 그대로, 안쪽으로 가고 있으면 건드리지 않는다. AI 판단 · 에이스 조종 덮어쓰기(MISTER.S 태양 돌진, LUNA 선회 · 이탈, SHADE 코브라 등)보다 먼저 적용되고 지면 회피만 그 위에. 동기화는 그대로(오너가 조종).
+- 손대지 않은 것: 플레이어(30km 루프 그대로), 아군 지원 호출 유닛(플레이어를 따라간다 — 자기 이동 스크립트), 풀에 숨은 대기 자리.
+- 새 직렬화 칸은 스크립트 기본값으로 이미 있는 프리팹 · 씬에 그대로 들어간다(Setup Check 없음).
+
+**수정 기록** — 아래는 버그 고침 · 값 조정 · 정리 기록이다.
+
+### 6-188. 미션 생성기 정리 — 예전 '한 판 배치' 방식 제거
+- 바뀜(6-198): 지운 원점 콜라이더는 지형 제외 구역(스폰 지점 바다 · 바닷길)으로도 쓰이고 있었다 — 이제 기지(HomeBase) 콜라이더가 그 역할을 한다.
+- **배경**: 생성기는 처음에 미션 시작 때 고가치 표적 · 방공망 · 병력을 한꺼번에 깔고 다 부수면 끝나는 방식이었다. 페이즈 구조(6-4)를 넣으면서 `PhasedMode` 스위치로 두 방식을 함께 두었는데, 게임 진행 · 페이즈 모듈 · 보스가 모두 페이즈 모드 전제라 옛 방식은 쓰이지 않았다.
+- **지운 필드**: `PhasedMode`, `HighValueCount`, `MaxGroundUnits` · `MaxFighters`(배경 병력 수 `BackgroundGround` · `BackgroundFighters`가 정한다 — 음수면 풀 전체), `AllowInteract`, `RegenerateTerrainEachMission`, `GenerateOnStart`, `ReinforceGroundCount` · `ReinforceFighterCount`, `CapPoints` · `CoverGroundChance`(CAP 지점이 없으면 늘 엄호라 확률이 쓰이지 않았다), 동기화 배열 `_objectiveOrder`(아무도 읽지 않았다).
+- **지운 메서드**: `Interact`, `RequestGenerate`, `RequestReinforce` · `RequestReinforceDefault` · `NetReinforce` · `Reinforce`, `GenerateIfEmpty`, `PlaceHighValueTargets` · `FarFromPlacedHvts` · `AppendObjective` · `Shuffled`, `CountValidCapPoints` · `PickCapPoint`. 증원은 미션 관리자의 `ReinforceAt` 경로만 남았다.
+- **바뀐 동작 없음**: 미션 시작은 늘 지금 지형 그대로(게임 진행이 꺼 두던 지형 재생성 분기를 지움 — 지형은 브리핑 리롤 · 미션 뒤 갱신으로만 바뀐다). 게임 진행이 생성기의 `AllowInteract` · `DisableInteractive` · `RegenerateTerrainEachMission`을 끄던 줄도 지웠다. 편집기 기즈모의 CAP 표시도 지웠다.
+- **원점 콜라이더**: 생성기 오브젝트의 박스 콜라이더(원점, 1m — 예전 '눌러서 시작'용)를 Setup Check `generator-collider-1`로 지웠다.
+- 확인(ClientSim): 미리 배치(브리핑) #1 — 지상 그룹 5개(19대), 전투기 4기 → 미션 시작 "브리핑 때 미리 배치한 병력을 그대로 씁니다".
+
+### 6-298. 상륙 지점 마른 땅 확인 · 호위 대체 도착점 육지 · 전차 조 산개 (`ACO_MissionGenerator`)
+- **사용자 보고(2026-11-19)**: "상륙 지점이 공역 끄트머리 바다 위로 나왔었어. 상륙정이 육지가 아닌, 근처에 육지가 없는 곳에서 멈추고 임무 성공 판정이 났어" · "호위는 도착점 30번 안에 안 되면 공역 안 육지로 해 줘" · "경계 밖이랑 마른 땅만 체크해도 되지 않을까?" · 전차 "150m로 하자, 너무 붙여 두니까 폭탄에 몰살당하더라고".
+- **원인(상륙)**: 해안 찾기(`FindCoastNear`, 2 · 3순위)는 `IsSeaAt`이 아닌 곳을 땅으로 본다. 그런데 `IsSeaAt`은 해저가 `MinSeaDepth`(15m)보다 얕은 바다(물에 잠긴 육각 기둥, 해저 −3~−12m)와 NPC 경계 밖도 '바다 아님'으로 돌려준다. 그 경계가 해안선으로 잡히고, 절벽 검사(`IsGentleBeach`)는 수면 아래 지면을 해수면 높이로 보아 평지로 통과 → LCAC 정지점이 물 위, 도착하면 상륙 성공. 지도 하나에서 3순위 해안 201곳 중 164곳이 물 위였다(항구 1순위는 정지점이 모두 육지).
+- **마른 땅**(`IsDryLandAt`): 공역(NpcField) 안 + 물 레이어가 아닌 지면에 맞음 + 높이 해수면 + 1m 이상.
+- **상륙 지점**: 모든 순위에서 LCAC 정지점(해안선에서 `LcacBeachInland` 안쪽)이 마른 땅이어야 한다 — 아니면 그 후보를 버린다. 해안 찾기 자체는 그대로. 버리는 후보가 늘어 `LandingCoastAttempts` 12 → 30. 모두 실패하면 지금처럼 다른 페이즈.
+- **호위 대체 도착점**: 도착점 시도(사이트 근처)가 모두 안 되면 공역 안 무작위 점 — 공중 · 지상 호위는 마른 땅만(해상 호위는 바다에서 끝나야 하므로 그대로).
+- **전차 조 산개**: `TankSpacing` 40 → 150m. 매복조 · 상륙 해안 전차는 진행 방향 옆으로 (m − 가운데) × 150m + 앞뒤 ±`TankStagger`(50m) 무작위 — 대마다 출발 · 정지점이 마른 땅이고 길이 열려 있어야 한다(`TankSlot`). 안 되면 간격 1/2 → 1/4, 그래도 안 되면 옆 40m(예전 방식). 순찰 소대는 같은 고리를 150m 간격으로. 곡사포 · 헬기는 그대로.
+- 씬 값: Tuning `amph-landing-tank-spread-1`(TankSpacing 40 → 150, LandingCoastAttempts 12 → 30 — 이전 값일 때만).
+
+| 경우 | 처리 |
+|---|---|
+| 정지점이 얕은 바다 · 공역 밖 | 그 후보 버림 → 다음 후보 |
+| 항구 | 지금처럼(정지점이 원래 육지, 높이 8~13m) |
+| 상륙 후보 모두 실패 | 다른 페이즈(기존 사전 확인) |
+| 공중 · 지상 호위 대체 도착점이 얕은 바다 | 다시 뽑음 |
+| 산개 자리가 물 · 막힌 길 | 간격 1/2 → 1/4 → 40m |
+| 조원 1대 | 가운데(엇갈림 없음) |
+
+- **ClientSim 확인**: 상륙 항로 사전 확인 200회(정상) · 200회(자리 없음 = 3순위만) — 성공 198 · 195, LCAC 정지점이 물 위인 경우 0(최저 높이 1.0m). 전차 3대 조 5곳 — 정지점 간격 150~175m(앞뒤 엇갈림), 자리가 없던 1곳은 40m.
+
+## 미션 진행·페이즈 관리
 
 ### 6-4. 미션 진행 — 페이즈 ✅ (`ACO_MissionManager`)
 
@@ -75,44 +125,33 @@
 - 페이즈 종류 가중치 `PhaseTypeWeights`는 8칸 [타격, 방공망, 할당량, 시한 표적, 제공권, 보스, 호위, 지상 호위] — 씬에 예전 짧은 배열이 남아 있으면 빠진 종류는 1로 친다.
 - **풀 크기 기준**: 지상 = 배경 12 + 방공망 4~8 + 타격 호위 링 3~5×2 + 사냥터 8 + 웨이브(파괴된 유닛 재사용) → 30대 이상 권장. 전투기 = 배경 4 + 제공권 4~8 + 보스 4 → 12기 이상(호위 요격 편대 2~4기 × 3회는 파괴된 전투기 재사용). 호위 대상 = 수송기 1기 + 콘보이 차량 `ConvoySize`(3)대 이상. 전차 = 순찰 소대 `BackgroundTankPlatoons × TankGroupSize`(6) + 매복조 최대 3~4곳 × 3대 → 15대 이상 권장(파괴된 전차 재사용). 고가치 표적 = `StrikeTargets`(2) 이상(파괴된 표적은 다음 타격 페이즈에 재사용). 함선은 지상 30대에 포함하지 않는다(별도, 6-8).
 
-### 6-5. 실패 조건 / 팀 점수 ✅ (`ACO_MissionManager`)
+### 6-33. 호위 이동 시간 = 보너스 제한 시간
 
-- **실패**: 제한 시간 = `TimeLimitPerPhase`(420초) × 페이즈 수(0이면 제한 없음)를 넘기면 `STATE_FAILED`, `ACO_OnMissionFailed`.
-- **팀 공통 점수**(플레이어별 판정 없음): 오너가 1초마다 파괴를 세어 `_teamScore`를 동기화.
-  - 기본 점수: 전투기 `ScoreFighterByTier` [신병 100, 베테랑 200, 에이스 500], 지상/고가치 표적은 각자의 `ScoreValue`(SAM 150, 대공포 100, 공장 500, 벙커 800).
-  - **페이즈 배율**: 격추 점수와 페이즈 보너스에 `PhaseScoreMultiplier` [1, 1.25, 1.5, 1.75, 2]를 곱한다(지금 페이즈 기준, 첫 페이즈 전은 1페이즈 배율). 뒤 페이즈일수록 같은 격추가 더 비싸다. 할당량도 배율을 곱하므로 필요한 격추 수는 같다.
-  - **페이즈 클리어 보너스** `PhaseClearBonus`(500) × 배율. 시한 표적은 잡은 수 × `TstBonus`(300) × 배율(+ 하나도 놓치지 않으면 클리어 보너스).
-  - **중복 방지**: 유닛마다 "살아 있는 걸 본 배치 번호"/"점수를 준 배치 번호" — 같은 배치 번호에서 살아 있다가 파괴됐을 때 한 번만.
-- **미션 클리어 보너스**: `ClearBonus`(1000) + 남은 시간 1초당 `TimeBonusPerSecond`(5).
-- **랭크**: 기준 = `RankSPerPhase`(2500)/`RankAPerPhase`(1600)/`RankBPerPhase`(800) × 고른 페이즈들의 배율 합(3페이즈면 ×3.75 → S 9375). 이상이면 S/A/B, 그 아래 C, 실패 F — 페이즈 수가 달라도 같은 기준으로 공평하게. 바뀜(6-297): 점수 기준은 지웠다 — 랭크는 팀 격추 수(0 S · 2 이하 A · 4 이하 B · 그 위 C).
-- 조회: `GetTeamScore`, `GetFighterKills/GetGroundKills`, `GetClearBonus/GetTimeBonus/GetPhaseBonusTotal`, `GetRankLetter`, `GetRemainingSeconds/GetElapsedSeconds/GetTimeLimitMs`, `GetKillScore(카테고리, i)`(배율 포함, 작전판이 쓴다).
+- 호위(공중 수송기)·지상 호위(콘보이)·모듈 중 `GrantTravelTime`을 켠 것(상륙전 — 추가 메뉴가 켠다)은, 지켜야 하는 대상(`ROLE_VIP`)이 출발한 게 관리자 오너 화면에 보이면 가장 늦게 도착하는 대상의 남은 시간(`ACO_EscortUnit.GetArrivalSeconds` — 같은 시간 함수, 정차·착륙 감속 포함) + `EscortTimeMargin`(15초)을 미션 제한 시간에 한 번 더한다.
+- 제한 시간 = `TimeLimitPerPhase` × 페이즈 수 + `_timeExtensionMs`(동기화, 미션마다 0부터). 배치가 아직 이 클라이언트에 적용되지 않았으면(유닛 출발 시각 ≠ 생성기 배치 시각) 다음 틱에 다시 본다. 페이즈가 바뀌면(교체 포함) 다시 한 번.
+- HUD 안내 "TIME EXTENDED +m:ss"(늘어난 값이 보이면, 처음 본 값은 기준만). `EscortTimeMargin`을 음수로 두면 끈다. 요격(폭격기)은 대상이 아니다.
 
-### 6-15. 게임 진행 — 참가 명단 / 출격 준비 / 일제 출격 ✅ (`ACO_GameFlow`, `ACO_FlowButton`, `ACO_Teleporter`, `ACO → Create Game Flow`)
+### 6-64. 난이도 곡선
 
-- **출격 카운트다운 잠금**(모두 READY → `AllReadyDelay` 10초): 리롤·페이즈 변경에 더해 **READY 해제, 새 JOIN(LEAVE는 된다), 무장 변경·해금 구매(`ACO_Loadout.Flow`), 강화 구매(`ACO_Shop.Flow`)**를 막는다(`IsLoadoutLocked` = 카운트다운 또는 시작 중 — 버튼은 거절음 + 안내, JOIN은 LOCKED, READY는 LAUNCHING... 회색). 오너 쪽(`NetJoin`, `NetToggleReady`)도 같은 조건으로 거른다. 패널마다 **카운트다운 판**(`ACO_FlowCountdown` — 패널 전체를 덮는 반투명 판 + 가운데 큰 숫자 "ALL READY - LAUNCH IN / 7 / LOADOUT AND UPGRADES LOCKED", 클릭은 막지 않는다)을 Bake가 상태 글자가 있는 캔버스마다 만들고 `CountdownOverlays/CountdownTexts`에 넣는다 — 매 프레임 초가 바뀔 때만 글자를 고친다. 소리(선택): `AllReadySound`(카운트다운이 시작되는 순간 한 번, 늦게 들어온 사람은 안 남), `CountdownTickSound`(마지막 `TickSeconds` 5초 동안 초마다).
-- **장소**: 대기실(브리핑 + 격납고 한 방, VRChat 스폰 — 작전 콘솔·격납고 패널·작전 테이블을 함께 둔다) → 필드(항모). 이동은 자유 — `ACO_Teleporter` 버튼(UI 또는 콜라이더)으로 언제든 오간다. 격납고를 따로 두고 싶으면 `HangarPoint`를 넣으면 된다(예전 방식).
-- **참가 명단**(수동 동기화, 칸 = 기체 `Aircraft[k]`, 최대 8, 기본 4): 로비 콘솔의 JOIN/LEAVE. 명단 밖은 관전자. 미션 도중에도 빈 칸이면 JOIN(난입). **미션이 끝나면 명단·준비를 비운다.** 나간 플레이어는 지운다. 요청은 `NetworkCalling.CallingPlayer`로 오너가 처리.
-- **시작**: 로비 콘솔 페이즈 버튼은 다음 미션의 페이즈 수만 고른다(`ACO_MissionStartButton.Flow`, 게임 진행이 없으면 예전처럼 바로 시작). 무장·강화 후 READY → **명단 전원이 READY면 `AllReadyDelay`(10초) 출격 카운트다운**(`_launchEndMs`, 동기화) — 그동안 리롤·페이즈 변경을 잠그고(버튼은 안내 메시지), 누가 READY를 풀거나 새로 들어오면(전원 준비가 깨지면) 취소 → 끝나면 오너가 미션을 시작하고 `NetLaunchAll`로 일제 출격.
-- **출격**(각자 자기 화면): 내 칸 기체의 오너 → SAV가 오너를 알아채면(`EntityControl.IsOwner`) 갑판의 내 칸 위치(`DeckPoints[k]`)로 순간이동(`ShouldTeleport`, `SetNoGsFor`, `SFEXT_O_VehicleTeleported` — SAV `SaccVehicleTeleporter`와 같은 방식) → 조종석(`SaccVehicleSeat.Interact`). 격추되면 SAV가 원래 위치(= 보관 장소)로 리스폰 → 격납고의 LAUNCH로 재출격(RESPAWNING 중엔 대기).
-- **지형 리롤**: 브리핑(미션 전)에 명단에 있는 사람이 로비 콘솔의 REROLL TERRAIN으로 지형을 새로 만든다(`RerollCooldown` 30초 — 지형 + 병력 미리 배치라 무겁다, 리롤하면 READY가 풀린다). 명단 제목에 지형 프리셋(`TerrainNames`, 세우는 중이면 GENERATING). 미션은 **지금 지형 그대로** 시작한다 — 생성기는 미션 시작 때 지형을 다시 만들지 않고(6-188), 지형이 다 세워질 때까지 기다렸다 배치한다. 미션이 끝나면 참가자 기체가 모두 내린 뒤 새 지형(`NewTerrainAfterMission`, 비행 중에 섬이 바뀌지 않게).
-- **보관**: 참가자 기체의 원래 위치는 안 보이는 보관 장소. 내려서 비어 있는 기체가 보관 장소 밖에 `IdleReturnTime`(30초) 있으면 그 기체의 오너가 `MoveToSpawn`.
-- **관전자 탑승 차단**: 참가자 기체의 파일럿 좌석(`SaccVehicleSeat.IsPilotSeat`)은 시작할 때 `DisableInteractive` — 눌러서는 못 타고 LAUNCH(좌석 `Interact()`를 코드로 직접 부름)로만 탄다. 비행 중 명단이 비워져도 내리지 않는다.
-- **패널**: 로비 콘솔(`ACO_MissionConsole` 2.4 × 1.5m) — 위 = **상태 배너**(`ACO_FlowBanner`: 큰 상태 "BRIEFING n/m READY"·"ALL READY - LAUNCH IN n"·"MISSION IN PROGRESS" + 내 상황에 맞춘 "NEXT: ..." 한 줄 + 자동 시작 카운트다운 + 거절 안내 빨강 6초), 왼쪽 = **작전 카드**(공용 설정 — 페이즈 −/+ 버튼과 큰 숫자 `ACO_FlowPhases`, "ABOUT n MIN"(`MinutesPerPhase` 5분 × 페이즈) + "SET BY 이름"/LOCKED `ACO_FlowPhaseInfo`, 지형 이름 + "NEW TERRAIN BY 이름" `ACO_FlowTerrain`, NEW TERRAIN 버튼 — 바꾼 사람은 `_phasesBy`/`_terrainBy` 동기화, 미션 뒤 자동 새 지형은 이름 없음), 오른쪽 = **명단 칸 카드** 8장(`ACO_FlowButton` Action 6 + `Slot` — 기체 수보다 많은 카드는 숨김. 칸 이름 = `SlotNames` 또는 기체 오브젝트 이름. 빈 칸 "+ OPEN - TAP TO JOIN"을 누르면 그 칸으로 참가(`NetJoinSlot`), 이미 명단이면 미션 전·기체에서 내린 뒤 칸 바꾸기(준비 풀림). 색: 빈 칸/다른 사람/내 칸(노랑, "(YOU)")/READY(초록)/AIRBORNE(파랑)), 아래 = **내 행동 버튼**(Action 7: 명단 밖 JOIN(미션 중 빈 칸이 없으면 SPECTATE) → 미션 전 READY/CANCEL READY → 미션 중 LAUNCH) + LEAVE(Action 8). 페이즈 −/+ = Action 4/5. 격납고(`ACO_Hangar` 2.8 × 1.9m) 아래 = 명단·준비 글자(`ACO_FlowStatus`) + READY + LAUNCH(그대로). 글자·버튼은 Bake가 이름으로 찾아 게임 진행에 연결하고, 출격 카운트다운 판은 상태 글자·배너가 있는 패널마다 만든다. 옛 콘솔(페이즈 1~5 버튼 + 글자 명단)도 계속 동작한다(셋업 검사가 새 프리팹을 권한다).
-- **화면 암전**(`ACO_ScreenFader`, `ACO → Create Screen Fader`, 씬에 하나): 머리를 감싸는 검은 구(`ACO/MarkerOverlay`, 렌더 큐 4900 — 마커·HUD보다 위)의 알파를 0.3초 올리고 → 순간이동 → 0.4초 유지 → 0.5초 내린다. `ACO_Teleporter`, 관전, 브리핑실 귀환, 출격(탑승 전 어두워지고 오너 대기 중엔 유지)이 거친다.
-- **귀환**: 미션이 끝나면(성공/실패) `ReturnDelay`(8초) 뒤 각 클라이언트가 자기만 브리핑실(`BriefingPoint`)로 — 단 **걸어서 안전지대(항모·기지 — 진행도 `SafeZones`) 안에 있으면 옮기지 않는다**. 참가자 기체에 탄 사람은 안전지대 안이어도 옮긴다. **기체에 탄 채 옮길 때는 모든 순간이동이 같다**(`TeleportLocal` — 귀환·격추 복귀·관전 자리): 암전을 먼저 시작하고(`Fade`) 다 어두워진 뒤(`FadeOutTime` + `ExitMargin` 0.05초) 내리고, 2프레임 뒤 옮긴다 — 그때 암전은 아직 어두운 채(`HoldTime` 0.4초)라 바로 옮기고 어두운 시간을 다시 센 다음 밝아진다. 내리는 모습·순간이동이 보이지 않는다. 내리기는 한 번만(못 내렸어도 되풀이하지 않는다). 암전이 없으면 바로 내리고 옮긴다.
-- **관전**: 미션 중 명단 밖 사람의 격납고 버튼은 LAUNCH 대신 **SPECTATE** — 누르면 갑판(`SpectatePoint`)으로. 관전 카메라 등은 나중에.
+- **페이즈 수**: 5로 유지한다. 페이즈 가중치는 페이즈 번호 기준이라 함대전·요새는 페이즈를 많이 고른 판에서만 나온다(난이도 선택의 보상).
+- **임무 순서**: 기본 모듈의 `PhaseWeights`를 앞은 타격·제압·제공권, 중간은 호위·콘보이·상륙전, 4는 함대전, 5는 요새 위주로 둔다. 비어 있는 모듈에만 Bake가 넣는다(`ApplyDefaultWeights` — ACO → Missions → Phase Weights에서 직접 바꾼 값은 유지).
+- **숙련도**: `ACO_MissionGenerator.PhaseVeteranChance`·`PhaseAceChance`(1~5: 베테랑 15→50%, 에이스 0→25%)를 전투기 편대와 지상 유닛이 함께 쓴다. 웨이브 증원은 웨이브 값과 페이즈 값 중 높은 쪽.
+- **지상 유닛**: 유닛마다 숙련도를 굴려(`RollUnitTier` — 배치의 시드 난수를 건드리지 않는 해시) `_groundTier`·`_hvtTier`로 동기화하고, 스폰할 때 `ApplyUnitTier`가 넣는다. 함선은 부위마다, 전차·곡사포는 포마다. 기준은 프리팹 값(베테랑 1.0)이고 신병은 약해지고 에이스는 강해진다: 포 조준·체류·사격 간격, SAM·VLS 락온·재장전, 곡사포 간격·산포, 최대 체력(신병 ×0.9, 에이스 ×1.3 — 플레이어 피해 강화와 맞물린다, `Ground*Multiplier`). 체력 기준은 Bake가 채운 `BaseHealth`이고, 값은 스폰 2프레임 뒤 `SaccTarget.FullHealth`에 넣는다(전투기와 같은 방식 — 부활이 새 체력으로 채운다). 건물·TEL·공중 요새 코어·엔진은 체력 대상이 아니다(요새 포대는 대상). 아군 함선·호위 유닛은 아무것도 대상이 아니다.
+- **보너스**: 페이즈를 많이 고를수록 보너스 페이즈가 잘 붙는다(1~5페이즈: 5·10·25·50·100%, `BonusChanceByPhases`). > 바뀜(6-161): 일단 폐지 — 확률을 모두 0으로 둔다(Setup Check `bonus-off-1`). 디버그 패널의 ACE·VETERAN·BONUS 버튼은 표 대신 고정 값을 쓰게 만든다(`DebugFixedChance`, `DebugBonusChance` — 표시는 그전까지 BY PHASE).
 
-- **여러 명 플레이 대비**(6-15 보강):
-  - **브리핑 준비 완료일 때만 READY**: 생성기가 `_deploying`(배치 요청 대기 중, 동기화)을 알리고, 게임 진행은 지형이 다 세워지고 미리 배치가 그 지형(마지막으로 요청한 씨앗 `_expectedSeed`)에 끝났을 때만 READY(켜기)·리롤을 받는다. 그동안 버튼은 PREPARING / TERRAIN GENERATING. 전원 READY·카운트다운도 준비가 끝나야 시작. 미리 배치가 없고 생성기가 쉬고 있으면 오너가 15초마다 다시 요청(페일세이프 — 미션 뒤 새 지형을 끈 경우, 생성기 오너가 배치 도중 나간 경우 새 오너가 `_deploying`을 푼다). 그래서 미션 시작 때 다시 배치하는 경로(StartMissionDeploy의 RedeployAll)는 정상 흐름에선 쓰이지 않는다.
-  - **입장 직후 리롤 금지**: 월드를 연 오너가 시작할 때 리롤 쿨타임을 센다 — 처음 `RerollCooldown`(30초) 동안 리롤 불가(첫 지형·미리 배치와 겹치지 않게).
-  - **시작 잠금**: 시작을 요청하면 미션이 RUNNING이 될 때까지(최대 `StartTimeout` 45초) `_startingMs`(동기화)로 READY·리롤·페이즈 변경을 잠근다 — 중복 시작 방지.
-  - **준비 카운트다운**: 명단 전원 READY면 10초 출격 카운트다운, 절반 이상이면 `ReadyCountdown`(60초) 뒤 READY 안 한 사람을 명단에서 빼고(관전자) 남은 전원으로 같은 10초 카운트다운. 밑돌면 취소.
-  - **비행 중 잠금**: 참가자 기체가 하나라도 떠 있으면(미션 직후) READY·리롤을 받지 않는다(비행 중에 섬이 바뀌지 않게). 비행 중엔 LEAVE 불가.
-  - **JOIN 칸 배정**: 빈 칸 중 기체가 비어 있는 칸을 먼저(명단에서 빠진 사람이 아직 그 기체를 타고 있을 수 있다).
-  - **격추·탈출 복귀**: 미션 중 내 기체가 터졌거나 안전지대 밖에서 내렸으면 `ShotDownReturnDelay`(5초) 뒤 `HangarPoint`(비면 `BriefingPoint` = 대기실)로.
-  - **보관 복귀 = SAV 전체 리스폰**(`SaccEntity.SendRespawn`, 모든 클라이언트): 탄약·연료·체력까지 다시 채운다(`MoveToSpawn`은 위치·체력만).
-  - **명단 밖 시작 차단**: 게임 진행이 시작할 때 미션 관리자·생성기의 `AllowInteract`를 끈다.
-  - **오너 교대**: 리롤 쿨타임(`_lastRerollMs`)·미션 뒤 지형 예약(`_terrainPending`)을 동기화해 오너가 바뀌어도 이어진다. 오너가 바뀌는 순간의 JOIN/READY는 사라질 수 있다(다시 누르면 된다).
+**수정 기록** — 아래는 버그 고침 · 값 조정 · 정리 기록이다.
+
+### 6-161. 보너스 작전 끄기 (일단 폐지)
+- 결정: 보너스 작전은 일단 쓰지 않는다. 대신 "연속 임무(캠페인) 수가 길수록 플레이 시간이 늘고 강한 적이 나올 확률이 오른다"가 난이도 선택의 보상이다(튜토리얼 6-160 1페이지 문구).
+- 방법: 설정만 바꾼다 — 씬 미션 관리자의 `BonusChanceByPhases`를 모두 0(Setup Check `bonus-off-1`). 보너스 전용 모듈(`BonusOnly` — 지금 씬의 `BONUS - {ACE}`)과 코드는 남겨 두어, 확률만 되돌리면 다시 켜진다.
+- 디버그 패널 BONUS 버튼(`DebugBonusChance`, 테스트용 고정 확률)은 그대로 둔다 — 테스트할 때만 붙는다.
+
+### 6-334. 보스 추가 시간 정리
+- **사용자 결정(2026-11-20)**: "페이즈당 시간 이미 정해져 있잖아? 호위랑 시간 제한 있는 임무들 빼곤 다 빼자" → 남길 것: 레이저 에이스 · LUNA(착탄 · 폭격 카운트다운).
+- 페이즈 시작 때 고정으로 더하던 `ExtraTime`: 함대전 300 · 공중 요새 600 · 육상전함 720 · 랜스 포대 480 · 잠수함 900초 → 0(스크립트 기본값 · 씬 — 튜닝 `extra-time-off-1`). 레이저 에이스 · LUNA 600초는 그대로.
+- 그대로: 호위 · 지상 호위 · 상륙전의 이동 시간(지킬 대상 도착 시간 + 여유), 격파 연출 대기 · 브레이킹 포인트 물러남 시간 빼기(미션 시간에 안 셈). 칼리번 · 브레이킹 포인트는 처음부터 추가 시간 없음.
+
+## 페이즈 모듈
 
 ### 6-25. 폭격기 요격 페이즈 ✅ (`PHASE_INTERCEPT`, 프리팹 `NPC_Bomber`, `ACO_EscortUnit.Hostile`)
 - **흐름**: 호위 페이즈를 뒤집은 것. 적 폭격기 `InterceptBombersBase`(3) + `InterceptBombersPerPhase`(0.5) × 페이즈 번호 대가 **삼각 대형**으로 도시 상공을 향해 날아온다(선두 뒤로 줄마다 좌우 한 대씩 — 생성기 `BomberFormationBack` 90m 뒤, `BomberFormationSide` 80m 옆; 유닛별 동기화 `_escortLateral`, `ACO_EscortUnit`이 진행 방향 오른쪽으로 그만큼 비켜 난다. 콘보이는 그대로 한 줄)(항로 `InterceptRouteLength` 18km, 폭격기 110m/s → 약 2분 40초). 처음 폭격기가 보이면 선두 둘레에 적 호위 전투기 `InterceptEscortsBase`(2) + `InterceptEscortsPerPhase`(1) × 페이즈 번호 기(목표 아님). **전부 격추하면 클리어**(페이즈 클리어 보너스), **한 대라도 도시 상공(항로 끝)에 닿아 폭탄을 떨어뜨리면 그 즉시 미션 실패**(`GetFailReason` = `FAIL_CITY_BOMBED` → HUD "THE CITY HAS BEEN BOMBED", 디브리핑 "(CITY BOMBED)"). 실패 사유 글자는 `ACO_MissionManager.GetFailReasonText`가 정한다. **실패 조건이 있는 페이즈(호위·지상 호위·시한 표적·요격)는 모두 실패하면 미션 자체가 실패한다** — 보너스 없이 넘어가는 실패는 보너스 페이즈 시간 초과(슈퍼에이스가 물러남, 미션은 이미 클리어)뿐.
@@ -122,16 +161,6 @@
 - **페이즈 번호**: `PHASE_INTERCEPT` = 9(무작위 선택 대상, 가중치 배열 9번째 — 씬 배열이 짧으면 1), 보너스는 `PHASE_BONUS` = 10으로 옮김.
 - **방어**: 폭격기·수송기 모두 **플레어**(`ACO_FlareDispenser` — NPC 전투기 AI 플레어와 같은 규칙: 나를 쫓는 미사일이 1.5km 안이면 미사일마다 한 번 50% 확률로 뿌리고, 켜진 2.5초 동안 나를 쫓는 미사일은 100% 속는다, 출격당 6번, 4초 간격. 오너가 판단해 모두에게 `NetFlare`, 미사일은 표적 마커에서 부모 쪽으로 장치를 찾는다 — `ACO_Missile`이 AI 플레어처럼 다룬다). 수송기 플레어는 적 미사일을 막아 준다. 폭격기는 **방어 기총 2문**(상부 전방위·꼬리 후방, `ACO_EscortUnit.DefenseGuns` = 작은 `ACO_AAGunSite`: 사거리 1.2km, 약한 연사, −60°까지 내려 쏜다) — 자체 콜라이더·락온 마커·체력 판정 없음(맞히면 폭격기가 맞는다), 폭격기가 출격하면 `AttachedSpawn`으로 같이 살아나고 격추·회수되면 멈춘다. Bake는 호위 대상/폭격기에 붙은 기총을 지상 풀에 넣지 않는다.
 - **셋업**: 프리팹 생성 창 → **적 폭격기** → `NPC_Bomber`를 생성기 풀 아래에 4~6대(셋업 검사 [고치기]가 4대 놓는다). 수송기 플레어는 **아군 수송기** 프리팹을 다시 만들면 붙는다. 모델은 상자 — 바꿔 끼운다.
-
-### 6-28. 플레이 테스트 개선 묶음 (2026-11)
-
-- **아군 유닛 격추 점수**: NPC 무기(ACO_NPCGun, NPC 런처의 ACO_Missile — `FromNpc`)가 SaccTarget에 주는 피해의 무기 종류에 `ACO_Missile.NPC_WEAPON_OFFSET`(100)을 더한다. 작전판은 그 값이면 조종사 칸에 파란 `ALLY UNIT`, 개인 점수·조종사 집계·격추 대사 없음(팀 점수는 관리자가 그대로 센다). 플레이어 기체(SaccEntity)에 주는 피해는 SAV 킬피드 때문에 원래 값 그대로.
-- **텔레포트 속도 0**: 게임 진행·텔레포터·화면 암전의 TeleportTo 직후 `SetVelocity(0)` + 다음 프레임 한 번 더(방금 내린 항공기 속도로 튕기지 않게).
-- **함선 격침 → 부위 파괴**: 원인 — 격침 때 부위에 보내던 `Silence`는 교전만 잠깐 멈췄고, 부위 SaccTarget 체력이 남아 락온 마커가 살아 있었으며 `_disabled`가 체력(> 0)으로 다시 계산되며 사격이 되살아났다. 이제 `Silence`가 부위 SaccTarget을 터뜨린다(오너, `SaccTarget.Explode`). 본체 부활(AttachedSpawn/NetRespawn) 때 부위도 함께 부활한다.
-- **대사 분리**(EV_COUNT 21): `EV_ALLY_FLARE`(아군 플레어 — 장치의 `Friendly`, 호위 유닛이 출발할 때 `!Hostile`), `EV_CONVOY_HIT`/`EV_CONVOY_LOST`(호위 대상 중 지상·해상 = 콘보이, 공중 = 수송기 EV_ESCORT_*), `EV_ALLY_SMOKE`. 새 상황 기본 대사는 Bake가 씬의 대사 표 끝에 더한다(확률·쿨타임 배열도 늘림). 슈퍼에이스는 대사별 음성(`ClipSpawn/Salvo/Decoy/Half/Down`) — 있으면 `SayVoice`. **미사일 빗나감 대사**는 터질 때가 아니라 살아 있는 표적을 시커가 놓친 순간(UnlockTime 연속 무력화·시커 범위 밖)에, 플레어에 속으면 기존 DECOYED.
-- **연막**(`ACO_FlareDispenser.SmokeMode`, 지상·해상 호위 유닛): 같은 반응 규칙으로 뿌리고, 미사일이 끌려가는 지점이 뿌린 자리에 머문다. 켜진 동안(`FlareActiveTime` — 6~8초 권장) `IsObscured()` — 적 NPC 기총(ACO_NPCGun)은 조준·사격·피해를 멈추고 NPC 미사일 런처는 락온을 잃는다. FlareParticles에 연막 파티클을 넣는다. **적 기총에 조준당할 때도** 뿌린다: 적 NPC 기총(ACO_NPCGun)이 이 유닛을 유효 각도 안에 넣는 순간(조준 체류 시작 — 조준 한 번에 한 번, 피해는 체류 0.5초 뒤부터라 그 전에) `ReportGunThreat` → 오너가 다음 확인(0.2초) 때 `GunSmokeChance`(0.5)로 굴린다. 횟수·간격(FlareSalvos·FlareCooldown)은 미사일 대응과 같이 쓴다. 기총 피해 판정이 원래 표적 오너 화면에서만 돌고 표적 오너 = 연막을 정하는 쪽이라 네트워크가 더 필요 없다(피해 감지 방식보다 가볍고, 맞기 전에 반응한다). 플레어(SmokeMode 꺼짐)는 기총에 반응하지 않는다.
-- **기총 피해 강화**(진행도 `UP_GUN` = 기체 탭 6번째, 저장 ID `gun_damage`, 단계당 +8%, 28항목 — Bake가 27항목 배열을 저장 ID로 옮긴다): SAV 기총 피해는 탄 오브젝트에 묶여 플레이어별로 바꿀 수 없어서, 기총 탄 파티클(충돌 메시지를 보내는 것 — 조종사 화면에서만 충돌)에 `ACO_GunDamageBonus`를 붙여 같은 충돌에 '10 ÷ 표적 장갑'(또는 'd:값')의 (배수 − 1)만큼 덤 피해를 준다. Bake가 플레이어 기체의 탄 파티클에 붙이고 강화 확장(`GunBonuses`)에 연결한다.
-- **아군기 표시**(`ACO_TargetMarkers.Flow`, Bake 연결): 다른 플레이어가 탄 참가자 기체에 파란 테두리(아군 항공기 모양) + `WINGMAN 칸 번호`(`WingmanLabel`), 목표처럼 멀리서도 보인다(`ShowWingmen`).
 
 ### 6-32. 페이즈 모듈 / 상륙전 호위
 
@@ -152,12 +181,6 @@
   - 해안 방어(목표 아님): 항구 뒤 방공 시설 링, 해안 전차(내륙 1.5km → 해안선 250m — 바뀜(6-298): 대 간격 150m + 앞뒤 ±50m), 곡사포(상륙 지점 뒤 1.2~2.5km, 좌우로는 `ShoreSpread`의 60% 안 — LCAC가 앞바다부터 사거리에 들어온다. 처음엔 2~3.5km였는데 LCAC가 사거리에 잘 안 들어와 당겼다(Bake가 예전 기본값만 바꾼다). 자리가 안 나면 시도마다 조금씩 더 해안 쪽으로(최대 40%) — 멀리 밀려나지 않는다. 상륙함 대기 자리 10km는 사거리 밖), 적 헬리콥터(내륙 4km → 앞바다 상공), 항로 가운데 옆 2.5~4.5km 바다에 적 함대. 수는 모듈 인스펙터(Base + PerPhase × 페이즈 번호, 각 최대 15).
   - 성공: 살아 있는 LCAC가 모두 해변에 정지. 실패: LCAC 전부 격파 → 미션 실패("LANDING CRAFT LOST"). 상륙함·호위함·공격헬기는 잃어도 된다. HUD `LCAC 살아 있는/전체  남은 거리`, 배너 "LANDING: 항구·도시·가까운 자리 이름". 성공 뒤 `EscortLingerTime` 지나 부대를 거둔다.
   - 생성기 API: `CanBuildAmphibiousRoute(길이, seed)` / `RequestDeployAmphibious(tag, 길이, units, defense, seed)` — 수는 4비트씩(units = LCAC | 상륙함 << 4 | 호위함 << 8 | 공격헬기 << 12, defense = 방공 | 전차 << 4 | 곡사포 << 8 | 적 헬리콥터 << 12 | 함대 << 16).
-
-### 6-33. 호위 이동 시간 = 보너스 제한 시간
-
-- 호위(공중 수송기)·지상 호위(콘보이)·모듈 중 `GrantTravelTime`을 켠 것(상륙전 — 추가 메뉴가 켠다)은, 지켜야 하는 대상(`ROLE_VIP`)이 출발한 게 관리자 오너 화면에 보이면 가장 늦게 도착하는 대상의 남은 시간(`ACO_EscortUnit.GetArrivalSeconds` — 같은 시간 함수, 정차·착륙 감속 포함) + `EscortTimeMargin`(15초)을 미션 제한 시간에 한 번 더한다.
-- 제한 시간 = `TimeLimitPerPhase` × 페이즈 수 + `_timeExtensionMs`(동기화, 미션마다 0부터). 배치가 아직 이 클라이언트에 적용되지 않았으면(유닛 출발 시각 ≠ 생성기 배치 시각) 다음 틱에 다시 본다. 페이즈가 바뀌면(교체 포함) 다시 한 번.
-- HUD 안내 "TIME EXTENDED +m:ss"(늘어난 값이 보이면, 처음 본 값은 기준만). `EscortTimeMargin`을 음수로 두면 끈다. 요격(폭격기)은 대상이 아니다.
 
 ### 6-34. 동기화 시뮬레이션 (`Tools/aco_sync_sim.py`) — 모듈 자체 동기화 규칙
 
@@ -191,19 +214,22 @@
 - **검증 도구**: `Tools/aco_compile_check.py` — Unity가 마지막 컴파일에 쓴 응답 파일(Library/Bee/.../Assembly-CSharp*.rsp)과 Unity 컴파일러(DotNetSdkRoslyn)로 ACO 스크립트만 컴파일해 C# 오류를 잡는다(U# 고유 제약은 Unity에서). `Tools/aco_sync_sim.py` — 시한 표적 모듈 설계('module': 상태가 관리자와 다른 오브젝트, 도장이 안 맞으면 복구)까지 넣었다.
   - 결과(3000회): 모듈 설계는 기본·마스터 이탈·늦은 입장에서 거짓 도주·표적 중복·멈춤·잡은 수 틀림 모두 0%. 배치 직후 마스터 이탈에서는 16%가 복구 경로를 탔고 잡은 수 틀림 0%, 거짓 도주 0.07%(3000회 중 2회 — 4초 넘는 끊김이 겹친 경우). 지금 기본 코드는 같은 조건에서 거짓 도주 3.5%·표적 중복 4%.
 
+### 6-36. 보너스 페이즈 모듈
+
+> `ReplacesBuiltin`·변환 메뉴 언급은 중간 단계(6-38에서 지움).
+
+- 모듈의 `BonusOnly`를 켜면 보너스 전용: 일반 무작위 선택에서 빠지고, 본 미션 클리어 뒤 보너스(관리자 `BonusPhaseChance`, `BonusMinPhases`)로만 나온다.
+- 보너스 종류 고르기(관리자 `PickBonusType`, 오너): 후보 = 기본 슈퍼에이스(대신하는 모듈이 없고 풀에 쉬는 슈퍼에이스가 있으면 가중치 1) + 보너스 모듈(`Enabled`, `MinPhase` ≤ 본 미션 페이즈 수, 가중치 `Weight`). 가중치로 뽑고 모듈은 `IsFeasible`로 확인해 안 되면 빼고 다시. 고른 종류는 동기화 값 `_bonusType`에 남고 다음 페이즈 시작 때 그 종류로 시작한다.
+- 보너스 공통 규칙은 관리자가 본다: 모듈 `BonusTimeLimit`(초)이 지나면 물러남(태그 철수, 보너스 없이 미션 클리어 — 배너 "PHASE n FAILED / 모듈 FailText", 무전 페이즈 실패 대사), 모듈이 `RESULT_FAIL`을 돌려줘도 물러남, `RESULT_REPLACE`면 건너뜀. 성공 보너스 = (`PhaseClearBonus` + `GetClearBonus()`) × `BonusScoreMultiplier`. 보너스 페이즈엔 시작 증원 웨이브·교착 웨이브가 없다. HUD 남은 시간은 모듈 `BonusTimeLimit`.
+- 슈퍼에이스 보너스 = `ACO_PhaseTwins`(동기화 없음, `ReplacesBuiltin` = PHASE_BONUS) — 변환 메뉴가 관리자 `BonusEscorts`/`BonusTimeLimit`/`BonusClearBonus`와 무전 보너스 대사(시작·성공·페이즈 실패 칸)를 옮겨 만든다. 이름 `BONUS - {ACE}`(슈퍼에이스 이름으로 바뀐다).
+- 새 보너스 종류는 `ACO_PhaseModule`을 상속해 `BonusOnly`를 켜고 관리자 아래에 두면 된다(Bake가 모듈 목록에 넣는다). 다음 후보: 에이스 편대, 스텔스·전자전 에이스, 공중 요새·포대 요새 등 슈퍼웨폰.
+
 ### 6-37. 페이즈 대사 = 모듈 (무전과의 역할)
 
 - 페이즈 대사(시작·성공·실패)는 **모듈 인스펙터에서만** 정한다 — 기본 9종을 바꾼 모듈도, 앞으로 만들 모듈도 같다. 변환 메뉴는 무전의 종류별 대사를 한 번 모듈로 옮길 뿐이고, 그 뒤 무전의 종류별 칸(`StartTexts` 등)은 기본 코드 전용(모듈을 끈 종류)이다 — 기본 코드를 지울 때 함께 정리한다.
 - 모듈 칸이 비면 무전의 공통 기본 대사(`DefaultStartText`/`DefaultSuccessText`/`DefaultFailText`, 미션 실패는 `MissionFailedTexts[0]`).
 - 화자: 모듈 `StartSpeaker`/`SuccessSpeaker`/`FailSpeaker`(무전 `SpeakerNames` 순서, -1 = 무전 `PhaseSpeaker`). 이름 색·무전 채널(PTT)은 화자를 따른다.
 - 무전이 계속 맡는 것: 언제 말할지(관리자 동기화 상태를 보고 페이즈 시작·끝·미션 끝을 알아챈다), 자막·음성 대기열·PTT, 미션 시작·완료 대사, 상황 대사 표(격추·경보·플레어·호위 피격·증원 — `Line*`).
-
-### 6-38. 기본 페이즈 코드 정리
-
-- 관리자에서 기본 9종 + 기본 슈퍼에이스 보너스의 판정·배치·이름·설명·실패 글자·UI 전용 조회(시한 표적·호위·폭격기·콘보이), 종류 상수(PHASE_STRIKE~PHASE_BONUS), 실패 사유 1~4, 전용 동기화 변수(_tst*, _bossName, _escortWaves), 사전 확인 계획(_plan*)을 지웠다(2200줄 → 1400줄). 페이즈 종류는 이제 모듈뿐(20 + 순서, 최대 30개). 모듈이 없으면 그 페이즈는 건너뛴다. 모듈의 `ReplacesBuiltin`도 지웠다.
-- 점수 HUD 페이즈 줄은 모듈 진행 글자(비면 완료/전체), 무전 페이즈 대사는 모듈 대사(비면 공통 기본)뿐이다. 셋업 검사기가 켜진 페이즈 모듈이 없으면 경고한다.
-- **씬 값 옮기기(끝남)**: 관리자의 페이즈별 설정과 무전의 종류별 대사·음성을 잠시 숨겨 남겨 모듈 10개로 옮겼고(씬 저장 확인 — 시한 표적 간격 3초·보너스 400, 보스 최소 페이즈 2, 보너스 180초·3000, 요격 편대 위치 0.3, 직접 넣은 대사·음성), 그 뒤 숨긴 값을 지웠다. 메뉴는 `ACO → Missions → Create Default Phase Modules`(기본값·기본 대사로 없는 모듈만 만든다 — 새 씬·지운 모듈 되살리기, 셋업 검사기 [고치기])로 바꿨다. 무전 `MissionFailedTexts`는 0번(시간 초과)만 쓰인다.
-- 되돌리기: 모듈화 전 상태는 커밋 `2c24c86`(feature/aco-session-updates).
 
 ### 6-57. 시한 표적 — TEL과 탄도탄
 
@@ -226,77 +252,12 @@
 - **모델**: 기함 Ticonderoga, 항모 Kuznetsov(Low Poly Warship Collection, 2.3배 — 172m, 300m), `ACO_FleetBuilder.cs`. 포대 자리는 어림값이다.
 - **설치**: Bake가 프리팹이 없으면 만들고 풀에 넣으며, 모듈 `Phase_Fleet`(4페이즈 위주, PhaseWeights {0, 0, 0, 2, 0.5})도 만든다. 호위함 2·순양함 2·구축함 3은 풀에 있는 만큼 나온다.
 
-### 6-64. 난이도 곡선
-
-- **페이즈 수**: 5로 유지한다. 페이즈 가중치는 페이즈 번호 기준이라 함대전·요새는 페이즈를 많이 고른 판에서만 나온다(난이도 선택의 보상).
-- **임무 순서**: 기본 모듈의 `PhaseWeights`를 앞은 타격·제압·제공권, 중간은 호위·콘보이·상륙전, 4는 함대전, 5는 요새 위주로 둔다. 비어 있는 모듈에만 Bake가 넣는다(`ApplyDefaultWeights` — ACO → Missions → Phase Weights에서 직접 바꾼 값은 유지).
-- **숙련도**: `ACO_MissionGenerator.PhaseVeteranChance`·`PhaseAceChance`(1~5: 베테랑 15→50%, 에이스 0→25%)를 전투기 편대와 지상 유닛이 함께 쓴다. 웨이브 증원은 웨이브 값과 페이즈 값 중 높은 쪽.
-- **지상 유닛**: 유닛마다 숙련도를 굴려(`RollUnitTier` — 배치의 시드 난수를 건드리지 않는 해시) `_groundTier`·`_hvtTier`로 동기화하고, 스폰할 때 `ApplyUnitTier`가 넣는다. 함선은 부위마다, 전차·곡사포는 포마다. 기준은 프리팹 값(베테랑 1.0)이고 신병은 약해지고 에이스는 강해진다: 포 조준·체류·사격 간격, SAM·VLS 락온·재장전, 곡사포 간격·산포, 최대 체력(신병 ×0.9, 에이스 ×1.3 — 플레이어 피해 강화와 맞물린다, `Ground*Multiplier`). 체력 기준은 Bake가 채운 `BaseHealth`이고, 값은 스폰 2프레임 뒤 `SaccTarget.FullHealth`에 넣는다(전투기와 같은 방식 — 부활이 새 체력으로 채운다). 건물·TEL·공중 요새 코어·엔진은 체력 대상이 아니다(요새 포대는 대상). 아군 함선·호위 유닛은 아무것도 대상이 아니다.
-- **보너스**: 페이즈를 많이 고를수록 보너스 페이즈가 잘 붙는다(1~5페이즈: 5·10·25·50·100%, `BonusChanceByPhases`). > 바뀜(6-161): 일단 폐지 — 확률을 모두 0으로 둔다(Setup Check `bonus-off-1`). 디버그 패널의 ACE·VETERAN·BONUS 버튼은 표 대신 고정 값을 쓰게 만든다(`DebugFixedChance`, `DebugBonusChance` — 표시는 그전까지 BY PHASE).
-
 ### 6-75. 함대전 대사 표·항로 검사
 
 - **대사**: `ACO_PhaseFleet`이 `ACO_PhaseBoss`를 물려받아 요새·랜스 포대와 같은 상황별 표를 쓴다(상황 5가지, 적 줄 뒤에 아군 줄). 화자는 셋이다: 적(`EnemyName` "CARRIER GROUP"), AWACS(관제 이름·색), 함대장(`AllyName` "FLAGSHIP"·`AllyColor`, 아군 무전 채널). 기함 입장의 교전 시작·기함 피해 줄은 함대장, 함재기 출격·항모 피해 줄은 AWACS가 말한다. 예전 개별 필드(`LineContact` 등)는 없앴다.
 - **섬 통과 원인**: `FindFleetLine`이 가운데·아군 시작·적 시작 세 곳의 바다만 재고, 다가가는 길은 재지 않았다.
 - **처리**: 양쪽 함대가 지나는 길을 대열 폭 전체로 `FleetLaneStep`(200m) 간격으로 잰다(`LaneIsSea`, 앞뒤·좌우 여유 `FleetLaneMargin` 200m). 폭은 호위함·순양함·구축함 수로 계산하고, 적 쪽 길은 구축함이 먼저 나가는 `FleetSpacing`까지 포함한다. 멈춘 뒤 두 함대 사이는 지나지 않으므로 섬이 있어도 된다.
 - 검사가 엄격해진 만큼 자리 하나에서 방향을 4개(45도 간격) 시험한다. 그래도 못 찾으면 함대전은 그 페이즈에 나오지 않는다.
-
-### 6-88. 자유 비행 모드
-
-- **권한**: 작전 콘솔 `FREE FLIGHT` 버튼(`ACTION_FREE_FLIGHT`). 인스턴스 오너만 바꾼다(`Networking.InstanceOwner`, 호출자는 게임 진행 오너가 `NetworkCalling.CallingPlayer`로 다시 확인). 오너가 없거나 나간 인스턴스는 마스터가 맡는다. 버튼 아랫줄에 바꿀 수 있는 사람의 이름을 적는다. 미션·시작·출격 카운트다운 중에는 바꿀 수 없다. 같은 버튼을 다시 누르면 꺼진다.
-- **켜면**: READY·준비 카운트다운을 비우고 `ACO_MissionGenerator.ClearAll`로 병력을 모두 거둔다(미리 배치 포함). 켜져 있는 동안 미리 배치·READY·미션 시작이 없다. 지형 리롤은 된다.
-- **탑승**: LAUNCH가 바로 갑판으로 보낸다(명단 필요). 조종석 `DisableInteractive`를 풀어 명단 밖이어도 빈 기체를 눌러 탈 수 있다.
-- **내릴 때**: 기체 회수(`ReturnIdleAircraft`)와 순간이동이 없다. 격추되면 평소처럼 격납고로 돌아가고 기체는 SAV가 보관 장소로 되돌린다.
-- **사양 유지**: `ACO_VehicleUpgrades`가 내릴 때 강화 되돌리기·데칼 끄기·소모품 외형 끄기를 건너뛴다. 다시 타면 그 조종사 값으로 맞춘다. 격추되거나 기체가 회수되면(`SFEXT_G_ReAppear`, `SFEXT_G_RespawnButton`) 지운다.
-- **끄면**: 미션이 끝날 때처럼 모든 클라이언트가 `ReturnToBriefing`으로 내려서 브리핑실로 돌아간다(걸어서 안전지대에 있으면 그대로). 기체는 `FreeFlightRecallTime`(20초) 동안 기다리지 않고 바로 회수한다. 모두 내리면 `_terrainPending`으로 새 지형 + 미리 배치(`NewTerrainAfterMission`과 상관없이). 명단은 유지한다.
-- **쿨타임**: 켜고 끄는 데 `FreeFlightCooldown`(10초). 동기화된 시각이라 게임 진행 오너가 바뀌어도 이어지고, 버튼 글자에 남은 초를 표시한다.
-
-### 6-89. 과반 READY 자동 시작 표시
-
-- `ReadyCountdown` 60초 → 30초(`ReadyTuneVersion`으로 Bake가 한 번만 바꾼다).
-- 콘솔 배너 맨 위가 `AUTO START IN n`으로 바뀌고, READY 안 한 조종사에게는 빨간 안내를 띄운다. 상태 패널도 크게 표시한다.
-- 명단에 있는 사람은 머리를 따라오는 안내(`ACO_ScoreHUD.ShowNotice`)로 어디서든 남은 시간을 본다. 시작할 때와 마지막 `TickSeconds`에 `CountdownTickSound`.
-- 전 패널을 덮는 판(`CountdownOverlays`)은 쓰지 않는다 — READY를 누르거나 패널을 볼 수 있어야 한다.
-
-### 6-93. 함대전 함선 교전 조건
-
-- **적 함선**: 최저 고도(20m) 때문에 해수면의 함선 마커가 걸러졌다. `ACO_PrefabTuning.TuneShip`이 프리팹의 VLS·ASM·함포에 `MinTargetAltitude` -100000, 엔티티 `AAMTargetsLayer`에 26을 넣는다. CIWS는 이름으로 구분해 건드리지 않는다.
-- **사거리**: 두 함대는 3.5km에서 멈춘다. 탐지·추적 거리가 4.5km 미만인 무장만 5km·6km로 올린다. 직접 정한 ASM 4.5km는 유지한다.
-- **교전 시점**: 시작 거리 10km, 양쪽 14m/s라 5km까지 약 3분 걸린다. 그 전에는 쏘지 않는다.
-- **하늘**: 전부 꺼지면 `ACO_Weather`가 돌지 않아 맑음에 멈춘다. Setup Check의 하늘 항목으로 확인한다.
-
-### 6-122. 안전지대 안의 아군은 공격받지 않는다
-
-- 안전지대 = `ACO_PlayerProgress.SafeZones`(보급 트리거 — 씬의 `SafeArea`, 레이어 27 = SAV 보급 레이어). 기체 확장 `ACO_VehicleUpgrades`가 모든 클라이언트에서 0.5초마다 기체 위치가 그 콜라이더 안인지 본다(`Collider.ClosestPoint` — 회전한 상자도 맞다).
-- 안이면 그 기체의 락온 마커(`LockTarget` — SaccEntity 아래 "AAMTarget", 레이어 25, Bake가 찾아 넣는다)를 끈다. 적 대공포·SAM·전투기·기총은 꺼진 마커를 표적으로 고르지 않고(`activeInHierarchy`), 날아오던 적 미사일도 표적을 잃는다(`ACO_Missile.TargetIsValid`). 나오면 다시 켠다. 위치는 SAV가 동기화하므로 표적을 고르는 오너 화면에서도 같은 답이 나온다.
-- 이미 터져 남아 있는 소형 레일건 폭발 지역 같은 범위 피해는 막지 않는다(안전지대 근처로 쏘지 않으므로).
-
-### 6-161. 보너스 작전 끄기 (일단 폐지)
-- 결정: 보너스 작전은 일단 쓰지 않는다. 대신 "연속 임무(캠페인) 수가 길수록 플레이 시간이 늘고 강한 적이 나올 확률이 오른다"가 난이도 선택의 보상이다(튜토리얼 6-160 1페이지 문구).
-- 방법: 설정만 바꾼다 — 씬 미션 관리자의 `BonusChanceByPhases`를 모두 0(Setup Check `bonus-off-1`). 보너스 전용 모듈(`BonusOnly` — 지금 씬의 `BONUS - {ACE}`)과 코드는 남겨 두어, 확률만 되돌리면 다시 켜진다.
-- 디버그 패널 BONUS 버튼(`DebugBonusChance`, 테스트용 고정 확률)은 그대로 둔다 — 테스트할 때만 붙는다.
-
-### 6-169. NPC 작전 지역 경계 — 원점 중심 반경 25km 밖으로 나가지 않는다
-- 배경: 적기는 공역 정사각형(±20km) 바깥 5~15km(원점에서 최대 약 35km)에서 나타나 들어왔고, 날아다니는 NPC를 막는 장치가 없었다. 플레이어 루프(SAV `RepeatingWorld`)는 원이 아니라 축별 ±30km 정사각형(한 축이 30km를 넘으면 그 축만 반대편으로 60km). 지형 끝(`ACO_HexTerrain.FieldRadius`)은 씬에서 25km.
-- **경계**: 원점 중심 반경 25km(지형 끝과 같게). 루프 정사각형의 안쪽 원(30km)보다 안이라 NPC가 루프에 닿지 않는다.
-- **배치(생성기 `NpcFieldRadius` 25000 · `NpcFieldMargin` 500)**: 땅 · 바다 · 경로 자리를 고르는 함수(`SampleGround`, `IsSeaAt`, `SampleDryGround`, `RoutePointHeight`)가 24.5km 밖을 거른다 — 지상 유닛 · 시설 · 사일로 · 레일건 자리, 함대 · 바다 자리, 호위 · 콘보이 · 상륙 · 육상전함 항로가 모두 안에서만 만들어진다. 전투기(편대 · 증원 · 보스 에이스 · 형제 · SHADE)는 `MarkFighter`가 나타나는 자리와 진입 목표를 같은 방위의 24.5km 안으로 당긴다 — 바깥에서 날아 들어오던 편대는 경계 안쪽에서 나타나 들어온다. 0이면 끔.
-- **비행 중(`ACO_NPCFlightController` — NPC 전투기 · 공격기 · 모든 보스 에이스)**: `FieldRadius` 25000, `FieldSoftMargin` 1500, `FieldTurnBoost` 2.5. 23.5km를 넘어 바깥으로 가면 원하는 수평 방향을 안쪽(원점 쪽)으로 점점 돌리고(경계에서 완전히 안쪽), 25km를 넘으면 곧장 안쪽 + 선회 · 피치 · 롤 속도 ×2.5. 상승각은 그대로, 안쪽으로 가고 있으면 건드리지 않는다. AI 판단 · 에이스 조종 덮어쓰기(MISTER.S 태양 돌진, LUNA 선회 · 이탈, SHADE 코브라 등)보다 먼저 적용되고 지면 회피만 그 위에. 동기화는 그대로(오너가 조종).
-- 손대지 않은 것: 플레이어(30km 루프 그대로), 아군 지원 호출 유닛(플레이어를 따라간다 — 자기 이동 스크립트), 풀에 숨은 대기 자리.
-- 새 직렬화 칸은 스크립트 기본값으로 이미 있는 프리팹 · 씬에 그대로 들어간다(Setup Check 없음).
-
-### 6-187. 화면 암전이 모든 것을 덮게 — 그리기 순서
-- **문제**: 암전 구(`ACO_ScreenFader.FadeRenderer`, `ACO/MarkerOverlay` 렌더 큐 4900)가 튜토리얼 버튼을 가리지 못했다. Unity는 반투명을 그릴 때 sorting order를 렌더 큐보다 먼저 본다 — 판에 덮이지 않게 순서를 올린 튜토리얼 버튼 캔버스(1) · 팝업 캔버스(2)와 FA-18 애프터버너 불꽃(AB.L/R, 1)이 순서 0인 암전 구보다 나중에 그려졌다.
-- **처리**: 암전 구 렌더러의 sorting order를 32767(최댓값, `ACO_HUDBuilder.ScreenFadeSortingOrder`)로. 버튼 · 팝업 · 기체는 그대로라 평소 보이는 순서는 같고, 앞으로 순서를 올린 UI도 암전에 가려진다.
-- 생성 코드(`CreateScreenFadeSphere`) + Setup Check `screen-fade-sort-1`(씬의 암전 구). 확인: 완전 암전에서 버튼 픽셀 순서 0 = (0.47, 0.66, 0.53) → 32767 = 검정.
-
-### 6-188. 미션 생성기 정리 — 예전 '한 판 배치' 방식 제거
-- 바뀜(6-198): 지운 원점 콜라이더는 지형 제외 구역(스폰 지점 바다 · 바닷길)으로도 쓰이고 있었다 — 이제 기지(HomeBase) 콜라이더가 그 역할을 한다.
-- **배경**: 생성기는 처음에 미션 시작 때 고가치 표적 · 방공망 · 병력을 한꺼번에 깔고 다 부수면 끝나는 방식이었다. 페이즈 구조(6-4)를 넣으면서 `PhasedMode` 스위치로 두 방식을 함께 두었는데, 게임 진행 · 페이즈 모듈 · 보스가 모두 페이즈 모드 전제라 옛 방식은 쓰이지 않았다.
-- **지운 필드**: `PhasedMode`, `HighValueCount`, `MaxGroundUnits` · `MaxFighters`(배경 병력 수 `BackgroundGround` · `BackgroundFighters`가 정한다 — 음수면 풀 전체), `AllowInteract`, `RegenerateTerrainEachMission`, `GenerateOnStart`, `ReinforceGroundCount` · `ReinforceFighterCount`, `CapPoints` · `CoverGroundChance`(CAP 지점이 없으면 늘 엄호라 확률이 쓰이지 않았다), 동기화 배열 `_objectiveOrder`(아무도 읽지 않았다).
-- **지운 메서드**: `Interact`, `RequestGenerate`, `RequestReinforce` · `RequestReinforceDefault` · `NetReinforce` · `Reinforce`, `GenerateIfEmpty`, `PlaceHighValueTargets` · `FarFromPlacedHvts` · `AppendObjective` · `Shuffled`, `CountValidCapPoints` · `PickCapPoint`. 증원은 미션 관리자의 `ReinforceAt` 경로만 남았다.
-- **바뀐 동작 없음**: 미션 시작은 늘 지금 지형 그대로(게임 진행이 꺼 두던 지형 재생성 분기를 지움 — 지형은 브리핑 리롤 · 미션 뒤 갱신으로만 바뀐다). 게임 진행이 생성기의 `AllowInteract` · `DisableInteractive` · `RegenerateTerrainEachMission`을 끄던 줄도 지웠다. 편집기 기즈모의 CAP 표시도 지웠다.
-- **원점 콜라이더**: 생성기 오브젝트의 박스 콜라이더(원점, 1m — 예전 '눌러서 시작'용)를 Setup Check `generator-collider-1`로 지웠다.
-- 확인(ClientSim): 미리 배치(브리핑) #1 — 지상 그룹 5개(19대), 전투기 4기 → 미션 시작 "브리핑 때 미리 배치한 병력을 그대로 씁니다".
 
 ### 6-265. 호위 페이즈 증원 — 콘보이 웨이포인트 매복 · 상륙전 2차 공습
 - 배경(사용자 "콘보이 호위랑 상륙전, 적 한 번 스폰하고 끝이야?"): 두 페이즈는 시작할 때 적을 한 번 배치하고 끝이었다(공통 웨이브 — 2페이즈부터 시작 웨이브, 교착 웨이브 — 만 있었다). 앞쪽을 정리하면 뒤로 갈수록 한산했다.
@@ -356,60 +317,6 @@
 - **무전**(관제): 시작 · 출격(새 음성 `Tunnel/`), 발사 · 지상 격파 · 요격 · 성공 · 실패는 시한 표적과 같은 문장 · 음성(`TEL/`). 번역 `radio.phasetunnel.01 · 02`. 진행 줄: `TEL 1/3  NEXT 0:42` → 나와 있으면 `LAUNCH 0:07`, 날고 있으면 `INTERCEPT 0:45`(빨강).
 - **설정**: 모듈 `Phase_Tunnel`(Setup Check 보스 모듈 목록에서 만든다), TEL 풀은 시한 표적과 같이 3대. Bake가 TEL에 지형(`Features`)을 넣는다.
 
-### 6-297. 랭크 = 팀 격추 수 · S 랭크 보상 20% · 작전 기록판 손실 칸 (`ACO_MissionManager`, `ACO_PlayerProgress`, `ACO_MissionLog`)
-- **사용자 결정(2026-11-19)**: "랭크 시스템 손 좀 봐야 할 것 같은데 제안 좀" → 안 3(팀 랭크) → "팀 전체 랭크로 가고, 팀 격추 수로 세자. 한 번도 격추 안 되면 S" → 고정 구간 → "점수는 빼 줘, 관련 코드도 삭제해 주고, S 랭크는 20% 보너스" + "작전판 킬 수 옆에 데스 수도 적어 줘".
-- **랭크(팀 전체, 모두 같음)**: 미션 중 참가 조종사가 격추당한 횟수의 합(팀 격추 수)만 본다 — 0 = S, `RankAMaxDeaths`(2) 이하 = A, `RankBMaxDeaths`(4) 이하 = B, 그 위 = C, 실패 = F. 점수 기준(예전 `RankS/A/BPerPhase` · 페이즈 배율 합)과 그 계산은 지웠다 — 점수는 표시 · 보상에만 쓴다.
-- **팀 격추 수**(`_teamDeaths`, 동기화): 격추 기준은 보상 감액과 같다(`ACO_PlayerProgress.ReportShotDown` — 내 기체 폭발, 미션 중 안전지대 밖에서 내림, 미션 진행 중만). 그때 `ACO_MissionManager.ReportPilotDown` → 모두에게 `NetPilotDown(playerId)`: 오너는 `_teamDeaths`를 올려 보내고(미션 시작 때 0), 모든 화면의 작전 기록판은 그 조종사 줄 손실을 올린다. 오너가 바뀌어도 동기화 값이라 이어서 센다.
-- **S 랭크 보상**: 성공 + S면 보상에 `RankSBonus`(20%)를 더한다(`GrantReward` — CIC만 쓴 사람도 받은 보상에 곱함). 보상 요약에 "S 랭크 +20%"(`prog.reward.ranks`).
-- **작전 기록판**: 조종사 목록 칸 조종사 · 격추 · 손실 · 점수(`log.pilotcol`). 격추 없이 격추만 당한 조종사도 줄이 생긴다. 디브리핑 머리줄 "등급 A (손실 2)"(`log.rankloss`). 늦게 들어온 사람의 판에는 그 전 손실이 없다(킬 기록과 같음).
-
-| 경우 | 처리 |
-|---|---|
-| 무격추 클리어 | S, 보상 +20% |
-| 팀 격추 1~2 / 3~4 / 5 이상 | A / B / C |
-| 미션 실패 | F(보너스 없음) |
-| 클리어 뒤 귀환 중 · 자유 비행 격추 | 세지 않음 |
-| 미션 중 오너 이탈 | 팀 격추 수 유지(동기화) |
-| 알림 유실(드묾) | 한 번 덜 셀 수 있음 |
-
-- **ClientSim 확인**: 작전 시작 뒤 격추 2회 보고 → 팀 격추 수 2, 작전 기록판 "1. [1] Local Play 0 2 0"(격추 0 · 손실 2 · 점수 0). 랭크 · 보너스는 미션을 끝내야 해서 VR · 실제 플레이로 확인(7-351).
-
-### 6-298. 상륙 지점 마른 땅 확인 · 호위 대체 도착점 육지 · 전차 조 산개 (`ACO_MissionGenerator`)
-- **사용자 보고(2026-11-19)**: "상륙 지점이 공역 끄트머리 바다 위로 나왔었어. 상륙정이 육지가 아닌, 근처에 육지가 없는 곳에서 멈추고 임무 성공 판정이 났어" · "호위는 도착점 30번 안에 안 되면 공역 안 육지로 해 줘" · "경계 밖이랑 마른 땅만 체크해도 되지 않을까?" · 전차 "150m로 하자, 너무 붙여 두니까 폭탄에 몰살당하더라고".
-- **원인(상륙)**: 해안 찾기(`FindCoastNear`, 2 · 3순위)는 `IsSeaAt`이 아닌 곳을 땅으로 본다. 그런데 `IsSeaAt`은 해저가 `MinSeaDepth`(15m)보다 얕은 바다(물에 잠긴 육각 기둥, 해저 −3~−12m)와 NPC 경계 밖도 '바다 아님'으로 돌려준다. 그 경계가 해안선으로 잡히고, 절벽 검사(`IsGentleBeach`)는 수면 아래 지면을 해수면 높이로 보아 평지로 통과 → LCAC 정지점이 물 위, 도착하면 상륙 성공. 지도 하나에서 3순위 해안 201곳 중 164곳이 물 위였다(항구 1순위는 정지점이 모두 육지).
-- **마른 땅**(`IsDryLandAt`): 공역(NpcField) 안 + 물 레이어가 아닌 지면에 맞음 + 높이 해수면 + 1m 이상.
-- **상륙 지점**: 모든 순위에서 LCAC 정지점(해안선에서 `LcacBeachInland` 안쪽)이 마른 땅이어야 한다 — 아니면 그 후보를 버린다. 해안 찾기 자체는 그대로. 버리는 후보가 늘어 `LandingCoastAttempts` 12 → 30. 모두 실패하면 지금처럼 다른 페이즈.
-- **호위 대체 도착점**: 도착점 시도(사이트 근처)가 모두 안 되면 공역 안 무작위 점 — 공중 · 지상 호위는 마른 땅만(해상 호위는 바다에서 끝나야 하므로 그대로).
-- **전차 조 산개**: `TankSpacing` 40 → 150m. 매복조 · 상륙 해안 전차는 진행 방향 옆으로 (m − 가운데) × 150m + 앞뒤 ±`TankStagger`(50m) 무작위 — 대마다 출발 · 정지점이 마른 땅이고 길이 열려 있어야 한다(`TankSlot`). 안 되면 간격 1/2 → 1/4, 그래도 안 되면 옆 40m(예전 방식). 순찰 소대는 같은 고리를 150m 간격으로. 곡사포 · 헬기는 그대로.
-- 씬 값: Tuning `amph-landing-tank-spread-1`(TankSpacing 40 → 150, LandingCoastAttempts 12 → 30 — 이전 값일 때만).
-
-| 경우 | 처리 |
-|---|---|
-| 정지점이 얕은 바다 · 공역 밖 | 그 후보 버림 → 다음 후보 |
-| 항구 | 지금처럼(정지점이 원래 육지, 높이 8~13m) |
-| 상륙 후보 모두 실패 | 다른 페이즈(기존 사전 확인) |
-| 공중 · 지상 호위 대체 도착점이 얕은 바다 | 다시 뽑음 |
-| 산개 자리가 물 · 막힌 길 | 간격 1/2 → 1/4 → 40m |
-| 조원 1대 | 가운데(엇갈림 없음) |
-
-- **ClientSim 확인**: 상륙 항로 사전 확인 200회(정상) · 200회(자리 없음 = 3순위만) — 성공 198 · 195, LCAC 정지점이 물 위인 경우 0(최저 높이 1.0m). 전차 3대 조 5곳 — 정지점 간격 150~175m(앞뒤 엇갈림), 자리가 없던 1곳은 40m.
-
-### 6-300. 페이즈 이름 · 목표 문구 통일 (`ACO_PhaseDestroy` · `ACO_PhaseEscort` · `ACO_PhaseConvoy` · `ACO_PhaseIntercept` · `ACO_PhaseTunnel` · `ACO_PhaseTimeSensitive` · `ACO_PhaseLandShip`)
-- **사용자 요청(2026-11-19)**: "미션 이름이랑 목표 대상 명칭 등 이상하거나 통일되지 않은 부분 있어?" → 점검 결과 1(표기 불일치) · 2(빈 목표 설명) · 3(오타) → "1, 2, 3부터 해 줘". 4(이름 · 목표 · 실패 배너 번역)는 나중.
-- **이름**: 에이스 형식 통일 — 혼자 `ACE - X`, 둘 `ACES - {ACE}`(→ ACES - HEADS & TAILS, 예전 `ACES - Head&Tail`), 편대 `ACE SQUADRON - X`: SHADE(예전 `SHADE SQUADRON`), 에이스 편대는 `ACE SQUADRON - {BOSS}`(이번 편대 이름 — VIPER · SPECTRE …, `ACO_PhaseDestroy.GetName`이 바꾼다. 예전엔 이름만 `ACE SQUADRON`이라 어느 편대인지 몰랐다).
-- **실패 배너**: TIME SENSITIVE `INTERCEPT FAILED` → `MISSILE LAUNCHED`(TUNNEL HIDEOUT과 같은 상황 · 같은 무전).
-- **목표 문구**: 미사일 발사대는 둘 다 `MISSILE LAUNCHERS`(TIME SENSITIVE의 BALLISTIC 뺌, TUNNEL은 "HIT THEM ON THE GROUND OR INTERCEPT THE MISSILE"로 같은 꼴 — 무전의 TELs는 그대로). 육상 전함 마지막 단계 `DESTROY THE REACTOR CORE BEFORE IT REACHES THE CITY`(무전 reactor · HUD 진행 CORE 잇기).
-- **빈 목표 설명 채움**(페이즈 시작 배너 목표 줄): ESCORT `PROTECT THE VIP UNTIL IT REACHES ITS DESTINATION`(실패 VIP LOST · HUD 태그 VIP와 맞춤 — 호위 대상이 공중 · 지상 · 해상이라 transport라 하지 않는다), CONVOY `PROTECT THE CONVOY UNTIL IT REACHES ITS DESTINATION`, INTERCEPT `SHOOT DOWN THE BOMBERS BEFORE THEY REACH THE CITY`. 인스펙터 Description이 있으면 그것.
-- **무전 문구 오타**(인스펙터 + 번역표 영어 칸 — 자막은 영어 원문으로 번역을 찾는다): `Tripple A` → `Triple-A`, `! you broke` → `! You broke`, `Hell of a job, guys` 마침표, 공백 두 칸 · 줄바꿈 앞 공백, 둥근 따옴표 ’ → '. 음성 파일은 그대로(낱말은 같다).
-- 씬 값: Tuning `phase-names-1`(이전 값일 때만). 생성기 기본값(`ACO_PhaseModuleSetup`)도 새 이름.
-- **확인**: 씬 페이즈 무전 문구 58줄이 모두 번역표 영어 칸과 같다. 이름 · 목표 · 실패 문구 출력 확인(위 값).
-
-### 6-307. 스코어 어택 2배 (`ACO_PhaseQuota`)
-- **사용자 요청(2026-11-19)**: "점수 벌기 임무의 점수 지금의 2배 정도 할까 하는데" → 분석(목표만 올리면 사냥터 병력 약 1,600~2,400점으로 모자람) → A안 "목표와 사냥터를 같이".
-- 목표 1,500 → 3,000점(× 페이즈 배율 — 격추 점수도 같은 배율), 사냥터 지상 8 → 14대, 전투기 2 → 4기. 사냥터 밀도는 지금과 비슷하고 길이 · 전투가 약 두 배. 클리어 보너스(3,000)는 그대로.
-- 풀이 모자라면(정적 지상 30대를 배경 병력 · 다른 목표와 나눠 씀) 있는 만큼만 놓이고, 나머지는 증원 · 배경 병력을 잡아 채운다(무엇을 잡아도 점수).
-- 씬 값: Tuning `score-attack-x2-1`(이전 값일 때만). 스크립트 기본값도 같다.
-
 ### 6-333. 브레이킹 포인트 — 대규모 공중전 (`ACO_PhaseBreakingPoint`, 일반 페이즈)
 - **사용자 결정(2026-11-20)**: "적기가 계속 스폰되는 대규모 공중전" → 동기화 한도 검토(VRChat 전달 초당 약 22회, NPC 한 기 도그파이트 초당 약 1회, 교전 상대에게 소유권 넘김) → "동시 생존 상한을 두고 특정 지점으로 모든 항공기를 보내자, 아군도 2대, 특정 킬 수까지 웨이브 지속"
   → "아군 2기는 처음에만, 상한 16 고정, 킬 목표 20 + 인원 × 5(최대 40), 페이즈 아군 격추는 개인 점수 없음, 일반 페이즈" → 이름 "브레이킹 포인트", 대사에 퍼볼(난전) → "물러나다 디스폰, 물러나기 시작하면 락온 안 되게".
@@ -439,27 +346,7 @@
 | 늦게 들어옴 | 공역 · 킬 수 · 물러남은 동기화, 아군은 부른 사람이 다시 알림, 지난 대사는 안 들음 |
 | 미션 실패 · 종료 | 지금처럼 바로 정리(이탈 없음), 아군은 빠짐 |
 
-### 6-334. 보스 추가 시간 정리
-- **사용자 결정(2026-11-20)**: "페이즈당 시간 이미 정해져 있잖아? 호위랑 시간 제한 있는 임무들 빼곤 다 빼자" → 남길 것: 레이저 에이스 · LUNA(착탄 · 폭격 카운트다운).
-- 페이즈 시작 때 고정으로 더하던 `ExtraTime`: 함대전 300 · 공중 요새 600 · 육상전함 720 · 랜스 포대 480 · 잠수함 900초 → 0(스크립트 기본값 · 씬 — 튜닝 `extra-time-off-1`). 레이저 에이스 · LUNA 600초는 그대로.
-- 그대로: 호위 · 지상 호위 · 상륙전의 이동 시간(지킬 대상 도착 시간 + 여유), 격파 연출 대기 · 브레이킹 포인트 물러남 시간 빼기(미션 시간에 안 셈). 칼리번 · 브레이킹 포인트는 처음부터 추가 시간 없음.
-
-### 6-338. 격파 확정 · 풀 복귀 로컬 채우기
-- **문제(2026-11-20 플레이)**: LUNA가 나오자마자 격추 대사가 나오고 UAV를 내놓지 않았다(클리어는 안 됨). 로그: 비마스터 화면에 `표시 복구(격추 상태였음): NPC_Luna 체력 5000/5000`.
-- **원인**: 격추된 채 풀로 돌아간 유닛의 체력 0이 남아 있다가, 다음 출격 때 소유권 이동(SaccTarget은 죽은 채 소유권을 받으면 0을 다시 보낸다) · 다시 보내기 · 늦게 온 직렬화로 퍼진다. 관리자 오너 화면은 스폰 때 직접 채운 체력을 "살아 있는 걸 봤다"로 믿어, 그 뒤 온 0을 바로 격파로 셌다 → LUNA `_downMs`(동기화) 기록 · 격추 대사 · UAV 멈춤, 그 뒤 다시 살아나 페이즈가 멈춤. 같은 경로로 목표 페이즈 거짓 클리어, 호위 · 함대전 거짓 실패, 점수 오류도 가능했다.
-- **고침**
-  1. **풀 복귀 로컬 채우기**(사용자 선택 — 동기화 없음, 모든 화면): `MissionDespawn` 직전 체력을 최대로(`Generator.LocalRefillUnit` — 본체 · 함선 부위 · 호위 방어 기총, 전투기는 `ACO_NPCFighterAI.MissionDespawn`). 이미 가득이면 아무것도 안 한다. 0이 풀에 남지 않으니 무엇을 다시 보내든 0이 아니다.
-  2. **관리자 격파 확정**: 유닛마다 체력 0을 처음 본 시각(`_deadSince*`/`_deadSerial*`)을 UpdateKills에서 기록.
-     - 목표: 체력 0이 `DeadConfirmTime` 이어짐 + 배치 뒤 `SpawnConfirmTime`(6초) 지남 + (살아 있는 걸 봤음 또는 배치 뒤 ObjectiveSettleTime).
-     - `DeadConfirmTime`은 **0**(검사 뒤 바뀜): 2초로 두니 확정을 기다리는 사이 도착 · 실패가 먼저 났다(도착 직전 요격한 폭격기 → 미션 실패, LUNA 유도 끝 직전 격추 → 실패, 방장 교체 직후 2~3초 흔들림). 늦게 온 0은 1번이 뿌리에서 막으니 기다리지 않는다. 값은 남겨 둠.
-     - 점수: 기다리지 않는다(살아 있는 걸 본 뒤의 0이면 바로 — 미루면 그 사이 거둬지거나 다시 쓰여 점수가 사라진다).
-     - `Manager.IsUnitGone(cat, i)`: 호위 · 콘보이 · 요격 · 상륙 · 함대전(기함 `GetFleetFlagshipIndex`) · 정밀 타격이 직접 읽던 체력 0 대신 쓴다. 관리자 오너가 아닌 화면(대사용)은 예전처럼 체력 0이면 부서짐. 확정 전의 체력 0은 `_seenAlive`로 치지 않는다.
-  3. **스폰 직후 소유자가 된 경우**: `_LocalRefillHealth`가 소유자면 return 하던 것 — 체력 0이면 소유자로 채운다(`_ApplyTierHealth` + RespawnTarget).
-  4. **격파 대기 기록 풀기**: 기록 뒤 목표가 다시 살아 있으면(확정 전 오판) LUNA `_downMs`(SyncNow) · `_saidDown`, BORDERLESS `_downMs`, 공중 요새 · 육상전함 · 랜스 · 칼리번 `_coreDownMs`, 잠수함 `_sunkMs`/`_downMs`를 0으로.
-  5. **침몰 부위 점수 없음**: 함선이 가라앉으며 같이 부서진 부위(`IsPartShipDestroyed`)는 점수가 없다.
-- **남은 것**: 보스 단계 수를 부위 체력에서 바로 읽는 곳은 그대로(로컬 채우기로 0이 남지 않아 영향 작음). 부위와 함선이 같은 1초 집계 안에 부서지면(큰 폭발 한 방) 그 부위도 점수가 없다(드묾).
-
-### 6-348. 점수벌기 사냥터 보충 (`ACO_PhaseQuota`)
+### 6-348. 스코어 어택 사냥터 보충 (`ACO_PhaseQuota`)
 - **사용자 요청(2026-11-22)**: "점수만큼 적이 스폰이 안 될 수 있어?" → 분석(사냥터 지상 14 · 전투기 4를 한 번만 놓음 — 점수 합 약 1,900~4,800점으로 목표 3,000에 모자랄 수 있고, 다 잡으면 교착 증원(전력 50% 이하 + 180초)까지 잡을 게 없음) → A안 "사냥터 보충".
 - **보충**: 관리자 오너의 Tick에서 `RefillInterval`(10초)마다 이 페이즈 태그(`GetActiveTag`)의 살아 있는 지상 · 전투기(물러나는 기체 제외) 점수 합(`GetKillScore` — 배율 포함)을 센다. 남은 점수 × `RefillMargin`(1.25)보다 작으면:
   1. 살아 있는 지상 < `GroundUnits`이고 지상 풀이 남으면 사냥터 자리(Begin의 계획 자리 — 모르면 플레이어 평균 위치 둘레에서 다시 찾음)에 지상 `RefillGround`(4)대 — 새 종류 `OBJ_HUNT_MORE`(OBJ_HUNT와 같지만 같은 태그 중복 요청 검사를 건너뜀).
@@ -467,3 +354,143 @@
 - 보충 유닛도 같은 태그 — 페이즈가 끝나면 남은 적은 예전처럼 배경 병력. 목표 점수 · 진행 표시 · 제한 시간 · 교착/페이즈 시작 증원은 그대로(보충으로 점수가 오르면 교착 증원은 거의 안 나온다).
 - 부서진 같은 태그 유닛은 다시 꺼내 쓸 수 있다(`CollectFree` 2순위) — 관리자 Tick이 격추 점수(UpdateKills)를 먼저 세므로 점수가 사라지지 않는다.
 - 오너가 바뀌면 새 오너가 타이머를 새로 시작하고 사냥터 자리를 다시 찾는다. 새 동기화 값 없음.
+
+**수정 기록** — 아래는 버그 고침 · 값 조정 · 정리 기록이다.
+
+### 6-38. 기본 페이즈 코드 정리
+
+- 관리자에서 기본 9종 + 기본 슈퍼에이스 보너스의 판정·배치·이름·설명·실패 글자·UI 전용 조회(시한 표적·호위·폭격기·콘보이), 종류 상수(PHASE_STRIKE~PHASE_BONUS), 실패 사유 1~4, 전용 동기화 변수(_tst*, _bossName, _escortWaves), 사전 확인 계획(_plan*)을 지웠다(2200줄 → 1400줄). 페이즈 종류는 이제 모듈뿐(20 + 순서, 최대 30개). 모듈이 없으면 그 페이즈는 건너뛴다. 모듈의 `ReplacesBuiltin`도 지웠다.
+- 점수 HUD 페이즈 줄은 모듈 진행 글자(비면 완료/전체), 무전 페이즈 대사는 모듈 대사(비면 공통 기본)뿐이다. 셋업 검사기가 켜진 페이즈 모듈이 없으면 경고한다.
+- **씬 값 옮기기(끝남)**: 관리자의 페이즈별 설정과 무전의 종류별 대사·음성을 잠시 숨겨 남겨 모듈 10개로 옮겼고(씬 저장 확인 — 시한 표적 간격 3초·보너스 400, 보스 최소 페이즈 2, 보너스 180초·3000, 요격 편대 위치 0.3, 직접 넣은 대사·음성), 그 뒤 숨긴 값을 지웠다. 메뉴는 `ACO → Missions → Create Default Phase Modules`(기본값·기본 대사로 없는 모듈만 만든다 — 새 씬·지운 모듈 되살리기, 셋업 검사기 [고치기])로 바꿨다. 무전 `MissionFailedTexts`는 0번(시간 초과)만 쓰인다.
+- 되돌리기: 모듈화 전 상태는 커밋 `2c24c86`(feature/aco-session-updates).
+
+### 6-93. 함대전 함선 교전 조건
+
+- **적 함선**: 최저 고도(20m) 때문에 해수면의 함선 마커가 걸러졌다. `ACO_PrefabTuning.TuneShip`이 프리팹의 VLS·ASM·함포에 `MinTargetAltitude` -100000, 엔티티 `AAMTargetsLayer`에 26을 넣는다. CIWS는 이름으로 구분해 건드리지 않는다.
+- **사거리**: 두 함대는 3.5km에서 멈춘다. 탐지·추적 거리가 4.5km 미만인 무장만 5km·6km로 올린다. 직접 정한 ASM 4.5km는 유지한다.
+- **교전 시점**: 시작 거리 10km, 양쪽 14m/s라 5km까지 약 3분 걸린다. 그 전에는 쏘지 않는다.
+- **하늘**: 전부 꺼지면 `ACO_Weather`가 돌지 않아 맑음에 멈춘다. Setup Check의 하늘 항목으로 확인한다.
+
+### 6-300. 페이즈 이름 · 목표 문구 통일 (`ACO_PhaseDestroy` · `ACO_PhaseEscort` · `ACO_PhaseConvoy` · `ACO_PhaseIntercept` · `ACO_PhaseTunnel` · `ACO_PhaseTimeSensitive` · `ACO_PhaseLandShip`)
+- **사용자 요청(2026-11-19)**: "미션 이름이랑 목표 대상 명칭 등 이상하거나 통일되지 않은 부분 있어?" → 점검 결과 1(표기 불일치) · 2(빈 목표 설명) · 3(오타) → "1, 2, 3부터 해 줘". 4(이름 · 목표 · 실패 배너 번역)는 나중.
+- **이름**: 에이스 형식 통일 — 혼자 `ACE - X`, 둘 `ACES - {ACE}`(→ ACES - HEADS & TAILS, 예전 `ACES - Head&Tail`), 편대 `ACE SQUADRON - X`: SHADE(예전 `SHADE SQUADRON`), 에이스 편대는 `ACE SQUADRON - {BOSS}`(이번 편대 이름 — VIPER · SPECTRE …, `ACO_PhaseDestroy.GetName`이 바꾼다. 예전엔 이름만 `ACE SQUADRON`이라 어느 편대인지 몰랐다).
+- **실패 배너**: TIME SENSITIVE `INTERCEPT FAILED` → `MISSILE LAUNCHED`(TUNNEL HIDEOUT과 같은 상황 · 같은 무전).
+- **목표 문구**: 미사일 발사대는 둘 다 `MISSILE LAUNCHERS`(TIME SENSITIVE의 BALLISTIC 뺌, TUNNEL은 "HIT THEM ON THE GROUND OR INTERCEPT THE MISSILE"로 같은 꼴 — 무전의 TELs는 그대로). 육상 전함 마지막 단계 `DESTROY THE REACTOR CORE BEFORE IT REACHES THE CITY`(무전 reactor · HUD 진행 CORE 잇기).
+- **빈 목표 설명 채움**(페이즈 시작 배너 목표 줄): ESCORT `PROTECT THE VIP UNTIL IT REACHES ITS DESTINATION`(실패 VIP LOST · HUD 태그 VIP와 맞춤 — 호위 대상이 공중 · 지상 · 해상이라 transport라 하지 않는다), CONVOY `PROTECT THE CONVOY UNTIL IT REACHES ITS DESTINATION`, INTERCEPT `SHOOT DOWN THE BOMBERS BEFORE THEY REACH THE CITY`. 인스펙터 Description이 있으면 그것.
+- **무전 문구 오타**(인스펙터 + 번역표 영어 칸 — 자막은 영어 원문으로 번역을 찾는다): `Tripple A` → `Triple-A`, `! you broke` → `! You broke`, `Hell of a job, guys` 마침표, 공백 두 칸 · 줄바꿈 앞 공백, 둥근 따옴표 ’ → '. 음성 파일은 그대로(낱말은 같다).
+- 씬 값: Tuning `phase-names-1`(이전 값일 때만). 생성기 기본값(`ACO_PhaseModuleSetup`)도 새 이름.
+- **확인**: 씬 페이즈 무전 문구 58줄이 모두 번역표 영어 칸과 같다. 이름 · 목표 · 실패 문구 출력 확인(위 값).
+
+### 6-307. 스코어 어택 목표 · 사냥터 2배 (`ACO_PhaseQuota`)
+- **사용자 요청(2026-11-19)**: "점수 벌기 임무의 점수 지금의 2배 정도 할까 하는데" → 분석(목표만 올리면 사냥터 병력 약 1,600~2,400점으로 모자람) → A안 "목표와 사냥터를 같이".
+- 목표 1,500 → 3,000점(× 페이즈 배율 — 격추 점수도 같은 배율), 사냥터 지상 8 → 14대, 전투기 2 → 4기. 사냥터 밀도는 지금과 비슷하고 길이 · 전투가 약 두 배. 클리어 보너스(3,000)는 그대로.
+- 풀이 모자라면(정적 지상 30대를 배경 병력 · 다른 목표와 나눠 씀) 있는 만큼만 놓이고, 나머지는 증원 · 배경 병력을 잡아 채운다(무엇을 잡아도 점수).
+- 씬 값: Tuning `score-attack-x2-1`(이전 값일 때만). 스크립트 기본값도 같다.
+
+## 게임 흐름·출격
+
+### 6-15. 게임 진행 — 참가 명단 / 출격 준비 / 일제 출격 ✅ (`ACO_GameFlow`, `ACO_FlowButton`, `ACO_Teleporter`, `ACO → Create Game Flow`)
+
+- **출격 카운트다운 잠금**(모두 READY → `AllReadyDelay` 10초): 리롤·페이즈 변경에 더해 **READY 해제, 새 JOIN(LEAVE는 된다), 무장 변경·해금 구매(`ACO_Loadout.Flow`), 강화 구매(`ACO_Shop.Flow`)**를 막는다(`IsLoadoutLocked` = 카운트다운 또는 시작 중 — 버튼은 거절음 + 안내, JOIN은 LOCKED, READY는 LAUNCHING... 회색). 오너 쪽(`NetJoin`, `NetToggleReady`)도 같은 조건으로 거른다. 패널마다 **카운트다운 판**(`ACO_FlowCountdown` — 패널 전체를 덮는 반투명 판 + 가운데 큰 숫자 "ALL READY - LAUNCH IN / 7 / LOADOUT AND UPGRADES LOCKED", 클릭은 막지 않는다)을 Bake가 상태 글자가 있는 캔버스마다 만들고 `CountdownOverlays/CountdownTexts`에 넣는다 — 매 프레임 초가 바뀔 때만 글자를 고친다. 소리(선택): `AllReadySound`(카운트다운이 시작되는 순간 한 번, 늦게 들어온 사람은 안 남), `CountdownTickSound`(마지막 `TickSeconds` 5초 동안 초마다).
+- **장소**: 대기실(브리핑 + 격납고 한 방, VRChat 스폰 — 작전 콘솔·격납고 패널·작전 테이블을 함께 둔다) → 필드(항모). 이동은 자유 — `ACO_Teleporter` 버튼(UI 또는 콜라이더)으로 언제든 오간다. 격납고를 따로 두고 싶으면 `HangarPoint`를 넣으면 된다(예전 방식).
+- **참가 명단**(수동 동기화, 칸 = 기체 `Aircraft[k]`, 최대 8, 기본 4): 로비 콘솔의 JOIN/LEAVE. 명단 밖은 관전자. 미션 도중에도 빈 칸이면 JOIN(난입). **미션이 끝나면 명단·준비를 비운다.** 나간 플레이어는 지운다. 요청은 `NetworkCalling.CallingPlayer`로 오너가 처리.
+- **시작**: 로비 콘솔 페이즈 버튼은 다음 미션의 페이즈 수만 고른다(`ACO_MissionStartButton.Flow`, 게임 진행이 없으면 예전처럼 바로 시작). 무장·강화 후 READY → **명단 전원이 READY면 `AllReadyDelay`(10초) 출격 카운트다운**(`_launchEndMs`, 동기화) — 그동안 리롤·페이즈 변경을 잠그고(버튼은 안내 메시지), 누가 READY를 풀거나 새로 들어오면(전원 준비가 깨지면) 취소 → 끝나면 오너가 미션을 시작하고 `NetLaunchAll`로 일제 출격.
+- **출격**(각자 자기 화면): 내 칸 기체의 오너 → SAV가 오너를 알아채면(`EntityControl.IsOwner`) 갑판의 내 칸 위치(`DeckPoints[k]`)로 순간이동(`ShouldTeleport`, `SetNoGsFor`, `SFEXT_O_VehicleTeleported` — SAV `SaccVehicleTeleporter`와 같은 방식) → 조종석(`SaccVehicleSeat.Interact`). 격추되면 SAV가 원래 위치(= 보관 장소)로 리스폰 → 격납고의 LAUNCH로 재출격(RESPAWNING 중엔 대기).
+- **지형 리롤**: 브리핑(미션 전)에 명단에 있는 사람이 로비 콘솔의 REROLL TERRAIN으로 지형을 새로 만든다(`RerollCooldown` 30초 — 지형 + 병력 미리 배치라 무겁다, 리롤하면 READY가 풀린다). 명단 제목에 지형 프리셋(`TerrainNames`, 세우는 중이면 GENERATING). 미션은 **지금 지형 그대로** 시작한다 — 생성기는 미션 시작 때 지형을 다시 만들지 않고(6-188), 지형이 다 세워질 때까지 기다렸다 배치한다. 미션이 끝나면 참가자 기체가 모두 내린 뒤 새 지형(`NewTerrainAfterMission`, 비행 중에 섬이 바뀌지 않게).
+- **보관**: 참가자 기체의 원래 위치는 안 보이는 보관 장소. 내려서 비어 있는 기체가 보관 장소 밖에 `IdleReturnTime`(30초) 있으면 그 기체의 오너가 `MoveToSpawn`.
+- **관전자 탑승 차단**: 참가자 기체의 파일럿 좌석(`SaccVehicleSeat.IsPilotSeat`)은 시작할 때 `DisableInteractive` — 눌러서는 못 타고 LAUNCH(좌석 `Interact()`를 코드로 직접 부름)로만 탄다. 비행 중 명단이 비워져도 내리지 않는다.
+- **패널**: 로비 콘솔(`ACO_MissionConsole` 2.4 × 1.5m) — 위 = **상태 배너**(`ACO_FlowBanner`: 큰 상태 "BRIEFING n/m READY"·"ALL READY - LAUNCH IN n"·"MISSION IN PROGRESS" + 내 상황에 맞춘 "NEXT: ..." 한 줄 + 자동 시작 카운트다운 + 거절 안내 빨강 6초), 왼쪽 = **작전 카드**(공용 설정 — 페이즈 −/+ 버튼과 큰 숫자 `ACO_FlowPhases`, "ABOUT n MIN"(`MinutesPerPhase` 5분 × 페이즈) + "SET BY 이름"/LOCKED `ACO_FlowPhaseInfo`, 지형 이름 + "NEW TERRAIN BY 이름" `ACO_FlowTerrain`, NEW TERRAIN 버튼 — 바꾼 사람은 `_phasesBy`/`_terrainBy` 동기화, 미션 뒤 자동 새 지형은 이름 없음), 오른쪽 = **명단 칸 카드** 8장(`ACO_FlowButton` Action 6 + `Slot` — 기체 수보다 많은 카드는 숨김. 칸 이름 = `SlotNames` 또는 기체 오브젝트 이름. 빈 칸 "+ OPEN - TAP TO JOIN"을 누르면 그 칸으로 참가(`NetJoinSlot`), 이미 명단이면 미션 전·기체에서 내린 뒤 칸 바꾸기(준비 풀림). 색: 빈 칸/다른 사람/내 칸(노랑, "(YOU)")/READY(초록)/AIRBORNE(파랑)), 아래 = **내 행동 버튼**(Action 7: 명단 밖 JOIN(미션 중 빈 칸이 없으면 SPECTATE) → 미션 전 READY/CANCEL READY → 미션 중 LAUNCH) + LEAVE(Action 8). 페이즈 −/+ = Action 4/5. 격납고(`ACO_Hangar` 2.8 × 1.9m) 아래 = 명단·준비 글자(`ACO_FlowStatus`) + READY + LAUNCH(그대로). 글자·버튼은 Bake가 이름으로 찾아 게임 진행에 연결하고, 출격 카운트다운 판은 상태 글자·배너가 있는 패널마다 만든다. 옛 콘솔(페이즈 1~5 버튼 + 글자 명단)도 계속 동작한다(셋업 검사가 새 프리팹을 권한다).
+- **화면 암전**(`ACO_ScreenFader`, `ACO → Create Screen Fader`, 씬에 하나): 머리를 감싸는 검은 구(`ACO/MarkerOverlay`, 렌더 큐 4900 — 마커·HUD보다 위)의 알파를 0.3초 올리고 → 순간이동 → 0.4초 유지 → 0.5초 내린다. `ACO_Teleporter`, 관전, 브리핑실 귀환, 출격(탑승 전 어두워지고 오너 대기 중엔 유지)이 거친다.
+- **귀환**: 미션이 끝나면(성공/실패) `ReturnDelay`(8초) 뒤 각 클라이언트가 자기만 브리핑실(`BriefingPoint`)로 — 단 **걸어서 안전지대(항모·기지 — 진행도 `SafeZones`) 안에 있으면 옮기지 않는다**. 참가자 기체에 탄 사람은 안전지대 안이어도 옮긴다. **기체에 탄 채 옮길 때는 모든 순간이동이 같다**(`TeleportLocal` — 귀환·격추 복귀·관전 자리): 암전을 먼저 시작하고(`Fade`) 다 어두워진 뒤(`FadeOutTime` + `ExitMargin` 0.05초) 내리고, 2프레임 뒤 옮긴다 — 그때 암전은 아직 어두운 채(`HoldTime` 0.4초)라 바로 옮기고 어두운 시간을 다시 센 다음 밝아진다. 내리는 모습·순간이동이 보이지 않는다. 내리기는 한 번만(못 내렸어도 되풀이하지 않는다). 암전이 없으면 바로 내리고 옮긴다.
+- **관전**: 미션 중 명단 밖 사람의 격납고 버튼은 LAUNCH 대신 **SPECTATE** — 누르면 갑판(`SpectatePoint`)으로. 관전 카메라 등은 나중에.
+
+- **여러 명 플레이 대비**(6-15 보강):
+  - **브리핑 준비 완료일 때만 READY**: 생성기가 `_deploying`(배치 요청 대기 중, 동기화)을 알리고, 게임 진행은 지형이 다 세워지고 미리 배치가 그 지형(마지막으로 요청한 씨앗 `_expectedSeed`)에 끝났을 때만 READY(켜기)·리롤을 받는다. 그동안 버튼은 PREPARING / TERRAIN GENERATING. 전원 READY·카운트다운도 준비가 끝나야 시작. 미리 배치가 없고 생성기가 쉬고 있으면 오너가 15초마다 다시 요청(페일세이프 — 미션 뒤 새 지형을 끈 경우, 생성기 오너가 배치 도중 나간 경우 새 오너가 `_deploying`을 푼다). 그래서 미션 시작 때 다시 배치하는 경로(StartMissionDeploy의 RedeployAll)는 정상 흐름에선 쓰이지 않는다.
+  - **입장 직후 리롤 금지**: 월드를 연 오너가 시작할 때 리롤 쿨타임을 센다 — 처음 `RerollCooldown`(30초) 동안 리롤 불가(첫 지형·미리 배치와 겹치지 않게).
+  - **시작 잠금**: 시작을 요청하면 미션이 RUNNING이 될 때까지(최대 `StartTimeout` 45초) `_startingMs`(동기화)로 READY·리롤·페이즈 변경을 잠근다 — 중복 시작 방지.
+  - **준비 카운트다운**: 명단 전원 READY면 10초 출격 카운트다운, 절반 이상이면 `ReadyCountdown`(60초) 뒤 READY 안 한 사람을 명단에서 빼고(관전자) 남은 전원으로 같은 10초 카운트다운. 밑돌면 취소.
+  - **비행 중 잠금**: 참가자 기체가 하나라도 떠 있으면(미션 직후) READY·리롤을 받지 않는다(비행 중에 섬이 바뀌지 않게). 비행 중엔 LEAVE 불가.
+  - **JOIN 칸 배정**: 빈 칸 중 기체가 비어 있는 칸을 먼저(명단에서 빠진 사람이 아직 그 기체를 타고 있을 수 있다).
+  - **격추·탈출 복귀**: 미션 중 내 기체가 터졌거나 안전지대 밖에서 내렸으면 `ShotDownReturnDelay`(5초) 뒤 `HangarPoint`(비면 `BriefingPoint` = 대기실)로.
+  - **보관 복귀 = SAV 전체 리스폰**(`SaccEntity.SendRespawn`, 모든 클라이언트): 탄약·연료·체력까지 다시 채운다(`MoveToSpawn`은 위치·체력만).
+  - **명단 밖 시작 차단**: 게임 진행이 시작할 때 미션 관리자·생성기의 `AllowInteract`를 끈다.
+  - **오너 교대**: 리롤 쿨타임(`_lastRerollMs`)·미션 뒤 지형 예약(`_terrainPending`)을 동기화해 오너가 바뀌어도 이어진다. 오너가 바뀌는 순간의 JOIN/READY는 사라질 수 있다(다시 누르면 된다).
+
+### 6-28. 플레이 테스트 개선 묶음 (2026-11)
+
+- **아군 유닛 격추 점수**: NPC 무기(ACO_NPCGun, NPC 런처의 ACO_Missile — `FromNpc`)가 SaccTarget에 주는 피해의 무기 종류에 `ACO_Missile.NPC_WEAPON_OFFSET`(100)을 더한다. 작전판은 그 값이면 조종사 칸에 파란 `ALLY UNIT`, 개인 점수·조종사 집계·격추 대사 없음(팀 점수는 관리자가 그대로 센다). 플레이어 기체(SaccEntity)에 주는 피해는 SAV 킬피드 때문에 원래 값 그대로.
+- **텔레포트 속도 0**: 게임 진행·텔레포터·화면 암전의 TeleportTo 직후 `SetVelocity(0)` + 다음 프레임 한 번 더(방금 내린 항공기 속도로 튕기지 않게).
+- **함선 격침 → 부위 파괴**: 원인 — 격침 때 부위에 보내던 `Silence`는 교전만 잠깐 멈췄고, 부위 SaccTarget 체력이 남아 락온 마커가 살아 있었으며 `_disabled`가 체력(> 0)으로 다시 계산되며 사격이 되살아났다. 이제 `Silence`가 부위 SaccTarget을 터뜨린다(오너, `SaccTarget.Explode`). 본체 부활(AttachedSpawn/NetRespawn) 때 부위도 함께 부활한다.
+- **대사 분리**(EV_COUNT 21): `EV_ALLY_FLARE`(아군 플레어 — 장치의 `Friendly`, 호위 유닛이 출발할 때 `!Hostile`), `EV_CONVOY_HIT`/`EV_CONVOY_LOST`(호위 대상 중 지상·해상 = 콘보이, 공중 = 수송기 EV_ESCORT_*), `EV_ALLY_SMOKE`. 새 상황 기본 대사는 Bake가 씬의 대사 표 끝에 더한다(확률·쿨타임 배열도 늘림). 슈퍼에이스는 대사별 음성(`ClipSpawn/Salvo/Decoy/Half/Down`) — 있으면 `SayVoice`. **미사일 빗나감 대사**는 터질 때가 아니라 살아 있는 표적을 시커가 놓친 순간(UnlockTime 연속 무력화·시커 범위 밖)에, 플레어에 속으면 기존 DECOYED.
+- **연막**(`ACO_FlareDispenser.SmokeMode`, 지상·해상 호위 유닛): 같은 반응 규칙으로 뿌리고, 미사일이 끌려가는 지점이 뿌린 자리에 머문다. 켜진 동안(`FlareActiveTime` — 6~8초 권장) `IsObscured()` — 적 NPC 기총(ACO_NPCGun)은 조준·사격·피해를 멈추고 NPC 미사일 런처는 락온을 잃는다. FlareParticles에 연막 파티클을 넣는다. **적 기총에 조준당할 때도** 뿌린다: 적 NPC 기총(ACO_NPCGun)이 이 유닛을 유효 각도 안에 넣는 순간(조준 체류 시작 — 조준 한 번에 한 번, 피해는 체류 0.5초 뒤부터라 그 전에) `ReportGunThreat` → 오너가 다음 확인(0.2초) 때 `GunSmokeChance`(0.5)로 굴린다. 횟수·간격(FlareSalvos·FlareCooldown)은 미사일 대응과 같이 쓴다. 기총 피해 판정이 원래 표적 오너 화면에서만 돌고 표적 오너 = 연막을 정하는 쪽이라 네트워크가 더 필요 없다(피해 감지 방식보다 가볍고, 맞기 전에 반응한다). 플레어(SmokeMode 꺼짐)는 기총에 반응하지 않는다.
+- **기총 피해 강화**(진행도 `UP_GUN` = 기체 탭 6번째, 저장 ID `gun_damage`, 단계당 +8%, 28항목 — Bake가 27항목 배열을 저장 ID로 옮긴다): SAV 기총 피해는 탄 오브젝트에 묶여 플레이어별로 바꿀 수 없어서, 기총 탄 파티클(충돌 메시지를 보내는 것 — 조종사 화면에서만 충돌)에 `ACO_GunDamageBonus`를 붙여 같은 충돌에 '10 ÷ 표적 장갑'(또는 'd:값')의 (배수 − 1)만큼 덤 피해를 준다. Bake가 플레이어 기체의 탄 파티클에 붙이고 강화 확장(`GunBonuses`)에 연결한다.
+- **아군기 표시**(`ACO_TargetMarkers.Flow`, Bake 연결): 다른 플레이어가 탄 참가자 기체에 파란 테두리(아군 항공기 모양) + `WINGMAN 칸 번호`(`WingmanLabel`), 목표처럼 멀리서도 보인다(`ShowWingmen`).
+
+### 6-88. 자유 비행 모드
+
+- **권한**: 작전 콘솔 `FREE FLIGHT` 버튼(`ACTION_FREE_FLIGHT`). 인스턴스 오너만 바꾼다(`Networking.InstanceOwner`, 호출자는 게임 진행 오너가 `NetworkCalling.CallingPlayer`로 다시 확인). 오너가 없거나 나간 인스턴스는 마스터가 맡는다. 버튼 아랫줄에 바꿀 수 있는 사람의 이름을 적는다. 미션·시작·출격 카운트다운 중에는 바꿀 수 없다. 같은 버튼을 다시 누르면 꺼진다.
+- **켜면**: READY·준비 카운트다운을 비우고 `ACO_MissionGenerator.ClearAll`로 병력을 모두 거둔다(미리 배치 포함). 켜져 있는 동안 미리 배치·READY·미션 시작이 없다. 지형 리롤은 된다.
+- **탑승**: LAUNCH가 바로 갑판으로 보낸다(명단 필요). 조종석 `DisableInteractive`를 풀어 명단 밖이어도 빈 기체를 눌러 탈 수 있다.
+- **내릴 때**: 기체 회수(`ReturnIdleAircraft`)와 순간이동이 없다. 격추되면 평소처럼 격납고로 돌아가고 기체는 SAV가 보관 장소로 되돌린다.
+- **사양 유지**: `ACO_VehicleUpgrades`가 내릴 때 강화 되돌리기·데칼 끄기·소모품 외형 끄기를 건너뛴다. 다시 타면 그 조종사 값으로 맞춘다. 격추되거나 기체가 회수되면(`SFEXT_G_ReAppear`, `SFEXT_G_RespawnButton`) 지운다.
+- **끄면**: 미션이 끝날 때처럼 모든 클라이언트가 `ReturnToBriefing`으로 내려서 브리핑실로 돌아간다(걸어서 안전지대에 있으면 그대로). 기체는 `FreeFlightRecallTime`(20초) 동안 기다리지 않고 바로 회수한다. 모두 내리면 `_terrainPending`으로 새 지형 + 미리 배치(`NewTerrainAfterMission`과 상관없이). 명단은 유지한다.
+- **쿨타임**: 켜고 끄는 데 `FreeFlightCooldown`(10초). 동기화된 시각이라 게임 진행 오너가 바뀌어도 이어지고, 버튼 글자에 남은 초를 표시한다.
+
+### 6-89. 과반 READY 자동 시작 표시
+
+- `ReadyCountdown` 60초 → 30초(`ReadyTuneVersion`으로 Bake가 한 번만 바꾼다).
+- 콘솔 배너 맨 위가 `AUTO START IN n`으로 바뀌고, READY 안 한 조종사에게는 빨간 안내를 띄운다. 상태 패널도 크게 표시한다.
+- 명단에 있는 사람은 머리를 따라오는 안내(`ACO_ScoreHUD.ShowNotice`)로 어디서든 남은 시간을 본다. 시작할 때와 마지막 `TickSeconds`에 `CountdownTickSound`.
+- 전 패널을 덮는 판(`CountdownOverlays`)은 쓰지 않는다 — READY를 누르거나 패널을 볼 수 있어야 한다.
+
+### 6-122. 안전지대 안의 아군은 공격받지 않는다
+
+- 안전지대 = `ACO_PlayerProgress.SafeZones`(보급 트리거 — 씬의 `SafeArea`, 레이어 27 = SAV 보급 레이어). 기체 확장 `ACO_VehicleUpgrades`가 모든 클라이언트에서 0.5초마다 기체 위치가 그 콜라이더 안인지 본다(`Collider.ClosestPoint` — 회전한 상자도 맞다).
+- 안이면 그 기체의 락온 마커(`LockTarget` — SaccEntity 아래 "AAMTarget", 레이어 25, Bake가 찾아 넣는다)를 끈다. 적 대공포·SAM·전투기·기총은 꺼진 마커를 표적으로 고르지 않고(`activeInHierarchy`), 날아오던 적 미사일도 표적을 잃는다(`ACO_Missile.TargetIsValid`). 나오면 다시 켠다. 위치는 SAV가 동기화하므로 표적을 고르는 오너 화면에서도 같은 답이 나온다.
+- 이미 터져 남아 있는 소형 레일건 폭발 지역 같은 범위 피해는 막지 않는다(안전지대 근처로 쏘지 않으므로).
+
+### 6-173. 브리핑 명단 카드에 각자의 특수무장 · 서포트
+- 화면: 작전 콘솔 명단 칸을 4개(기체 수)로 줄이고 크게(590×395, 2열 × 2줄, 글자 최대 66). 카드 = 기체 · 조종사 · 상태 + 두 줄 `특수무장  LAAM` / `지원  급유 드론 x2`(없으면 없음, 아직 못 받았으면 ...). 번역 키 `flow.slot.special` · `flow.slot.support`(템플릿).
+- 동기화(`ACO_GameFlow`): 고른 특수무장 · 서포트는 각자 저장 데이터에만 있다 — 명단에 든 사람은 0.5초마다 자기 값(칸, 특수무장 목록 번호, 서포트 번호, 남은 수)을 보고 바뀌었으면 `NetLoadout`으로 모두에게 알린다.
+  - 받는 화면은 칸별로 둔다(동기화 변수 아님, 보낸 사람 playerId로 확인 — 칸이 바뀌면 옛 칸은 지운다). 새 사람이 들어오면 명단의 각자가 0.5~2.5초 뒤 다시 보낸다(`OnPlayerJoined`).
+  - 무장 이름은 로드아웃 목록 번호 → `ACO_GameFlow.Loadout`(Bake — 격납고 패널, 두 패널 순서는 같다 6-172)의 표시 이름. 서포트 이름은 진행도 `GetCallName`(번역).
+- `ACO_PrefabVersions` 작전 콘솔 3.
+
+**수정 기록** — 아래는 버그 고침 · 값 조정 · 정리 기록이다.
+
+### 6-187. 화면 암전이 모든 것을 덮게 — 그리기 순서
+- **문제**: 암전 구(`ACO_ScreenFader.FadeRenderer`, `ACO/MarkerOverlay` 렌더 큐 4900)가 튜토리얼 버튼을 가리지 못했다. Unity는 반투명을 그릴 때 sorting order를 렌더 큐보다 먼저 본다 — 판에 덮이지 않게 순서를 올린 튜토리얼 버튼 캔버스(1) · 팝업 캔버스(2)와 FA-18 애프터버너 불꽃(AB.L/R, 1)이 순서 0인 암전 구보다 나중에 그려졌다.
+- **처리**: 암전 구 렌더러의 sorting order를 32767(최댓값, `ACO_HUDBuilder.ScreenFadeSortingOrder`)로. 버튼 · 팝업 · 기체는 그대로라 평소 보이는 순서는 같고, 앞으로 순서를 올린 UI도 암전에 가려진다.
+- 생성 코드(`CreateScreenFadeSphere`) + Setup Check `screen-fade-sort-1`(씬의 암전 구). 확인: 완전 암전에서 버튼 픽셀 순서 0 = (0.47, 0.66, 0.53) → 32767 = 검정.
+
+## 점수·랭크·실패
+
+### 6-5. 실패 조건 / 팀 점수 ✅ (`ACO_MissionManager`)
+
+- **실패**: 제한 시간 = `TimeLimitPerPhase`(420초) × 페이즈 수(0이면 제한 없음)를 넘기면 `STATE_FAILED`, `ACO_OnMissionFailed`.
+- **팀 공통 점수**(플레이어별 판정 없음): 오너가 1초마다 파괴를 세어 `_teamScore`를 동기화.
+  - 기본 점수: 전투기 `ScoreFighterByTier` [신병 100, 베테랑 200, 에이스 500], 지상/고가치 표적은 각자의 `ScoreValue`(SAM 150, 대공포 100, 공장 500, 벙커 800).
+  - **페이즈 배율**: 격추 점수와 페이즈 보너스에 `PhaseScoreMultiplier` [1, 1.25, 1.5, 1.75, 2]를 곱한다(지금 페이즈 기준, 첫 페이즈 전은 1페이즈 배율). 뒤 페이즈일수록 같은 격추가 더 비싸다. 할당량도 배율을 곱하므로 필요한 격추 수는 같다.
+  - **페이즈 클리어 보너스** `PhaseClearBonus`(500) × 배율. 시한 표적은 잡은 수 × `TstBonus`(300) × 배율(+ 하나도 놓치지 않으면 클리어 보너스).
+  - **중복 방지**: 유닛마다 "살아 있는 걸 본 배치 번호"/"점수를 준 배치 번호" — 같은 배치 번호에서 살아 있다가 파괴됐을 때 한 번만.
+- **미션 클리어 보너스**: `ClearBonus`(1000) + 남은 시간 1초당 `TimeBonusPerSecond`(5).
+- **랭크**: 기준 = `RankSPerPhase`(2500)/`RankAPerPhase`(1600)/`RankBPerPhase`(800) × 고른 페이즈들의 배율 합(3페이즈면 ×3.75 → S 9375). 이상이면 S/A/B, 그 아래 C, 실패 F — 페이즈 수가 달라도 같은 기준으로 공평하게. 바뀜(6-297): 점수 기준은 지웠다 — 랭크는 팀 격추 수(0 S · 2 이하 A · 4 이하 B · 그 위 C).
+- 조회: `GetTeamScore`, `GetFighterKills/GetGroundKills`, `GetClearBonus/GetTimeBonus/GetPhaseBonusTotal`, `GetRankLetter`, `GetRemainingSeconds/GetElapsedSeconds/GetTimeLimitMs`, `GetKillScore(카테고리, i)`(배율 포함, 작전판이 쓴다).
+
+### 6-297. 랭크 = 팀 격추 수 · S 랭크 보상 20% · 작전 기록판 손실 칸 (`ACO_MissionManager`, `ACO_PlayerProgress`, `ACO_MissionLog`)
+- **사용자 결정(2026-11-19)**: "랭크 시스템 손 좀 봐야 할 것 같은데 제안 좀" → 안 3(팀 랭크) → "팀 전체 랭크로 가고, 팀 격추 수로 세자. 한 번도 격추 안 되면 S" → 고정 구간 → "점수는 빼 줘, 관련 코드도 삭제해 주고, S 랭크는 20% 보너스" + "작전판 킬 수 옆에 데스 수도 적어 줘".
+- **랭크(팀 전체, 모두 같음)**: 미션 중 참가 조종사가 격추당한 횟수의 합(팀 격추 수)만 본다 — 0 = S, `RankAMaxDeaths`(2) 이하 = A, `RankBMaxDeaths`(4) 이하 = B, 그 위 = C, 실패 = F. 점수 기준(예전 `RankS/A/BPerPhase` · 페이즈 배율 합)과 그 계산은 지웠다 — 점수는 표시 · 보상에만 쓴다.
+- **팀 격추 수**(`_teamDeaths`, 동기화): 격추 기준은 보상 감액과 같다(`ACO_PlayerProgress.ReportShotDown` — 내 기체 폭발, 미션 중 안전지대 밖에서 내림, 미션 진행 중만). 그때 `ACO_MissionManager.ReportPilotDown` → 모두에게 `NetPilotDown(playerId)`: 오너는 `_teamDeaths`를 올려 보내고(미션 시작 때 0), 모든 화면의 작전 기록판은 그 조종사 줄 손실을 올린다. 오너가 바뀌어도 동기화 값이라 이어서 센다.
+- **S 랭크 보상**: 성공 + S면 보상에 `RankSBonus`(20%)를 더한다(`GrantReward` — CIC만 쓴 사람도 받은 보상에 곱함). 보상 요약에 "S 랭크 +20%"(`prog.reward.ranks`).
+- **작전 기록판**: 조종사 목록 칸 조종사 · 격추 · 손실 · 점수(`log.pilotcol`). 격추 없이 격추만 당한 조종사도 줄이 생긴다. 디브리핑 머리줄 "등급 A (손실 2)"(`log.rankloss`). 늦게 들어온 사람의 판에는 그 전 손실이 없다(킬 기록과 같음).
+
+| 경우 | 처리 |
+|---|---|
+| 무격추 클리어 | S, 보상 +20% |
+| 팀 격추 1~2 / 3~4 / 5 이상 | A / B / C |
+| 미션 실패 | F(보너스 없음) |
+| 클리어 뒤 귀환 중 · 자유 비행 격추 | 세지 않음 |
+| 미션 중 오너 이탈 | 팀 격추 수 유지(동기화) |
+| 알림 유실(드묾) | 한 번 덜 셀 수 있음 |
+
+- **ClientSim 확인**: 작전 시작 뒤 격추 2회 보고 → 팀 격추 수 2, 작전 기록판 "1. [1] Local Play 0 2 0"(격추 0 · 손실 2 · 점수 0). 랭크 · 보너스는 미션을 끝내야 해서 VR · 실제 플레이로 확인(7-351).

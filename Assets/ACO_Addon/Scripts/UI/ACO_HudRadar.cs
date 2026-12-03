@@ -227,6 +227,7 @@ namespace ACO
                 for (int i = 0; i < c.Count && _n < MAX_BLIPS - 2; i++)
                 {
                     if (!c.Visible[i]) { continue; }
+                    if (c.JamFlicker != null && c.JamFlicker[i]) { continue; }   // ECM 노이즈(6-385) — 적 재밍 구역 안에서 점이 깜빡인다
                     Transform t = c.Targets[i];
                     if (t == null) { continue; }
                     Vector3 d = t.position - center;

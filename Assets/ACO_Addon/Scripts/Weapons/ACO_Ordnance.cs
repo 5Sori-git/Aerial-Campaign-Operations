@@ -91,6 +91,7 @@ namespace ACO
         [System.NonSerialized] public Transform PoolParent;
         [System.NonSerialized] public ACO_DFUNC_Missile PoolOwner;   // 회수 시 돌아갈 플레이어 무장 풀(부모는 그대로)
         [System.NonSerialized] public bool IsShooter;
+        [System.NonSerialized] public ACO_HitSyncWatch HitWatch;   // 유령 표적 복구(6-384 — 쏠 때 플레이어 무장이 넣는다)
         /// 적 곡사포(ACO_ArtilleryGun)가 쏜 포탄: 아군(호위 대상)만 범위 피해를 받고 나머지는 받지 않는다.
         [System.NonSerialized] public bool HitFriendlies;
         /// 근접 신관 반경(m, 적 항공기 마커 중심까지). 0이면 없음(닿아야 터진다). 쏘는 무장이 발사마다 넣는다.
@@ -409,6 +410,7 @@ namespace ACO
                     dmg *= ArmorSplash(target, best);   // 전차 · 벙커(6-351)
                 }
                 // 쏜 사람 화면의 격추 예측이 피해 이벤트를 버려 공격자가 비는 것을 막는다(ACO_Missile.NoteHit 참고)
+                FixStaleDead(target);
                 target.LastHitByPlayer = Networking.LocalPlayer;
                 target.LastHitWeaponType = WeaponType;
                 target.WeaponDamageTarget(dmg, gameObject, WeaponType);
@@ -486,6 +488,21 @@ namespace ACO
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
             gameObject.SetActive(false);
+        }
+
+        /// 무적 의심 복구(2026-12-02): 맞은 표적이 이 화면에서 '죽음'으로 잘못 남아 있으면(SaccTarget.dead인데 체력 > 0 — 지난 미션의 격침 상태를 소유자 동기화로 못 지움)
+        /// SAV가 이 화면의 피해를 버린다(배는 떠 있는데 내 탄만 안 먹음). 죽음 표시를 풀어(체력 그대로 다시 읽기) 피해가 들어가게 한다. 체력 0이면 진짜 격침 — 그대로.
+        private void FixStaleDead(SaccTarget t)
+        {
+            if (t == null || t.Health <= 0f) { return; }
+            object d = t.GetProgramVariable("dead");
+            if (d != null && (bool)d)
+            {
+                t.SendCustomEvent("_onDeserialization");
+                VRCPlayerApi o = Networking.GetOwner(t.gameObject);
+                Debug.Log("[ACO_SYNC] 무적 의심 복구: " + t.gameObject.name + " 체력 " + t.Health.ToString("F0") + "/" + t.FullHealth.ToString("F0") + ", 오너 " + (Utilities.IsValid(o) ? o.displayName : "?"));
+            }
+            if (HitWatch != null) { HitWatch.Note(t); }   // 유령 표적 확인(6-384) — 맞힌 뒤 소유자 동기화가 안 오면 다시 보내기 요청
         }
     }
 }

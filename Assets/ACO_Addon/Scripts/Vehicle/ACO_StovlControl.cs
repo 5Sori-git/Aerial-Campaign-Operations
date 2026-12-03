@@ -369,9 +369,14 @@ namespace ACO
             if (!_stovl)
             {
                 SAV.VTOLAngleInput = 0f;   // 일반 비행: 노즐 앞(SAV가 90°/s로 돌린다)
-                // 일반 비행에서는 추력편향을 쓰지 않는다(2026-11-28 사용자): SAV는 노즐이 조금이라도 내려가 있으면(나오는 중 포함) 저속 모드 추력편향을 섞고,
-                // 아니면 시작값(하이알파 강화 포함)을 넣는다 — SAV Update 뒤(LateUpdate)에 0으로 덮어 다음 물리 프레임이 0을 쓴다
-                SAV.PitchThrustVecMulti = 0f; SAV.YawThrustVecMulti = 0f; SAV.RollThrustVecMulti = 0f;
+                // 일반 비행에서는 기체 자체 추력편향을 쓰지 않는다(2026-11-28 사용자): SAV는 노즐이 조금이라도 내려가 있으면(나오는 중 포함) 저속 모드 추력편향을 섞고,
+                // 아니면 시작값을 넣는다 — SAV Update 뒤(LateUpdate)에 덮어 다음 물리 프레임이 이 값을 쓴다.
+                // 단, 기동성 8단계 이상 하이알파 강화분은 남긴다(2026-12-02 사용자 A안 — 그래야 PSM이 된다). 엔진이 꺼져 있으면 0(SAV와 같다)
+                ACO_VehicleUpgrades up = Airframe != null ? Airframe.Upgrades : null;
+                bool tvc = up != null && SAV._EngineOn;
+                SAV.PitchThrustVecMulti = tvc ? up.HighAlphaPitchTvcNow : 0f;
+                SAV.YawThrustVecMulti = tvc ? up.HighAlphaYawTvcNow : 0f;
+                SAV.RollThrustVecMulti = tvc ? up.HighAlphaRollTvcNow : 0f;
                 HudTargetSpeed = 0f;
                 SyncNozzle();
                 return;

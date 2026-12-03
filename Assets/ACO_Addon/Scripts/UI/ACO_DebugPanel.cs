@@ -12,7 +12,7 @@ namespace ACO
     ///  - 1페이즈 강제: 페이즈 모듈(미션 관리자 Modules)마다 P1 버튼 — 다음 미션부터 첫 페이즈가 그 모듈이다(가중치 무시, 다시 누르면 해제). 가중치는 에디터 표(ACO → Missions → Phase Weights)에서 정한다.
     ///  - 출현 확률: 전투기 에이스(생성기 AceChance)·베테랑(VeteranChance), 보너스 페이즈(슈퍼에이스 등 — 관리자 BonusPhaseChance).
     ///    페이즈를 고르고 적기를 놓는 건 관리자·생성기 오너라서 값은 네트워크 이벤트로 모든 클라이언트에 넣는다(늦게 들어온 사람은 인스펙터 값 — 디버그용).
-    ///  - 날씨: AUTO(씨앗으로) / 맑음 / 구름 / 안개 / 비 / 폭풍 — 날씨 ForcedWeather를 모든 클라이언트에(늦게 들어온 사람은 AUTO — 화면 연출뿐).
+    ///  - 날씨: AUTO(씨앗으로) / 맑음 / 구름 / 안개 / 비 / 폭풍 / 눈 — 날씨 ForcedWeather를 모든 클라이언트에(늦게 들어온 사람은 AUTO — 화면 연출뿐).
     ///  - 지형: 프리셋(RANDOM / 큰 섬 … 분지)을 고르고 GENERATE — 그 프리셋이 나오는 씨앗을 찾아(씨앗만 동기화되므로 늦게 들어와도 같은 지형)
     ///    게임 진행(ACO_GameFlow.DebugRequestTerrain)의 리롤과 같은 흐름으로 새 지형 + 브리핑 미리 배치. 미션 중·카운트다운·기체 탑승 중이면 막힌다.
     ///  - 소유 자금: 내 크레딧을 ± (로컬, 진행도 DebugSetCredits로 저장까지).
@@ -145,7 +145,7 @@ namespace ACO
             else if (action == ACT_WEATHER)
             {
                 if (!Weather) { return ACO_UiSound.KIND_DENY; }
-                // AUTO(-1) → 맑음 → 구름 → 안개 → 비 → AUTO 순환
+                // AUTO(-1) → 맑음 → 구름 → 안개 → 비 → 폭풍 → 눈 → AUTO 순환
                 int n = ACO_Weather.WEATHER_COUNT + 1;
                 int next = ((Weather.ForcedWeather + 1 + (amount >= 0f ? 1 : -1)) % n + n) % n - 1;
                 SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetSetWeather), next);

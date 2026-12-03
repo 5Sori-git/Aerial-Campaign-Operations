@@ -424,6 +424,28 @@ public partial class ACO_SceneBaker
         }
     }
 
+    /// 항모 무전 구역(6-398 — LSO · 함교, ACO_CarrierRadioBuilder) ↔ SAV 무전 기지. 다른 구역은 그대로 두고 빠진 것만 더한다.
+    private static void BakeCarrierRadio()
+    {
+        SaccRadioZone[] carrier = ACO_CarrierRadioBuilder.Zones();
+        if (carrier.Length == 0) { return; }
+        SaccRadioBase radio = Object.FindObjectOfType<SaccRadioBase>(true);
+        if (radio == null) { return; }
+        var zones = new List<SaccRadioZone>();
+        if (radio.RadioZones != null)
+        {
+            foreach (SaccRadioZone z in radio.RadioZones) { if (z != null && !zones.Contains(z)) { zones.Add(z); } }
+        }
+        int added = 0;
+        foreach (SaccRadioZone z in carrier) { if (!zones.Contains(z)) { zones.Add(z); added++; } }
+        if (added > 0 || !SameRefs(radio.RadioZones, zones.ToArray()))
+        {
+            radio.RadioZones = zones.ToArray();
+            MarkChanged(radio);
+            Debug.Log($"[ACO] 항모 무전 구역 {added}개를 SAV 무전 기지 '{radio.name}'에 이었습니다(전체 {zones.Count}개).", radio);
+        }
+    }
+
     /// 복도 문과 바깥 문을 서로의 도착 지점에 잇는다. 바깥 문이 씬에 없으면 Setup Check가 알려 준다.
     private static void LinkHatch(Transform systems, string door, string arrive, string hatchName)
     {

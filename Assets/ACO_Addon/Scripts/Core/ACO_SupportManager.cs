@@ -62,6 +62,8 @@ namespace ACO
         public float BlastScale = 1.2f;
         [Tooltip("SAV 무기 타입(킬 피드). 4 = 폭탄")]
         public byte WeaponType = 4;
+        [Tooltip("유령 표적 복구(6-384 — Bake가 씬의 ACO_HitSyncWatch를 넣는다). 비면 안 한다")]
+        public ACO_HitSyncWatch HitWatch;
 
         [Header("급유 드론 — 풀(빌더가 만든다)")]
         public ACO_TankerDrone[] Drones;
@@ -1352,6 +1354,7 @@ namespace ACO
                     if (ship.IsSplashImmune(target)) { continue; }
                     dmg *= ship.GetSplashScale(target);
                 }
+                FixStaleDead(target);
                 target.LastHitByPlayer = Networking.LocalPlayer;
                 target.LastHitWeaponType = WeaponType;
                 target.WeaponDamageTarget(dmg, gameObject, WeaponType);
@@ -1686,6 +1689,21 @@ namespace ACO
             if (mu != null) { return mu.GetSplashScale(distance); }
             ACO_StaticTarget st = target.GetComponentInParent<ACO_StaticTarget>();
             return st != null ? st.GetSplashScale(distance) : 1f;
+        }
+
+        /// 무적 의심 복구(2026-12-02): 맞은 표적이 이 화면에서 '죽음'으로 잘못 남아 있으면(SaccTarget.dead인데 체력 > 0 — 지난 미션의 격침 상태를 소유자 동기화로 못 지움)
+        /// SAV가 이 화면의 피해를 버린다(배는 떠 있는데 내 탄만 안 먹음). 죽음 표시를 풀어(체력 그대로 다시 읽기) 피해가 들어가게 한다. 체력 0이면 진짜 격침 — 그대로.
+        private void FixStaleDead(SaccTarget t)
+        {
+            if (t == null || t.Health <= 0f) { return; }
+            object d = t.GetProgramVariable("dead");
+            if (d != null && (bool)d)
+            {
+                t.SendCustomEvent("_onDeserialization");
+                VRCPlayerApi o = Networking.GetOwner(t.gameObject);
+                Debug.Log("[ACO_SYNC] 무적 의심 복구: " + t.gameObject.name + " 체력 " + t.Health.ToString("F0") + "/" + t.FullHealth.ToString("F0") + ", 오너 " + (Utilities.IsValid(o) ? o.displayName : "?"));
+            }
+            if (HitWatch != null) { HitWatch.Note(t); }   // 유령 표적 확인(6-384) — 맞힌 뒤 소유자 동기화가 안 오면 다시 보내기 요청
         }
     }
 }

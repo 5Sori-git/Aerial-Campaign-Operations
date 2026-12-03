@@ -108,6 +108,8 @@ namespace ACO
         public int[] SpeakerChannels = new int[] { CH_CONTROL, CH_ENEMY, CH_ALLY, CH_ALLY };
         [Tooltip("페이즈 대사를 말하는 화자 번호")]
         public int PhaseSpeaker = 0;
+        [Tooltip("AWACS 통신 두절(6-382 — 8294SQ 페이즈, Bake가 넣는다): 두절 중엔 관제(CH_CONTROL) 대사를 넣지 않고 버린다")]
+        public ACO_Phase8294 Blackout;
 
         // ───────────── 페이즈 대사 ─────────────
 
@@ -349,6 +351,7 @@ namespace ACO
         public void CallLaunch(int code)
         {
             Start();
+            if (IsControlBlocked()) { return; }   // AWACS 통신 두절(6-382) — 관제기 발사 무전도 없다(검토 2026-12-02)
             if (LaunchTexts == null || code <= 0 || code >= LaunchTexts.Length) { return; }
             if (_lastLaunch == null || _lastLaunch.Length != LaunchTexts.Length)
             {
@@ -465,10 +468,31 @@ namespace ACO
         /// 밀려 있는 대사를 버린다(지금 나오는 대사는 그대로) — 급한 대사를 바로 넣을 때.
         public void ClearQueue() { _qCount = 0; }
 
+        /// AWACS 통신이 두절됐는가(6-382 8294SQ — 편대가 정체를 드러낸 뒤 하나라도 살아 있는 동안). 관제 채널 대사는 이 동안 버린다.
+        public bool IsControlBlocked() { return Blackout != null && Blackout.IsBlackout(); }
+
+        /// AWACS 통신 두절 순간(6-382 — 모든 화면): 밀린 관제 대사를 버리고, 나오던 대사를 끊고, 관제 이름 · 색으로 잡음 섞인 끊김 자막(clip = 잡음)을 바로 낸다.
+        public void SayControlLost(string text, AudioClip clip)
+        {
+            Start();
+            for (int i = _qCount - 1; i >= 0; i--)
+            {
+                int k = (_qStart + i) % QUEUE_SIZE;
+                if (_qChannel[k] == CH_CONTROL) { RemoveQueued(i); }
+            }
+            if (string.IsNullOrEmpty(text) && clip == null) { return; }
+            if (Voice) { Voice.Stop(); }   // 나오던 음성 · PTT 소리를 끊는다
+            _pendingClip = null;
+            _pttEndAt = 0f;
+            Show(SpeakerName(PhaseSpeaker), SpeakerColor(PhaseSpeaker), text, clip, SpeakerChannel(PhaseSpeaker));
+            _interruptUntil = _showUntil;
+        }
+
         // ───────────── 대기열 ─────────────
 
         private void Enqueue(string who, Color color, string text, AudioClip clip, float keep, int channel, bool high)
         {
+            if (channel == CH_CONTROL && IsControlBlocked()) { return; }   // AWACS 통신 두절(6-382) — 밀어 두지 않고 버린다
             if (_qCount >= QUEUE_SIZE)
             {
                 // 가득 차면 가장 오래된 잡담을 버린다(잡담이 없으면 가장 오래된 대사). 잡담을 넣을 자리가 없으면 넣지 않는다.

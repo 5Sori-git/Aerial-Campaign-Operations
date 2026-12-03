@@ -290,7 +290,7 @@ namespace ACO
                 }
             }
             if (_dead) { UpdateDeath(dt); }
-            else { ApplyPose(); CheckBreach(); }
+            else { ApplyPose(); CheckBreach(); HoldHullFloor(); }
 
             _slowTimer -= dt;
             if (_slowTimer <= 0f)
@@ -378,7 +378,7 @@ namespace ACO
             float tc = (now - Phase.GetCycleMs()) * 0.001f;
             float sub = Phase.SubmergedTime;
             float rise = Mathf.Max(Phase.RiseTime, 0.1f);
-            float surf = Phase.SurfaceTime;
+            float surf = Phase.GetSurfaceLen();
             float dive = Mathf.Max(Phase.DiveTime, 0.1f);
             float y = -SubDepth;
             float pitch = 0f;
@@ -604,6 +604,24 @@ namespace ACO
         }
 
         public bool IsHullDestroyed() { return TargetHealth != null && TargetHealth.Health <= 0f; }
+
+        /// 선체 30% 바닥(2026-12-02 — 사용자 "30% 바닥은 네 말대로"): 간헐 부상 단계에서는 선체가 충각 전환 비율(FinalRatio) 아래로 내려가지 않는다 —
+        /// 체력 소유자 화면이 매 프레임 그 비율로 되돌린다(SAV 피해는 소유자에게 곧바로 들어가 막을 자리가 없어 뒤에서 되돌린다. 한 프레임에 바닥 위 체력을 넘게 맞아 0이 되면 그대로 격침).
+        /// 남는 피해는 버려지고, 모듈이 다음 판정 때(수상 중이면 1초 안, 잠항 중이면 다음 부상) 충각 돌격으로 넘긴다. 충각 단계부터는 끝까지 깎인다.
+        private void HoldHullFloor()
+        {
+            // 값싼 검사부터(검토 2026-12-02 — 모든 화면에서 매 프레임 IsLive를 부르지 않게)
+            if (TargetHealth == null || Phase == null) { return; }
+            float full = TargetHealth.FullHealth;
+            if (full <= 0f) { return; }
+            float floor = full * Phase.FinalRatio;
+            float h = TargetHealth.Health;
+            if (h <= 0f || h >= floor - 0.5f) { return; }
+            if (Phase.GetStage() != STAGE_CYCLE || !Networking.IsOwner(TargetHealth.gameObject) || !Live()) { return; }
+            // 바닥보다 0.25 아래로(검토 2026-12-02): 정확히 바닥이면 float 반올림으로 비율이 FinalRatio보다 한 끗 커서 충각이 영영 안 시작될 수 있었다(되돌림 문턱 0.5 안이라 다시 되돌리지 않는다)
+            TargetHealth.Health = floor - 0.25f;
+            TargetHealth.SendNetworkUpdate();
+        }
 
         public float GetHullRatio()
         {

@@ -123,6 +123,7 @@
 | `submarine` | 거대 보스 | 레비아탄 | LEVIATHAN | リヴァイアサン |
 | `caliburn` | 거대 보스 | 칼리번 | CALIBURN | カリバーン |
 | `hydra` | 거대 보스 | 히드라 | HYDRA | ハイドラ |
+| `8294sq` | 네임드 에이스 편대(6-382) | 8294SQ | 8294SQ | 8294SQ |
 
 ### 펼친 목록
 
@@ -172,5 +173,9 @@
 | `boss_hydra_s` | 히드라 정복자 | HYDRA CONQUEROR | ハイドラの征服者 |
 | `boss_hydra_solo` | 히드라 처형인 | HYDRA EXECUTIONER | ハイドラの処刑人 |
 | `boss_hydra_party` | 히드라 공략대 | HYDRA STRIKE TEAM | ハイドラ攻略隊 |
+| `boss_8294sq_kill` | 8294SQ 사냥꾼 | 8294SQ HUNTER | 8294SQハンター |
+| `boss_8294sq_s` | 8294SQ 정복자 | 8294SQ CONQUEROR | 8294SQの征服者 |
+| `boss_8294sq_solo` | 8294SQ 처형인 | 8294SQ EXECUTIONER | 8294SQの処刑人 |
+| `boss_8294sq_party` | 8294SQ 공략대 | 8294SQ STRIKE TEAM | 8294SQ攻略隊 |
 
-총 90개(일반 46 — 전문 분야 7 · 후방석 8 포함, 보스 11 × 4 = 44). 후방석 미션 성공 4개(`wso_clears_*`)는 일반 미션 성공과 겹쳐 한 미션 최고 3개로 바꿨다(2026-11-24).
+총 94개(일반 46 — 전문 분야 7 · 후방석 8 포함, 보스 12 × 4 = 48). 후방석 미션 성공 4개(`wso_clears_*`)는 일반 미션 성공과 겹쳐 한 미션 최고 3개로 바꿨다(2026-11-24).

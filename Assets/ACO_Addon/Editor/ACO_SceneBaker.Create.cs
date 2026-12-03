@@ -509,6 +509,29 @@ public partial class ACO_SceneBaker
         Debug.Log("[ACO] 요격 관리자를 만들었습니다. Bake 하세요.", go);
     }
 
+    /// 유령 표적 복구(6-384) — 씬에 하나. Bake가 플레이어 무장 · 기총 덤 · 지원 폭격 · CIC 타격에 잇는다.
+    [MenuItem("ACO/Create Hit Sync Watch")]
+    public static void CreateHitSyncWatch()
+    {
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            ACO_HitSyncWatch existing = root.GetComponentInChildren<ACO_HitSyncWatch>(true);
+            if (existing != null)
+            {
+                Selection.activeGameObject = existing.gameObject;
+                Debug.Log("[ACO] 씬에 이미 유령 표적 복구(ACO_HitSyncWatch)가 있어 그것을 선택했습니다.", existing);
+                return;
+            }
+        }
+        ACO_UdonPrograms.CreateMissing();   // 새 U# 스크립트 — 프로그램 에셋이 없으면 만든다
+        var go = new GameObject("ACO_HitSyncWatch");
+        Undo.RegisterCreatedObjectUndo(go, "Create Hit Sync Watch");
+        go.AddUdonSharpComponent<ACO_HitSyncWatch>();
+        Selection.activeGameObject = go;
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 유령 표적 복구(ACO_HitSyncWatch)를 만들었습니다. Bake 하세요.", go);
+    }
+
     [MenuItem("ACO/Create Combat Director")]
     public static void CreateCombatDirector()
     {

@@ -89,6 +89,7 @@ namespace ACO
         private const int KIND_HVT = 3;
         private const int KIND_ESCORT = 4;
         private const int KIND_WINGMAN = 5;
+        private const int KIND_DISGUISED = 6;   // IFF 위장 에이스(6-382 8294SQ)의 아군 모양 마커 — 같은 기체의 적 마커와 번갈아 보인다
         private const int MAX_VERTICES = 65000;
 
         private ACO_HexTerrain _terrain;
@@ -173,7 +174,13 @@ namespace ACO
             int hvts = Generator != null && Generator.HighValueTargets != null ? Generator.HighValueTargets.Length : 0;
             int escorts = Generator != null && Generator.EscortUnits != null ? Generator.EscortUnits.Length : 0;
             int wingmen = Support != null && Support.Wingmen != null ? Support.Wingmen.Length : 0;
-            int total = players + fighters + ground + hvts + escorts + wingmen;
+            int disguisable = 0;
+            for (int i = 0; i < fighters; i++)
+            {
+                ACO_NPCFighterAI f = Generator.Fighters[i];
+                if (f != null && f.Ace != null && f.Ace.CanDisguise()) { disguisable++; }
+            }
+            int total = players + fighters + ground + hvts + escorts + wingmen + disguisable;
 
             _kind = new int[total];
             _index = new int[total];
@@ -193,7 +200,10 @@ namespace ACO
             }
             for (int i = 0; i < fighters; i++)
             {
-                if (Generator.Fighters[i]) { AddUnit(KIND_FIGHTER, i, Generator.Fighters[i].transform, EnemyAirMarker); }
+                ACO_NPCFighterAI f = Generator.Fighters[i];
+                if (!f) { continue; }
+                AddUnit(KIND_FIGHTER, i, f.transform, EnemyAirMarker);
+                if (f.Ace != null && f.Ace.CanDisguise()) { AddUnit(KIND_DISGUISED, i, f.transform, FriendlyMarker); }
             }
             for (int i = 0; i < ground; i++)
             {
@@ -295,7 +305,7 @@ namespace ACO
                 return;
             }
 
-            bool air = _kind[k] == KIND_PLAYER || _kind[k] == KIND_FIGHTER || _kind[k] == KIND_ESCORT || _kind[k] == KIND_WINGMAN;
+            bool air = _kind[k] == KIND_PLAYER || _kind[k] == KIND_FIGHTER || _kind[k] == KIND_ESCORT || _kind[k] == KIND_WINGMAN || _kind[k] == KIND_DISGUISED;
             Place(_marker[k], t, air);
             if (!_shown[k])
             {
@@ -336,12 +346,19 @@ namespace ACO
             }
             int cat = Category(_kind[k]);
             if (_kind[k] == KIND_GROUND && Generator.IsCityContactHidden(_index[k])) { return false; }   // 미확인 · 민간 도시 차량(6-270)
+            if (_kind[k] == KIND_FIGHTER || _kind[k] == KIND_DISGUISED)
+            {
+                // IFF 위장(6-382): 위장 중엔 아군 마커만, 드러나면 적 마커만
+                ACO_NPCFighterAI f = Generator.Fighters[_index[k]];
+                bool disguised = f != null && f.Ace != null && f.Ace.IsDisguised();
+                if (disguised != (_kind[k] == KIND_DISGUISED)) { return false; }
+            }
             return Generator.IsUnitUsed(cat, _index[k]) && !Generator.IsUnitDestroyed(cat, _index[k]);
         }
 
         private int Category(int kind)
         {
-            if (kind == KIND_FIGHTER) { return ACO_MissionGenerator.CAT_FIGHTER; }
+            if (kind == KIND_FIGHTER || kind == KIND_DISGUISED) { return ACO_MissionGenerator.CAT_FIGHTER; }
             if (kind == KIND_GROUND) { return ACO_MissionGenerator.CAT_GROUND; }
             if (kind == KIND_HVT) { return ACO_MissionGenerator.CAT_HVT; }
             if (kind == KIND_ESCORT) { return ACO_MissionGenerator.CAT_ESCORT; }

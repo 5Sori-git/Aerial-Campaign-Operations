@@ -42,6 +42,11 @@ public static class ACO_DecoBuilder
     private static readonly string[] WindowNames = { "glass", "office", "plaster", "brick" };
     // 납작한 바닥 재질은 그림자를 드리우지 않는다
     private static readonly string[] FlatNames = { "road", "asphalt", "runway", "field", "grass", "pave" };
+    // 눈 날씨(6-395): 위를 보는 면에 쌓이는 정도(셰이더 ACO/Deco _SnowAmount). 없는 이름은 1(다 덮인다)
+    private static readonly string[] SnowNoneNames = { "glass", "lamp", "glow" };
+    private static readonly string[] SnowLightNames = { "road", "asphalt", "runway" };   // 제설된 길 — 가장자리 정도만
+    private const float SnowLight = 0.15f;
+    private const string DecoShaderName = "ACO/Deco";
     private const int WindowTextureSize = 2048;
     private const int MaskTextureSize = 1024;
     // 날씨가 맑으면 꺼 둔다. 0이면 Standard 인스펙터가 _EMISSION 키워드를 지울 수 있어 아주 작은 값을 둔다
@@ -349,9 +354,10 @@ public static class ACO_DecoBuilder
         Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m == null)
         {
-            m = new Material(Shader.Find("Standard")) { name = "ACO_DecoMat_" + name };
+            m = new Material(Shader.Find(DecoShaderName)) { name = "ACO_DecoMat_" + name };
             AssetDatabase.CreateAsset(m, path);
         }
+        ApplyDecoShader(m, name);
         m.enableInstancing = true;
         bool window = Array.IndexOf(WindowNames, name) >= 0;
         if (name == "lamp") { m.color = new Color(0.25f, 0.4f, 0.5f); }
@@ -373,6 +379,45 @@ public static class ACO_DecoBuilder
         }
         EditorUtility.SetDirty(m);
         return m;
+    }
+
+    /// 셰이더를 ACO/Deco로(Standard와 속성 이름이 같아 값은 그대로) + 눈 쌓이는 정도. 바꿨으면 true.
+    private static bool ApplyDecoShader(Material m, string name)
+    {
+        Shader shader = Shader.Find(DecoShaderName);
+        if (shader == null) { Debug.LogError($"[ACO] 셰이더 {DecoShaderName}를 찾지 못했습니다 — 셰이더 컴파일 오류를 확인하세요."); return false; }
+        bool changed = false;
+        if (m.shader != shader) { m.shader = shader; changed = true; }
+        float snow = Array.IndexOf(SnowNoneNames, name) >= 0 ? 0f : Array.IndexOf(SnowLightNames, name) >= 0 ? SnowLight : 1f;
+        if (!Mathf.Approximately(m.GetFloat("_SnowAmount"), snow)) { m.SetFloat("_SnowAmount", snow); changed = true; }
+        if (changed) { EditorUtility.SetDirty(m); }
+        return changed;
+    }
+
+    /// 이미 만든 지형 장식 머티리얼(ACO_DecoMat_*) 중 ACO/Deco가 아닌 것의 이름. Setup Check가 쓴다.
+    public static List<string> MaterialsNeedingDecoShader()
+    {
+        var list = new List<string>();
+        foreach (string guid in AssetDatabase.FindAssets("ACO_DecoMat_ t:Material", new[] { MeshDir }))
+        {
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+            if (m != null && m.shader.name != DecoShaderName) { list.Add(m.name); }
+        }
+        return list;
+    }
+
+    /// 6-395: 지형 장식 머티리얼을 ACO/Deco로 바꾼다(프리팹 · 텍스처는 그대로). Setup Check [고치기].
+    public static void UpgradeDecoShaders()
+    {
+        int n = 0;
+        foreach (string guid in AssetDatabase.FindAssets("ACO_DecoMat_ t:Material", new[] { MeshDir }))
+        {
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+            if (m == null) { continue; }
+            if (ApplyDecoShader(m, m.name.Substring("ACO_DecoMat_".Length))) { n++; }
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[ACO] 지형 장식 머티리얼 {n}개를 ACO/Deco(눈 날씨 지붕)로 바꿨습니다.");
     }
 
     private static Texture2D DecoTexture(string name, int maxSize)

@@ -2510,8 +2510,11 @@ public static partial class ACO_HUDBuilder
         WireEvent(up.GetComponent<Button>(), panel, "VolumeUp");
         panel.VolumeText = MakeUiText(canvas, "Volume", new Vector2(0f, -60f), new Vector2(560f, 110f), 50f, font, "VOLUME  20%");
 
-        Image toggle = MakeUiButton(canvas, "Toggle", new Vector2(0f, -212f), new Vector2(960f, 110f), font, "DYNAMIC BGM  ON", 46f);
+        // 판 5(2026-12-02): 켜기/끄기 줄을 나눠 오른쪽에 다시 불러오기(멈췄을 때 수동 복구)
+        Image toggle = MakeUiButton(canvas, "Toggle", new Vector2(-150f, -212f), new Vector2(660f, 110f), font, "DYNAMIC BGM  ON", 46f);
         WireEvent(toggle.GetComponent<Button>(), panel, "Toggle");
+        Image reload = LocButton(MakeUiButton(canvas, "Reload", new Vector2(330f, -212f), new Vector2(280f, 110f), font, "", 40f), "bgm.reload");
+        WireEvent(reload.GetComponent<Button>(), panel, "Reload");
         panel.ToggleImage = toggle;
         panel.ToggleText = toggle.GetComponentInChildren<TextMeshProUGUI>(true);
         panel.OnColor = ButtonGreen;
@@ -2591,6 +2594,7 @@ public static partial class ACO_HUDBuilder
     private const float FlightThrottleMarkX = -0.75f;
     private static readonly Vector3 FlightEcmTextPos = new Vector3(0f, 9.2f, 0f);
     private static readonly Vector3 FlightJamTextPos = new Vector3(0f, 10.9f, 0f);
+    private static readonly Vector3 FlightIffTextPos = new Vector3(0f, 7.4f, 0f);
 
     /// 막대를 가리키는 > 표시(끝이 원점).
     private static Mesh ThrottleMarkMesh()
@@ -2756,11 +2760,11 @@ public static partial class ACO_HUDBuilder
         hud.AltText = text(canvas, "AltText", new Vector3(FlightValueTextX, 0f, 0f), 10f, TextAlignmentOptions.Left, new Vector2(0f, 0.5f), "0");
         hud.RadarAltText = text(canvas, "RadarAltText", new Vector3(FlightValueTextX, -2.5f, 0f), 8f, TextAlignmentOptions.Left, new Vector2(0f, 0.5f), "R 0");
 
-        // 피치 래더: −90° ~ +90°(10°마다 — ±90 = 천정·천저, 루프로 넘어갈 때 빈 구간을 메운다), 0° = 수평선. 숫자는 양쪽 끝에
+        // 피치 래더: −90° ~ +90°(5°마다 — 6-391 실제 각도라 창이 위아래 약 ±5~10°, ±90 = 천정·천저, 루프로 넘어갈 때 빈 구간을 메운다), 0° = 수평선. 숫자는 양쪽 끝에
         var rungs = new List<Transform>();
         var angles = new List<float>();
         Transform ladder = NewChild(canvas, "Ladder", Vector3.zero);
-        for (int a = -90; a <= 90; a += 10)
+        for (int a = -90; a <= 90; a += 5)
         {
             Mesh m = a == 0 ? horizon : (a > 0 ? rungUp : rungDown);
             Transform r = line(ladder, "Rung_" + a, Vector3.zero, m).transform;
@@ -2816,6 +2820,12 @@ public static partial class ACO_HUDBuilder
         // 그 위: 적 재머 구역 안에서 깜빡인다(6-332)
         hud.JamText = text(canvas, "JamText", FlightJamTextPos, 8f, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), "JAMMED");
         hud.JamText.gameObject.SetActive(false);
+        // ECM SUPPORT 아래: 8294SQ 정체 공개 직후 깜빡이는 IFF MISMATCH(6-387 — JAMMED 위는 방위 눈금과 겹쳤다) — 빨강 · 굵게, HUD 색 설정을 따르지 않게 AllTexts에서 뺀다
+        hud.IffText = text(canvas, "IffText", FlightIffTextPos, 9f, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), "IFF MISMATCH");
+        hud.IffText.color = new Color(1f, 0.22f, 0.18f, 1f);
+        hud.IffText.fontStyle = FontStyles.Bold;
+        texts.Remove(hud.IffText);
+        hud.IffText.gameObject.SetActive(false);
 
         // 왼쪽 아래: G, 받음각(랜딩기어를 내렸을 때), 상태(GEAR·FLAP·HOOK·AIRBRAKE)
         hud.GText = text(canvas, "GText", new Vector3(-21.5f, -6.8f, 0f), 8f, TextAlignmentOptions.Left, new Vector2(0f, 0.5f), "G 1.0");
@@ -2874,6 +2884,29 @@ public static partial class ACO_HUDBuilder
             hud.ShadeRenderer.shadowCastingMode = ShadowCastingMode.Off;
             hud.ShadeRenderer.receiveShadows = false;
             shade.SetActive(false);
+        }
+        // ECM 노이즈(6-385): HUD 선 · 글자 위에 겹치는 정전기 판(ACO/HudNoise, Overlay+20, 깊이 무시) — 가운데 약 ±26° × ±18°, 가장자리는 셰이더가 흐린다. 재밍 중에만 스크립트가 켠다
+        {
+            Shader noiseShader = Shader.Find("ACO/HudNoise");
+            string noisePath = $"{GeneratedDir}/ACO_FlightHudNoise.mat";
+            Material noiseMat = AssetDatabase.LoadAssetAtPath<Material>(noisePath);
+            if (noiseMat == null && noiseShader != null) { noiseMat = SaveAsset(new Material(noiseShader) { name = "ACO_FlightHudNoise" }, noisePath); }
+            if (noiseMat == null) { Debug.LogWarning("[ACO] 셰이더 ACO/HudNoise가 없어 ECM 노이즈 판을 만들지 않습니다."); }
+            else
+            {
+                var noise = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                noise.name = "JamNoise";
+                Object.DestroyImmediate(noise.GetComponent<Collider>());
+                noise.transform.SetParent(canvas, false);
+                noise.transform.localPosition = new Vector3(0.4f, -0.6f, -0.2f);
+                noise.transform.localScale = new Vector3(52f, 36f, 1f);
+                MeshRenderer nr = noise.GetComponent<MeshRenderer>();
+                nr.sharedMaterial = noiseMat;
+                nr.shadowCastingMode = ShadowCastingMode.Off;
+                nr.receiveShadows = false;
+                hud.JamNoise = nr;
+                noise.SetActive(false);
+            }
         }
         hud.LineRenderers = lines.ToArray();
         hud.AllTexts = texts.ToArray();
@@ -3897,8 +3930,8 @@ public static partial class ACO_HUDBuilder
     private static readonly HudCategory[] HudCategories =
     {
         new HudCategory(0, "set.cat.flighthud",
-            new[] { ACO_HudSettings.ITEM_FLIGHT_HUD, ACO_HudSettings.ITEM_FLIGHT_HUD_SIZE, ACO_HudSettings.ITEM_FLIGHT_HUD_BRIGHT, ACO_HudSettings.ITEM_PIPPER_SIZE },
-            new[] { "set.row.show", "set.row.size", "set.row.brightness", "set.row.pipper" }),
+            new[] { ACO_HudSettings.ITEM_FLIGHT_HUD, ACO_HudSettings.ITEM_FLIGHT_HUD_SIZE, ACO_HudSettings.ITEM_FLIGHT_HUD_BRIGHT, ACO_HudSettings.ITEM_PIPPER_SIZE, ACO_HudSettings.ITEM_ECM_NOISE },
+            new[] { "set.row.show", "set.row.size", "set.row.brightness", "set.row.pipper", "set.row.ecmnoise" }),
         new HudCategory(0, "set.cat.shade",
             new[] { ACO_HudSettings.ITEM_HUD_SHADE, ACO_HudSettings.ITEM_HUD_SHADE_SIZE },
             new[] { "set.row.darkness", "set.row.size" }),
@@ -4207,7 +4240,61 @@ public static partial class ACO_HUDBuilder
             MakeLockDiamonds(markers.transform, markers);
             changed = true;
         }
+        if (EnsureCrewLockFrames(markers, markerShader)) { changed = true; }
         return changed;
+    }
+
+    private static readonly Color CrewOrange = new Color(1f, 0.6f, 0.12f, 0.9f);
+
+    /// 동료 락온 테두리 풀(6-393): 칸마다 주황 사각 테두리 + 왼쪽 아래 글자(PLT/WSO — 런타임이 넣는다). 이미 있는 이름(CrewLock_k)은 재사용. 바꿨으면 true.
+    private static bool EnsureCrewLockFrames(ACO_TargetMarkers markers, Shader markerShader)
+    {
+        int n = ACO_TargetMarkers.MAX_LOCKS;
+        bool complete = markers.CrewFrames != null && markers.CrewFrames.Length >= n
+            && markers.CrewFrameRenderers != null && markers.CrewFrameRenderers.Length >= n
+            && markers.CrewLabels != null && markers.CrewLabels.Length >= n
+            && markers.CrewLabelRenderers != null && markers.CrewLabelRenderers.Length >= n;
+        if (complete)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                if (markers.CrewFrames[k] == null || markers.CrewFrameRenderers[k] == null || markers.CrewLabels[k] == null || markers.CrewLabelRenderers[k] == null) { complete = false; break; }
+            }
+        }
+        if (complete || markers.AirMesh == null) { return false; }
+        TextMeshPro sample = markers.TgtLabels != null && markers.TgtLabels.Length > 0 ? markers.TgtLabels[0] : null;
+        if (sample == null) { return false; }
+        Material mat = LoadOrSaveMaterial(markerShader, CrewOrange, "ACO_MarkerCrew");
+        var frames = new Transform[n];
+        var frameRenderers = new MeshRenderer[n];
+        var labels = new TextMeshPro[n];
+        var labelRenderers = new MeshRenderer[n];
+        for (int k = 0; k < n; k++)
+        {
+            Transform existing = markers.transform.Find("CrewLock_" + k);
+            if (existing != null) { Undo.DestroyObjectImmediate(existing.gameObject); }
+            GameObject f = new GameObject("CrewLock_" + k);
+            f.transform.SetParent(markers.transform, false);
+            Undo.RegisterCreatedObjectUndo(f, "ACO crew lock frame");
+            f.AddComponent<MeshFilter>().sharedMesh = markers.AirMesh;
+            MeshRenderer r = f.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            // 글자: 테두리 왼쪽 아래 바깥(위 TGT · 아래 이름표와 겹치지 않게), 오른쪽 아래 맞춤
+            TextMeshPro t = MakeText(f.transform, "Label", new Vector3(-0.56f, -0.5f, 0f), 2.5f, CrewOrange,
+                TextAlignmentOptions.BottomRight, new Vector2(3f, 1f), new Vector2(1f, 0f), sample.font, sample.fontSharedMaterial, "WSO");
+            f.SetActive(false);
+            frames[k] = f.transform;
+            frameRenderers[k] = r;
+            labels[k] = t;
+            labelRenderers[k] = t.GetComponent<MeshRenderer>();
+        }
+        markers.CrewFrames = frames;
+        markers.CrewFrameRenderers = frameRenderers;
+        markers.CrewLabels = labels;
+        markers.CrewLabelRenderers = labelRenderers;
+        return true;
     }
 
     /// 락온 칸마다 하나씩 마름모 풀(ACO_TargetMarkers.MAX_LOCKS개)을 만든다. 이미 있는 이름(LockDiamond, LockDiamond_k)은 재사용한다

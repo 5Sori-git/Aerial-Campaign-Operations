@@ -12,7 +12,7 @@ namespace ACO
     ///    (셰이더가 가까운 퍼프를 지우므로 안은 안개 + 물안개 막(CloudVeil)으로 채운다). 나오면 원래 안개(기본 안개)로 돌린다.
     ///  - 구름층(날씨가 SetLayer로 고른다, 판은 머리 아래·위로 따라다닌다 — 셰이더 ACO/CloudLayer):
     ///    LAYER_DECK = 비구름층(DeckBottom~DeckTop): 아래는 짙은 회색 천장(비), 안은 짙은 안개, 위로 뚫고 나오면 흰 구름바다 위 맑은 하늘.
-    ///    LAYER_FOG = 낮은 안개층(FogLayerTop 아래 짙고 FogLayerFade 동안 옅어진다): 위에서 보면 흰 안개 바다(높은 봉우리만 솟는다), 위는 맑다.
+    ///    LAYER_FOG = 낮은 안개층(FogLayerTop 아래 짙다 — 경계 둘레 LayerEdgeOutside · LayerEdgeInside에서만 섞인다): 위에서 보면 흰 안개 바다(높은 봉우리만 솟는다), 위는 맑다.
     ///    날씨가 바뀌면 LayerFadeTime 동안 디더링으로 나타나고 사라진다.
     ///    CloudVolume(셰이더 ACO/CloudVolume)이 있으면 판과 층 속 안개를 쓰지 않는다 — 시선이 층을 지나는 길이로 픽셀마다 계산해 경계를 지날 때 튀지 않는다.
     ///  - 하늘 안개 돔(SkyFog, 셰이더 ACO/SkyFog): 머리로 옮기기만 한다 — 셰이더가 지금 안개로 하늘 픽셀을 덮는다.
@@ -61,8 +61,6 @@ namespace ACO
         [Header("비구름층 (LAYER_DECK — 비)")]
         public float DeckBottom = 1300f;
         public float DeckTop = 1800f;
-        [Tooltip("층 경계에서 안개가 섞이는 폭(m)")]
-        public float DeckEdge = 60f;
         public float DeckFogDensity = 0.001f;
         public Color DeckFogColor = new Color(0.62f, 0.65f, 0.7f, 1f);
         [Tooltip("아랫면(아래에서만 보인다)·윗면(위에서만 보인다) 판 — ACO_SkyBuilder가 만든다")]
@@ -72,8 +70,6 @@ namespace ACO
         [Header("낮은 안개층 (LAYER_FOG — 안개)")]
         [Tooltip("이 고도 아래가 짙은 안개, 윗면 판이 여기 놓인다")]
         public float FogLayerTop = 400f;
-        [Tooltip("윗면 위로 이만큼(m) 올라가는 동안 안개가 옅어진다")]
-        public float FogLayerFade = 200f;
         public float FogLayerDensity = 0.001f;
         public Color FogLayerColor = new Color(0.8f, 0.82f, 0.85f, 1f);
         public Renderer FogTopRenderer;
@@ -81,6 +77,10 @@ namespace ACO
         [Header("층 공통")]
         [Tooltip("날씨가 바뀔 때 층이 나타나고 사라지는 시간(초)")]
         public float LayerFadeTime = 5f;
+        [Tooltip("비구름층 · 안개층 경계 밖 이만큼(m)에서부터 층 안개가 섞이기 시작한다(6-397 — 예전 200m라 층 밖에서 안개가 너무 짙었다)")]
+        public float LayerEdgeOutside = 10f;
+        [Tooltip("경계 안으로 이만큼(m) 들어가면 층 안개가 가장 짙다 — 0이면 경계를 넘자마자 100%(사용자 요청)")]
+        public float LayerEdgeInside = 0f;
         [Header("하늘 안개 돔·물안개 막 (ACO_SkyBuilder가 만든다)")]
         [Tooltip("머리를 감싸는 구(ACO/SkyFog) — 하늘에만 지금 안개를 덮는다")]
         public Renderer SkyFog;
@@ -271,20 +271,21 @@ namespace ACO
             _fogIn = 0f;
             if (!_hasHead) { return; }
             float y = _fogPos.y;
+            // 층 안개는 경계 둘레(밖 LayerEdgeOutside ~ 안 LayerEdgeInside)에서만 섞는다 — 층 밖은 날씨 안개 그대로(6-397)
+            float edgeOut = Mathf.Max(LayerEdgeOutside, 0f);
+            float edgeSpan = Mathf.Max(edgeOut + Mathf.Max(LayerEdgeInside, 0f), 1f);
             if (_deckFade > 0f)
             {
-                // 체적 층은 불투명한 물체가 이미 흐려져 있어 전역 안개를 더 넓게 섞어도 된다(지날 때 튀지 않게)
-                float edge = Mathf.Max(DeckEdge, Volumetric() ? 200f : 1f);
-                float enter = Smooth01((y - (DeckBottom - edge)) / (edge * 2f));
-                float leave = Smooth01(((DeckTop + edge) - y) / (edge * 2f));
+                float enter = Smooth01((y - (DeckBottom - edgeOut)) / edgeSpan);
+                float leave = Smooth01(((DeckTop + edgeOut) - y) / edgeSpan);
                 _deckIn = _deckFade * enter * leave;
                 // 체적 층은 층 전체를 지나는 동안 맑은 공기로 넘어간다(판이 있을 때는 윗면 둘레에서)
-                float above = Volumetric() ? Smooth01((y - DeckBottom) / Mathf.Max(DeckTop - DeckBottom, 1f)) : Smooth01((y - DeckTop) / (edge * 2f));
+                float above = Volumetric() ? Smooth01((y - DeckBottom) / Mathf.Max(DeckTop - DeckBottom, 1f)) : Smooth01((y - (DeckTop + edgeOut - edgeSpan)) / edgeSpan);
                 _layerAbove = Mathf.Max(_layerAbove, _deckFade * above);
             }
             if (_fogFade > 0f)
             {
-                float up = Smooth01((y - FogLayerTop) / Mathf.Max(FogLayerFade, 1f));
+                float up = Smooth01((y - (FogLayerTop + edgeOut - edgeSpan)) / edgeSpan);
                 _fogIn = _fogFade * (1f - up);
                 _layerAbove = Mathf.Max(_layerAbove, _fogFade * up);
             }

@@ -569,6 +569,11 @@ namespace ACO
         public const int OBJ_HUNT_MORE = 24;
         /// HYDRA 폭격기 2기(6-359) — focus = 출발점(높이 포함), tier = 처음 방위(도).
         public const int OBJ_HYDRA = 25;
+        /// IFF 위장 에이스 편대 8294SQ count기(모두 태그, 2개 4기 편대), focus 쪽으로 진입 — 8294SQ 페이즈(ACO_Phase8294)만 쓴다(6-382).
+        public const int OBJ_8294 = 26;
+        /// 매복 편대 count기(태그 그대로 — 보통 0, 목표 아님) — focus = 편대장 자리(높이 포함), tier = 숙련도, minDist = 기수 방위(도), maxDist = 그 방향으로 이만큼 앞이 집결 지점(쫓는 표적 자리).
+        /// 8294SQ 공개 때 가장 가까운 플레이어 뒤(ACO_Phase8294 — 6-382).
+        public const int OBJ_AMBUSH = 27;
 
         // 로컬: 이 클라이언트가 마지막으로 적용한 serial(-1 = 아직 없음)
         private int[] _appliedGroundSerial = new int[0];
@@ -3346,6 +3351,8 @@ namespace ACO
             else if (kind == OBJ_TWINS) { placed = DeployTwins(tag, count, focus, minDist, maxDist, now); label = "목표 배치(슈퍼에이스)"; }
             else if (kind == OBJ_BORDERLESS) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_BORDERLESS, null, 0), tag, 0, focus, minDist, maxDist, now); label = "목표 배치(레이저 에이스)"; }
             else if (kind == OBJ_SHADE) { placed = DeployShade(tag, count, focus, minDist, maxDist, now); label = "목표 배치(SHADE 편대)"; }
+            else if (kind == OBJ_8294) { placed = Deploy8294(tag, count, focus, minDist, maxDist, now); label = "목표 배치(8294SQ)"; }
+            else if (kind == OBJ_AMBUSH) { placed = DeployAmbush(tag, count, tier, focus, minDist, maxDist, now); label = "매복 편대"; }
             else if (kind == OBJ_LUNA) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_LUNA, null, 0), tag, 0, focus, minDist, maxDist, now); label = "목표 배치(LUNA)"; }
             else if (kind == OBJ_MRS) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_MRS, null, 0), tag, 0, focus, minDist, maxDist, now); label = "목표 배치(MR. S)"; }
             else if (kind == OBJ_ATTACK) { placed = DeployFlight(tag, count, tier, focus, minDist, maxDist, now, true); label = "공격기 배치"; }
@@ -3364,7 +3371,7 @@ namespace ACO
         private int ObjectiveCategory(int kind)
         {
             if (kind == OBJ_HVT || kind == OBJ_FORTRESS || kind == OBJ_RAILGUN || kind == OBJ_LASERTOWER || kind == OBJ_LANDSHIP || kind == OBJ_SUBMARINE || kind == OBJ_HYDRA) { return CAT_HVT; }
-            if (kind == OBJ_FLIGHT || kind == OBJ_FLIGHT_MORE || kind == OBJ_TWINS || kind == OBJ_BORDERLESS || kind == OBJ_SHADE || kind == OBJ_LUNA || kind == OBJ_MRS || kind == OBJ_ATTACK || kind == OBJ_CARRIER_FLIGHT || kind == OBJ_CARRIER_ATTACK || kind == OBJ_HATCH_FLIGHT || kind == OBJ_SUB_DRONE) { return CAT_FIGHTER; }
+            if (kind == OBJ_FLIGHT || kind == OBJ_FLIGHT_MORE || kind == OBJ_TWINS || kind == OBJ_BORDERLESS || kind == OBJ_SHADE || kind == OBJ_8294 || kind == OBJ_AMBUSH || kind == OBJ_LUNA || kind == OBJ_MRS || kind == OBJ_ATTACK || kind == OBJ_CARRIER_FLIGHT || kind == OBJ_CARRIER_ATTACK || kind == OBJ_HATCH_FLIGHT || kind == OBJ_SUB_DRONE) { return CAT_FIGHTER; }
             return CAT_GROUND;
         }
 
@@ -4857,6 +4864,49 @@ namespace ACO
 
         private int _extraAces;      // DeployAce가 첫 기체 옆 편대 자리에 함께 내보낼 같은 종류 에이스 수(형제·SHADE 편대 — 모두 같은 태그)
         private int _extraAceKind;
+        private bool _squadFormation;   // 편대 자리를 8기 자리(SquadOffset)로 — 8294SQ
+
+        /// 8294SQ 편대 count기(모두 태그) — 첫 기체를 DeployAce로, 나머지는 8기 편대 자리(4기 편대 둘)에(6-382).
+        private int Deploy8294(int tag, int count, Vector3 focus, float minDist, float maxDist, int now)
+        {
+            _extraAceKind = ACO_AceBase.KIND_8294;
+            _extraAces = Mathf.Max(count - 1, 0);
+            _squadFormation = true;
+            int placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_8294, null, 0), tag, 0, focus, minDist, maxDist, now);
+            _squadFormation = false;
+            _extraAces = 0;
+            return placed;
+        }
+
+        /// 매복 편대(OBJ_AMBUSH): 쉬는 일반 전투기 count기를 spawn에서 yaw 방향으로 핑거 포 대형(FormationOffset — 4기까지 자리)으로, 집결 지점 = spawn + 기수 방향 × run.
+        private int DeployAmbush(int tag, int count, int tier, Vector3 spawn, float yawDeg, float run, int now)
+        {
+            int[] cands = new int[_fighterUsed.Length];
+            int n = Mathf.Min(Mathf.Clamp(count, 0, 4), CollectFreeFighters(cands));
+            Quaternion heading = Quaternion.Euler(0f, yawDeg, 0f);
+            Vector3 task = spawn + heading * Vector3.forward * Mathf.Max(run, 100f);
+            int flightTier = tier >= 0 ? Mathf.Clamp(tier, 0, 2) : RollTier();
+            _markTag = tag;
+            for (int k = 0; k < n; k++)
+            {
+                MarkFighter(cands[k], true, spawn + heading * FormationOffset(k), heading, task, flightTier, now);
+            }
+            return n;
+        }
+
+        /// 8기 편대 자리(기수 기준, 0 = 편대장): 앞 4기는 FormationOffset과 같은 핑거 포, 뒤 4기는 왼쪽 뒤 · 조금 위에 같은 모양.
+        /// ACO_Ace8294.SlotOffset과 같은 값 — 위장 접근 때도 이 자리를 지킨다.
+        public Vector3 SquadOffset(int slot)
+        {
+            float s = FormationSpacing;
+            int k = slot % 4;
+            Vector3 o = Vector3.zero;
+            if (k == 1) { o = new Vector3(-s, 0f, -s); }
+            else if (k == 2) { o = new Vector3(s, 0f, -s); }
+            else if (k == 3) { o = new Vector3(s * 2f, 0f, -s * 2f); }
+            if (slot >= 4) { o += new Vector3(-s * 3f, 40f, -s * 3f); }
+            return o;
+        }
 
         /// 슈퍼에이스 count기(모두 태그 — 형제 편대, 풀에 있는 만큼). focus에서 minDist~maxDist 떨어진 곳에서 편대로 focus 상공에 진입.
         private int DeployTwins(int tag, int count, Vector3 focus, float minDist, float maxDist, int now)
@@ -4901,7 +4951,7 @@ namespace ACO
                 {
                     int next = FreeAceOfKind(_extraAceKind, chosen, nChosen);
                     if (next < 0) { break; }
-                    MarkFighter(next, true, spawn + heading * FormationOffset(k + 1), heading, task, ACO_NPCFighterAI.SKILL_ACE, now);
+                    MarkFighter(next, true, spawn + heading * (_squadFormation ? SquadOffset(k + 1) : FormationOffset(k + 1)), heading, task, ACO_NPCFighterAI.SKILL_ACE, now);
                     chosen[nChosen] = next;
                     nChosen++;
                     placed++;
