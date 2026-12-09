@@ -131,6 +131,8 @@ namespace ACO
         public ACO_SpectatorCam Spectator;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 미사일 요격 CIWS(ACO_AAGunSite, InterceptProtectLayers가 있는 것)를 넣는다 — 발사한 미사일이 이 중 자기를 덮는 CIWS에 요격될 수 있다")]
         public ACO_AAGunSite[] InterceptSites;
+        [Tooltip("이 무장이 달린 기체의 ACO_VehicleUpgrades(Bake가 넣는다). 기체가 안전지대 안이면 쏘지 못한다(6-458 — 적도 안전지대 안의 기체를 노리지 못한다)")]
+        public ACO_VehicleUpgrades SafeZoneOf;
         [Tooltip("CIWS 요격 관리자(6-379) — Bake가 넣는다. 미사일에 넘긴다")]
         public ACO_InterceptHub InterceptHub;
         [Tooltip("유령 표적 복구(6-384 — Bake가 씬의 ACO_HitSyncWatch를 넣는다). 비면 안 한다")]
@@ -855,6 +857,8 @@ namespace ACO
             float trigger = Input.GetAxisRaw(LeftDial ? "Oculus_CrossPlatform_PrimaryIndexTrigger" : "Oculus_CrossPlatform_SecondaryIndexTrigger");
             bool pressed = trigger > 0.75f || Input.GetKey(FireKey);
             bool fire = pressed && !grounded && (!_triggerLastFrame || (HoldToFire && Time.time >= _nextHoldFire));
+            // 안전지대 안 발사 금지(6-458): 항모 위 호버링으로 보급 · 무적을 받으며 쏘는 것 막기. 락온은 그대로, 이미 쏜 탄 · 연사 나머지는 그대로
+            if (fire && SafeZoneOf && SafeZoneOf.IsInSafeZone()) { fire = false; }
             if (fire)
             {
                 int launchedBefore = _launchCount;

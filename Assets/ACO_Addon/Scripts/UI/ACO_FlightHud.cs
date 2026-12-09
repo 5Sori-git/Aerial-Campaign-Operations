@@ -42,6 +42,8 @@ namespace ACO
         public ACO_DFUNC_Support[] Supports;
         [Tooltip("F-35B 저속 모드 제어(6-372 — Vehicles와 같은 순서, 없으면 빈칸). 저속 모드면 STOVL · 노즐 각도 · 상승/하강 속도를 보이고, 후크 없는 형식이면 HOOK 줄을 숨긴다")]
         public ACO_StovlControl[] Stovls;
+        [Tooltip("기체별 ACO_VehicleUpgrades(Vehicles와 같은 순서 — Bake). 안전지대 안이면 상태 줄에 WEAPONS HOLD(6-458 — 미사일 · 특수무장을 쏠 수 없다). HP 칸의 최대 체력도 여기서 읽는다(6-460 — 후방석은 조종사가 알린 강화 값)")]
+        public ACO_VehicleUpgrades[] SafeZones;
         [Tooltip("기총 탄속(m/s)·중력 배수·기체 속도 물려받기(0~1)·초당 발사 수(잔탄 = 남은 초 × 이것) — Bake가 기총 파티클에서 읽는다")]
         public float[] GunSpeed;
         public float[] GunGravity;
@@ -1198,6 +1200,9 @@ namespace ACO
                     // 에어브레이크: 반 초마다 깜빡인다
                     s += (Time.time % 1f < 0.6f ? "<color=#FFD050>AIRBRAKE</color>" : "") + "\n";
                 }
+                // 안전지대 안(6-458): 미사일 · 특수무장 발사 금지 — 기총 · 지원 호출은 그대로
+                ACO_VehicleUpgrades safe = SafeZones != null && v < SafeZones.Length ? SafeZones[v] : null;
+                if (safe != null && safe.IsInSafeZone()) { s += "<color=#FFD050>WEAPONS HOLD</color>\n"; }
                 // 지원 호출 경고(조건이 안 맞을 때 — "TANKER: BANK UNDER 45", "STRIKE: NO LASER SPOT" 등): 깜빡인다
                 ACO_DFUNC_Support supAlert = !_passenger && Supports != null && v < Supports.Length ? Supports[v] : null;
                 string alert = supAlert != null ? supAlert.GetAlert() : "";
@@ -1207,7 +1212,10 @@ namespace ACO
             if (AmmoText) { BuildAmmo(v); }
             if (air != null)
             {
-                float hp = air.FullHealth > 0f ? Mathf.Clamp01(air.Health / air.FullHealth) : 0f;
+                // 최대 체력은 조종사 화면의 강화 값(6-460 — 후방석은 조종사가 알린 값)
+                ACO_VehicleUpgrades upg = SafeZones != null && v < SafeZones.Length ? SafeZones[v] : null;
+                float full = upg != null ? upg.ShownFullHealth() : air.FullHealth;
+                float hp = full > 0f ? Mathf.Clamp01(air.Health / full) : 0f;
                 if (HpText) { HpText.text = "HP " + Mathf.RoundToInt(hp * 100f) + "%"; }
                 if (HpFill) { Vector3 s = HpFill.localScale; s.x = Mathf.Max(hp, 0.001f); HpFill.localScale = s; }
             }

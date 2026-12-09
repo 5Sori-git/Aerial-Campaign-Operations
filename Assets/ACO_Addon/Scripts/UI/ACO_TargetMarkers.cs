@@ -55,6 +55,8 @@ namespace ACO
         [Header("크로스헤어 (화면 가운데 작은 원 — 시선 정보 보기의 기준)")]
         [Tooltip("시선 방향(VR이면 두 눈 사이 정면) DisplayDistance에 그리는 작은 원. 프리팹 빌더/Bake가 만든다")]
         public Transform Crosshair;
+        [Tooltip("HUD 색을 따라갈 CCIP(폭탄 낙하 지점) 표시 렌더러 — 폭탄 무장 모듈마다 고리 · 점. Bake가 채운다(6-457)")]
+        public MeshRenderer[] CcipRenderers;
         [Tooltip("미션 중에 크로스헤어를 보여 준다(HUD 설정 패널에서 켜고 끈다)")]
         public bool ShowCrosshair = true;
         [Tooltip("크로스헤어 지름(도)")]
@@ -1415,6 +1417,8 @@ namespace ACO
         private Color _infoBase;
         private Material _crossMat;
         private Color _crossBase;
+        private Material _ccipMat;
+        private Color _ccipBase;
 
         /// HUD 설정 패널이 부른다: 적 마커(공중·지상 테두리)·정보 글자·조준 고리를 이 색으로(알파는 그대로). 목표·아군·경유점은 그대로.
         /// 공용 재질은 처음에 이 화면 전용 사본으로 바꿔 쓴다(렌더러 .material — 에디터 재생에서 에셋이 바뀌지 않게).
@@ -1436,12 +1440,24 @@ namespace ACO
                     MeshRenderer r = Crosshair.GetComponent<MeshRenderer>();
                     if (r) { _crossMat = r.material; _crossBase = _crossMat.GetColor("_Color"); }
                 }
+                // CCIP(6-457): 공유 재질 에셋을 바꾸지 않게 첫 렌더러에서 사본을 하나 만들어 모든 CCIP 렌더러에 같이 쓴다
+                if (CcipRenderers != null)
+                {
+                    for (int i = 0; i < CcipRenderers.Length; i++)
+                    {
+                        MeshRenderer r = CcipRenderers[i];
+                        if (!r) { continue; }
+                        if (_ccipMat == null) { _ccipMat = r.material; _ccipBase = _ccipMat.GetColor("_Color"); }
+                        else { r.sharedMaterial = _ccipMat; }
+                    }
+                }
                 // 사본을 만든 두 칸은 다음에 그릴 때 종류에 맞는 재질을 다시 넣는다
                 if (_markerKind != null && _markerKind.Length > 1) { _markerKind[0] = -1; _markerKind[1] = -1; }
             }
             if (AirMaterial) { AirMaterial.SetColor("_Color", new Color(c.r, c.g, c.b, _airBase.a)); }
             if (GroundMaterial) { GroundMaterial.SetColor("_Color", new Color(c.r, c.g, c.b, _groundBase.a)); }
             if (_crossMat) { _crossMat.SetColor("_Color", new Color(c.r, c.g, c.b, _crossBase.a)); }
+            if (_ccipMat) { _ccipMat.SetColor("_Color", new Color(c.r, c.g, c.b, _ccipBase.a)); }
             if (InfoLabels != null)
             {
                 Color ic = new Color(c.r, c.g, c.b, _infoBase.a);

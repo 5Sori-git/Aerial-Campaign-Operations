@@ -201,6 +201,7 @@ namespace ACO
             if (Progress) { Progress.ReportPiloting(true); Progress.ReportFlightVehicle(AirVehicle); }
             _applied = false;   // 자유 비행에서 남겨 둔 사양도 지금 조종사 값으로 다시 맞춘다
             Apply(true);
+            SendFullStats();
             SendConsumableVisuals();
             if (Decal) { Decal.LocalPilotEnter(); }
             if (Paint) { Paint.LocalPilotEnter(); }
@@ -281,6 +282,7 @@ namespace ACO
             if (!KeepSpec())
             {
                 Apply(false);
+                if (_pilot) { SendFullStats(); }
                 if (Decal) { Decal.LocalPilotExit(); }
             }
             // 도장: 프리플라이트는 격추돼도 남긴다(다른 사람이 탈 때까지 — 6-367)
@@ -315,6 +317,39 @@ namespace ACO
 
         [NetworkCallable]
         public void NetConsumableVisuals(byte mask) { ShowConsumables(mask); }
+
+        // ───────────── 최대 체력 · 연료 알림(6-460) ─────────────
+        // 체력 강화 · 장갑판 · 연료 강화는 조종사 화면에서만 SAV의 FullHealth · FullFuel을 바꾼다(체력 · 연료 값 자체는 SAV가 동기화).
+        // 후방석 화면은 맨 최대치로 나눠 강화분만큼 100%에 붙어 보였다 → 조종사가 자기 최대치를 알리고, 다른 화면은 표시에만 쓴다
+        // (SAV 값은 바꾸지 않는다 — 그 화면이 나중에 조종할 때 강화 기준값이 흐트러지지 않게).
+        private float _crewFullHealth;
+        private float _crewFullFuel;
+
+        private void SendFullStats()
+        {
+            if (!AirVehicle) { return; }
+            SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetFullStats), AirVehicle.FullHealth, AirVehicle.FullFuel);
+        }
+
+        [NetworkCallable]
+        public void NetFullStats(float fullHealth, float fullFuel)
+        {
+            if (fullHealth > 0f && fullHealth < 1000000f) { _crewFullHealth = fullHealth; }
+            if (fullFuel > 0f && fullFuel < 10000000f) { _crewFullFuel = fullFuel; }
+        }
+
+        /// HUD · 경고 음성이 읽는 최대 체력: 내가 조종사면 내 SAV 값, 아니면 조종사가 알린 값(못 받았으면 SAV 값).
+        public float ShownFullHealth()
+        {
+            if (!_pilot && _crewFullHealth > 0f) { return _crewFullHealth; }
+            return AirVehicle ? AirVehicle.FullHealth : 0f;
+        }
+
+        public float ShownFullFuel()
+        {
+            if (!_pilot && _crewFullFuel > 0f) { return _crewFullFuel; }
+            return AirVehicle ? AirVehicle.FullFuel : 0f;
+        }
 
         // ───────────── 동료 락온 표시(6-393) ─────────────
         // 2인승(F형)에서 조종사 ↔ 후방석이 지금 고른 무기로 락온을 시도하는 표적을 서로의 화면에 주황 테두리로 보여 준다(표시만 — 락온엔 영향 없음).
@@ -448,6 +483,7 @@ namespace ACO
         /// 누가 이 기체 후방석(승객석)에 앉았다(모든 화면) — 진행도에 알린다(2인 탑승이면 처형인 없음, 6-365).
         public void SFEXT_G_PassengerEnter()
         {
+            if (_pilot) { SendFullStats(); }   // 후방석 화면의 HP 표시용(6-460)
             if (Progress) { Progress.NoteRearRider(); }
         }
 
@@ -489,7 +525,7 @@ namespace ACO
         // 늦게 들어온 사람에게 다시
         public override void OnPlayerJoined(VRCPlayerApi player)
         {
-            if (_pilot) { SendConsumableVisuals(); }
+            if (_pilot) { SendConsumableVisuals(); SendFullStats(); }
         }
 
         private void ShowConsumables(int mask)
@@ -862,6 +898,7 @@ namespace ACO
             {
                 Apply(false);
                 Apply(true);
+                if (_pilot) { SendFullStats(); }
             }
         }
 
@@ -882,6 +919,7 @@ namespace ACO
             {
                 _suspended = false;
                 Apply(true);
+                if (_pilot) { SendFullStats(); }
             }
         }
     }

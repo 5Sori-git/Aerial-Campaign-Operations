@@ -175,15 +175,18 @@ namespace ACO
             if (air == null) { return; }
 
             // 손상·연료: 떨어지는 순간 한 번, 다시 오르면 다시 센다
-            if (air.FullHealth > 0f)
+            ACO_VehicleUpgrades upg = FlightHud.SafeZones != null && v < FlightHud.SafeZones.Length ? FlightHud.SafeZones[v] : null;   // 후방석은 조종사가 알린 최대치(6-460)
+            float fullHp = upg != null ? upg.ShownFullHealth() : air.FullHealth;
+            float fullFuel = upg != null ? upg.ShownFullFuel() : air.FullFuel;
+            if (fullHp > 0f)
             {
-                float hp = air.Health / air.FullHealth;
+                float hp = air.Health / fullHp;
                 if (!_damageSaid && hp > 0f && hp < DamageRatio) { _damageSaid = true; Announce(W_DAMAGE); }
                 else if (_damageSaid && hp > DamageRatio + 0.05f) { _damageSaid = false; }
             }
-            if (air.FullFuel > 0f)
+            if (fullFuel > 0f)
             {
-                float fuel = air.Fuel / air.FullFuel;
+                float fuel = air.Fuel / fullFuel;
                 if (!_bingoSaid && fuel < BingoRatio) { _bingoSaid = true; Announce(W_BINGO); }
                 else if (_bingoSaid && fuel > BingoRatio + 0.05f) { _bingoSaid = false; }
             }

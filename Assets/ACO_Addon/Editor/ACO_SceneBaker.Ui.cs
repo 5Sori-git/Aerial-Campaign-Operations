@@ -432,6 +432,26 @@ public partial class ACO_SceneBaker
         }
     }
 
+    /// CCIP 표시(폭탄 무장 모듈마다 하나) ↔ 표적 마커: HUD 색 설정이 CCIP에도 들어가게(6-457).
+    private static void BakeCcipTint()
+    {
+        ACO_TargetMarkers markers = Object.FindObjectOfType<ACO_TargetMarkers>(true);
+        if (markers == null) { return; }
+        var list = new List<MeshRenderer>();
+        foreach (ACO_DFUNC_Missile m in Object.FindObjectsOfType<ACO_DFUNC_Missile>(true))
+        {
+            if (m.CcipReticle == null) { continue; }
+            foreach (MeshRenderer r in m.CcipReticle.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!list.Contains(r)) { list.Add(r); }
+            }
+        }
+        if (SameRefs(markers.CcipRenderers, list.ToArray())) { return; }
+        markers.CcipRenderers = list.ToArray();
+        MarkChanged(markers);
+        Debug.Log($"[ACO] CCIP 표시 렌더러 {list.Count}개를 HUD 색 설정에 연결했습니다.", markers);
+    }
+
     /// 항모 무전 구역(6-398 — LSO · 함교, ACO_CarrierRadioBuilder) ↔ SAV 무전 기지. 다른 구역은 그대로 두고 빠진 것만 더한다.
     private static void BakeCarrierRadio()
     {

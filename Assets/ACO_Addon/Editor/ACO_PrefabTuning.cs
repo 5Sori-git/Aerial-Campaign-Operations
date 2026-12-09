@@ -1670,6 +1670,7 @@ public static class ACO_PrefabTuning
         new Entry { Id = "mmp-wander-fade-1", Text = "MMP · MSMC 종말 직선비행 앞당김(6-427, 사용자 2026-12-07): 탄체 ACO_Missile_MMP · MSMC 비틀거림이 줄기 시작하는 거리 400 → 600m(곧게 나는 구간 200 → 300m)", Apply = TuneMmpWanderFade },
         new Entry { Id = "ckw-lastescort-1", Text = "C.K.W 대사 표 7줄(6-431, 사용자 2026-12-07): 마지막 호위가 떨어지며 8294 편대장 \"방어 시스템 가동 … 조국에 영광을\"(SIT_LASTESCORT · CKW_L07) — 씬 Phase_CKW 대사 표를 스크립트 기본값으로 다시 넣고 음성 칸을 채움. 뒤에 씬 저장", Apply = TuneCkwLastEscort },
         new Entry { Id = "rear-seat-help-1", Text = "후방석 도움말(6-435, 사용자 2026-12-07): E형 프리팹 — 기종 특성 다시(F형 후방석 무장 · F-14 후방석 장거리 미사일 줄에 '?'), 후방석 미사일 시커 무시 1 → 2초(WSO 설치 다시) · 번역 표 적용. 뒤에 Bake · 씬 저장", Apply = TuneRearSeatHelp },
+        new Entry { Id = "repair-time-30-1", Text = "안전지대 수리 · 급유를 서서히(6-459, 사용자 2026-12-09): 플레이어 기체 프리팹 SaccAirVehicle RepairTime 1 → 30초 · RefuelTime 1 → 25초(SAV 기본값) — 1초마다 체력 1/30 · 연료 1/25. 예전엔 보급 구역에 1초만 닿아도 가득 찼다. 급유 드론은 그대로 한 번에 가득. 씬이 덮어쓴 값은 지운다", Apply = TuneRepairTime },
     };
 
     /// tlp-range-1(6-357): TLP 빔 사거리 → TlpRange(10km). 락온(조준 보정) 6km는 그대로.
@@ -3620,6 +3621,35 @@ public static class ACO_PrefabTuning
         }
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         Debug.Log($"[ACO] 기총 팀킬 방지(6-272): {path}의 SaccEntity {n}곳을 바꾸고 씬 플레이어 기체 {scene}대를 확인했습니다. 씬을 저장하세요.");
+    }
+
+    /// repair-time-30-1(6-459): 플레이어 기체(F/A-18E 프리팹 — F/F-35B/F-14도 같은 SaccAirVehicle)의 보급 구역 수리 · 급유 시간을 SAV 기본값으로.
+    public static void TuneRepairTime()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        int n = 0;
+        try
+        {
+            foreach (SaccAirVehicle a in root.GetComponentsInChildren<SaccAirVehicle>(true))
+            {
+                if (a.RepairTime == 30f && a.RefuelTime == 25f) { continue; }
+                a.RepairTime = 30f;
+                a.RefuelTime = 25f;
+                n++;
+            }
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        int scene = 0;
+        foreach (SaccAirVehicle a in FindInScene<SaccAirVehicle>())
+        {
+            if (a.GetComponentInParent<SaccEntity>(true) == null || a.GetComponentInParent<SaccEntity>(true).GetComponentInChildren<ACO_VehicleUpgrades>(true) == null) { continue; }   // 플레이어 기체만
+            Revert(a, "RepairTime", "RefuelTime");
+            scene++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 수리 · 급유 시간(6-459): {path}의 SaccAirVehicle {n}곳을 RepairTime 30 · RefuelTime 25로 바꾸고 씬 플레이어 기체 {scene}대의 덮어쓴 값을 지웠습니다. 씬을 저장하세요.");
     }
 
     public static void TuneTunnelLandmark()

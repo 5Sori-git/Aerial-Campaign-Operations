@@ -286,6 +286,7 @@ public partial class ACO_SceneBaker
         var specials = new ACO_DFUNC_Special[n];
         var supports = new ACO_DFUNC_Support[n];
         var stovls = new ACO_StovlControl[n];   // F-35B 저속 모드(6-372) — 없으면 빈칸
+        var safes = new ACO_VehicleUpgrades[n];   // 안전지대 안 WEAPONS HOLD(6-458)
         var gunSpeed = new float[n];
         var gunGravity = new float[n];
         var gunInherit = new float[n];
@@ -308,6 +309,7 @@ public partial class ACO_SceneBaker
             specials[i] = e.GetComponentInChildren<ACO_DFUNC_Special>(true);
             supports[i] = e.GetComponentInChildren<ACO_DFUNC_Support>(true);
             stovls[i] = e.GetComponentInChildren<ACO_StovlControl>(true);
+            safes[i] = e.GetComponentInChildren<ACO_VehicleUpgrades>(true);
             foreach (ACO_DFUNC_Missile m in e.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
                 if (m.HeadAim)   // 후방석 모듈은 조종사 기본 미사일이 아니다
@@ -360,7 +362,7 @@ public partial class ACO_SceneBaker
         }
         if (!SameRefs(hud.Vehicles, vehicles.ToArray())) { hud.Vehicles = vehicles.ToArray(); changed = true; }
         hud.Air = air; hud.Gears = gears; hud.FlapFuncs = flaps; hud.Hooks = hooks; hud.Brakes = brakes;
-        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.WsoPhoenix = wsoPhoenix; hud.Specials = specials; hud.Supports = supports; hud.Stovls = stovls;
+        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.WsoPhoenix = wsoPhoenix; hud.Specials = specials; hud.Supports = supports; hud.Stovls = stovls; hud.SafeZones = safes;
         hud.GunSpeed = gunSpeed; hud.GunGravity = gunGravity; hud.GunInherit = gunInherit; hud.GunRate = gunRate;
         if (!hud.HideSavHud) { hiddenParts.Clear(); }
         hud.HiddenSavHudParts = hiddenParts.ToArray();
@@ -1143,6 +1145,7 @@ public partial class ACO_SceneBaker
                 targets.Add(t.gameObject);
             }
             weapon.Targets = targets.ToArray();
+            weapon.SafeZoneOf = own != null ? own.GetComponentInChildren<ACO_VehicleUpgrades>(true) : null;   // 안전지대 안 발사 금지(6-458)
             PrefabUtility.RecordPrefabInstancePropertyModifications(weapon);
             EditorUtility.SetDirty(weapon);
             Debug.Log($"[ACO] 플레이어 미사일 '{weapon.name}'({(own != null ? own.name : "기체 없음")}): 표적 {targets.Count}개를 베이크했습니다.", weapon);

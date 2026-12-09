@@ -189,6 +189,7 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
         BakeHudSettings();
         BakeRadio();
         BakeInterior();
+        BakeCcipTint();
         BakeCarrierRadio();
         BakeRwr();
         BakeCiws();
