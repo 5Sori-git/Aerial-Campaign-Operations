@@ -5,6 +5,14 @@
 - 비행 시간: 조종석에서 떠 있는 시간(자유 비행 포함, 지상 활주 제외). 누적 격추: CIC만 쓴 미션의 격추 · F형 후방석 격추(6-365)도 더한다.
 - 보스 칭호는 **보스 페이즈 클리어**로 판정한다(격추 수가 아니다). 한 번도 클리어하지 않은 보스의 칭호는 기록판에 `???`.
 
+## 후원 (6-451 — 저장값 없음, 후원 상품 보유로 판정, 진주색 #FFF2CC)
+
+| ID | 조건 | 한국어 | English | 日本語 |
+|---|---|---|---|---|
+| `supporter` | 후원 상품(Guardian Angel) 보유 — 복도 ACO SUPPLY 자판기 빨간 버튼 | 수호천사 | GUARDIAN ANGEL | 守護天使 |
+
+- 일반 탭 맨 위. 상품이 연결되지 않았으면 기록판에서 숨긴다. 다른 사람 화면에서는 그 화면에서도 그 사람의 상품 보유를 확인할 때만 보인다.
+
 ## 레벨 (강화 단계 합)
 
 | ID | 조건 | 한국어 | English | 日本語 |
@@ -101,7 +109,7 @@
 | `wso_kills_1000` | 1,000기 | 숨은 에이스 | HIDDEN ACE | 隠れたエース |
 | `wso_kills_3000` | 3,000기 | 뒷자리의 사신 | REAPER IN THE BACK | 後席の死神 |
 
-## 보스별 (11 × 4)
+## 보스별 (14 × 4)
 
 | 종류 | 조건 | 한국어 틀 | English | 日本語 |
 |---|---|---|---|---|
@@ -124,6 +132,8 @@
 | `caliburn` | 거대 보스 | 칼리번 | CALIBURN | カリバーン |
 | `hydra` | 거대 보스 | 히드라 | HYDRA | ハイドラ |
 | `8294sq` | 네임드 에이스 편대(6-382) | 8294SQ | 8294SQ | 8294SQ |
+| `scarlet` | 네임드 에이스(6-407) | 스칼렛1 | SCARLET 1 | スカーレット1 |
+| `ckw` | 거대 보스(6-408) | C.K.W | C.K.W | C.K.W |
 
 ### 펼친 목록
 
@@ -177,5 +187,13 @@
 | `boss_8294sq_s` | 8294SQ 정복자 | 8294SQ CONQUEROR | 8294SQの征服者 |
 | `boss_8294sq_solo` | 8294SQ 처형인 | 8294SQ EXECUTIONER | 8294SQの処刑人 |
 | `boss_8294sq_party` | 8294SQ 공략대 | 8294SQ STRIKE TEAM | 8294SQ攻略隊 |
+| `boss_scarlet_kill` | 스칼렛1 사냥꾼 | SCARLET 1 HUNTER | スカーレット1ハンター |
+| `boss_scarlet_s` | 스칼렛1 정복자 | SCARLET 1 CONQUEROR | スカーレット1の征服者 |
+| `boss_scarlet_solo` | 스칼렛1 처형인 | SCARLET 1 EXECUTIONER | スカーレット1の処刑人 |
+| `boss_scarlet_party` | 스칼렛1 공략대 | SCARLET 1 STRIKE TEAM | スカーレット1攻略隊 |
+| `boss_ckw_kill` | C.K.W 사냥꾼 | C.K.W HUNTER | C.K.Wハンター |
+| `boss_ckw_s` | C.K.W 정복자 | C.K.W CONQUEROR | C.K.Wの征服者 |
+| `boss_ckw_solo` | C.K.W 처형인 | C.K.W EXECUTIONER | C.K.Wの処刑人 |
+| `boss_ckw_party` | C.K.W 공략대 | C.K.W STRIKE TEAM | C.K.W攻略隊 |
 
-총 94개(일반 46 — 전문 분야 7 · 후방석 8 포함, 보스 12 × 4 = 48). 후방석 미션 성공 4개(`wso_clears_*`)는 일반 미션 성공과 겹쳐 한 미션 최고 3개로 바꿨다(2026-11-24).
+총 102개(일반 46 — 전문 분야 7 · 후방석 8 포함, 보스 14 × 4 = 56). 후방석 미션 성공 4개(`wso_clears_*`)는 일반 미션 성공과 겹쳐 한 미션 최고 3개로 바꿨다(2026-11-24).

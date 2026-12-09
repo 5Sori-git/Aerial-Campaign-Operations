@@ -846,7 +846,7 @@ public static partial class ACO_HUDBuilder
     /// 기종 탭(2026-11-28): 강화 칸 오른쪽 카드 자리에 기종 카드 3장(이름 · 좌석/특징 · 실루엣 · 그래프 6항목 × 10칸 · 선택/구매 버튼).
     /// 글자 · 색 · 실루엣 · 칸은 게임 중 ACO_Shop.RefreshAircraft가 쓴다. 기종 탭에서는 강화 상세 칸 · 구매 버튼을 숨긴다(UpgradeOnlyObjects).
     private static readonly string[] AircraftStatKeys = { "shop.aircraft.stat.speed", "shop.aircraft.stat.accel", "shop.aircraft.stat.maneuver", "shop.aircraft.stat.armor" };   // 2026-11-28 선회 · 롤 → 기동성, 연료 뺌
-    private const int AircraftCardCount = 3;   // ACO_AirframeVariant 형식 수(E · F · F-35B)
+    private const int AircraftCardCount = 4;   // ACO_AirframeVariant 형식 수(E · F · F-35B · F-14 — 없는 형식 카드는 상점이 숨긴다)
 
     private static void AddAircraftTab(RectTransform canvas, ACO_Shop shop, TMP_FontAsset font, float right, float rowWidth)
     {
@@ -860,7 +860,7 @@ public static partial class ACO_HUDBuilder
         const float cardH = 1040f;
         const float cardY = -75f;   // 위 445(탭 안내 줄 아래) ~ 아래 -595(안내 한 줄 위)
         float cardW = (rowWidth - gap * (AircraftCardCount - 1)) / AircraftCardCount;
-        string[] previewNames = { "F/A-18E", "F/A-18F", "F-35B" };
+        string[] previewNames = { "F/A-18E", "F/A-18F", "F-35B", "F-14" };
 
         var cards = new GameObject[AircraftCardCount];
         var frames = new Image[AircraftCardCount];
@@ -902,8 +902,9 @@ public static partial class ACO_HUDBuilder
             sil.enabled = false;
 
             // 그래프: 왼쪽 항목 이름, 오른쪽 10칸
-            const float cellW = 25f;
-            const float cellStep = 28f;
+            // 카드 4장(F-14 — 6-411)이면 카드 폭이 365라 칸을 줄여 항목 이름 자리를 남긴다(3장일 때 25 / 28)
+            float cellStep = AircraftCardCount >= 4 ? 18f : 28f;
+            float cellW = cellStep - 3f;
             float cellsLeft = cardW * 0.5f - 30f - cellStep * ACO_Shop.AIRCRAFT_CELLS + (cellStep - cellW);
             for (int i = 0; i < ACO_Shop.AIRCRAFT_STATS; i++)
             {
@@ -911,6 +912,9 @@ public static partial class ACO_HUDBuilder
                 TextMeshProUGUI lbl = LocLabel(MakeUiText(fr, AircraftStatKeys[i], new Vector2((-cardW * 0.5f + 30f + cellsLeft - 10f) * 0.5f, y), new Vector2(cellsLeft + cardW * 0.5f - 40f, 50f), 30f, font, ""), AircraftStatKeys[i]);
                 lbl.alignment = TextAlignmentOptions.Left;
                 lbl.raycastTarget = false;
+                lbl.enableAutoSizing = true;
+                lbl.fontSizeMax = 30f;
+                lbl.fontSizeMin = 16f;
                 for (int c = 0; c < ACO_Shop.AIRCRAFT_CELLS; c++)
                 {
                     Image cell = MakeUiBox(fr, $"Stat_{i}_{c}", new Vector2(cellsLeft + cellW * 0.5f + c * cellStep, y), new Vector2(cellW, 32f), c < 7 ? statOn : statOff);
@@ -1020,6 +1024,10 @@ public static partial class ACO_HUDBuilder
         (ACO_Shop.HELP_STOVL, "help.stovl.title", "help.stovl.p1.head", new[] { "help.stovl.p1.l1", "help.stovl.p1.l2", "help.stovl.p1.l3", "help.stovl.p1.l4", "help.stovl.p1.l5" }),
         (ACO_Shop.HELP_STOVL, "help.stovl.title", "help.stovl.p2.head", new[] { "help.stovl.p2.l1", "help.stovl.p2.l2", "help.stovl.p2.l3", "help.stovl.p2.l4", "help.stovl.p2.l5" }),
         (ACO_Shop.HELP_STOVL, "help.stovl.title", "help.stovl.p3.head", new[] { "help.stovl.p3.l1", "help.stovl.p3.l2" }),
+        // 후방석 도움말(6-435 — 사용자 "F-35 STOVL 튜토리얼처럼 설명"): F/A-18F 후방석 미사일 1페이지, F-14 피닉스 2페이지(스코프 · 락온 · 발사, 유도)
+        (ACO_Shop.HELP_WSO, "help.wso.title", "help.wso.p1.head", new[] { "help.wso.p1.l1", "help.wso.p1.l2", "help.wso.p1.l3", "help.wso.p1.l4", "help.wso.p1.l5" }),
+        (ACO_Shop.HELP_PHOENIX, "help.phx.title", "help.phx.p1.head", new[] { "help.phx.p1.l1", "help.phx.p1.l2", "help.phx.p1.l3", "help.phx.p1.l4", "help.phx.p1.l5" }),
+        (ACO_Shop.HELP_PHOENIX, "help.phx.title", "help.phx.p2.head", new[] { "help.phx.p2.l1", "help.phx.p2.l2", "help.phx.p2.l3", "help.phx.p2.l4" }),
     };
 
     /// 특성 '?' 도움말 창(2026-11-29): 기종 카드 자리를 덮는 창(뒤 버튼은 가려 눌리지 않는다) — 페이지마다 제목 · 소제목 · 줄,
@@ -1510,8 +1518,8 @@ public static partial class ACO_HUDBuilder
         // 가챠 마일리지 +20(교환 시험 — 6-367)
         DebugButton(canvas, panel, font, "PAINT MILES +20", new Vector2(-210f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_PAINT_MILES, 0, 20f);
         // 기종 탭 시험(2026-11-28): F-35B 보유 켜기 / 끄기(로컬, 저장)
-        DebugButton(canvas, panel, font, "F-35B: OWN", new Vector2(210f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_AIRCRAFT, 0, 1f);
-        DebugButton(canvas, panel, font, "F-35B: LOCK", new Vector2(630f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_AIRCRAFT, 1, 0f);
+        DebugButton(canvas, panel, font, "F-35B/F-14: OWN", new Vector2(210f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_AIRCRAFT, 0, 1f);
+        DebugButton(canvas, panel, font, "F-35B/F-14: LOCK", new Vector2(630f, yp - 150f), new Vector2(400f, 70f), ACO_DebugPanel.ACT_AIRCRAFT, 1, 0f);
 
         // 프레스티지 시험(2026-11-26): 모든 강화 최대 · 프레스티지 +1 / −1(로컬, 저장)
         DebugButton(canvas, panel, font, "MAX ALL UPGRADES", new Vector2(-450f, yp - 235f), new Vector2(560f, 70f), ACO_DebugPanel.ACT_MAX_UPGRADES, 0, 0f);
@@ -2287,7 +2295,8 @@ public static partial class ACO_HUDBuilder
             }
             list.Add(tmp);
         }
-        if (marks.FlapTexts != null) { foreach (TextMeshPro x in marks.FlapTexts) { if (x != null && x.name.EndsWith(ACO_F35BMarks.Suffix)) { list.Add(x); } } }   // F-35B 판은 남긴다(6-376)
+        // 다른 형식 판(F-35B 6-376 · F-14 6-413)은 남긴다 — F-14 판을 빼먹어 스튜디오 미리보기의 F-14 플랩 헐넘버가 글자를 못 받았다(2026-12-07)
+        if (marks.FlapTexts != null) { foreach (TextMeshPro x in marks.FlapTexts) { if (x != null && (x.name.EndsWith(ACO_F35BMarks.Suffix) || x.name.EndsWith(ACO_F14Marks.Suffix))) { list.Add(x); } } }
         bool same = marks.FlapTexts != null && marks.FlapTexts.Length == list.Count;
         for (int i = 0; same && i < list.Count; i++) { same = marks.FlapTexts[i] == list[i]; }
         if (!same)
@@ -3029,6 +3038,26 @@ public static partial class ACO_HUDBuilder
         return r;
     }
 
+    /// 관전 카메라 전용 화이트아웃 구(스칼렛1 등장 연출 — 2026-12-05). 반지름 50m 안쪽 면, 카메라 자식이라 따라다닌다. 처음엔 꺼 둔다.
+    private static Renderer AddSpectatorWhiteout(Transform cam)
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "SpectatorWhiteout";
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.layer = SpectatorOnlyLayer;
+        go.transform.SetParent(cam, false);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localScale = Vector3.one * 100f;
+        MeshRenderer r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = ACO_PrefabBuilder.WhiteoutMaterial();
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        r.lightProbeUsage = LightProbeUsage.Off;
+        r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        r.enabled = false;
+        return r;
+    }
+
     /// 관전 카메라 전용 비. 하늘을 만든 뒤라야 메시·머티리얼이 있다.
     private static Renderer AddSpectatorRain(Transform cam)
     {
@@ -3200,6 +3229,7 @@ public static partial class ACO_HUDBuilder
         spec.Cam = cam;
         spec.RainRenderer = AddSpectatorRain(cam.transform);
         spec.CloudVolume = AddSpectatorVolume(cam.transform);
+        spec.WhiteoutSphere = AddSpectatorWhiteout(cam.transform);
         spec.Screen = sr;
         spec.OnMaterial = onMat;
         spec.OffMaterial = offMat;

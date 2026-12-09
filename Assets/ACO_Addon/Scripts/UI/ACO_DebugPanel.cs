@@ -12,7 +12,7 @@ namespace ACO
     ///  - 1페이즈 강제: 페이즈 모듈(미션 관리자 Modules)마다 P1 버튼 — 다음 미션부터 첫 페이즈가 그 모듈이다(가중치 무시, 다시 누르면 해제). 가중치는 에디터 표(ACO → Missions → Phase Weights)에서 정한다.
     ///  - 출현 확률: 전투기 에이스(생성기 AceChance)·베테랑(VeteranChance), 보너스 페이즈(슈퍼에이스 등 — 관리자 BonusPhaseChance).
     ///    페이즈를 고르고 적기를 놓는 건 관리자·생성기 오너라서 값은 네트워크 이벤트로 모든 클라이언트에 넣는다(늦게 들어온 사람은 인스펙터 값 — 디버그용).
-    ///  - 날씨: AUTO(씨앗으로) / 맑음 / 구름 / 안개 / 비 / 폭풍 / 눈 — 날씨 ForcedWeather를 모든 클라이언트에(늦게 들어온 사람은 AUTO — 화면 연출뿐).
+    ///  - 날씨: AUTO(씨앗으로) / 맑음 / 구름 / 안개 / 비 / 폭풍 / 눈 / 붉은 폭풍 — 날씨 ForcedWeather를 모든 클라이언트에(늦게 들어온 사람은 AUTO — 화면 연출뿐).
     ///  - 지형: 프리셋(RANDOM / 큰 섬 … 분지)을 고르고 GENERATE — 그 프리셋이 나오는 씨앗을 찾아(씨앗만 동기화되므로 늦게 들어와도 같은 지형)
     ///    게임 진행(ACO_GameFlow.DebugRequestTerrain)의 리롤과 같은 흐름으로 새 지형 + 브리핑 미리 배치. 미션 중·카운트다운·기체 탑승 중이면 막힌다.
     ///  - 소유 자금: 내 크레딧을 ± (로컬, 진행도 DebugSetCredits로 저장까지).
@@ -40,7 +40,7 @@ namespace ACO
         public const int ACT_GIFT_PICK = 13;     // 지급 대상 고르기 ±1
         public const int ACT_GIFT_CREDITS = 14;  // 대상에게 크레딧 + amount
         public const int ACT_GIFT_MILES = 15;    // 대상에게 마일리지 + amount
-        public const int ACT_AIRCRAFT = 16;      // F-35B 보유 켜기(amount 1) / 끄기(0) — 기종 탭 시험(2026-11-28, 로컬 · 저장)
+        public const int ACT_AIRCRAFT = 16;      // F-35B · F-14 보유 켜기(amount 1) / 끄기(0) — 기종 탭 시험(2026-11-28, 로컬 · 저장)
         public const int GIFT_MAX_CREDITS = 100000;   // 한 번에 최대 10만(2026-11-26 사용자)
         public const int GIFT_MAX_MILES = 40;
         public const int GIFT_CREDITS = 0;
@@ -237,7 +237,8 @@ namespace ACO
                 if (!Progress || !Progress.IsReady()) { SetMessage("<color=#FF5544>LOADING SAVE DATA...</color>"); return ACO_UiSound.KIND_DENY; }
                 bool own = amount > 0.5f;
                 Progress.DebugSetAircraftOwned("f35b", own);
-                SetMessage("F-35B -> " + (own ? "OWNED" : "LOCKED"));
+                Progress.DebugSetAircraftOwned("f14", own);   // F-14(6-411)도 같이
+                SetMessage("F-35B / F-14 -> " + (own ? "OWNED" : "LOCKED"));
             }
             _timer = 0.05f;   // 곧 다시 그린다(네트워크 이벤트가 돌아온 뒤)
             return ACO_UiSound.KIND_CLICK;

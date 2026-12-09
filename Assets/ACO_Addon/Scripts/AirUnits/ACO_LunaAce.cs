@@ -157,6 +157,8 @@ namespace ACO
         private float _hideAt = -1f;
         private Vector3[] _uavPos;
         private bool[] _uavSeenAlive;   // 이번 전개에서 이 화면이 살아 있는 걸 본 적이 있는가(늦게 들어와 이미 격추된 UAV는 숨긴다)
+        private bool[] _uavStaleFixed;  // 6-402: 이번 전개에서 소유자가 피해 없는 0을 한 번 다시 채웠다
+        private const float UAV_STALE_WINDOW = 8f;   // 6-402: 전개 뒤 이 시간(초) 안의 피해 없는 0만 지난 값으로 본다
         private int _aimIdx = -1;
         private int _jitterFor = -1;      // 흔들림을 정한 연사 번호
         private Vector3 _jitter;          // 이번 발 흔들림(라디안, 기수 좌표 x·y)
@@ -190,6 +192,7 @@ namespace ACO
             int n = Uavs != null ? Uavs.Length : 0;
             _uavPos = new Vector3[n];
             _uavSeenAlive = new bool[n];
+            _uavStaleFixed = new bool[n];
             SetDesignator(false);
             SetAim(false);
             Dock();
@@ -242,7 +245,9 @@ namespace ACO
                 if (wave > _seenWave)
                 {
                     _seenWave = wave;
-                    Deploy(Networking.GetServerTimeInMilliseconds() - Phase.GetUavMs() < 3000);
+                    int lateMs = Networking.GetServerTimeInMilliseconds() - Phase.GetUavMs();
+                    int fixedN = Deploy(lateMs < 3000);
+                    if (!Networking.IsOwner(gameObject) || fixedN > 0) { Debug.Log("[ACO_SYNC] LUNA UAV " + wave + "차 전개 받음: " + (lateMs / 1000f).ToString("F1") + "초 늦음, 부활 " + (lateMs < 3000) + ", 지난 체력 채움 " + fixedN); }
                 }
             }
             if (Networking.IsOwner(AI.gameObject)) { OwnerFly(live); }
@@ -619,28 +624,81 @@ namespace ACO
         // ───────────── UAV (모든 화면) ─────────────
 
         /// UAV를 켜서 기체에서 자리로 펼친다. revive = 체력을 되살린다(전개 직후 — 늦게 들어온 화면은 생사를 동기화로 맞춘다).
-        private void Deploy(bool revive)
+        /// 돌려주는 값 = 꺼져 있던 동안의 지난 체력(지난 판 0 등)을 최대로 채운 UAV 수(6-402).
+        private int Deploy(bool revive)
         {
-            if (Uavs == null) { return; }
+            if (Uavs == null) { return 0; }
             _hideAt = -1f;
             _deployed = true;
             _deployStart = Time.time;
+            int fixedN = 0;
             Vector3 p = AI != null ? AI.transform.position : transform.position;
             for (int i = 0; i < Uavs.Length; i++)
             {
                 if (Uavs[i] == null) { continue; }
+                bool wasOff = !Uavs[i].gameObject.activeSelf;
                 _uavPos[i] = p;
                 _uavSeenAlive[i] = false;
+                _uavStaleFixed[i] = false;
                 Uavs[i].gameObject.SetActive(true);
                 Uavs[i].position = p;
                 ACO_AAGunSite site = UavSites != null && i < UavSites.Length ? UavSites[i] : null;
                 if (site != null)
                 {
-                    site.SetProgramVariable("MissionRevive", revive);
+                    SaccTarget t = site.TargetHealth;
+                    if (t != null)
+                    {
+                        t.LastHitDamage = 0f;   // 이번 전개 뒤 피해 기록(지난 0 판단 — _UavResync)
+                        // 6-402: 꺼져 있던 동안의 체력은 이번 전개에 맞지 않는다(지난 판 격추 0이 남는다 — 6-338 풀 채우기가 본체만 했다).
+                        // 최대로 시작하고, 진짜 값은 켜진 뒤 동기화로 온다(이미 격추된 UAV면 0이 와서 격추 연출).
+                        if (wasOff && t.FullHealth > 0f && t.Health < t.FullHealth && t.GetProgramVariable("TargetAnimator") != null)
+                        {
+                            t.Health = t.FullHealth;
+                            t.SendCustomEvent("_onDeserialization");
+                            fixedN++;
+                        }
+                    }
+                    // 꺼져 있던 동안 소유자 체력은 줄 수 없다(꺼진 오브젝트는 피해 이벤트를 버린다) — 늦게 받은 소유자도 되살린다
+                    bool rv = revive || (wasOff && Networking.IsOwner(site.gameObject));
+                    site.SetProgramVariable("MissionRevive", rv);
                     site.AttachedSpawn();
+                    if (!rv) { site._SyncRevive(); }   // 비소유자: 지난 전개의 격추 표시(모델 숨김 · 판정 끔)를 되돌린다
                 }
             }
             SetPods(false);
+            // 6-402: 늦게 적용된 지난 0을 고친다(소유자는 다시 보내고, 비소유자는 표시 복구)
+            SendCustomEventDelayedSeconds(nameof(_UavResync), 1.5f);
+            SendCustomEventDelayedSeconds(nameof(_UavResync), 4f);
+            SendCustomEventDelayedSeconds(nameof(_UavResync), 7f);
+            return fixedN;
+        }
+
+        /// 6-402 전개 뒤 맞추기(모든 화면): 소유자는 체력을 다시 보내고(피해 없이 0이면 지난 값 — 한 번 다시 채움), 비소유자는 살아 있는데 격추 표시면 되돌린다.
+        public void _UavResync()
+        {
+            if (!_deployed || UavSites == null || Uavs == null) { return; }
+            bool aceUp = _wasAlive && _hideAt < 0f;   // LUNA 격추 뒤(Silence — 피해 기록 없는 0)에는 되살리지 않는다
+            bool inWindow = Time.time - _deployStart < UAV_STALE_WINDOW;
+            for (int i = 0; i < UavSites.Length && i < Uavs.Length; i++)
+            {
+                ACO_AAGunSite site = UavSites[i];
+                if (site == null || Uavs[i] == null || !Uavs[i].gameObject.activeSelf) { continue; }
+                SaccTarget t = site.TargetHealth;
+                if (t == null || t.GetProgramVariable("TargetAnimator") == null) { continue; }   // Start 전에 부르면 SaccTarget이 멈춘다
+                if (!Networking.IsOwner(t.gameObject))
+                {
+                    if (aceUp) { site._SyncRevive(); }
+                    continue;
+                }
+                if (t.Health <= 0f && aceUp && inWindow && !_uavStaleFixed[i] && t.LastHitDamage <= 0f)
+                {
+                    _uavStaleFixed[i] = true;
+                    Debug.Log("[ACO_SYNC] LUNA UAV 전개 뒤 피해 없이 체력 0(지난 값) — 소유자로 다시 채움: " + site.gameObject.name);
+                    site.NetRespawn();   // 소유자: 2프레임 뒤 RespawnTarget(모두에게) + 이 화면 표시 복구
+                    continue;
+                }
+                t.SendNetworkUpdate();   // 살아 있으면 체력, 진짜 격추면 0(6-247)
+            }
         }
 
         /// UAV를 끄고 기체에 단 모양을 보인다.

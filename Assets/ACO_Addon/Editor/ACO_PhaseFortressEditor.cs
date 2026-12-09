@@ -78,6 +78,12 @@ public class ACO_PhaseFortressEditor : Editor
         "편대 절반 (4기 이하)", "마지막 한 기", "편대원 격추 (DownLineGap 간격)",
     };
     private static readonly string[] Sq8294Speakers = { "적 (공개 뒤)", "AWACS", "아군 (위장)" };
+    // ACO_PhaseScarlet.SIT_* 순서(6-407)
+    private static readonly string[] ScarletSituations = { "가장 하얀 순간 뒤 (그다음 스칼렛1 등장 대사)", "페이즈 시작 (실소)", "운석 전 (경고)" };
+    private static readonly string[] ScarletSpeakers = { "적 (쓰지 않음)", "AWACS", "-", "-", "-", "-", "??? (정체 숨김)" };
+    // ACO_PhaseCkw.SIT_* 순서(6-408)
+    private static readonly string[] CkwSituations = { "시작 뒤 (정체 · 목적 — StartText 다음)", "호위가 처음 보일 때 (8294 편대장)", "호위 전멸 (공격 가능)", "팔 하나 떨어짐", "네 팔 다 (뒤 셔터 열림)", "탄두 파괴 (폭발 경고)", "마지막 호위 격추 (8294 편대장 — 방어 시스템 가동, 6-431)" };
+    private static readonly string[] CkwSpeakers = { "적 (8294SQ)", "AWACS" };
     private bool _showBgm2 = true;
     private bool _showBgm3 = true;
     private static readonly string[] Speakers = { "적", "AWACS" };
@@ -97,6 +103,8 @@ public class ACO_PhaseFortressEditor : Editor
         if (t is ACO_PhaseLaserTower) { return LaserTowerSituations; }
         if (t is ACO_PhaseBreakingPoint) { return BreakingPointSituations; }
         if (t is ACO_Phase8294) { return Sq8294Situations; }
+        if (t is ACO_PhaseScarlet) { return ScarletSituations; }
+        if (t is ACO_PhaseCkw) { return CkwSituations; }
         return Situations;
     }
 
@@ -108,6 +116,8 @@ public class ACO_PhaseFortressEditor : Editor
         if (t is ACO_PhaseLaserTower) { return LaserTowerSpeakers; }
         if (t is ACO_PhaseBreakingPoint) { return BreakingPointSpeakers; }
         if (t is ACO_Phase8294) { return Sq8294Speakers; }
+        if (t is ACO_PhaseScarlet) { return ScarletSpeakers; }
+        if (t is ACO_PhaseCkw) { return CkwSpeakers; }
         return Speakers;
     }
 

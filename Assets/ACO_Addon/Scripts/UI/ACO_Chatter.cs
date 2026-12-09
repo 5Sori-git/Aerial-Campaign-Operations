@@ -465,6 +465,16 @@ namespace ACO
             }
         }
 
+        /// 그 화자의 밀린 대사를 우선 대사까지 모두 버린다(지금 나오는 대사는 그대로) — 스칼렛1 발악 · 격추(우선 대사로 올린 시간 대사가 그 뒤에 나오지 않게).
+        public void DropQueuedAll(string who)
+        {
+            for (int i = _qCount - 1; i >= 0; i--)
+            {
+                int k = (_qStart + i) % QUEUE_SIZE;
+                if (_qWho[k] == who) { RemoveQueued(i); }
+            }
+        }
+
         /// 밀려 있는 대사를 버린다(지금 나오는 대사는 그대로) — 급한 대사를 바로 넣을 때.
         public void ClearQueue() { _qCount = 0; }
 
@@ -740,6 +750,7 @@ namespace ACO
             if (module != null)
             {
                 string own = module.GetChatterText(which);
+                if (which == 0 && string.IsNullOrEmpty(own) && module.GetChatterClip(0) == null && module.NoDefaultStartLine()) { return; }
                 text = string.IsNullOrEmpty(own) ? fallbackText : own;
                 AudioClip ownClip = module.GetChatterClip(which);
                 clip = ownClip != null ? ownClip : fallbackClip;

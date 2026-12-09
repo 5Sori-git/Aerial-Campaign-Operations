@@ -395,7 +395,7 @@ public static class ACO_SkyBuilder
         if (weather.Rain != null && (weather.Rain.SnowMaterial == null || weather.Rain.SnowSound == null)) { return true; }
         return Short(weather.Weights) || Short(weather.WeatherNames) || Short(weather.CloudCoverage) || Short(weather.CloudDarkness)
             || Short(weather.FogDensityScale) || Short(weather.FogTint) || Short(weather.RainIntensity) || Short(weather.SnowIntensity)
-            || Short(weather.SunScale) || Short(weather.CloudLayer) || Short(weather.LightningAmount) || Short(weather.WindowGlow);
+            || Short(weather.SunScale) || Short(weather.CloudLayer) || Short(weather.LightningAmount) || Short(weather.WindowGlow) || Short(weather.DeckLightLevel);
     }
 
     private static bool Short(System.Array a) { return a == null || a.Length < ACO_Weather.WEATHER_COUNT; }
@@ -438,20 +438,21 @@ public static class ACO_SkyBuilder
         }
         if (NeedsSnowParts(weather))
         {
-            // 늘어난 칸 = ACO_Weather 필드 기본값(WX_* 순서: 맑음, 구름 많음, 안개, 비, 폭풍, 눈)
+            // 늘어난 칸 = ACO_Weather 필드 기본값(WX_* 순서: 맑음, 구름 많음, 안개, 비, 폭풍, 눈, 붉은 폭풍)
             Undo.RecordObject(weather, "ACO snow");
-            weather.Weights = Grow(weather.Weights, new[] { 4f, 3f, 1.5f, 1.5f, 0.8f, 1.5f });
-            weather.WeatherNames = Grow(weather.WeatherNames, new[] { "CLEAR", "CLOUDY", "FOG", "RAIN", "STORM", "SNOW" });
-            weather.CloudCoverage = Grow(weather.CloudCoverage, new[] { 0.25f, 0.85f, 0.4f, 1f, 1f, 1f });
-            weather.CloudDarkness = Grow(weather.CloudDarkness, new[] { 0f, 0.2f, 0.1f, 0.65f, 0.9f, 0.3f });
-            weather.FogDensityScale = Grow(weather.FogDensityScale, new[] { 1f, 2.2f, 18f, 7f, 9f, 6f });
-            weather.FogTint = Grow(weather.FogTint, new[] { new Color(1f, 1f, 1f, 1f), new Color(0.88f, 0.9f, 0.93f, 1f), new Color(1.05f, 1.05f, 1.05f, 1f), new Color(0.62f, 0.65f, 0.7f, 1f), new Color(0.48f, 0.5f, 0.56f, 1f), new Color(0.9f, 0.93f, 0.98f, 1f) });
-            weather.RainIntensity = Grow(weather.RainIntensity, new[] { 0f, 0f, 0f, 0.85f, 1f, 0f });
-            weather.SnowIntensity = Grow(weather.SnowIntensity, new[] { 0f, 0f, 0f, 0f, 0f, 1f });
-            weather.SunScale = Grow(weather.SunScale, new[] { 1f, 0.75f, 0.6f, 0.45f, 0.3f, 0.6f });
-            weather.CloudLayer = Grow(weather.CloudLayer, new[] { 0, 0, 2, 1, 1, 1 });
-            weather.LightningAmount = Grow(weather.LightningAmount, new[] { 0f, 0f, 0f, 0f, 1f, 0f });
-            weather.WindowGlow = Grow(weather.WindowGlow, new[] { 0f, 0f, 0f, 1f, 1.3f, 0.6f });
+            weather.Weights = Grow(weather.Weights, new[] { 4f, 3f, 1.5f, 1.5f, 0.8f, 1.5f, 0f });
+            weather.WeatherNames = Grow(weather.WeatherNames, new[] { "CLEAR", "CLOUDY", "FOG", "RAIN", "STORM", "SNOW", "RED STORM" });
+            weather.CloudCoverage = Grow(weather.CloudCoverage, new[] { 0.25f, 0.85f, 0.4f, 1f, 1f, 1f, 1f });
+            weather.CloudDarkness = Grow(weather.CloudDarkness, new[] { 0f, 0.2f, 0.1f, 0.65f, 0.9f, 0.3f, 0.9f });
+            weather.FogDensityScale = Grow(weather.FogDensityScale, new[] { 1f, 2.2f, 18f, 7f, 9f, 6f, 1.5f });
+            weather.FogTint = Grow(weather.FogTint, new[] { new Color(1f, 1f, 1f, 1f), new Color(0.88f, 0.9f, 0.93f, 1f), new Color(1.05f, 1.05f, 1.05f, 1f), new Color(0.62f, 0.65f, 0.7f, 1f), new Color(0.48f, 0.5f, 0.56f, 1f), new Color(0.9f, 0.93f, 0.98f, 1f), new Color(0.48f, 0.5f, 0.56f, 1f) });
+            weather.RainIntensity = Grow(weather.RainIntensity, new[] { 0f, 0f, 0f, 0.85f, 1f, 0f, 0f });
+            weather.SnowIntensity = Grow(weather.SnowIntensity, new[] { 0f, 0f, 0f, 0f, 0f, 1f, 0f });
+            weather.SunScale = Grow(weather.SunScale, new[] { 1f, 0.75f, 0.6f, 0.45f, 0.3f, 0.6f, 0.3f });
+            weather.CloudLayer = Grow(weather.CloudLayer, new[] { 0, 0, 2, 1, 1, 1, 1 });
+            weather.LightningAmount = Grow(weather.LightningAmount, new[] { 0f, 0f, 0f, 0f, 1f, 0f, 1f });
+            weather.WindowGlow = Grow(weather.WindowGlow, new[] { 0f, 0f, 0f, 1f, 1.3f, 0.6f, 1.3f });
+            weather.DeckLightLevel = Grow(weather.DeckLightLevel, new[] { 0.35f, 0.5f, 1f, 1f, 1f, 1f, 1f });
             PrefabUtility.RecordPrefabInstancePropertyModifications(weather);
             EditorUtility.SetDirty(weather);
             made = true;

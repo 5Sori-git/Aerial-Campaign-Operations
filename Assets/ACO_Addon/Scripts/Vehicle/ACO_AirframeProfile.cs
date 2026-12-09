@@ -40,10 +40,16 @@ namespace ACO
         [Header("좌석 · 부품")]
         [Tooltip("2인승(뒷자리 콜라이더 · 후방석 기능을 켠다)")]
         public bool TwoSeat;
+        [Tooltip("2인승이지만 후방석 미사일(WSO_MSL)이 없다(F-14 — 6-411, 전용 기믹은 나중에)")]
+        public bool NoRearWeapon;
+        [Tooltip("후방석 무장이 RIO 피닉스(6-415 — 장거리 레이더 스코프로 지정해 쏘는 AIM-54, ACO_PhoenixScope)다. 끄면 WSO_MSL(시선 락온)")]
+        public bool RearPhoenix;
         [Tooltip("이 형식일 때 켜는 부품 묶음(모델 · 콜라이더 · 무장 모형) — 다른 형식과 겹치면 안 된다")]
         public GameObject[] Objects;
         [Tooltip("이 형식일 때만 보이는 렌더러(뼈대에 붙어 오브젝트째 끌 수 없는 것 — 다른 형식일 때 끄고, 돌아오면 원래 켜짐 상태로)")]
         public Renderer[] Renderers;
+        [Tooltip("이 형식일 때 끄는 공용 렌더러(F-14 — E 꼬리 자리에서 번쩍이는 충돌방지등 불빛. 자기 불빛은 모델 아래에 따로 둔다, 2026-12-07). 다른 형식으로 돌아가면 원래 켜짐 상태로")]
+        public Renderer[] HideShared;
         [Tooltip("공용 부품 자리(ACO_AirframeVariant.SharedParts와 같은 순서). 빈칸이면 0번 형식 자리, 그것도 비면 처음 자리. 앵커 크기 = 처음 크기에 곱하는 배율")]
         public Transform[] Anchors;
         [Tooltip("바퀴 반지름(ACO_AirframeVariant.Wheels와 같은 순서, 0 = 처음 값)")]
@@ -83,6 +89,9 @@ namespace ACO
         public int[] FxIndStart;
         public int[] FxIndCount;
         public GameObject[] FxIndFlat;
+        [Tooltip("이 형식일 때 탄 프리팹을 바꾸는 무장 모듈과 바꿀 프리팹(같은 순서 — F-14 AIM-54, 6-411). 다른 형식이면 원래 프리팹")]
+        public ACO_DFUNC_Missile[] MissileModules;
+        public GameObject[] MissileTemplates;
 
         [Header("성능 (InheritSav면 쓰지 않는다)")]
         [Tooltip("켜면 기체의 원래 SAV 값을 그대로 쓴다(E · F). 끄면 아래 값을 SAV에 넣는다")]

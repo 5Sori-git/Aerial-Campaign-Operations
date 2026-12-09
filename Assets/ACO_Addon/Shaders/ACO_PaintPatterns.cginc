@@ -52,6 +52,8 @@ fixed3 pick3(float v, float t1, float t2, fixed3 a, fixed3 b, fixed3 c) { return
 // 수직 꼬리 전체(양면, 뿌리 · 러더 아래까지) = 1 — 무늬 23(꼬리 투톤) · 26(검은 꼬리)이 같이 쓴다. 꼬리 면을 레이캐스트로 재서 정함(23 설명 참고).
 float ACO_FinMask(float3 p, float3 n, float4 finUV, float3 pr)
 {
+    // F-14(finUV.z 3 · 4 — 6-412): 수직꼬리 · 방향타는 몸통과 떨어진 조각이라 굽을 때 조각째 3(꼬리) · 4(그 밖)로 적었다 — 경계가 조각 이음매 그대로
+    if (finUV.z > 2.5) return finUV.z < 3.5 ? 1 : 0;
     // F-35B(finUV.z > 0.5 — 6-376): 굽을 때 꼬리 면 정점(꼬리 면에서 ±0.12m · 꼬리 앞뒤 안)을 1, 그 밖을 2로 적었다 — 그 경계로 정한다.
     // F/A-18 식(법선 · 높이 조건)은 F-35B 꼬리 뿌리(러더 힌지 홈 · 어깨)에서 법선이 뒤집혀 안쪽 아래에 톱니 · 홈이 생겼다(사용자 2026-11-28)
     // 안쪽 아래(꼬리 면 안쪽 · 뿌리 z 0.12 아래)는 실제 좌표의 곧은 두 면으로 자른다 — 뿌리 높이 z −0.06 위 · 꼬리 면에서 안쪽 9cm 안(사용자 2026-11-28 "안쪽 뿌리가 울퉁불퉁 — 일자로":
@@ -94,7 +96,22 @@ float ACO_Star5(float2 q, float r, float rf)
     return length(q - ba * h) * sign(q.y * ba.x - q.x * ba.y);
 }
 
-// fin = 꼬리 기준 실제 미터 좌표(6-376 — F-35B만 굽는다, TEXCOORD3): x 앞전에서 뒤로, y 꼬리 꼭대기 띠 아래로 깊이, z 1 = F-35B 꼬리 · 2 = F-35B 그 밖(동체 등), w 그 높이 꼬리 앞뒤 폭(m — 높이에 선형이라 보간해도 정확). E는 0(없음).
+// F-14 옆구리 사선 띠 자리(25 · 26 · 27 — 2026-12-07 사용자 참고 그림 "스트라이프 있는 도장 위치조정(이미지에 보이는 위치로)"): 실제 좌표(pt)로 잰다 —
+// 앞 조종석 캐노피 턱(y −3.8 · z 0.05)에서 아래 뒤로 내려가 흡입구 앞 동체 아래(y −2.7 · z −1.2)로, 킬마크 뒤 · 라운델 앞. 옮긴 좌표(p)로는 앞 동체가 늘어나 자리 · 기울기가 달랐다.
+// d · u는 E 식과 같은 단위(줄 |d| 0.17 · a = d / 1.141)로 돌려준다 — 띠 폭은 E와 같다(그림 폭 약 0.3m와 같음). 턱 바로 밑(z > −0.16)은 콜사인 자리라 비운다.
+// side = 줄을 그리는 면(옆면 + 배로 이어지는 면), flank = 옆면(쉐브론 · 별은 여기만)
+void ACO_F14Flank(float3 pt, float3 n, out float side, out float flank, out float d, out float u)
+{
+    float axr = abs(pt.x);
+    flank = (abs(n.x) > 0.6 && axr < 0.8 && pt.z > -1.3 && pt.z < -0.16 && pt.y < -1.3) ? 1 : 0;
+    side = flank;
+    if (n.z < -0.3 && axr < 0.75 && pt.z < -0.9 && pt.y < -1.3) side = 1;
+    float dy = pt.y + 3.34, dz = pt.z + 0.5;
+    d = (dy + 0.91 * dz) / 1.352 * 1.141;
+    u = (dz - 0.91 * dy) / 1.352;
+}
+
+// fin = 꼬리 기준 실제 미터 좌표(6-376 — F-35B만 굽는다, TEXCOORD3): x 앞전에서 뒤로, y 꼬리 꼭대기 띠 아래로 깊이, z 1 = F-35B 꼬리 · 2 = F-35B 그 밖(동체 등) · 3 = F-14 꼬리 · 4 = F-14 그 밖(6-412 — 그 밖이면 x = 부위 1 가변익 · 2 수평꼬리 · 0 동체), w 그 높이 꼬리 앞뒤 폭(m — 높이에 선형이라 보간해도 정확). E는 0(없음).
 // pr = F-35B 실제 좌표(Main.E 로컬, 미터 — TEXCOORD4, 6-376): F/A-18 좌표로 옮긴 p는 부위마다 늘어나는 비율이 달라(기수 길이 1.8배 등)
 // 칸 · 벌집 · 별 · 위장 무늬가 찌그러졌다(사용자 2026-11-28) — 반복 무늬의 모양은 pr로, 자리(날개 끝 · 꼬리 · 기수 등)는 p로 정한다. E는 pr = p.
 fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3 _B, fixed3 _C, float patScale, float4 finUV, float3 pr)
@@ -105,11 +122,19 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
     float nose = p.y < -7.2 ? 1 : 0;
     float tip = ax > 4.9 ? 1 : 0;
     float wingAny = (ax > 1.9 && p.z < 0.6 && p.y < 5.2) ? 1 : 0;
-    bool f35 = finUV.z > 0.5;
-    float3 pt = f35 ? pr : p;
+    // 형식 코드(UV3.z): 0 = F/A-18(E/F), 1 · 2 = F-35B(꼬리 · 그 밖 — 6-376), 3 · 4 = F-14(꼬리 · 그 밖 — 6-412). F-35B · F-14는 실제 좌표(pr)가 있다
+    bool f14 = finUV.z > 2.5;
+    bool f35 = finUV.z > 0.5 && !f14;
+    bool realXY = finUV.z > 0.5;
+    float3 pt = realXY ? pr : p;
     float3 q = pt / max(patScale, 0.01);
     // F-35B 날개 자리는 실제 좌표로(뿌리 선이 곧게 — 옮긴 좌표는 뿌리에서 섞여 경계가 물결쳤다, 사용자 2026-11-28 "한쪽 날개 뿌리 찌그러짐")
     if (f35) wingAny = (abs(pt.x) > 1.95 && pt.z < 0.3 && pt.y < 5.3) ? 1 : 0;
+    // F-14(6-412): 가변익 · 수평꼬리는 굽을 때 적은 부위 표시(UV3.x 1 = 가변익 · 2 = 수평꼬리)로 — 글러브 · 엔진 덮개가 날개 · 수평꼬리 자리로 잡히지 않게.
+    // 날개를 접어도 표시가 정점에 붙어 같이 움직인다. htOk = 수평꼬리 조건에 곱한다(F/A-18 · F-35B는 1)
+    float f14Part = (f14 && finUV.z > 3.5) ? round(finUV.x) : 0;
+    if (f14) wingAny = abs(f14Part - 1.0) < 0.5 ? 1 : 0;
+    float htOk = f14 ? (abs(f14Part - 2.0) < 0.5 ? 1 : 0) : 1;
     // F-35B 칸 크기: 자리(꼬리 · 기수 · 날개 끝)가 F/A-18보다 작아 같은 칸이면 칸 수가 적고 길쭉해 보였다 — 꼬리 · 날개 끝 0.78배, 기수 0.63배
     float gsz = f35 ? 0.78 : 1.0, gsn = f35 ? 0.63 : 1.0;
     // 1 얼룩 위장
@@ -184,7 +209,7 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
         if (ACO_FinMask(p, n, finUV, pt) > 0.5) return p.z > 0.355 * (p.y - 3.6) ? _B : _A;
         // 수평 꼬리(재서 얻음: z 약 −0.74, 앞전 뿌리 (|x| 1.2, y 5.2), 뒷전 y 약 7.8 ~ 8.4, 끝 |x| 3.4) — 사용자 "앞쪽 뿌리에서 나와서 뒤쪽 중간쯤에 끝나게":
         // 앞전 뿌리 → 뒷전 가운데(|x| 2.3, y 8.4) 사선의 바깥쪽을 B
-        if (p.y > 5.0 && ax > 1.15 && p.z < -0.4 && p.z > -1.0) return ax > 1.2 + (p.y - 5.2) / 2.9 ? _B : _A;
+        if (htOk > 0.5 && p.y > 5.0 && ax > 1.15 && p.z < -0.4 && p.z > -1.0) return ax > 1.2 + (p.y - 5.2) / 2.9 ? _B : _A;
         float lineY = (ax - 2.22) * 2.8 - 0.77;
         return (wingAny > 0 && p.y < lineY) ? _B : _A;
     }
@@ -195,6 +220,7 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
         float ft = (p.y - 3.9) / 0.30;
         float wIn = (wingAny > 0 && wt >= 0 && wt < 5) ? 1 : 0;
         float body = (p.z < -0.46 && ax < 1.4) ? 1 : 0;
+        if (f14) body = (n.z < -0.3 && abs(pt.x) < 1.6 && pt.z < -0.9) ? 1 : 0;   // F-14(6-412): 배만 — 옮긴 높이로 재면 엔진 사이 등판(z 약 −0.5)까지 띠가 올라왔다
         float fIn = (body > 0 && ft >= 0 && ft < 5) ? 1 : 0;
         if (wIn > 0) return fmod(floor(wt), 2.0) < 0.5 ? _C : _B;
         if (fIn > 0) return fmod(floor(ft), 2.0) < 0.5 ? _C : _B;
@@ -204,9 +230,20 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
     if (mode == 17)
     {
         float tri = abs(frac(p.y * 0.32) * 2.0 - 1.0) * 2.0 - 1.0;
-        float zc = -0.05 + 0.32 * tri;
+        float zc = f14 ? (-0.40 + 0.26 * tri) : (-0.05 + 0.32 * tri);   // F-14(6-412): 캐노피 턱이 z 0.05로 낮아 E 높이면 번개가 턱 · 틀까지 올라왔다 — 옆면 가운데로
         float side = (abs(n.x) > 0.45 && ax < 1.7) ? 1 : 0;
         float bolt = side * (abs(p.z - zc) < 0.11 ? 1 : 0);
+        if (f14)
+        {
+            // F-14(6-412 근접 점검 2): 옮긴 좌표 · 법선 조건만으로는 등판 옆 · 글러브 · 흡입구 안벽까지 같은 높이에 걸려 노란 조각이 흩어졌다 —
+            // 실제 좌표로 바깥을 보는 옆면 두 곳만: 앞동체(y < −2, |x| < 0.8) · 흡입구 바깥벽(y −2 ~ 3, |x| > 1.5 — 그 뒤 엔진 아래쪽은 짧은 조각만 남아 뺌)
+            float pax17 = abs(pt.x);
+            float out17 = n.x * (pt.x >= 0 ? 1.0 : -1.0);
+            float tri4 = abs(frac(pt.y * 0.32) * 2.0 - 1.0) * 2.0 - 1.0;
+            float zc4 = -0.40 + 0.22 * tri4;
+            float zone = ((pt.y < -2.0 && pax17 < 0.8) || (pt.y >= -2.0 && pt.y < 3.0 && pax17 > 1.5)) ? 1 : 0;
+            bolt = (out17 > 0.6 && abs(n.z) < 0.6 && zone > 0 && abs(pt.z - zc4) < 0.10) ? 1 : 0;
+        }
         float wtri = abs(frac(ax * 0.45) * 2.0 - 1.0) * 2.0 - 1.0;
         float wbolt = wingAny * (abs(p.y - (0.6 + 0.5 * wtri)) < 0.16 ? 1 : 0);
         return max(bolt, wbolt) > 0 ? _B : _A;
@@ -252,7 +289,7 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
         const float CS = 0.22;
         fixed3 dark = fixed3(0.07, 0.075, 0.08);
         float wTip = (wingAny > 0 && ax > 5.25) ? 1 : 0;
-        float sTip = (p.y > 5.5 && ax > 2.75 && p.z < 0.6) ? 1 : 0;
+        float sTip = (htOk > 0.5 && p.y > 5.5 && ax > 2.75 && p.z < 0.6) ? 1 : 0;
         float fTop = (tail > 0 && p.z > ACO_FIN_CAP_Z) ? 1 : 0;
         float nRing = (mode == 21 && p.y > -7.15 && p.y < -6.6) ? 1 : 0;
         float2 cuv = float2(0, 0);
@@ -287,7 +324,7 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
     if (mode == 24)
     {
         float wTip = (wingAny > 0 && ax > 5.0) ? 1 : 0;
-        float sTip = (p.y > 5.5 && ax > 2.9 && p.z < 0.6) ? 1 : 0;
+        float sTip = (htOk > 0.5 && p.y > 5.5 && ax > 2.9 && p.z < 0.6) ? 1 : 0;
         float fTop = (tail > 0 && p.z > ACO_FIN_CAP_Z) ? 1 : 0;
         if (wTip + sTip + fTop > 0) return _C;
         // 각진 조각 위장(조각 약 0.8 ~ 1.6m — 사용자 "좀 더 촘촘하게", 디지털 계단 버전은 "그냥 직전 걸로")
@@ -305,24 +342,34 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
         // 몸통 옆 세로면만(재서 얻음: LEX 위 옆면 ax 0.47 ~ 0.55 · z −0.1 ~ 0.3, LEX 아래 흡입구 옆 z −0.3 ~ −0.85 — 둘 다 |n.x| > 0.9,
         // LEX 윗면은 z −0.1 ~ −0.2 · ax 0.6 ~ 1.4 · 위를 향함(|n.x| < 0.55)이라 빠진다) — 사용자 "평행선을 앞으로 당기고 LEX 위에 안 칠해지게"
         // F-35B(finUV.z > 0.5 — 6-376): 조종석 아래가 넓은 흡입구 옆면이라 F/A-18 좌표로 옮겨도 폭이 1m 넘는다 — 폭 조건을 넓힌다(줄이 끊겼다 · 사용자 2026-11-28)
-        float sideAx = finUV.z > 0.5 ? 1.5 : 0.66; float nThr = finUV.z > 0.5 ? 0.35 : 0.85;   // F-35B는 차인 모서리 · 흡입구 위 경사면도 옆면으로(띠가 끊겼다 · 사용자 2026-11-28)
+        float sideAx = f14 ? 1.0 : (f35 ? 1.5 : 0.66); float nThr = f14 ? 0.6 : (f35 ? 0.35 : 0.85);   // F-35B는 차인 모서리 · 흡입구 위 경사면도 옆면으로(띠가 끊겼다 · 사용자 2026-11-28)
         float side = (abs(n.x) > nThr && ax < sideAx && p.z > -0.85 && p.z < 0.45 && p.y < -1.0) ? 1 : 0;
         // 동체 아랫면(배)으로 이어 그려 반대쪽 평행선과 만난다(사용자 "아래에서 봤을 때 평행선이 이어지게 — LEX가 아니라 동체 하부에서 반대쪽이랑", LEX 아랫면은 안 칠함)
         // 재서 얻음: 옆면은 z −0.85까지 |n.x| > 0.9, 그 아래 z −0.85 ~ −1.0에서 배로 말려 들어간다(ax 0.3 ~ 0.45, 법선 아래로). d가 x와 상관없어 양쪽 줄이 배 가운데서 그대로 만난다
         if (n.z < -0.3 && ax < 0.7 && p.z < -0.7 && p.z > -1.4 && p.y < -1.0) side = 1;
         float d = (p.y + 3.9) + 0.55 * p.z;   // 캐노피 아래 옆면까지 당김(사용자 그림 "이쯤까지 당기자")
+        float u = (p.z - 0.55 * (p.y + 3.9)) / 1.141;
+        float flank = abs(n.x) > nThr ? 1 : 0;
+        if (f14) ACO_F14Flank(pt, n, side, flank, d, u);   // F-14는 실제 좌표의 제 자리(2026-12-07)
         if (side > 0 && abs(abs(d) - 0.17) < 0.032) return _C;
-        if (side > 0 && abs(n.x) > nThr && abs(d) < 0.075)   // 쉐브론은 옆면에만(배에서는 줄만 이어진다)
+        if (side > 0 && flank > 0 && abs(d) < 0.075)   // 쉐브론은 옆면에만(배에서는 줄만 이어진다)
         {
             // 띠 좌표: a = 가로(실제 m), u = 띠를 따라 위(앞 위)로(실제 m) — 꼭짓점이 위로 가는 작은 ^ 모양(사용자 "크기만 줄이고 간격은 유지" — 간격 0.26m)
             float a = d / 1.141;
-            float u = (p.z - 0.55 * (p.y + 3.9)) / 1.141;
             float k = frac(u / 0.26) * 0.26 + abs(a) * 0.9;
             if (abs(k - 0.13) < 0.022) return _C;
         }
         // 뒤 몸통 옆 세로 가는 줄(꼬리 앞)
         float aft = (abs(n.x) > 0.5 && ax < 1.6 && p.z > -0.9 && p.z < 0.1) ? 1 : 0;
-        if (aft > 0 && abs(p.y - 3.25) < 0.03) return _C;
+        float aftY = p.y - 3.25;
+        if (f14)
+        {
+            // F-14(6-412 근접 점검 2): 옮긴 y 3.25가 엔진 사이 몸통 안벽(|x| 0.8)과 엔진 덮개 위 모서리(|x| 1.73)에 걸려 빨간 점이 흩어졌다 —
+            // 실제 좌표로 엔진 바깥벽(|x| > 1.9, 바깥을 봄)에 세로 줄 하나(y 3.3, z −1.6 ~ −0.1)
+            aft = (n.x * (pt.x >= 0 ? 1.0 : -1.0) > 0.6 && abs(n.z) < 0.6 && abs(pt.x) > 1.9 && pt.z > -1.6 && pt.z < -0.1) ? 1 : 0;
+            aftY = pt.y - 3.3;
+        }
+        if (aft > 0 && abs(aftY) < 0.03) return _C;
         return p.y < -6.6 ? _B : _A;
     }
     // 26 쉐브론 띠 · 27 별 띠 + 검은 꼬리(사용자 참고 그림 "평행선 사이 검은 띠와 별무늬, 검은 수직 꼬리날개에 끝단색" → "별이 아니라 쉐브론이네" → "두 버전 다 만들자" — 엠블럼 · 글자 제외):
@@ -331,17 +378,19 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
     {
         if (ACO_FinMask(p, n, finUV, pt) > 0.5) return p.z > ACO_FIN_CAP_Z ? _C : _B;
         // F-35B(finUV.z > 0.5 — 6-376): 조종석 아래가 넓은 흡입구 옆면이라 F/A-18 좌표로 옮겨도 폭이 1m 넘는다 — 폭 조건을 넓힌다(줄이 끊겼다 · 사용자 2026-11-28)
-        float sideAx = finUV.z > 0.5 ? 1.5 : 0.66; float nThr = finUV.z > 0.5 ? 0.35 : 0.85;   // F-35B는 차인 모서리 · 흡입구 위 경사면도 옆면으로(띠가 끊겼다 · 사용자 2026-11-28)
+        float sideAx = f14 ? 1.0 : (f35 ? 1.5 : 0.66); float nThr = f14 ? 0.6 : (f35 ? 0.35 : 0.85);   // F-35B는 차인 모서리 · 흡입구 위 경사면도 옆면으로(띠가 끊겼다 · 사용자 2026-11-28)
         float side = (abs(n.x) > nThr && ax < sideAx && p.z > -0.85 && p.z < 0.45 && p.y < -1.0) ? 1 : 0;
         if (n.z < -0.3 && ax < 0.7 && p.z < -0.7 && p.z > -1.4 && p.y < -1.0) side = 1;
         float d = (p.y + 3.9) + 0.55 * p.z;
+        float u = (p.z - 0.55 * (p.y + 3.9)) / 1.141;
+        float flank = abs(n.x) > nThr ? 1 : 0;
+        if (f14) ACO_F14Flank(pt, n, side, flank, d, u);   // F-14는 실제 좌표의 제 자리(2026-12-07)
         if (side > 0 && abs(d) < 0.17 + 0.032)
         {
             if (abs(abs(d) - 0.17) < 0.032) return _C;
-            if (abs(n.x) > nThr)
+            if (flank > 0)
             {
                 float a = d / 1.141;
-                float u = (p.z - 0.55 * (p.y + 3.9)) / 1.141;
                 if (mode == 27)
                 {
                     float2 sq = float2(a, frac(u / 0.24) * 0.24 - 0.12);
@@ -367,6 +416,21 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
         // 아래 경계가 캐노피 앞쪽부터 끝(−1.2)까지 한 번에 부드럽게 등 꼭대기로 올라가고, 위에서 보면 폭이 포탄 모양(1 − s²)으로 둥글게 줄어 끝만 뾰족하다
         // → "F형은 어때?"(F 캐노피는 −1.0까지라 꼬리가 유리 밑에 숨음) → "그냥 뒤를 더 늘리고 F형 기준으로 하나만": 캐노피 뒤끝 −1.0(F) 기준, 끝 +0.1 — E형은 등 위로 더 길게 이어진다
         // → "뒷부분을 뒤로 좀 더 늘려도 되니까 약간 뾰족하게": 끝을 캐노피 뒤 1.8m(+0.8)로, 폭은 0.48(1 − s^1.5)(어깨는 둥글고 끝이 더 날카로움)
+        if (f14)
+        {
+            // F-14(6-412 — 실제 좌표): 캐노피 유리 y −4.72 ~ −0.84 · 턱 z 0.05 · 폭 0.4(재서 얻음). E와 같은 모양 — 앞은 앞유리 1.6m 앞(−6.6)에서 곧게,
+            // 아래 경계는 턱보다 20cm 아래에서 캐노피 뒤로 등 쪽으로 올라가고, 캐노피 뒤 1.8m(+0.96)까지 포탄 모양으로 좁아진다
+            float pax26 = abs(pt.x);
+            if (pt.y > -6.6 && pt.y < 0.96 && pax26 < 0.75)
+            {
+                float zE4 = lerp(-0.45, -0.15, saturate((pt.y + 6.6) / 1.9));
+                zE4 = lerp(zE4, 0.0, smoothstep(-1.6, 0.96, pt.y));
+                float s4 = saturate((pt.y + 0.84) / 1.8);
+                float wT4 = pt.y < -0.84 ? 0.75 : 0.48 * (1.0 - pow(s4, 1.5));
+                if (pt.z > zE4 && pax26 < wT4) return _B;
+            }
+            return _A;
+        }
         if (p.y > -7.48 && p.y < 0.8 && ax < 0.7)
         {
             float zEdge = -0.16 + (p.y + 7.48) * 0.06;
@@ -390,18 +454,19 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
             float u = (p.y - le) / max(te - le, 0.3);
             // F-35B 꼬리: 별 칸 뒤 경계도 꼬리 실제 좌표(앞전에서 거리 / 그 높이 꼬리 폭)로 — F/A-18 좌표로 재면 큰 삼각형 보간으로 꺾였다(사용자 2026-11-28 "안쪽이 꺾여 있다")
             bool f35Fin = abs(finUV.z - 1.0) < 0.5;
-            if (f35Fin) { u = finUV.x / max(finUV.w, 0.3); }
+            bool f14Fin = abs(finUV.z - 3.0) < 0.5;   // F-14 꼬리(6-412) — 같은 방식, 칸 · 별 크기는 F/A-18과 같게(꼬리 크기가 비슷하다)
+            if (f35Fin || f14Fin) { u = finUV.x / max(finUV.w, 0.3); }
             if (p.z > ACO_FIN_CAP_Z - 1.0 && u < 0.5)
             {
-                if (f35Fin)
+                if (f35Fin || f14Fin)
                 {
                     // F-35B(6-376): 꼬리가 작고 모양이 달라 F/A-18 좌표로 늘린 별이 찌그러졌다(사용자 2026-11-28) — 꼬리 실제 미터 좌표로 별 격자를 반복
-                    const float RP = 0.117, CP = 0.142, SR = 0.037;
+                    float RP = f14Fin ? 0.165 : 0.117, CP = f14Fin ? 0.2 : 0.142, SR = f14Fin ? 0.052 : 0.037;
                     float frow = floor(finUV.y / RP);
                     float fzc = (frow + 0.5) * RP;
                     float foff = fmod(frow, 2.0) > 0.5 ? CP * 0.5 : 0.0;
                     float fxc = (floor((finUV.x + foff) / CP) + 0.5) * CP - foff;
-                    const float FSL = 1.014;   // F-35B 꼬리 앞전 기울기(dy/dz — ACO_F35BPaint 꼬리 치수)
+                    float FSL = f14Fin ? 1.10 : 1.014;   // 꼬리 앞전 기울기(dy/dz — ACO_F35BPaint · ACO_F14Paint 꼬리 치수)
                     return ACO_Star5(float2((finUV.x - fxc) - FSL * (finUV.y - fzc), fzc - finUV.y), SR, 0.42) < 0 ? W : _B;   // 중심은 앞전 기울기를 따르고 모양은 똑바로
                 }
                 // 별: 줄마다 반 칸 어긋난 격자(꼬리 앞전과 같은 기울기로 민다)
@@ -417,7 +482,7 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
             return fmod(band, 2.0) < 0.5 ? _C : W;
         }
         // 수평 꼬리 끝(바깥 1m)
-        if (p.y > 5.0 && ax > 2.4 && p.z < -0.4 && p.z > -1.0)
+        if (htOk > 0.5 && p.y > 5.0 && ax > 2.4 && p.z < -0.4 && p.z > -1.0)
         {
             float band = floor((ax - 2.4) / 0.2);
             return fmod(band, 2.0) < 0.5 ? _C : W;
@@ -442,7 +507,7 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
         if (p.y > -7.62 && p.y < -5.3 && ax < 0.8 && p.z > -1.25)
         {
             // 눈(옆면만). F-35B(finUV.z > 0.5 — 6-376)는 눈을 10cm 내린다(사용자 2026-11-28 "35는 눈 위치를 살짝 내리자")
-            float eyeDrop = finUV.z > 0.5 ? 0.10 : 0.0;
+            float eyeDrop = f35 ? 0.10 : 0.0;
             if (abs(n.x) > 0.3 && p.z > -0.28 - eyeDrop)
             {
                 const float EY = -6.62;
@@ -587,6 +652,49 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
     if (mode == 36)
     {
         const float LW = 0.035;
+        if (f14)
+        {
+            // F-14(6-412): F-14 평면 윤곽(실제 좌표 — 가변익은 펼친 자세로 잼, 날개를 접으면 선도 날개를 따라 움직인다) 20cm 안쪽 꺾은선.
+            // 수직 꼬리는 앞전 · 끝 18cm 안쪽, 글러브 앞(기수 · 조종석 옆)은 옆면 최대 폭 높이의 선.
+            if (ACO_FinMask(p, n, finUV, pt) > 0.5)
+            {
+                float dLE4 = finUV.x * 0.673, dTop4 = finUV.y + 0.256;   // 앞전 기울기 1.10 · 꼬리 끝 1.92 − 끝단 높이 1.664(ACO_F14Paint 꼬리 치수)
+                bool onFin4 = abs(finUV.z - 3.0) < 0.5;
+                return (onFin4 && abs(min(dLE4, dTop4) - 0.18) < LW) ? _B : _A;
+            }
+            float pax4 = abs(pt.x);
+            if (pt.y < -1.85 && pax4 < 0.9)
+            {
+                if (pt.y > -6.6 && abs(n.x) > 0.35 && abs(pt.z + 0.78) < LW) return _B;
+                return _A;
+            }
+            if (abs(n.z) > 0.35)
+            {
+                const float2 P4[16] = {
+                    float2(0.694, -1.808), float2(1.450, -1.588), float2(1.880, -0.186), float2(2.341, 1.065), float2(2.689, 2.153), float2(8.139, 4.233), float2(8.239, 4.547), float2(8.160, 4.773),
+                    float2(2.865, 4.520), float2(1.964, 4.429), float2(1.939, 5.903), float2(4.290, 8.624), float2(4.290, 8.932), float2(2.102, 8.739), float2(0.500, 8.853), float2(0.000, 9.080) };
+                float2 v4 = float2(pax4, pt.y);
+                float d4 = 99.0;
+                [loop] for (int k4 = 0; k4 < 15; k4++)
+                {
+                    float2 a4 = P4[k4], e4 = P4[k4 + 1] - P4[k4];
+                    d4 = min(d4, length(v4 - a4 - e4 * saturate(dot(v4 - a4, e4) / dot(e4, e4))));
+                }
+                if (n.z > 0.0)
+                {
+                    // 등 패널 사각형(E · F-35B와 같은 자리 — 날개 뿌리 앞 동체 위, 캐노피 뒤 글러브 윗면)
+                    const float2 Q4[4] = { float2(0.80, -0.50), float2(1.25, -0.50), float2(1.25, 0.80), float2(0.80, 0.80) };
+                    for (int g4 = 0; g4 < 4; g4++)
+                    {
+                        float2 a7 = Q4[g4], e7 = Q4[(g4 + 1) % 4] - a7;
+                        d4 = min(d4, length(v4 - a7 - e7 * saturate(dot(v4 - a7, e7) / dot(e7, e7))));
+                    }
+                }
+                if (d4 < LW) return _B;
+                if ((wingAny > 0 && pax4 > 8.3) || (htOk > 0.5 && pax4 > 4.35)) return _C;   // 날개 끝 · 수평 꼬리 끝 가장자리
+            }
+            return _A;
+        }
         if (f35)
         {
             // F-35B(6-376, 사용자 2026-11-28 "윤곽선 찌그러짐"): F/A-18 평면 윤곽을 옮긴 좌표로 그리면 선이 F-35B 모서리와 안 맞고 끊겼다 —
@@ -598,6 +706,9 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
                 return (onFin && abs(min(dLE5, dTop5) - 0.15) < LW) ? _B : _A;
             }
             float pax = abs(pt.x);
+            // 조종석 옆 이음(2026-12-06 사용자 "이부분 튀어서 이상해보이네"): 꺾은선 첫 마디(0.763, −2.815 → 1.289, −2.596)가 흡입구 앞 비탈면에 걸려
+            // 옆에서 차인 선 위로 비스듬히 튀어 오른 토막이 됐다 — 그 마디는 흡입구 앞 날카로운 입술(차인 끝 0.84, −3.0 → 입술 윗면 1.28, −2.60)을 따라가 칠할 면이 없다.
+            // 첫 마디를 빼서 차인 선은 흡입구 입구에서 끝나고, 꺾은선은 입술 뒤 흡입구 윗면에서 시작한다(입구 자리만 비어 자연스럽다)
             if (pt.y < -3.0)
             {
                 if (pt.y > -6.6 && abs(n.x) > 0.35)
@@ -609,12 +720,12 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
             }
             if (abs(n.z) > 0.35)
             {
-                const float2 P5[14] = {
-                    float2(0.763, -2.815), float2(1.289, -2.596), float2(1.482, -2.155), float2(1.541, -0.580), float2(1.715, 0.511), float2(5.100, 3.050), float2(5.100, 4.239),
+                const float2 P5[13] = {
+                    float2(1.289, -2.596), float2(1.482, -2.155), float2(1.541, -0.580), float2(1.715, 0.511), float2(5.100, 3.050), float2(5.100, 4.239),
                     float2(1.686, 4.981), float2(1.517, 5.657), float2(3.200, 6.503), float2(3.200, 7.565), float2(1.722, 7.948), float2(1.367, 8.070), float2(0.000, 8.070) };
                 float2 v5 = float2(pax, pt.y);
                 float d5 = 99.0;
-                [loop] for (int k5 = 0; k5 < 13; k5++)
+                [loop] for (int k5 = 0; k5 < 12; k5++)
                 {
                     float2 a5 = P5[k5], e5 = P5[k5 + 1] - P5[k5];
                     d5 = min(d5, length(v5 - a5 - e5 * saturate(dot(v5 - a5, e5) / dot(e5, e5))));
@@ -628,7 +739,11 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
                         d5 = min(d5, length(v5 - a6 - e6 * saturate(dot(v5 - a6, e6) / dot(e6, e6))));
                     }
                 }
-                if (d5 < LW) return _B;
+                // 동체 구간(|x| < 1.8): 흡입구 옆 아래 비탈면(z 약 −0.6, 법선 z ±0.4 ~ 0.7)에도 선이 걸려 옆에서 보면 굵게 일렁이는 띠가 됐다
+                // (2026-12-06 사용자 "F-35 외곽선도 뭔가 이상") — 아랫면은 평평한 배(n.z < −0.75)만, 앞쪽(y < 1) 윗면은 차인 위(z > −0.35)만
+                bool body5 = pax < 1.8;
+                bool okFace5 = !body5 || (n.z > 0.0 ? (pt.y > 1.0 || pt.z > -0.35) : n.z < -0.75);
+                if (d5 < LW && okFace5) return _B;
                 if (pax > 5.18 || (pax > 3.28 && pt.y > 6.4 && pt.y < 7.72)) return _C;   // 날개 끝 · 수평 꼬리 끝 가장자리
             }
             return _A;
@@ -720,6 +835,12 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
                 float dLE = (cc.y - (4.97 + 1.014 * (cc.z - 0.53))) * 0.702, dTop = 1.91 - cc.z, dTE = ((7.0 + 0.471 * (cc.z - 0.53)) - cc.y) * 0.905;
                 if (min(min(dLE, dTop), dTE) < r + 0.08) continue;
             }
+            else if (fin && f14)
+            {
+                // F-14 꼬리(실제 좌표 — 6-412): 앞전 y 6.10 + 1.10z, 뒷전 8.72 + 0.35z, 끝 z 1.92
+                float dLE4 = (cc.y - (6.10 + 1.10 * cc.z)) * 0.673, dTop4 = 1.92 - cc.z, dTE4 = ((8.72 + 0.35 * cc.z) - cc.y) * 0.944;
+                if (min(min(dLE4, dTop4), dTE4) < r + 0.1) continue;
+            }
             else if (fin)
             {
                 float dLE = (cc.y - (3.6 + 0.894 * cc.z)) * 0.745, dTop = 2.35 - cc.z, dTE = (7.1 - 0.08 * cc.z) - cc.y;
@@ -739,7 +860,22 @@ fixed3 ACO_Paint(int mode, float3 p, float3 n, fixed3 baseCol, fixed3 _A, fixed3
                 }
                 if (dO5 < r + 0.1) continue;
             }
-            else if (!f35 && cax > 0.9 && cc.y > -4.9)
+            else if (f14 && cc.y > -2.0)
+            {
+                // F-14 평면 윤곽(실제 좌표, 날개 펼침 — 6-412)
+                const float2 O4[16] = {
+                    float2(0.75, -2.00), float2(1.61, -1.75), float2(2.07, -0.25), float2(2.53, 1.00), float2(2.85, 2.00), float2(8.30, 4.08), float2(8.45, 4.55), float2(8.30, 4.98),
+                    float2(2.85, 4.72), float2(2.16, 4.65), float2(2.14, 5.83), float2(4.49, 8.55), float2(4.49, 9.15), float2(2.10, 8.94), float2(0.55, 9.05), float2(0.0, 9.30) };
+                float2 v4 = float2(cax, cc.y);
+                float dO4 = 99.0;
+                [loop] for (int k4 = 0; k4 < 15; k4++)
+                {
+                    float2 a4 = O4[k4], e4 = O4[k4 + 1] - O4[k4];
+                    dO4 = min(dO4, length(v4 - a4 - e4 * saturate(dot(v4 - a4, e4) / dot(e4, e4))));
+                }
+                if (dO4 < r + 0.1) continue;
+            }
+            else if (!realXY && cax > 0.9 && cc.y > -4.9)
             {
                 const float2 O[17] = {
                     float2(0.44, -4.8), float2(0.68, -4.4), float2(1.0, -3.7), float2(1.32, -2.9), float2(1.56, -2.1), float2(1.72, -1.3),

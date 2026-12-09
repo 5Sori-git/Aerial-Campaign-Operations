@@ -136,13 +136,15 @@ public static partial class ACO_PrefabBuilder
         return m;
     }
 
-    /// MMP 비틀거림: 노리는 방향을 표적 쪽에서 최대 30도 흔들고(0.9Hz — 선회 140으로 쫓는다), 표적 400m 안에서 줄여 200m부터 곧게.
+    /// MMP · MSMC 비틀거림: 노리는 방향을 표적 쪽에서 최대 30도 흔들고(0.9Hz — 선회 140으로 쫓는다), 표적 MmpWanderFade 안에서 줄여 그 절반부터 곧게.
+    /// 6-427(사용자 2026-12-07 "종말 직선비행 시작을 조금 앞당기자"): 400 → 600m(곧게 나는 구간 200 → 300m).
+    public const float MmpWanderFade = 600f;
     private static void ApplyMmpWander(ACO_Missile m)
     {
         if (m == null) { return; }
         m.WanderAngle = 30f;
         m.WanderFrequency = 0.9f;
-        m.WanderFadeDistance = 400f;
+        m.WanderFadeDistance = MmpWanderFade;
     }
 
     /// Setup Check(mmp-wander-2): 이미 만든 MMP 탄체에 비틀거림 값만 넣는다(다시 만들지 않는다).

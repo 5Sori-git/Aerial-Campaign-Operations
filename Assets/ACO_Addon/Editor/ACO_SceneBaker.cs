@@ -185,6 +185,7 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
         BakeTacticalMaps();
         BakeHiScoreBoard();
         BakePilotTags();
+        BakeSupporter();
         BakeHudSettings();
         BakeRadio();
         BakeInterior();
@@ -214,7 +215,9 @@ public partial class ACO_SceneBaker : IVRCSDKBuildRequestedCallback
         BakeBorderlesss();
         BakeLunas();
         BakeMrS();
+        BakeScarlet();
         Bake8294();
+        BakeCkw();
         BakeSupport();
         BakeSky();
         BakeTargetAnimators();

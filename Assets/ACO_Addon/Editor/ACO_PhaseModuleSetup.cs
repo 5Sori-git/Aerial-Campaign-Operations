@@ -250,17 +250,42 @@ public static class ACO_PhaseModuleSetup
         if (m == null)
         {
             m = Create<ACO_PhaseHydra>(manager, "Phase_Hydra");
-            Setup(m, "HYDRA", "CARRIER LOST", 1, false, "",   // 시작은 대사 표(SIT_START)가 말한다
+            Setup(m, "HYDRA", "CARRIER LOST", 1, false, "",   // 시작 대사는 ApplyHydraStart(6-446)
                 "The carrier is safe. Outstanding work, all aircraft.",
                 "The carrier is lost... All units, withdraw.");
             m.PhaseWeights = new[] { 0f, 0f, 0f, 2f, 2f };
             m.ClearBonus = 10000;
             m.EnemyName = "HYDRA LEAD";
             m.AllyName = "CARRIER";
+            ApplyHydraStart(m);
             ACO_VoiceLines.ApplyPhase(m);   // 음성(Hydra/*) — 있는 것만
             Debug.Log("[ACO] HYDRA 페이즈 모듈 Phase_Hydra를 미션 관리자 아래에 만들었습니다.", m);
         }
         ACO_PrefabBuilder.EnsureHydraModuleParts(m);
+    }
+
+    // HYDRA 시작 대사(6-446 — 2026-12-08 사용자 "히드라 스타트클립이 빠져있는데 AWACS의 등장대사를 시작대사로 바꿔줘"):
+    // 예전엔 StartText를 비워 두어 공통 기본 시작 대사("New objective…")가 먼저 나오고 대사 표의 AWACS 등장 대사가 이어졌다(잠수함 6-236과 같은 일).
+    // 표 첫 줄(AWACS 등장 대사)을 시작 대사로 옮기고(음성 Hydra_L01 — ACO_VoiceLines), 표의 그 줄은 꺼서(LineEvent −1) 두 번 나오지 않게 한다. 번역은 같은 영어 원문이라 radio.phasehydra.01 그대로.
+    public const string HydraStartLine = "Two contacts, low and fast, Mach two on the waves! Strategic bombers, heading for the carrier!";
+    public const int HydraLineOff = -1;   // 표에서 끈 줄(어떤 상황과도 맞지 않는다)
+
+    public static bool HydraStartOk(ACO_PhaseHydra m)
+    {
+        return m == null || (m.StartText == HydraStartLine && m.StartSpeaker == 0 && m.StartClip != null
+            && m.LineEvent != null && m.LineEvent.Length > 0 && m.LineEvent[0] == HydraLineOff);
+    }
+
+    public static void ApplyHydraStart(ACO_PhaseHydra m)
+    {
+        if (m == null) { return; }
+        Undo.RecordObject(m, "HYDRA start line");
+        m.StartText = HydraStartLine;
+        m.StartSpeaker = 0;   // AWACS
+        if (m.LineEvent != null && m.LineEvent.Length > 0 && m.LineText != null && m.LineText.Length > 0 && m.LineText[0] == HydraStartLine) { m.LineEvent[0] = HydraLineOff; }
+        ACO_VoiceLines.ApplyPhase(m);   // StartClip ← Hydra_L01
+        EditorUtility.SetDirty(m);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
     }
 
     /// 잠수함 보스 페이즈(없으면 만든다 — Setup Check · Bake가 부른다, 6-202). 4·5번째 페이즈 — 모항 방어(SLCM) → 간헐 부상 → 완전 부상.
@@ -550,6 +575,27 @@ public static class ACO_PhaseModuleSetup
         Debug.Log("[ACO] 8294SQ 페이즈 모듈 Phase_8294를 미션 관리자 아래에 만들었습니다.", m);
     }
 
+    /// C.K.W 보스 페이즈(6-408 — 없으면 만든다). 5번째 페이즈 후보 — 8294SQ 호위(위장 없음) → 팔 · 전지판 → 포신 안 탄두. 실패 = 반대쪽 끝(선)에 닿음.
+    /// 대사(사용자 2026-12-05): 시작 AWACS가 정체(C.K.W가 무엇의 약자인지)를 말하고, 8294 편대장은 조국의 영광, 탄두 · 폭발은 짧게.
+    public static void EnsureCkw(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_PhaseCkw>(true) != null) { return; }
+        ACO_PhaseCkw m = Create<ACO_PhaseCkw>(manager, "Phase_CKW");
+        Setup(m, "C.K.W", "C.K.W CROSSED THE LINE", 1, false,
+            CkwStart, CkwSuccess, CkwFail);
+        m.BonusOnly = false;
+        m.PhaseWeights = new[] { 0f, 0f, 0f, 0f, 2f };   // 마지막 페이즈 후보(스칼렛1과 같은 자리)
+        m.ClearBonus = 15000;
+        m.EnemyName = "8294SQ";
+        ACO_VoiceLines.ApplyPhase(m);
+        Finish(m);
+        Debug.Log("[ACO] C.K.W 페이즈 모듈 Phase_CKW를 미션 관리자 아래에 만들었습니다. 생성기 풀에 NPC_CKW가 필요합니다(Setup Check — 모델 HZI SOLG).", m);
+    }
+
+    public const string CkwStart = "Large object descending from orbit... That's no satellite. It's a weapon. The Circum-orbital Kinetic Weapon, C.K.W!";
+    public const string CkwSuccess = "The C.K.W is gone. The city's safe.";
+    public const string CkwFail = "It's crossed the line... Nothing can stop it now. It's falling on the city.";
+
     /// 8294SQ 대사 표(2026-12-02 — 다른 보스와 같은 형식으로 옮김, ACO_Phase8294.SIT_* 순서). 음성 8294SQ_CheckIn … _Down과 같은 순서.
     private static readonly int[] Sq8294LineEvent = { 0, 1, 2, 3, 4, 5, 6 };
     private static readonly int[] Sq8294LineSpeaker =
@@ -675,6 +721,149 @@ public static class ACO_PhaseModuleSetup
         m.ClearBonus = 12000;
         ACO_VoiceLines.ApplyPhase(m);
         Debug.Log("[ACO] MR. S 페이즈 모듈 Phase_MrS를 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    private const string ScarletStartOld = "All units, the sky's turning red! Something is coming in fast. Single contact, callsign Scarlet. Engage!";
+    /// 클리어 AWACS(사용자 2026-12-04 — 수색구조팀 출발 · 큰 희생 · 더 큰 피해는 막음, 침통한 안도). 예전 "Scarlet is down! The storm is breaking, all aircraft!"
+    private const string ScarletSuccess = "Scarlet is down. ...Search and rescue teams are on their way. We lost too many today, but we stopped it from getting any worse. Good work, all aircraft.";
+    private const string ScarletStart = "Warning! Multiple objects falling from high altitude! All aircraft, brace for impact!";   // 2단계 시작 대사 — 대사 3판(scarlet-lines-1)에서 비운다
+
+    // 스칼렛1 대사 3판(2026-12-04 — 사용자 확정: 크림슨1 프레시디아 오마주). 모듈 표 = 실소(???) · 고에너지 경고 · 재부팅(통신 불량), 시작 대사 없음.
+    private static readonly int[] ScarletLineEvent = { ACO_PhaseScarlet.SIT_LAUGH, ACO_PhaseScarlet.SIT_WARN, ACO_PhaseScarlet.SIT_REVEAL };
+    private static readonly int[] ScarletLineSpeaker = { ACO_PhaseBoss.SPEAKER_UNKNOWN, ACO_PhaseBoss.SPEAKER_AWACS, ACO_PhaseBoss.SPEAKER_AWACS };
+    private static readonly string[] ScarletLineText =
+    {
+        "...",
+        "High-energy signature, coming from above! Brace! Brace!",
+        "Agh... what?! Every\u2014 dead! Radar, data\u2014 all of it! Reboot\u2014 come on, come... rebooting now!",
+    };
+    private static readonly string[] ScarletAceLines =   // LineSpawn · Snipe · Vls · Flare · LastStand · Down
+    {
+        "You're a slave to history.",
+        "Limiters off. I don't miss twice.",
+        "What are you even fighting for now? Medals? Ghosts? Count these instead.",
+        "Predictable. You always were.",
+        "No no! Not yet! God damnit!",
+        "Listen... when the sky turns red again... you'll know I'm still up here.",
+    };
+    private const string ScarletSpawn2 = "You, solely, are responsible for this.";   // 등장 둘째 줄(사용자 2026-12-04)
+    private static readonly string[] ScarletTimed =
+    {
+        "I burned this sky so no one else would have to. You'll never understand that.",
+        "Look down. Every fire down there has your name on it.",
+        "You call yourself a pilot? You're a weapon someone forgot to put away.",
+        "What will you go home to when this is over? There's nothing left down there.",
+        "Peace needed someone willing to do this. I was willing.",
+    };
+    private static readonly string[] ScarletTimedLast =
+    {
+        "(coughs) Closer... come closer and finish it!",
+        "GRAAAAAAGH!!",   // 악쓰는 고함(사용자 2026-12-04 — 발악 뒤 대사 사이에)
+        "This was my sky before it was yours!",
+        "I had you... I had you! (coughs)",
+    };
+
+    /// 스칼렛1 페이즈 모듈 대사 3판: 시작 대사 비움 · 표 3줄 · 운석 7.5초(실소 · 경고 뒤) · 시간 대사 25초 — 음성은 빈 칸에.
+    public static void ApplyScarletTexts(ACO_PhaseScarlet m)
+    {
+        m.StartText = "";
+        m.StartClip = null;
+        m.SuccessText = ScarletSuccess;
+        m.LineEvent = (int[])ScarletLineEvent.Clone();
+        m.LineSpeaker = (int[])ScarletLineSpeaker.Clone();
+        m.LineText = (string[])ScarletLineText.Clone();
+        m.LineClip = new AudioClip[ScarletLineText.Length];
+        m.SuccessClip = null;
+        m.MeteorFirstImpact = 9.5f;
+        m.LaughLineAt = 0.3f;
+        m.WarnLineAt = 2f;
+        m.TimedLineFirst = 45f;
+        m.TimedLineGap = 25f;
+        m.TimedLineAfterLastStand = 20f;
+        ACO_VoiceLines.ApplyPhase(m);
+        ApplyScarletReveal(m);
+        EditorUtility.SetDirty(m);
+    }
+
+    /// 정체 공개 시각(6-407 연출 손질): 재부팅 줄 예정 시각에서 재부팅 음성 + 스칼렛1 등장 음성 + 무전 틈 3.5초 뒤. 음성이 없으면 9.3 · 2.5초로 본다.
+    /// 무전 틈(ClientSim 2026-12-04): 재부팅 줄이 예정보다 2.0초 늦게 · 두 줄 사이 1.4초 — 여기에 0.1초 여유.
+    public static void ApplyScarletReveal(ACO_PhaseScarlet m)
+    {
+        float reboot = 9.3f;
+        for (int i = 0; i < m.LineEvent.Length && i < m.LineClip.Length; i++)
+        {
+            if (m.LineEvent[i] == ACO_PhaseScarlet.SIT_REVEAL && m.LineClip[i] != null) { reboot = m.LineClip[i].length; }
+        }
+        AudioClip spawn = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ACO_Addon/Audio/AWACSVoiceLines/Scarlet/Scarlet_Spawn.mp3");
+        float line = spawn != null ? spawn.length : 2.5f;
+        // 등장 둘째 줄(사용자 2026-12-04 "You, solely, are responsible for this.") — 음성 길이 + 줄 사이 1.4초(ClientSim 측정)
+        AudioClip spawn2 = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ACO_Addon/Audio/AWACSVoiceLines/Scarlet/Scarlet_Spawn2.mp3");
+        line += (spawn2 != null ? spawn2.length : 3f) + 1.4f;
+        m.RevealAfterLine = Mathf.Round((reboot + line + 3.5f) * 10f) / 10f;
+        EditorUtility.SetDirty(m);
+    }
+
+    /// 스칼렛1 기체(프리팹) 대사 3판 — 음성 칸을 비우고 다시 채운다.
+    public static void ApplyScarletAceTexts(ACO_ScarletAce a)
+    {
+        a.LineSpawn = ScarletAceLines[0];
+        a.LineSpawn2 = ScarletSpawn2;
+        a.LineSnipe = ScarletAceLines[1];
+        a.LineVls = ScarletAceLines[2];
+        a.LineFlare = ScarletAceLines[3];
+        a.LineLastStand = ScarletAceLines[4];
+        a.LineDown = ScarletAceLines[5];
+        a.LineTimed = (string[])ScarletTimed.Clone();
+        a.LineTimedLast = (string[])ScarletTimedLast.Clone();
+        a.ClipSpawn = null; a.ClipSpawn2 = null; a.ClipSnipe = null; a.ClipVls = null; a.ClipFlare = null; a.ClipLastStand = null; a.ClipDown = null;
+        a.ClipTimed = new AudioClip[ScarletTimed.Length];
+        a.ClipTimedLast = new AudioClip[ScarletTimedLast.Length];
+        ACO_VoiceLines.ApplyScarlet(a);
+        EditorUtility.SetDirty(a);
+    }
+
+    /// 붉은 폭풍 에이스 스칼렛1 페이즈(6-407, 없으면 만든다). 5번째 페이즈에서만 나오는 공중 보스(단독). 시작 대사 = 운석 경고, 등장 설명은 모듈 대사 표.
+    /// 등장 연출(ScarletIntro — 운석 · 대폭발 · 화이트아웃)이 없거나 비었으면 만든다. 1단계 때의 시작 대사는 새 대사로 바꾼다.
+    public static void EnsureScarlet(ACO_MissionManager manager)
+    {
+        ACO_PhaseScarlet m = manager.GetComponentInChildren<ACO_PhaseScarlet>(true);
+        if (m == null)
+        {
+            m = Create<ACO_PhaseScarlet>(manager, "Phase_Scarlet");
+            Setup(m, "ACE - {ACE}", "", 1, false,
+                "",
+                ScarletSuccess,
+                "");
+            m.BonusOnly = false;
+            m.PhaseWeights = new[] { 0f, 0f, 0f, 0f, 2f };
+            m.ClearBonus = 15000;
+            m.EnemyName = "SCARLET 1";
+            m.EnemyColor = new Color(1f, 0.3f, 0.25f, 1f);
+            ApplyScarletTexts(m);
+            Debug.Log("[ACO] 스칼렛1 페이즈 모듈 Phase_Scarlet을 미션 관리자 아래에 만들었습니다. 생성기 풀에 NPC_Scarlet이 필요합니다(Setup Check).", m);
+        }
+        if (m.StartText == ScarletStartOld || m.StartText == ScarletStart)
+        {
+            Undo.RecordObject(m, "ACO scarlet lines");
+            ApplyScarletTexts(m);
+        }
+        if (!ACO_PrefabBuilder.ScarletIntroComplete(m))
+        {
+            ACO_ScarletIntro intro = ACO_PrefabBuilder.BuildScarletIntro(m);
+            if (intro != null)
+            {
+                ACO_SyncModeFixer.FixHierarchy(m.gameObject, false);
+                EditorUtility.SetDirty(m);
+                Debug.Log("[ACO] 스칼렛1 등장 연출(ScarletIntro)을 만들었습니다.", intro);
+            }
+        }
+    }
+
+    /// 스칼렛1 등장 연출이 비었거나 시작 대사가 1단계 그대로인가(Setup Check).
+    public static bool ScarletNeedsUpdate(ACO_MissionManager manager)
+    {
+        ACO_PhaseScarlet m = manager != null ? manager.GetComponentInChildren<ACO_PhaseScarlet>(true) : null;
+        return m != null && (m.StartText == ScarletStartOld || m.StartText == ScarletStart || !ACO_PrefabBuilder.ScarletIntroComplete(m));
     }
 
     /// 시가지 정밀 타격 페이즈(6-270, 없으면 만든다): 도시 차량 사이에 숨은 적 지휘 차량 — 2페이즈부터.
@@ -815,7 +1004,9 @@ public static class ACO_PhaseModuleSetup
         ACO_PhaseLuna luna = manager.GetComponentInChildren<ACO_PhaseLuna>(true);
         if (luna == null || !StrikeComplete(luna)) { missing.Add("Phase_Luna"); }
         if (manager.GetComponentInChildren<ACO_PhaseMrS>(true) == null) { missing.Add("Phase_MrS"); }
+        if (manager.GetComponentInChildren<ACO_PhaseScarlet>(true) == null || ScarletNeedsUpdate(manager)) { missing.Add("Phase_Scarlet"); }
         if (manager.GetComponentInChildren<ACO_Phase8294>(true) == null) { missing.Add("Phase_8294"); }
+        if (manager.GetComponentInChildren<ACO_PhaseCkw>(true) == null) { missing.Add("Phase_CKW"); }
         if (manager.GetComponentInChildren<ACO_PhaseSubmarine>(true) == null) { missing.Add("Phase_Submarine"); }
         if (manager.GetComponentInChildren<ACO_PhasePrecision>(true) == null) { missing.Add("Phase_Precision"); }
         if (manager.GetComponentInChildren<ACO_PhaseTunnel>(true) == null) { missing.Add("Phase_Tunnel"); }
@@ -847,7 +1038,9 @@ public static class ACO_PhaseModuleSetup
         EnsureShade(manager);
         EnsureLuna(manager);
         EnsureMrS(manager);
+        EnsureScarlet(manager);
         Ensure8294(manager);
+        EnsureCkw(manager);
         EnsureSubmarine(manager);
         EnsureHydra(manager);
         EnsurePrecision(manager);

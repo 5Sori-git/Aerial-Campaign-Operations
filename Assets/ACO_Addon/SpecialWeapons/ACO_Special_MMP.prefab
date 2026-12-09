@@ -79,11 +79,11 @@ MonoBehaviour:
   OneMissilePerTarget: 0
   SlotCount: 16
   MaxAmmo: 64
-  SlotReloadTime: 15
+  SlotReloadTime: 12
   LaunchPoints: []
   LaunchVehicleForward: 0
   KeepLaunchPointDirection: 1
-  Damage: 60
+  Damage: 120
   MaxSpeed: 500
   Acceleration: 450
   TurnRate: 120
@@ -99,6 +99,7 @@ MonoBehaviour:
   Spectator: {fileID: 0}
   InterceptSites: []
   InterceptHub: {fileID: 0}
+  HitWatch: {fileID: 0}
   CrossLockIndicator: 1
   IgnoreCountermeasures: 0
   ProximityAnyEnemy: 0
@@ -112,6 +113,8 @@ MonoBehaviour:
   MuzzleSpeed: 0
   SeekerFreeTime: 0
   HeadAim: 0
+  RadarDesignate: 0
+  PhoenixGuide: {fileID: 0}
   LaunchFlash: {fileID: 0}
   LaunchFlashes: []
   SeekerAngle: 0

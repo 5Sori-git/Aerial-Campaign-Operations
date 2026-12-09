@@ -10,6 +10,7 @@ namespace ACO
     ///  - 섬광: 조명을 새로 켜지 않는다(포워드 렌더링에선 조명 하나가 모든 물체를 한 번 더 그린다). 이미 있는 값만 0.5초 동안 2~3번 깜빡이게 —
     ///    태양 세기(× 1 + SunFlashBoost), 구름층 판·뭉게구름(ACO_CloudField.SetFlash — 번개 자리 둘레가 안에서 빛나듯), 안개 색. 세기는 거리에 따라(FullFlashRange → FlashRange).
     ///  - 낙뢰 줄기(Bolt, 셰이더 ACO/Lightning — 엇갈린 리본 두 장의 지그재그 메시, 높이 1 = 땅~구름): 번개 자리 땅(레이캐스트)에서 비구름층 아랫면까지 늘려 0.5초 켠다.
+    ///  - 붉은 폭풍(SetRed 0.5 이상): 칸 RedSlotMs(0.4초) · 확률 RedStrikeChance(0.95) — 붉은 번개가 마구 친다(6-407). 일정은 여전히 서버 시각 해시라 모두 같다.
     ///  - 천둥: 거리 / 343m/s 뒤에(ThunderRange 안만) 가까우면(NearThunderDistance) 날카로운 천둥, 멀면 낮은 우르릉. 세기는 거리로, 좌우는 번개 방향으로(2D 소리, 소스 여러 개를 돌려 쓴다).
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_Lightning : UdonSharpBehaviour
@@ -44,6 +45,8 @@ namespace ACO
         [Range(0f, 1f)] public float AboveDeckDim = 0.4f;
         [Tooltip("낙뢰 줄기를 보여 주는 거리(m)")]
         public float BoltRange = 20000f;
+        [Tooltip("번개 메시가 맞춰진 줄기 길이(m) — 이보다 길면 가로를 √(길이/이 값)배 키운다")]
+        public float BoltBaseHeight = 1300f;
         [Tooltip("천둥이 들리는 거리(m)·가까운 천둥 거리(m)·볼륨")]
         public float ThunderRange = 9000f;
         public float NearThunderDistance = 2000f;
@@ -54,6 +57,16 @@ namespace ACO
         private const float FLASH_TIME = 0.5f;
         private const float SOUND_SPEED = 343f;
         private const int MAX_PENDING = 6;
+
+        [Header("붉은 폭풍 (6-407 — 날씨가 SetRed로 넣는다)")]
+        public Color RedCoreColor = new Color(1f, 0.55f, 0.45f, 1f);
+        public Color RedGlowColor = new Color(1f, 0.12f, 0.05f, 1f);
+        [Tooltip("붉은 폭풍(붉은 정도 0.5 이상)의 일정 칸(ms)과 칠 확률 — 번개가 마구 친다(0.4초 칸 × 0.95 = 초당 약 2.4번)")]
+        public int RedSlotMs = 400;
+        [Range(0f, 1f)] public float RedStrikeChance = 0.95f;
+        private bool _redFast;
+        private bool _redBaseRead;
+        private Color _bCore, _bGlow;
 
         private float _storm;
         private float _stormTarget;
@@ -89,6 +102,17 @@ namespace ACO
             }
         }
 
+        /// 붉은 번개(0 = 원래 색, 1 = 붉은 폭풍) — 낙뢰 줄기 색.
+        public void SetRed(float k)
+        {
+            bool fast = k >= 0.5f;
+            if (fast != _redFast) { _redFast = fast; _slotStarted = false; }   // 칸 크기가 바뀌었다 — 지금 칸부터 다시 센다
+            if (!_boltMat) { return; }
+            if (!_redBaseRead) { _redBaseRead = true; _bCore = _boltMat.GetColor("_Color"); _bGlow = _boltMat.GetColor("_GlowColor"); }
+            _boltMat.SetColor("_Color", Color.Lerp(_bCore, RedCoreColor, k));
+            _boltMat.SetColor("_GlowColor", Color.Lerp(_bGlow, RedGlowColor, k));
+        }
+
         /// 날씨가 부른다: 1 = 폭풍(번개), 0 = 없음. instant면 바로.
         public void SetStorm(float amount, bool instant)
         {
@@ -105,14 +129,15 @@ namespace ACO
             if (_storm <= 0f) { _slotStarted = false; return; }
 
             int now = Networking.GetServerTimeInMilliseconds();
-            int slotMs = Mathf.Max(SlotMs, 100);
+            int slotMs = Mathf.Max(_redFast ? RedSlotMs : SlotMs, 100);
+            float chance = _redFast ? RedStrikeChance : StrikeChance;
             int slot = now >= 0 ? now / slotMs : (now - slotMs + 1) / slotMs;
             if (!_slotStarted || slot - _nextSlot > 4 || _nextSlot - slot > 1) { _nextSlot = slot; _slotStarted = true; }
             // 지난 칸부터 이번 칸까지 — 칠 시각이 지난 것만
             while (_nextSlot <= slot)
             {
                 int s = _nextSlot;
-                bool strike = Hash01(s, 1) < StrikeChance;
+                bool strike = Hash01(s, 1) < chance;
                 int at = s * slotMs + Mathf.FloorToInt(Hash01(s, 2) * slotMs);
                 if (strike && at > now) { break; }   // 이번 칸 번개는 아직
                 _nextSlot++;
@@ -145,7 +170,7 @@ namespace ACO
             // 섬광: 거리로 세기, 깜빡임 모양은 번개마다 조금 다르게
             float amp = 1f - Mathf.Clamp01((dist - FullFlashRange) / Mathf.Max(FlashRange - FullFlashRange, 1f));
             // 비구름층 위(DeckTop + AboveDeckFade까지 서서히): 번개는 구름 아래라 태양 섬광·낙뢰 줄기는 없고, 발밑 구름이 안에서 빛나는 것만 보인다
-            float above = Clouds != null ? Mathf.Clamp01((head.position.y - Clouds.DeckTop) / Mathf.Max(AboveDeckFade, 1f)) : 0f;
+            float above = Clouds != null ? Mathf.Clamp01((head.position.y - Clouds.GetDeckTop()) / Mathf.Max(AboveDeckFade, 1f)) : 0f;
             bool bolt = Bolt != null && dist < BoltRange && above < 0.5f;
             if (amp > 0.01f || bolt)
             {
@@ -179,9 +204,10 @@ namespace ACO
             {
                 ground = Mathf.Max(ground, hit.point.y);
             }
-            float top = Clouds != null ? Clouds.DeckBottom : ground + 1300f;
+            float top = Clouds != null ? Clouds.GetDeckBottom() : ground + 1300f;
             float height = Mathf.Max(top - ground, 100f);
-            float width = 0.8f + 0.5f * Hash01(slot, 8);
+            // 줄기가 BoltBaseHeight보다 길면(붉은 폭풍 — 구름층 14km) 옆 흔들림 · 폭도 √(배율)만큼 키운다 — 일자 막대가 되지 않게
+            float width = (0.8f + 0.5f * Hash01(slot, 8)) * Mathf.Sqrt(Mathf.Max(height / Mathf.Max(BoltBaseHeight, 1f), 1f));
             Transform t = Bolt.transform;
             t.SetPositionAndRotation(new Vector3(pos.x, ground, pos.z), Quaternion.Euler(0f, Hash01(slot, 9) * 360f, 0f));
             t.localScale = new Vector3(width, height, width);
@@ -217,17 +243,26 @@ namespace ACO
 
         private void Queue(float time, bool near, float vol, float pan)
         {
+            int slot = -1;
+            int quietest = -1;
             for (int i = 0; i < MAX_PENDING; i++)
             {
-                if (_pendUsed[i]) { continue; }
-                _pendUsed[i] = true;
-                _pendTime[i] = time;
-                _pendNear[i] = near;
-                _pendVol[i] = vol;
-                _pendPan[i] = pan;
-                _pendCount++;
-                return;
+                if (!_pendUsed[i]) { slot = i; break; }
+                if (quietest < 0 || _pendVol[i] < _pendVol[quietest]) { quietest = i; }
             }
+            if (slot < 0)
+            {
+                // 대기열이 찼다(붉은 폭풍 — 초당 2번 넘게 친다): 가장 작은(먼) 천둥 자리를 더 큰(가까운) 천둥이 넘겨받는다 — 가까운 벼락이 소리 없이 지나가지 않게
+                if (quietest < 0 || _pendVol[quietest] >= vol) { return; }
+                slot = quietest;
+                _pendCount--;
+            }
+            _pendUsed[slot] = true;
+            _pendTime[slot] = time;
+            _pendNear[slot] = near;
+            _pendVol[slot] = vol;
+            _pendPan[slot] = pan;
+            _pendCount++;
         }
 
         private void UpdateThunder()

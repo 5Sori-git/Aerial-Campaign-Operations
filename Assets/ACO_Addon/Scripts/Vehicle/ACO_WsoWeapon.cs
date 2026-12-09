@@ -16,12 +16,15 @@ namespace ACO
         public ACO_AirframeVariant Airframe;
         [Tooltip("후방석 미사일 모듈(HeadAim)")]
         public ACO_DFUNC_Missile Module;
+        [Tooltip("F-14 RIO 피닉스 모듈(6-415 — 형식 프로필 RearPhoenix일 때 Module 대신 켠다)")]
+        public ACO_DFUNC_Missile PhoenixModule;
         [Tooltip("진행도(강화 단계) — Bake가 넣는다")]
         public ACO_PlayerProgress Progress;
         [Tooltip("앉았는지 확인하는 간격(초)")]
         public float CheckInterval = 0.1f;
 
         private bool _on;
+        private ACO_DFUNC_Missile _active;   // 지금 켠 모듈(Module 또는 PhoenixModule)
         private float _timer;
         private int _appliedVersion = -1;
 
@@ -35,49 +38,56 @@ namespace ACO
             _timer -= Time.deltaTime;
             if (_timer > 0f) { return; }
             _timer = CheckInterval;
-            bool on = Module != null && Airframe != null && Airframe.IsLocalPassenger();
-            if (on != _on)
+            ACO_DFUNC_Missile want = null;
+            if (Airframe != null && Airframe.IsLocalPassenger() && Airframe.RearWeaponAllowed())
             {
-                if (on)
+                want = Airframe.RearPhoenix() ? PhoenixModule : Module;   // F-14 = RIO 피닉스(6-415)
+            }
+            if (want != _active)
+            {
+                if (_on) { TurnOff(); }
+                if (want != null)
                 {
                     _on = true;
+                    _active = want;
                     _appliedVersion = -1;
                     ApplyUpgrades(true);
-                    Module.SetWso(true);
+                    _active.SetWso(true);
                     if (Progress != null) { Progress.ReportRearSeat(true); }   // 뒷자리 출격 · 뒷자리 격추 기록(6-365)
                 }
-                else { TurnOff(); }
                 return;
             }
             if (!_on) { return; }
             // 앉아 있는 동안 강화가 바뀌거나(저장 복원이 늦게 끝남 등) — 다시 맞춘다
             if (Progress != null && Progress.GetVersion() != _appliedVersion) { ApplyUpgrades(true); }
             // 격추(폭발 이벤트) · 조종사 하차로 모듈이 꺼졌다가 다시 켜지면(조종사 재탑승) 다시 켠다
-            if (Module.gameObject.activeInHierarchy && !Module.IsWsoActive()) { Module.SetWso(true); }
+            if (_active.gameObject.activeInHierarchy && !_active.IsWsoActive()) { _active.SetWso(true); }
         }
 
         private void TurnOff()
         {
             _on = false;
             if (Progress != null) { Progress.ReportRearSeat(false); }
-            if (Module == null) { return; }
-            Module.SetWso(false);
+            if (_active == null) { return; }
+            _active.SetWso(false);
             ApplyUpgrades(false);
+            _active = null;
         }
 
         /// ACO_VehicleUpgrades.Apply와 같은 계산(탄약 증량 소모품은 특수무장만이라 일반 미사일엔 없다).
         private void ApplyUpgrades(bool on)
         {
-            if (Module == null) { return; }
+            ACO_DFUNC_Missile mod = _active;
+            if (mod == null) { return; }
             if (!on || Progress == null || !Progress.IsRestored())
             {
-                Module.ApplyUpgrades(1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f);
+                mod.ApplyUpgrades(1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f);
                 _appliedVersion = on && Progress != null && Progress.IsRestored() ? Progress.GetVersion() : -1;
                 return;
             }
             _appliedVersion = Progress.GetVersion();
-            int f = (int)Module.UpgradeFamily;
-            Module.ApplyUpgrades(
+            int f = (int)mod.UpgradeFamily;
+            mod.ApplyUpgrades(
                 Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_DAMAGE),
                 Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_AMMO),
                 Progress.GetFamilyFactor(f, ACO_PlayerProgress.STAT_TURN),

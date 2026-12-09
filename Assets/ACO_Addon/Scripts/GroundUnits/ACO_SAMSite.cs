@@ -97,6 +97,8 @@ namespace ACO
         [System.NonSerialized] public Vector3 MissionSpawnPosition;
         [System.NonSerialized] public Quaternion MissionSpawnRotation = Quaternion.identity;
         [System.NonSerialized] public bool MissionRevive;
+        /// 잠김(C.K.W 호위 단계 — 보스 스크립트가 켠다): 쏘지도 노리지도 않는다(판정 상자 · 마커는 보스 스크립트가 끈다).
+        [System.NonSerialized] public bool Held;
         private bool _initialized;
 
         void Start()
@@ -121,7 +123,7 @@ namespace ACO
 
         void Update()
         {
-            if (_disabled) { return; }
+            if (_disabled || Held) { return; }
             float dt = Time.deltaTime;
             _ownerCheckTimer -= dt;
             if (_ownerCheckTimer <= 0f)

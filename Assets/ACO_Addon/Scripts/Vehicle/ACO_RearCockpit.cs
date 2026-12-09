@@ -225,7 +225,7 @@ namespace ACO
             int pid = -1;
             if (Entity.SeatedPlayers != null && Entity.PilotSeat >= 0 && Entity.PilotSeat < Entity.SeatedPlayers.Length) { pid = Entity.SeatedPlayers[Entity.PilotSeat]; }
             VRCPlayerApi p = pid >= 0 ? VRCPlayerApi.GetPlayerById(pid) : null;
-            string head = (slot >= 0 ? T1("flow.slot.num", "NO. {0}", (slot + 1).ToString()) + "  " : "") + "<color=#9FD8FF>" + T("flow.airframe.f", "F/A-18F") + "</color>";
+            string head = (slot >= 0 ? T1("flow.slot.num", "NO. {0}", (slot + 1).ToString()) + "  " : "") + "<color=#9FD8FF>" + (Airframe ? T(Airframe.NameKey(), Airframe.NameFallback()) : T("flow.airframe.f", "F/A-18F")) + "</color>";
             string s = head;
             if (Utilities.IsValid(p))
             {

@@ -108,6 +108,7 @@ public static class ACO_F35BInstaller
             ACO_AirframeVariant v = root.GetComponentInChildren<ACO_AirframeVariant>(true);
             if (v == null) { Debug.LogError("[ACO] F-35B: 기체 형식 스위치가 없습니다 — 먼저 기체 형식 설치."); return; }
             ACO_AirframeInstaller.EnsureProfiles(root, v, null, null);
+            ACO_AirframeInstaller.RemoveAtG(root);   // 대지 카메라 화면은 쓰지 않는다(2026-12-06)
             Transform eV = root.GetComponentInChildren<Rigidbody>(true).transform;
             Transform hV = hf.GetComponentInChildren<Rigidbody>(true).transform;
             SaccAirVehicle eSav = root.GetComponentInChildren<SaccAirVehicle>(true);
@@ -306,11 +307,6 @@ public static class ACO_F35BInstaller
                 log.Add($"지도: 가운데 칸 왼쪽 ({leftX:F3}, {(c0.y + c1.y) * 0.5f:F3}) 칸 {cellW:F3}×{cellH:F3} m, 크기 ×{k:F2}");
             }
             else { Add(eMap, MapPos, Quaternion.identity, Vector3.one); }
-            foreach (string g in new[] { "AtGScreen" })
-            {
-                Transform e = E("InVehicleOnly/" + g), h = H("InVehicleOnly/" + g);
-                if (e && h) { Add(e, LP(h, hV), LR(h, hV), Vector3.one * (h.lossyScale.x / Mathf.Max(e.lossyScale.x, 1e-6f))); }
-            }
             // 연료 막대: E 것을 옮기던 것을 그만두고 HF 계기판의 연료 게이지를 그대로 쓴다(2026-11-27 사용자 — 위치 조정) → E 것은 F-35B에서 숨김
             Transform eFuel = E("InVehicleOnly/fuelguage");
             if (eFuel) { foreach (Renderer fr in eFuel.GetComponentsInChildren<Renderer>(true)) { efRends.Add(fr); } }
@@ -1046,8 +1042,8 @@ public static class ACO_F35BInstaller
             }
 
             // ── 앵커 배열 정리(공용 부품 순서) ──
-            v.SharedParts = parts.ToArray();
-            p.Anchors = parts.Select(x => anchorFor.TryGetValue(x, out Transform a) ? a : null).ToArray();
+            // 다른 형식(F-14 등)이 쓰는 공용 부품 · 앵커는 그대로 두고 합친다(6-411 — 예전엔 목록을 통째로 바꿔 뒤 형식 앵커가 어긋났다)
+            ACO_AirframeInstaller.SetProfileAnchors(v, p, parts, anchorFor);
             foreach (ACO_AirframeProfile ef in new[] { v.Profiles[0], v.Profiles[1] }) { ef.Anchors = new Transform[0]; ef.ProbeTip = null; ef.LaserOrigin = null; ef.SpecialVisuals = new GameObject[0]; ef.SpecialExtra = new GameObject[0]; ef.SpecialExtraOf = new int[0]; ef.FxModules = new ACO_DFUNC_Missile[0]; ACO_AirframeInstaller.ApplyTraits(ef, ef.TypeId); UdonSharpEditorUtility.CopyProxyToUdon(ef); }
             v.Wheels = eWheels;
             p.WheelRadius = radius.ToArray();
@@ -1090,6 +1086,14 @@ public static class ACO_F35BInstaller
             p.ModelAnimator = model.GetComponent<Animator>();
             p.HasCatapult = false; p.HasHook = false; p.Stovl = true;   // 3단계(2026-11-27 승인): 캐터펄트 · 후크 없음 — 수직 · 짧은 이륙, 수직 착륙
             p.PaintSupported = true; p.DecalSupported = false; p.MarksSupported = false;
+            // E의 LEX 위치등(NavLight? (1))은 날개 끝과 같은 만큼 옮겨져 F-35B 동체 속(x ±0.13)에 묻혀 있었다 — F-35B에는 LEX가 없어 끈다(6-419)
+            var hideF35 = new List<Renderer>();
+            foreach (string n in new[] { "EffectsController/AttachedEffects/NavLightL (1)", "EffectsController/AttachedEffects/NavLightR (1)" })
+            {
+                Transform t = E(n); Renderer r = t != null ? t.GetComponent<Renderer>() : null;
+                if (r != null) { hideF35.Add(r); }
+            }
+            p.HideShared = hideF35.ToArray();
             // 급유 프로브 끝: HF 프로브 노즐 끝 표시점(probe enpty — 프로브 애니메이션을 따라 나온다) 아래. 형식 전환 때 ACO_DFUNC_Support.ProbeTip을 이것으로.
             // ProbeTip은 드로그 맨 앞(끝 뼈 — 호스 연결부)이 오는 점이라 노즐보다 ProbeDrogueReach 앞(다 편 자세의 기체 앞쪽) — 노즐이 바스켓 안 연결부에 들어간다
             // (2026-11-30 사용자 "드로그를 갖다 대서 위치 확인": 노즐 끝에 두면 드로그 몸통을 1 m 넘게 뚫었다. E 호넷도 노즐 8.41 → ProbeTip 9.54로 1.13 m 앞)
@@ -1214,7 +1218,8 @@ public static class ACO_F35BInstaller
                 auto.Stovl = stovl; auto.Paint = root.GetComponentInChildren<ACO_VehiclePaint>(true);
                 // 폭발 때 숨길 겉모양(E 폭발 클립은 FA-18F 모델만 끈다 — F-35B 모델(전용 무장 모형 포함) · E 무장 모형은 남았다, 2026-11-30 디버깅)
                 Transform eWv = eV.Find("DialFunctions/WeaponVis");
-                auto.HideOnExplode = new[] { model, eWv != null ? eWv.gameObject : null }.Where(g => g != null).ToArray();
+                // 다른 형식 모델(F-14 등 — 6-411)은 남기고 합친다. 예전 F-35B 모델(방금 지워 빈칸)은 빠진다
+                auto.HideOnExplode = (auto.HideOnExplode ?? new GameObject[0]).Concat(new[] { model, eWv != null ? eWv.gameObject : null }).Where(g => g != null).Distinct().ToArray();
                 UdonSharpEditorUtility.CopyProxyToUdon(auto);
             }   // Paint: 리스폰 다시 바인딩 뒤 도장 다시 칠함   // F-35B일 때 갑판 이동 속도 제한 끔(STO)
             UdonSharpEditorUtility.CopyProxyToUdon(stovl);
@@ -1230,6 +1235,7 @@ public static class ACO_F35BInstaller
 
             // ── 스위치 · 데칼 · 마킹 연결 ──
             var list = new List<ACO_AirframeProfile>(v.Profiles.Take(2)) { p };
+            list.AddRange(v.Profiles.Skip(3));   // 뒤 형식(3번 F-14 …)은 그대로(6-411)
             v.Profiles = list.ToArray();
             v.Decal = root.GetComponentInChildren<ACO_VehicleDecal>(true);
             v.Marks = root.GetComponentInChildren<ACO_VehicleMarks>(true);
@@ -1260,7 +1266,7 @@ public static class ACO_F35BInstaller
     }
 
     /// 렌더러들의 정점을 기체 기준으로 감싼 상자(무장 모형은 움직이지 않는다).
-    private static Bounds VertexBounds(Renderer[] rends, Transform eV)
+    internal static Bounds VertexBounds(Renderer[] rends, Transform eV)
     {
         bool any = false; Bounds b = new Bounds();
         foreach (Renderer r in rends)
@@ -1407,7 +1413,7 @@ public static class ACO_F35BInstaller
     /// 눕혀진 채 재져 높이가 두 배로 나왔다(레일 빔과 폭탄 사이가 30cm 뜸 — 2026-11-28 사용자 "LGB 스윙런처 위치 안 맞음").
     /// 무장 몸통 윗면 높이(기체 기준): 세로줄 (x, z)를 지나는 삼각형 중 가장 높은 면의 y — 여러 z 중 가장 높은 값. 없으면 NaN.
     /// 정점이 아니라 면으로 잰다(낮은 다각형 원통은 윗선 위에 정점이 없을 수 있다 — AGM-88 · GBU-24).
-    private static float BodyTopUnder(Renderer[] rends, Transform eV, float x, float[] zs)
+    internal static float BodyTopUnder(Renderer[] rends, Transform eV, float x, float[] zs)
     {
         float best = float.NegativeInfinity;
         foreach (Renderer r in rends)
@@ -1449,7 +1455,7 @@ public static class ACO_F35BInstaller
         return float.IsNegativeInfinity(best) ? float.NaN : best;
     }
 
-    private static Vector3[] WorldVerts(Renderer r)
+    internal static Vector3[] WorldVerts(Renderer r)
     {
         Vector3[] vs = null;
         try
@@ -1564,6 +1570,9 @@ public static class ACO_F35BInstaller
     }
 
     private static string AnimDir() { return System.IO.Path.GetDirectoryName(FastCtrlPath).Replace('\\', '/'); }
+
+    /// 문 묶음 클립 경로(6-406 — 표시 설치가 날개 헐넘버 받침 켜고 끄기 키를 더한다. 이 설치가 클립을 비우면 표시 설치가 다시 넣는다).
+    public static string BayClipPath(bool stovl) { return AnimDir() + "/" + (stovl ? "ACO_bay set stovl.anim" : "ACO_bay set normal.anim"); }
 
     /// HF "stovl on" 클립 복사본에서 문 묶음 바꾸기 키만 뺀다(그 일은 BaySwapLayer가). 다시 만들어도 같은 파일.
     private static AnimationClip StovlNoBayClip()
@@ -2012,12 +2021,12 @@ public static class ACO_F35BInstaller
         return m;
     }
 
-    private static Vector3 Center(WheelCollider w, Transform veh)
+    internal static Vector3 Center(WheelCollider w, Transform veh)
     {
         return veh.InverseTransformPoint(w.transform.position) + Quaternion.Inverse(veh.rotation) * (w.transform.rotation * Vector3.Scale(w.center, w.transform.lossyScale));
     }
 
-    private static GameObject[] Merge(GameObject[] a, List<GameObject> add)
+    internal static GameObject[] Merge(GameObject[] a, List<GameObject> add)
     {
         var l = new List<GameObject>(a ?? new GameObject[0]);
         foreach (GameObject g in add) { if (g != null && !l.Contains(g)) { l.Add(g); } }
@@ -2165,7 +2174,7 @@ public static class ACO_F35BInstaller
     }
 
     /// 렌더러들의 정점 중 가장 바깥(side −1 왼쪽 · +1 오른쪽) 점(기체 기준).
-    private static Vector3 WingTip(IEnumerable<Renderer> rends, Transform eV, int side)
+    internal static Vector3 WingTip(IEnumerable<Renderer> rends, Transform eV, int side)
     {
         Vector3 best = Vector3.zero; float bx = 0f;
         foreach (Renderer r in rends)
@@ -2215,7 +2224,7 @@ public static class ACO_F35BInstaller
     }
 
     /// E 특수무장 묶음의 모양 표시(이름 · 자리 · 메시 · 재질 — 설치 도구가 넣는 F-35B 것은 뺀다). 무장 모형 스크립트가 묶음을 다시 만들면 바뀐다.
-    private static string GroupSig(Transform g)
+    internal static string GroupSig(Transform g)
     {
         uint h = 2166136261;
         void Mix(string s) { foreach (char ch in s) { h = (h ^ ch) * 16777619; } h = (h ^ '|') * 16777619; }

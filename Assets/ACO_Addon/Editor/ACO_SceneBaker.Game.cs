@@ -452,6 +452,7 @@ public partial class ACO_SceneBaker
             generator.LaserTower = poolRoot.GetComponentInChildren<ACO_LaserTower>(true);
             generator.LandShip = poolRoot.GetComponentInChildren<ACO_LandShip>(true);
             generator.Submarine = poolRoot.GetComponentInChildren<ACO_Submarine>(true);
+            generator.Ckw = poolRoot.GetComponentInChildren<ACO_Ckw>(true);   // 6-408
             generator.Hydras = poolRoot.GetComponentsInChildren<ACO_HydraBomber>(true);   // [0] 편대장 · [1] 윙맨(6-359)
             generator.Carrier = null;
             foreach (ACO_Warship ship in poolRoot.GetComponentsInChildren<ACO_Warship>(true)) { if (ship.ReservedForFleet) { generator.Carrier = ship; } }

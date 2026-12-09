@@ -5073,9 +5073,12 @@ MonoBehaviour:
   ReloadTime: 20
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 0
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -5091,6 +5094,7 @@ MonoBehaviour:
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 1169934157916941639}
   InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &3483748364959947278
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5496,7 +5500,7 @@ MonoBehaviour:
   Flares: {fileID: 8769319593781661187}
   RookieFlareChance: 0.19
   VeteranFlareChance: 0.75
-  AceFlareChance: 0.84
+  AceFlareChance: 0.6
   RespawnPoint: {fileID: 0}
   TargetLayers:
     serializedVersion: 2
@@ -30361,9 +30365,12 @@ MonoBehaviour:
   ReloadTime: 8
   LaunchSound: {fileID: 6872250746705845859}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 0
   RailFlyby: 1
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -30379,6 +30386,7 @@ MonoBehaviour:
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 1169934157916941639}
   InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &270526775820204490
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -35555,6 +35563,7 @@ MonoBehaviour:
   ShooterFlight: {fileID: 1169934157916941639}
   InheritShooterVelocity: 1
   ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 6
   EffectiveAngle: 3

@@ -130,6 +130,10 @@ namespace ACO
         private float _splashGrowStart;
 
         /// 발사하는 쪽이 SetActive(true) 직후 부른다.
+        /// 관전 폭탄 컷(6-405): 아직 날고 있는지(터지기 전), 지금 속도.
+        public bool IsFlying() { return _flying && !_exploded; }
+        public Vector3 GetVelocity() { return _velocity; }
+
         public void EnableWeapon()
         {
             _velocity = LaunchVelocity + transform.forward * LaunchSpeed;

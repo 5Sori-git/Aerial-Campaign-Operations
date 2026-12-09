@@ -15844,6 +15844,8 @@ MonoBehaviour:
   FireSound: {fileID: 3188550954408734169}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 4500
   FireStartAngle: 3
   EffectiveAngle: 1.5
@@ -15854,6 +15856,7 @@ MonoBehaviour:
   MinDamageInterval: 0.2
   MaxDamageInterval: 0.2
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -21401,8 +21404,10 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -21417,9 +21422,12 @@ MonoBehaviour:
   ReloadTime: 40
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 45
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -21434,6 +21442,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &7714075349621074743
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -22236,6 +22246,8 @@ MonoBehaviour:
   FireSound: {fileID: 2981782367405662467}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 2500
   FireStartAngle: 8
   EffectiveAngle: 2.5
@@ -22246,6 +22258,7 @@ MonoBehaviour:
   MinDamageInterval: 0.15
   MaxDamageInterval: 0.5
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -22572,8 +22585,10 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -22588,9 +22603,12 @@ MonoBehaviour:
   ReloadTime: 40
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 45
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -22605,6 +22623,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &7064782396416041345
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29105,6 +29125,8 @@ MonoBehaviour:
   FireSound: {fileID: 3327627036909882524}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 2500
   FireStartAngle: 8
   EffectiveAngle: 2.5
@@ -29115,6 +29137,7 @@ MonoBehaviour:
   MinDamageInterval: 0.15
   MaxDamageInterval: 0.5
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -29320,6 +29343,7 @@ MonoBehaviour:
     SerializationNodes: []
   _udonSharpBackingUdonBehaviour: {fileID: 3144281973203362080}
   TargetHealth: {fileID: 647863744145982482}
+  BaseHealth: 0
   Hostile: 0
   TargetName: Flagship
   Role: 3

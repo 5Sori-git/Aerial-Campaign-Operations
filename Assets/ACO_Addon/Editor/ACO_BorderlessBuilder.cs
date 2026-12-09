@@ -58,7 +58,7 @@ public static partial class ACO_PrefabBuilder
         health.Health = 5000f;
         ai.BaseHealth = 5000f;   // 숙련도 배율을 받지 않는다
         ai.Flares.FlareSalvos = 12;
-        ai.AceFlareChance = 1f;
+        ai.AceFlareChance = 0.6f;   // 6-423(사용자 2026-12-07): 보스 0.6 통일
         ai.Flight.MaxBoost = 2.2f;   // 2단계 급가속 이탈(ACO_Borderless.EscapeBoost) 상한 — 동기화 예측도 이 값까지 본다
 
         // 기체 모델(Models/LaserAce/ACO_LaserAce.fbx — Tools/aco_laser_ace_model.py): 동체 메시를 Model에, 포드 앞머리(고정)는 그 자식.

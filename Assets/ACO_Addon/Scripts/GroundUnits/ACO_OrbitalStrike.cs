@@ -17,8 +17,8 @@ namespace ACO
         [Header("빛줄기")]
         [Tooltip("내려오는 빛줄기(월드 좌표 LineRenderer, 점 2개)")]
         public LineRenderer Streak;
-        [Tooltip("빛줄기가 시작하는 높이(m) — 땅에서")]
-        public float StreakAltitude = 40000f;
+        [Tooltip("빛줄기가 시작하는 높이(m) — 땅에서. StrikeFallTime 동안 일정한 속도로 내려온다(80km / 4초 = 초속 20km)")]
+        public float FallAltitude = 80000f;
         [Tooltip("빛줄기 꼬리 길이(m)")]
         public float StreakLength = 9000f;
         public float StreakWidth = 60f;
@@ -68,9 +68,9 @@ namespace ACO
             Vector3 point = Ground(Phase.GetStrikePoint());
             if (left > 0)
             {
-                // 내려오는 중: 머리가 StreakAltitude에서 땅까지 곧게
+                // 내려오는 중: 머리가 FallAltitude에서 땅까지 곧게, 일정한 속도로(땅 가까이서 느려지지 않는다)
                 float k = Mathf.Clamp01(left / Mathf.Max(Phase.StrikeFallTime * 1000f, 1f));
-                float head = StreakAltitude * k * k;
+                float head = FallAltitude * k;
                 SetStreak(true);
                 if (Streak)
                 {

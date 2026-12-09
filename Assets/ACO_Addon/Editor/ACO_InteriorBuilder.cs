@@ -31,6 +31,7 @@ public static class ACO_InteriorBuilder
     private const string LayoutPath = "Assets/ACO_Addon/Models/Interior/ACO_Interior_Layout.txt";
     private const string RoomsPath = "Assets/ACO_Addon/Models/Interior/ACO_Interior_Rooms.txt";
     private const string InteriorShader = "ACO/Interior";
+    private const string LedSignShader = "ACO/LedSign";   // 후원 자판기 LED 간판(6-451)
     private const string TextureDir = "Assets/ACO_Addon/Textures/Interior";
     private const string Tool = "Tools/aco_interior_models.py";
     private const string ClockScript = "Assets/ACO_Addon/Scripts/Environment/ACO_WallClock.cs";
@@ -124,12 +125,12 @@ public static class ACO_InteriorBuilder
     // 자체 발광: 알베도에 곱한다. 형광등은 블룸이 걸릴 만큼 밝다
     private static readonly Dictionary<string, float> Emission = new Dictionary<string, float>
     {
-        { "tube", 3f }, { "led", 2f }, { "exit", 2.5f }, { "tvscreen", 1f },
+        { "tube", 3f }, { "led", 2f }, { "exit", 2.5f }, { "tvscreen", 1f }, { "vendglow", 1.3f },
     };
     // 다른 재질의 텍스처를 함께 쓰는 재질
     private static readonly Dictionary<string, string> SharedTexture = new Dictionary<string, string>
     {
-        { "exit", "sign" },
+        { "exit", "sign" }, { "vendglow", "vendled" },   // 후원 자판기 LED 간판(6-451) — 페이지가 쌓인 텍스처
     };
 
     // 거칠기, 금속성. 렌더 확인에 쓴 값과 같다
@@ -143,7 +144,7 @@ public static class ACO_InteriorBuilder
         { "mat", new Vector2(0.7f, 0f) }, { "keys", new Vector2(0.5f, 0f) }, { "ball", new Vector2(0.15f, 0f) }, { "bed", new Vector2(0.8f, 0f) },
         { "blanket", new Vector2(0.8f, 0f) }, { "gold", new Vector2(0.3f, 0.8f) }, { "silver", new Vector2(0.3f, 0.8f) }, { "canvas", new Vector2(0.8f, 0f) },
         { "orange", new Vector2(0.6f, 0f) }, { "webbing", new Vector2(0.8f, 0f) }, { "glass", new Vector2(0.1f, 0f) }, { "curtain", new Vector2(0.85f, 0f) },
-        { "exit", new Vector2(0.35f, 0f) },
+        { "exit", new Vector2(0.35f, 0f) }, { "vend", new Vector2(0.45f, 0f) }, { "vendglow", new Vector2(0.35f, 0f) },
     };
     private const float GlassAlpha = 0.14f;
 
@@ -1182,6 +1183,12 @@ public static class ACO_InteriorBuilder
     {
         string path = $"{MeshDir}/ACO_IntMat_{name}.mat";
         Shader shader = Shader.Find(name == "glass" ? "Standard" : InteriorShader);
+        if (name == "vendglow")
+        {
+            Shader led = Shader.Find(LedSignShader);   // 없으면 ACO/Interior 정지 간판(첫 페이지만 보이게 아래에서 텍스처 비율을 맞춘다)
+            if (led != null) { shader = led; }
+            else { Debug.LogWarning($"[ACO] 셰이더 {LedSignShader}를 찾지 못해 자판기 간판을 정지 화면으로 둡니다."); }
+        }
         if (shader == null) { throw new InvalidOperationException($"[ACO] 셰이더 {InteriorShader}를 찾지 못했습니다. 컴파일이 끝난 뒤 다시 실행하세요."); }
         Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m == null)
@@ -1204,6 +1211,12 @@ public static class ACO_InteriorBuilder
         Vector2 surface = Surfaces.TryGetValue(name, out Vector2 known) ? known : new Vector2(0.6f, 0f);
         m.SetFloat("_Glossiness", 1f - surface.x);
         m.SetFloat("_Metallic", surface.y);
+        if (name == "vendglow")
+        {
+            bool isLed = shader.name == LedSignShader;
+            m.mainTextureScale = isLed ? Vector2.one : new Vector2(1f, 360f / 2048f);
+            m.mainTextureOffset = Vector2.zero;
+        }
         if (name == "glass") { MakeTransparent(m); }
         else { m.SetColor("_EmissionColor", Color.white * (Emission.TryGetValue(name, out float glow) ? glow : 0f)); }
         EditorUtility.SetDirty(m);

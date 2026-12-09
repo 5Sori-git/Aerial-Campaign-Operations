@@ -142,7 +142,7 @@ public static class ACO_RoundelBuilder
             for (int i = 0; i < vd.Roundels.Length; i++)
             {
                 Renderer r = vd.Roundels[i];
-                if (r == null || !r.name.EndsWith(ACO_F35BMarks.Suffix)) { continue; }
+                if (r == null || !(r.name.EndsWith(ACO_F35BMarks.Suffix) || r.name.EndsWith(ACO_F14Marks.Suffix))) { continue; }   // 다른 형식 판(F-35B · F-14 — 6-448)
                 keepR.Add(r);
                 keepB.Add(vd.RoundelBits != null && i < vd.RoundelBits.Length ? vd.RoundelBits[i] : 0);
                 keepM.Add(vd.RoundelTypeMasks != null && i < vd.RoundelTypeMasks.Length ? vd.RoundelTypeMasks[i] : 0);
@@ -183,7 +183,7 @@ public static class ACO_RoundelBuilder
             for (int i = 0; i < studio.PreviewRoundels.Length; i++)
             {
                 Renderer r = studio.PreviewRoundels[i];
-                if (r == null || !r.name.EndsWith(ACO_F35BMarks.Suffix)) { continue; }
+                if (r == null || !(r.name.EndsWith(ACO_F35BMarks.Suffix) || r.name.EndsWith(ACO_F14Marks.Suffix))) { continue; }   // 다른 형식 판(F-35B · F-14 — 6-448)
                 allR.Add(r);
                 allB.Add(studio.PreviewRoundelBits != null && i < studio.PreviewRoundelBits.Length ? studio.PreviewRoundelBits[i] : 0);
             }

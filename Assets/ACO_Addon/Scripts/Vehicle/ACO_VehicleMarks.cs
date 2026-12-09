@@ -139,6 +139,15 @@ namespace ACO
             Refresh();
         }
 
+        /// 격납고 샘플: 미리보기 형식이 표시를 지원하지 않으면(F-14 — 6-411) 데칼 스튜디오가 숨긴다.
+        public void SetPreviewHidden(bool hidden)
+        {
+            if (hidden == _previewHidden) { return; }
+            _previewHidden = hidden;
+            Refresh();
+        }
+        private bool _previewHidden;
+
         void Update()
         {
             _timer -= Time.deltaTime;
@@ -170,6 +179,7 @@ namespace ACO
             }
             if (!Utilities.IsValid(pilot)) { show = false; }
             if (Airframe != null && !Airframe.MarksAllowed()) { show = false; }   // 마킹을 지원하지 않는 기체 형식(6-374)
+            if (preview && _previewHidden) { show = false; }                       // 샘플: 꾸미기를 지원하지 않는 미리보기 형식(F-14 — 6-411)
             int type = Airframe != null ? Airframe.CurrentType() : _previewType;
             if (type != _type) { _type = type; _typeDirty = true; }
             SetShown(show);

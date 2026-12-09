@@ -108,17 +108,17 @@ public static partial class ACO_HUDBuilder
         { "tut.pk.i4.body", "책상 위 고글을 얼굴에 대면(데스크톱은 집기) UAV나 조종사 시점으로 봅니다. UAV 시점에서는 트리거로 바라보는 지점의 좌표를 찍을 수 있습니다", "Bring the goggles on the desk to your face (desktop: pick them up) to watch from the UAV or a pilot. In the UAV view, pull the trigger to mark the coordinates you are looking at", "机の上のゴーグルを顔に近づけると(デスクトップは持つだけ)UAVやパイロットの視点で見られます。UAV視点ではトリガーで見ている地点の座標を指定できます" },
         { "tut.pk.note", "비행하지 않고 CIC 도구만 써도 보상의 20%를 받습니다. 도구의 쿨타임은 모두가 함께 씁니다", "Players who only use the CIC tools without flying still get 20% of the reward. Tool cooldowns are shared by everyone", "出撃せずCICツールだけを使っても報酬の20%を受け取れます。ツールのクールタイムは全員共通です" },
 
-        { "tut.pw.title", "6 / 10   F/A-18F 후방석(WSO)", "6 / 10   F/A-18F Back Seat (WSO)", "6 / 10   F/A-18F 後席(WSO)" },
-        { "tut.pw.where", "브리핑실 명단 카드 · F형 후방석", "Briefing roster card · F/A-18F back seat", "ブリーフィング名簿カード · F型後席" },
-        { "tut.pw.i1.title", "2인승으로 바꾸기", "Switch to the Two-Seater", "複座に切り替え" },
-        { "tut.pw.i1.body", "명단 카드의 기체 버튼으로 내 슬롯을 2인승 F/A-18F로 바꿉니다. 무장 · 강화 · 데칼은 그대로입니다", "Use the aircraft button on your roster card to switch your slot to the two-seat F/A-18F. Weapons, upgrades and decals stay the same", "名簿カードの機体ボタンで自分のスロットを複座のF/A-18Fに切り替えます。兵装・強化・デカールはそのままです" },
-        { "tut.pw.i2.title", "후방석 타기", "Ride in the Back Seat", "後席に乗る" },
-        { "tut.pw.i2.body", "F형이 출격하면 명단에 없는 사람이 그 카드를 눌러 후방석에 탑니다(비행 중에도). 공중이나 항모 밖에서 내리면 브리핑실로 돌아옵니다", "Once an F/A-18F has launched, a player who is not on the roster can tap its card to ride in the back seat, even in flight. Leaving in the air or away from the carrier returns you to the briefing room", "F型が出撃したら、名簿に入っていない人がそのカードを押して後席に乗れます（飛行中でも）。空中や空母の外で降りるとブリーフィングルームに戻ります" },
-        { "tut.pw.i3.title", "후방석 미사일", "Back-Seat Missiles", "後席ミサイル" },
-        { "tut.pw.i3.body", "바라보는 방향으로 락온하고 오른쪽 트리거(데스크톱 스페이스)로 쏩니다. 2슬롯이고, 쏜 뒤 1초 동안은 락온 각도 밖의 표적도 쫓아갑니다. 내 일반 미사일 강화가 적용됩니다", "Lock on wherever you look and fire with the right trigger (Space on desktop). Two slots, and for 1 second after launch the missile also chases targets outside the lock angle. Your own standard missile upgrades apply", "見ている方向にロックオンし、右トリガー（デスクトップはスペース）で発射します。2スロットで、発射後1秒間はロックオン角度の外の目標も追いかけます。自分の通常ミサイル強化が適用されます" },
+        { "tut.pw.title", "6 / 10   후방석 (F/A-18F · F-14)", "6 / 10   Back Seat (F/A-18F · F-14)", "6 / 10   後席（F/A-18F · F-14）" },
+        { "tut.pw.where", "브리핑실 명단 카드 · 2인승 후방석", "Briefing roster card · two-seater back seat", "ブリーフィング名簿カード · 複座の後席" },
+        { "tut.pw.i1.title", "후방석 타기", "Ride in the Back Seat", "後席に乗る" },
+        { "tut.pw.i1.body", "명단 카드의 기체 버튼으로 내 슬롯을 2인승(F/A-18F · F-14)으로 바꿀 수 있습니다. 2인승이 출격하면 명단에 없는 사람이 그 카드를 눌러 후방석에 탑니다(비행 중에도). 공중이나 항모 밖에서 내리면 브리핑실로 돌아옵니다", "Use the aircraft button on your roster card to switch your slot to a two-seater (F/A-18F · F-14). Once it launches, a player not on the roster can tap its card to ride in the back seat, even in flight. Leaving in the air or away from the carrier returns you to the briefing room", "名簿カードの機体ボタンで自分のスロットを複座（F/A-18F · F-14）に切り替えられます。複座が出撃したら、名簿に入っていない人がそのカードを押して後席に乗れます（飛行中でも）。空中や空母の外で降りるとブリーフィングルームに戻ります" },
+        { "tut.pw.i2.title", "F/A-18F 후방석 미사일", "F/A-18F Back-Seat Missiles", "F/A-18F 後席ミサイル" },
+        { "tut.pw.i2.body", "바라보는 방향으로 락온하고 왼쪽 트리거(데스크톱 F)로 다른 적으로 바꾸며, 오른쪽 트리거(데스크톱 스페이스)로 쏩니다. 쏜 뒤 2초 동안은 락온 각도 밖의 표적도 쫓아갑니다. 일반 미사일 강화가 적용됩니다", "Lock on wherever you look, switch to another enemy with the left trigger (F on desktop), and fire with the right trigger (Space on desktop). For 2 seconds after launch the missile also chases targets outside the lock angle. Standard missile upgrades apply", "見ている方向にロックオンし、左トリガー（デスクトップはF）で別の敵に切り替え、右トリガー（デスクトップはスペース）で発射します。発射後2秒間はロックオン角度の外の目標も追いかけます。通常ミサイル強化が適用されます" },
+        { "tut.pw.i3.title", "F-14 피닉스", "F-14 Phoenix", "F-14 フェニックス" },
+        { "tut.pw.i3.body", "위 화면 레이더 스코프에서 왼쪽 스틱(데스크톱 WASD)으로 커서를 옮기고 왼쪽 트리거(F)로 락온 · 전환, 오른쪽 트리거(스페이스)로 쏩니다. 30 km까지 닿지만 스스로 추적하기 전까지 표적을 기수 45° 원 안에 둬야 합니다. 특수 대공 강화가 적용됩니다", "Move the cursor on the upper radar scope with the left stick (WASD on desktop), lock and switch with the left trigger (F), and fire with the right trigger (Space). Range is 30 km, but keep the target in the 45° nose circle until the missile tracks on its own. Special anti-air upgrades apply", "上の画面のレーダースコープで左スティック（デスクトップはWASD）でカーソルを動かし、左トリガー（F）でロックオン・切り替え、右トリガー（スペース）で発射します。射程30 km、自分で追尾するまで目標を機首45°の円の中に保ちます。特殊対空強化が適用されます" },
         { "tut.pw.i4.title", "후방석 화면", "Back-Seat Displays", "後席の画面" },
-        { "tut.pw.i4.body", "앞을 보면 HUD가 보이고, 계기판에는 작전 지도 · RWR · 미션 상황 · 전방 카메라가 나옵니다. 후방석에 앉은 사람에게만 보입니다", "Look ahead to see the HUD. The panels show the tactical map, RWR, mission status and a forward camera. Only the back-seat rider sees them", "前を見るとHUDが見え、計器盤には作戦地図・RWR・ミッション状況・前方カメラが表示されます。後席に座った人にだけ見えます" },
-        { "tut.pw.note", "후방석만 타도 보상의 50%를 받습니다(격추 패널티 없음). 후방석 격추는 누적 격추와 후방석 칭호에 기록됩니다", "Riding only in the back seat still earns 50% of the reward, with no shoot-down penalty. Back-seat kills count toward your total kills and the back-seat titles", "後席に乗るだけでも報酬の50%を受け取れます（被撃墜ペナルティなし）。後席での撃墜は累計撃墜と後席の称号に記録されます" },
+        { "tut.pw.i4.body", "앞을 보면 HUD가 보이고, 계기판에 작전 지도 · RWR이 나옵니다. F/A-18F는 전방 카메라, F-14는 레이더 스코프가 함께 나옵니다. 후방석에 앉은 사람에게만 보입니다", "Look ahead to see the HUD. The panels show the tactical map and RWR, plus a forward camera on the F/A-18F or the radar scope on the F-14. Only the back-seat rider sees them", "前を見るとHUDが見え、計器盤には作戦地図・RWRが表示されます。F/A-18Fは前方カメラ、F-14はレーダースコープも表示されます。後席に座った人にだけ見えます" },
+        { "tut.pw.note", "후방석만 타도 보상의 50%를 받습니다(격추 패널티 없음). 후방석 격추는 누적 격추와 후방석 칭호에 기록됩니다.\n<color=#F0FFF4>후방석 조작법은 로드아웃 패널 기종 탭에서 특성 옆 <b>?</b>를 누르면 볼 수 있습니다</color>", "Riding only in the back seat still earns 50% of the reward, with no shoot-down penalty. Back-seat kills count toward your total kills and the back-seat titles.\n<color=#F0FFF4>For back-seat controls, press <b>?</b> next to the traits on the LOADOUT panel's aircraft tab</color>", "後席に乗るだけでも報酬の50%を受け取れます（被撃墜ペナルティなし）。後席での撃墜は累計撃墜と後席の称号に記録されます。\n<color=#F0FFF4>後席の操作方法は、ロードアウトパネルの機種タブで特性の横の<b>?</b>を押すと確認できます</color>" },
 
         { "tut.pc.title", "7 / 10   기체 꾸미기", "7 / 10   Customize Your Aircraft", "7 / 10   機体のカスタマイズ" },
         { "tut.pc.where", "격납고 · 꾸미기 코너", "Hangar · Customization corner", "格納庫 · カスタマイズコーナー" },
@@ -620,7 +620,7 @@ public static partial class ACO_HUDBuilder
     // 5 CIC 작전 지원(6-279): 기체 꾸미기 쪽과 같은 짜임 — 왼쪽 CIC 작전 테이블 · 도구 패널 사진(tut_cicops.png) + 아래 안내, 오른쪽 항목 4개
     private static void BuildTutPageCic(RectTransform p, TMP_FontAsset font) { BuildTutPagePhotoItems(p, font, "tut.pk", "cicops"); }
 
-    // 6 F/A-18F 후방석(6-366): 왼쪽 후방석 시점 사진(tut_wso.png — 플레이 중 후방석에 앉아 찍은 것) + 아래 안내, 오른쪽 항목 4개(5쪽과 같은 짜임)
+    // 6 후방석(6-366 · F-14 함께 6-439): 왼쪽 후방석 시점 사진(tut_wso.png — 플레이 중 후방석에 앉아 찍은 것) + 아래 안내, 오른쪽 항목 4개(5쪽과 같은 짜임)
     private static void BuildTutPageWso(RectTransform p, TMP_FontAsset font) { BuildTutPagePhotoItems(p, font, "tut.pw", "wso"); }
 
     // 6 기체 꾸미기(사용자 요청): 왼쪽 격납고 꾸미기 코너 사진(tut_custom.png) + 아래 안내, 오른쪽 항목 4개(굵은 이름 + 설명)

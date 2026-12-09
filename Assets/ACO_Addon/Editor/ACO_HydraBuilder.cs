@@ -238,9 +238,10 @@ public static partial class ACO_PrefabBuilder
 
     /// 무장 공통: 공중 표적(락온 마커 29층) · 움직이는 받침에 맞춘 조준 · 요격 기본값을 Bake가 덮지 않게. 배 쪽은 z축으로 뒤집는다(앞은 그대로 앞).
     /// 겉모양은 새 모델(받침 · 회전부 · 상하부 — 회전 축 자리를 모델에 맞춘다), 판정 상자도 모델 크기로. 레이저면 예광탄 대신 붉은 빔 · 쏘는 동안 밝은 렌즈.
-    private static ACO_AAGunSite HydraGunBase(Transform parts, string name, Vector3 pos, bool belly, bool laser, ACO_HydraBomber bomber, Material bodyMat, Material lensMat, Material lensHotMat)
+    /// C.K.W(ACO_CkwBuilder)도 쓴다: mount = 장착 자세(null이면 belly로), scale = 크기, ckw = 탄이 물려받을 속도.
+    private static ACO_AAGunSite HydraGunBase(Transform parts, string name, Vector3 pos, bool belly, bool laser, ACO_HydraBomber bomber, Material bodyMat, Material lensMat, Material lensHotMat, Quaternion? mount = null, float scale = 1f, ACO_Ckw ckw = null)
     {
-        GameObject part = NewTurret(TurretCiws, name, parts, pos, belly ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.identity, 1f);
+        GameObject part = NewTurret(TurretCiws, name, parts, pos, mount ?? (belly ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.identity), scale);
         SetAirTarget(part);
         ACO_AAGunSite aa = part.GetComponent<ACO_AAGunSite>();
         aa.MountRelativeAim = true;
@@ -251,7 +252,7 @@ public static partial class ACO_PrefabBuilder
         aa.SleepMargin = 0f;
         aa.InterceptDefaultsApplied = true;
         ACO_NPCGun gun = aa.Gun;
-        if (gun != null) { gun.ShooterPlatform = bomber; }
+        if (gun != null) { gun.ShooterPlatform = bomber; gun.ShooterCkw = ckw; }
 
         HideTurretLook(part);
         string k = laser ? "LCW" : "GUN";
@@ -292,9 +293,9 @@ public static partial class ACO_PrefabBuilder
     }
 
     /// 방어 기총(1.5km): 플레이어를 노린다 — 리드 계산은 폭격기 속도를 물려받은 탄 기준(예광탄 파티클도 Inherit Velocity 1).
-    private static ACO_AAGunSite AddHydraGun(Transform parts, string name, Vector3 pos, bool belly, ACO_HydraBomber bomber, Material bodyMat)
+    private static ACO_AAGunSite AddHydraGun(Transform parts, string name, Vector3 pos, bool belly, ACO_HydraBomber bomber, Material bodyMat, Quaternion? mount = null, float scale = 1f, ACO_Ckw ckw = null)
     {
-        ACO_AAGunSite aa = HydraGunBase(parts, name, pos, belly, false, bomber, bodyMat, null, null);
+        ACO_AAGunSite aa = HydraGunBase(parts, name, pos, belly, false, bomber, bodyMat, null, null, mount, scale, ckw);
         aa.MarkerLabel = "GUN";
         aa.InterceptProtectLayers = 0;
         aa.DetectRange = 1700f;
@@ -304,10 +305,10 @@ public static partial class ACO_PrefabBuilder
     }
 
     /// 레이저 CIWS(6-359): LUNA UAV 요격과 같은 방식 — 2km 안에서 폭격기 부위(29층 마커)를 노린 미사일 하나를 약 1.5초(반응 0.4 + 격추 1.1) 빔으로 붙잡아 떨어뜨린다.
-    /// 비행기는 노리지 않는다(TargetLayers 0, 피해 0 — 빔은 연출). 쏜 뒤 1.5초 쉰다. 따로 부술 수 있다(체력은 포대 그대로).
-    private static ACO_AAGunSite AddHydraLaserCiws(Transform parts, string name, Vector3 pos, bool belly, ACO_HydraBomber bomber, Material bodyMat, Material lensMat, Material lensHotMat)
+    /// 비행기는 노리지 않는다(TargetLayers 0, 피해 0 — 빔은 연출). 쏜 뒤 6초 쉰다(6-432 — 예전 1.5초). 따로 부술 수 있다(체력은 포대 그대로).
+    private static ACO_AAGunSite AddHydraLaserCiws(Transform parts, string name, Vector3 pos, bool belly, ACO_HydraBomber bomber, Material bodyMat, Material lensMat, Material lensHotMat, Quaternion? mount = null, float scale = 1f, ACO_Ckw ckw = null)
     {
-        ACO_AAGunSite aa = HydraGunBase(parts, name, pos, belly, true, bomber, bodyMat, lensMat, lensHotMat);
+        ACO_AAGunSite aa = HydraGunBase(parts, name, pos, belly, true, bomber, bodyMat, lensMat, lensHotMat, mount, scale, ckw);
         aa.MarkerLabel = "L-APS";   // 레이저 능동 방어 체계(사용자 이름 — 함선 기관포 CIWS와 구별)
         aa.TargetLayers = 0;
         aa.RequireLineOfSight = false;
@@ -319,7 +320,7 @@ public static partial class ACO_PrefabBuilder
         aa.DefenseRadius = 160f;   // 몸체(길이 185m — 가운데에서 끝까지 약 95m) · 엔진은 덮고 디코이(300m 뒤)는 못 덮는다
         aa.InterceptReactionTime = 0.4f;
         aa.InterceptKillTime = 1.1f;
-        aa.InterceptCooldown = 1.5f;
+        aa.InterceptCooldown = 6f;   // 6-432: 1.5 → 6(사용자 2026-12-07 "L-aps도 ciws처럼 쿨타임 설정을 좀 길게" → "쿨타임을 6초로")
         aa.OtherDefenseFactor = 1f;
         aa.InterceptTuneVersion = ACO_SceneBaker.CiwsTuneVersion;
         // 위 · 아래 두 문이 겹치지 않게(사용자 "두 문이 안 겹치게" · "가까이 붙으면 사각으로 봐주자"): 아래 한계를 폭격기 중심 높이(루트 y = 0)에서
@@ -340,9 +341,9 @@ public static partial class ACO_PrefabBuilder
 
     /// VLS(6-359): 동체 · 날개에 묻히는 판(새 모델) — 포대 프리팹의 덮개 · 발사 칸 자리를 판의 2 × 2 칸에 맞춘다(덮개는 바깥 경첩, 왼쪽 칸은 y 180°).
     ///  fixedLauncher = 날개 런처(사용자 "파괴 안 되는 걸로"): 판정 상자 · 락온 마커를 끄고(표적 마커 · 레이더에 안 나온다) 함선 부위 목록에도 넣지 않는다 — 폭격기가 스폰 · 추락 때 직접 켜고 끈다.
-    private static ACO_SAMSite AddHydraVlsPanel(Transform parts, string name, Vector3 pos, float yaw, bool fixedLauncher, ACO_HydraBomber bomber, Material bodyMat)
+    private static ACO_SAMSite AddHydraVlsPanel(Transform parts, string name, Vector3 pos, float yaw, bool fixedLauncher, ACO_HydraBomber bomber, Material bodyMat, Quaternion? mount = null, float scale = 1f, ACO_Ckw ckw = null)
     {
-        GameObject part = NewTurret(TurretVls, name, parts, pos, Quaternion.Euler(0f, yaw, 0f), 1f);
+        GameObject part = NewTurret(TurretVls, name, parts, pos, mount ?? Quaternion.Euler(0f, yaw, 0f), scale);
         ACO_SAMSite sam = part.GetComponent<ACO_SAMSite>();
         HideTurretLook(part);
         var looks = new List<GameObject> { HydraTurretPiece(part.transform, "VLS_Panel", bodyMat) };
@@ -377,7 +378,7 @@ public static partial class ACO_PrefabBuilder
         sam.MinTargetAltitude = -100000f;
         sam.SleepMargin = 0f;
         sam.RequireLineOfSight = false;   // 수직 발사 — 자기 동체 · 날개에 시선이 걸리지 않게
-        if (ml != null) { ml.InheritPlatform = bomber; ml.LockTime = 2f; ml.BurstGap = 0.4f; }
+        if (ml != null) { ml.InheritPlatform = bomber; ml.InheritCkw = ckw; ml.LockTime = 2f; ml.BurstGap = 0.4f; }
         if (fixedLauncher)
         {
             box.enabled = false;

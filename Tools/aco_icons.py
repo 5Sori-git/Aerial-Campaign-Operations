@@ -1128,12 +1128,53 @@ def i_rec_wso_best(c):
     fill_poly(c, star_pts(82, 40, 17, 7.5))
 
 
+def _poly_sd(pts, x, y):  # 다각형 부호 거리(안 = 음수)
+    n = len(pts); inside = False; d = 1e9; j = n - 1
+    for i in range(n):
+        xi, yi = pts[i]; xj, yj = pts[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        dd = seg_dist(x, y, xi, yi, xj, yj)
+        if dd < d: d = dd
+        j = i
+    return -d if inside else d
+
+
+def _solid(c, pts, gap=0.0):
+    # 채운 다각형 — gap > 0이면 둘레를 먼저 지워 앞에 놓인 조각처럼 틈을 낸다
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    if gap > 0:
+        c.cut(min(xs) - gap, min(ys) - gap, max(xs) + gap, max(ys) + gap, lambda x, y: c.cov(_poly_sd(pts, x, y) - gap))
+    c.region(min(xs), min(ys), max(xs), max(ys), lambda x, y: c.cov(_poly_sd(pts, x, y)))
+
+
+def i_rec_supporter(c):
+    # 후원 칭호 수호천사(6-451, 사용자 스케치): 각진 깃 네 장짜리 날개 한 쌍 + 가운데 세로로 긴 반짝임 둘 + 위 반짝임을 꿰는 고리
+    k = 100.0 / 1400.0                                  # 스케치(1536 × 1024 픽셀) → 단위
+    P = lambda x, y: (50 + (x - 768) * k, 52 + (y - 495) * k)
+    blades = [
+        [(102, 293), (262, 415), (497, 520), (556, 600), (697, 820), (520, 705), (400, 590), (150, 430)],
+        [(142, 480), (420, 578), (470, 642), (205, 590)],
+        [(300, 652), (488, 652), (528, 700), (395, 725)],
+        [(430, 757), (525, 712), (622, 778), (515, 797)],
+    ]
+    for sx in (1, -1):
+        for b in blades[::-1]:
+            _solid(c, [P(768 + sx * (x - 768), y) for x, y in b], 1.0)
+    poly(c, [P(768 + 247 * math.cos(math.radians(a)), 355 + 66 * math.sin(math.radians(a))) for a in range(0, 360, 6)], 3.0, True)
+    upper = [P(768, 165), P(796, 300), P(768, 488), P(740, 300)]
+    _solid(c, upper, 1.2)
+    lower = [P(768, 505), P(792, 616), P(900, 642), P(792, 668), P(768, 800), P(744, 668), P(636, 642), P(744, 616)]
+    _solid(c, lower, 0.0)
+
+
 REC_ICONS = [
     ("rec_level", i_rec_level), ("rec_clears", i_rec_clears), ("rec_clears5", i_rec_clears5), ("rec_kills", i_rec_kills),
     ("rec_flight", i_rec_flight), ("rec_cicbest", i_rec_cicbest), ("rec_cickills", i_rec_cickills), ("rec_boss", i_rec_boss),
     ("rec_boss_kill", i_rec_boss_kill), ("rec_boss_s", i_rec_boss_s), ("rec_boss_solo", i_rec_boss_solo), ("rec_boss_party", i_rec_boss_party),
     ("rec_role_multirole", i_rec_role_multirole), ("rec_role_arsenal", i_rec_role_arsenal),
     ("rec_wso_kills", i_rec_wso_kills), ("rec_wso_best", i_rec_wso_best),
+    ("rec_supporter", i_rec_supporter),
 ]
 
 ICONS = [

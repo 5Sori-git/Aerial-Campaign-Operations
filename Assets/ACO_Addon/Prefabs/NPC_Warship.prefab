@@ -260,6 +260,8 @@ MonoBehaviour:
   FireSound: {fileID: 6804649801502992557}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 3000
   FireStartAngle: 10
   EffectiveAngle: 3.5
@@ -1011,6 +1013,7 @@ MonoBehaviour:
   ExternalPose: 0
   PoseOwner: {fileID: 0}
   PartHullDamage: 0.05
+  PartHullDamages: []
   PartCheckInterval: 0.25
   PartSplashScale: 0.1
   CoreSplashScale: 0.4
@@ -6044,6 +6047,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -6058,9 +6062,12 @@ MonoBehaviour:
   ReloadTime: 20
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 12.5
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -6075,6 +6082,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &5747669620303658642
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6894,6 +6903,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -6908,9 +6918,12 @@ MonoBehaviour:
   ReloadTime: 40
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 13.6
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -6925,6 +6938,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &6439281385891657926
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12552,6 +12567,8 @@ MonoBehaviour:
   FireSound: {fileID: 4677614844350643310}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 1500
   FireStartAngle: 6
   EffectiveAngle: 2
@@ -14028,6 +14045,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -14042,9 +14060,12 @@ MonoBehaviour:
   ReloadTime: 40
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 13.6
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -14059,6 +14080,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &9053798258749120590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14474,6 +14497,8 @@ MonoBehaviour:
   FireSound: {fileID: 7730076139027156756}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 1500
   FireStartAngle: 6
   EffectiveAngle: 2
@@ -30516,6 +30541,7 @@ MonoBehaviour:
   CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -30530,9 +30556,12 @@ MonoBehaviour:
   ReloadTime: 20
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 12.5
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -30547,6 +30576,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &6008054952809757400
 MonoBehaviour:
   m_ObjectHideFlags: 0

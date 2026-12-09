@@ -2266,8 +2266,10 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 7221240357347946863, guid: 3dab051f8f580544abdcbaa9262e6151, type: 3}
   LaunchPoints:
@@ -2294,9 +2296,12 @@ MonoBehaviour:
   ReloadTime: 45
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 15.8
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -2327,6 +2332,8 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 0}
+  InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &520520302171364646
 MonoBehaviour:
   m_ObjectHideFlags: 0

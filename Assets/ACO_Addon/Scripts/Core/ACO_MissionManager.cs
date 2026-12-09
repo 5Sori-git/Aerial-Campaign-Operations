@@ -561,6 +561,8 @@ namespace ACO
         public float GetDeployTimeout() { return DeployTimeout; }
         public float GetObjectiveSettleTime() { return ObjectiveSettleTime; }
         public int GetPhaseStartMs() { return _phaseStartMs; }
+        /// 이번 페이즈를 고른 기준점(플레이어 중심 — 동기화, 모듈 Begin에 넘긴 값).
+        public Vector3 GetPhaseFocus() { return _phaseFocus; }
 
         /// 지금 페이즈 작전 지역(지형 장식) 이름. 없으면 "".
         public string GetPhaseSiteName() { return _phaseSite >= 0 && Generator != null ? Generator.GetSiteName(_phaseSite) : ""; }
@@ -667,6 +669,7 @@ namespace ACO
             {
                 Debug.Log("[ACO] " + m.GetName() + " 실패: " + m.GetFailText() + " — 미션 실패");
                 _failReason = FAIL_MODULE;
+                if (m.LingersOnFail() && _activeTag != 0) { ScheduleEscortRelease(now); }   // 모듈이 End에서 거두지 않는다 — 잠시 두었다가 거둔다
                 FinishMission(false, now);
                 return true;
             }
@@ -742,7 +745,7 @@ namespace ACO
             bool wavesLeft = _wavesSent < MaxWaves;
             float strength = Generator.CountAliveEnemies() / (float)_initialStrength;
             bool stalled = now - _lastProgressMs >= Mathf.RoundToInt(StallTime * 1000f);
-            if (_phaseActive && _phaseIndex != _bonusIndex && strength <= StallStrengthRatio && stalled && wavesLeft && cooldownOver)
+            if (_phaseActive && _phaseIndex != _bonusIndex && strength <= StallStrengthRatio && stalled && wavesLeft && cooldownOver && StallWavesAllowed())
             {
                 SendWave(REASON_STALL, now);
                 // 교착 웨이브도 "진행"으로 쳐서 StallTime마다 한 번씩만 나가게 한다.
@@ -928,6 +931,8 @@ namespace ACO
         {
             float mult = GetPhaseMultiplier(_phaseIndex);
             int bonus = 0;
+            int endType = GetCurrentPhaseType();
+            int holdMs = !failed && !skipped && IsModuleType(endType) ? Mathf.RoundToInt(Mathf.Max(GetModule(endType).ClearHoldTime(), 0f) * 1000f) : 0;   // 긴 격추 · 클리어 대사(스칼렛1)
             _lastPhaseFailed = failed;
             _lastPhaseSkipped = skipped;
             if (!failed && !skipped)
@@ -961,7 +966,7 @@ namespace ACO
                         _phaseCount++;
                         _mainClearMs = now;
                         if (_mainClearMs == 0) { _mainClearMs = 1; }
-                        _nextPhaseMs = now + Mathf.RoundToInt(PhaseTransitionDelay * 1000f);
+                        _nextPhaseMs = now + Mathf.RoundToInt(PhaseTransitionDelay * 1000f) + holdMs;
                         Debug.Log("[ACO] 보너스 페이즈가 붙었습니다: " + GetPhaseName(bonusType));
                         Publish();
                         return;
@@ -971,7 +976,7 @@ namespace ACO
                 Debug.Log("[ACO] 미션 클리어: 팀 점수 " + _teamScore + ", 랭크 " + GetRankLetter());
                 return;
             }
-            _nextPhaseMs = now + Mathf.RoundToInt(PhaseTransitionDelay * 1000f);
+            _nextPhaseMs = now + Mathf.RoundToInt(PhaseTransitionDelay * 1000f) + holdMs;
             Publish();
         }
 
@@ -1241,6 +1246,13 @@ namespace ACO
                 _rank = RANK_F;
             }
             Publish();
+        }
+
+        /// 지금 페이즈 모듈이 교착 웨이브를 받는가(6-407 스칼렛1은 증원 없음). 모듈이 아니면 받는다.
+        private bool StallWavesAllowed()
+        {
+            int type = GetCurrentPhaseType();
+            return !IsModuleType(type) || GetModule(type).StallWaves();
         }
 
         private void SendWave(int reason, int now)

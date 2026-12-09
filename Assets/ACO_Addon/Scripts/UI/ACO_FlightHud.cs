@@ -35,6 +35,8 @@ namespace ACO
         public ACO_DFUNC_Missile[] Missiles;
         [Tooltip("F형 후방석 미사일(6-362 · 6-363 — Vehicles와 같은 순서, 없으면 빈칸). 뒷자리에 앉으면 HUD가 이 무장의 잔탄 · 장전 막대를 보여 준다")]
         public ACO_DFUNC_Missile[] WsoMissiles;
+        [Tooltip("Bake가 넣는다: 기체별 F-14 RIO 피닉스(6-415 — RadarDesignate 후방석 모듈). 켜져 있으면 뒷자리 장전 막대 · 잔탄은 이것")]
+        public ACO_DFUNC_Missile[] WsoPhoenix;
         public ACO_DFUNC_Special[] Specials;
         [Tooltip("SUPPORT 다이얼(지원 호출 — BB/TNK 줄, 6-142)")]
         public ACO_DFUNC_Support[] Supports;
@@ -947,7 +949,7 @@ namespace ACO
             if (_passenger)
             {
                 // 뒷자리: 조종사가 고른 무장은 이 화면이 모른다 — 기수 십자만, 장전 막대 · 잔탄은 후방석 미사일
-                _selectedAco = WsoMissiles[v];
+                _selectedAco = RearMissile(v);
                 SetActive(GunCross, true);
                 SetActive(WSight, false);
                 SetActive(RocketCross, false);
@@ -1229,6 +1231,14 @@ namespace ACO
             return on ? text : "<alpha=#60>" + text + "<alpha=#FF>";
         }
 
+        /// 뒷자리 무장: F-14 RIO 피닉스가 켜져 있으면 그것, 아니면 후방석 미사일(6-415).
+        private ACO_DFUNC_Missile RearMissile(int v)
+        {
+            ACO_DFUNC_Missile p = WsoPhoenix != null && v < WsoPhoenix.Length ? WsoPhoenix[v] : null;
+            if (p != null && p.IsWsoActive()) { return p; }
+            return WsoMissiles[v];
+        }
+
         /// 잔탄 한 줄씩, 세 칸(쉐브론 | 이름 | 수)에 같은 줄 수로 나눠 쓴다: GUN(남은 초 × 초당 발사 수), MSL(기본 미사일), 특수무장 ID, 지원(BB/TNK — 장수·쿨타임·안내), FLR. 고른 무장 줄에 ">".
         private void BuildAmmo(int v)
         {
@@ -1238,8 +1248,8 @@ namespace ACO
             if (_passenger)
             {
                 // 뒷자리: 후방석 미사일 한 줄(6-363)
-                ACO_DFUNC_Missile wso = WsoMissiles[v];
-                AmmoText.text = "MSL\n";
+                ACO_DFUNC_Missile wso = RearMissile(v);
+                AmmoText.text = wso != null && wso.RadarDesignate ? "PHX\n" : "MSL\n";
                 if (AmmoMarkText) { AmmoMarkText.text = ">\n"; }
                 if (AmmoCountText) { AmmoCountText.text = (wso != null ? wso.GetAmmo().ToString() : "-") + "\n"; }
                 return;

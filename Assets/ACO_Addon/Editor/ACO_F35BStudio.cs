@@ -92,7 +92,7 @@ public static class ACO_F35BStudio
         foreach (Transform c in sample)
         {
             // 표시(ACO_Marks)는 켜 둔다 — 형식별 글자 묶음을 스스로 고른다(4d)
-            if (c == holder.transform || c.name == ACO_PaintInstaller.MeshKeepName || c.name == "ACO_Marks") { continue; }
+            if (c == holder.transform || c.name == ACO_PaintInstaller.MeshKeepName || c.name == "ACO_Marks" || c.name == ACO_F14Paint.HolderName) { continue; }   // F-14 미리보기는 스튜디오가 따로 켠다(6-412)
             notF35.Add(c.gameObject);   // F/A-18 미리보기 · 라운델(ACO_Roundels)
         }
         Undo.RecordObject(studio, "ACO F-35B preview");
@@ -125,6 +125,7 @@ public static class ACO_F35BStudio
         asset = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_AirframeInstaller.EPath);
         string marksLog = InstallMarks(studio, holder.transform, asset);
         string linkLog = LinkLoadouts();
+        linkLog += " " + ACO_F14Studio.InstallExtras();   // 위에서 데칼 키 · 형식 묶음을 3칸으로 다시 썼다 — F-14 칸을 다시(6-413)
         Debug.Log($"[ACO] F-35B 데칼 스튜디오 미리보기를 넣었습니다: 부품 {parts.Count}개 · {tris}삼각형, 끄는 묶음 {notF35.Count}개, 데칼 키 '{Key}'. "
             + $"무장 묶음 {weapons.Count}개(조각 {pieces}) · 열린 문 {(openBay != null ? "있음" : "없음")}. {marksLog} {linkLog} 도장 설치(샘플 빌드 지킴이) · Bake 하세요.");
     }
@@ -236,7 +237,7 @@ public static class ACO_F35BStudio
     }
 
     /// 렌더러의 지금 모양(스킨 포함)을 기체 기준 좌표의 메시로 — 도장 마스크(색 · UV2 · UV3)도 옮긴다.
-    private static Mesh BakeRenderer(Renderer r, Transform veh, string meshName)
+    internal static Mesh BakeRenderer(Renderer r, Transform veh, string meshName)
     {
         MeshFilter srcMf = r.GetComponent<MeshFilter>();
         Mesh src = r is SkinnedMeshRenderer s0 ? s0.sharedMesh : (srcMf != null ? srcMf.sharedMesh : null);
@@ -247,7 +248,7 @@ public static class ACO_F35BStudio
         {
             m = new Mesh();
             s.BakeMesh(m, true);
-            toWorld = Matrix4x4.TRS(s.transform.position, s.transform.rotation, Vector3.one);
+            toWorld = s.transform.localToWorldMatrix; // useScale: true = 축척 뺀 로컬 좌표 (F-14 모델 1.2)
         }
         else
         {

@@ -17,7 +17,7 @@ TEXTURE_DIR = os.path.join(ROOT, "Assets", "ACO_Addon", "Textures", "Interior")
 FBX_NAME = "ACO_Interior.fbx"
 FONT = "C:/Windows/Fonts/arialbd.ttf"
 # 재질 = (타일 크기 m, 노멀 맵 여부)
-TILES = {"wall": 1.0, "paint": 1.2, "white": 1.2, "deck": 1.2, "door": 1.2, "alum": 0.6, "steel": 0.6, "fabric": 0.35, "rubber": 0.5, "red": 0.6, "tube": 1.0, "diffuser": 1.0, "label": 1.0, "strip": 0.28, "blue": 0.6, "wood": 0.8, "screen": 1.0, "sign": 1.0, "cable": 0.3, "cork": 0.5, "print": 1.0, "led": 1.0, "mat": 0.5, "keys": 1.0, "ball": 0.1, "bed": 0.5, "blanket": 0.5, "glass": 1.0, "gold": 0.3, "silver": 0.3, "canvas": 0.5, "orange": 0.5, "webbing": 0.25, "curtain": 0.5, "exit": 1.0}
+TILES = {"wall": 1.0, "paint": 1.2, "white": 1.2, "deck": 1.2, "door": 1.2, "alum": 0.6, "steel": 0.6, "fabric": 0.35, "rubber": 0.5, "red": 0.6, "tube": 1.0, "diffuser": 1.0, "label": 1.0, "strip": 0.28, "blue": 0.6, "wood": 0.8, "screen": 1.0, "sign": 1.0, "cable": 0.3, "cork": 0.5, "print": 1.0, "led": 1.0, "mat": 0.5, "keys": 1.0, "ball": 0.1, "bed": 0.5, "blanket": 0.5, "glass": 1.0, "gold": 0.3, "silver": 0.3, "canvas": 0.5, "orange": 0.5, "webbing": 0.25, "curtain": 0.5, "exit": 1.0, "vend": 1.0, "vendglow": 1.0}
 CHAIR_LABELS = ("CO", "XO", "OPS", "MAINT", "SAFETY", "ADMIN", "INTEL", "LSO", "PILOT", "PILOT", "PILOT", "PILOT")
 
 
@@ -1328,6 +1328,276 @@ def breaker():
     return p
 
 
+# ── 후원 자판기: 블렌더 모델링(불리언으로 파고 베벨 모디파이어로 둥글린다) ──
+def _rr(x0, x1, a0, a1, r, n=4):
+    """둥근 사각 윤곽(평면 좌표 2개). r은 숫자 하나 또는 (우상, 좌상, 좌하, 우하) 4개."""
+    rs = r if isinstance(r, (tuple, list)) else (r, r, r, r)
+    out = []
+    for (cx, ca, a), q in zip(((x1, a1, 0), (x0, a1, 90), (x0, a0, 180), (x1, a0, 270)), rs):
+        cx = cx - q if a in (0, 270) else cx + q
+        ca = ca - q if a in (0, 90) else ca + q
+        for k in range(n + 1):
+            t = math.radians(a + k * 90 / n)
+            out.append((cx + math.cos(t) * q, ca + math.sin(t) * q))
+    return out
+
+
+def _prism(outline, axis, d0, d1):
+    """윤곽을 axis('y' — 윤곽은 x-z, 'z' — 윤곽은 x-y) 방향으로 d0~d1 민 닫힌 기둥."""
+    bm = bmesh.new()
+    def v(q, d):
+        return (q[0], d, q[1]) if axis == "y" else (q[0], q[1], d)
+    a = [bm.verts.new(v(q, d0)) for q in outline]
+    b = [bm.verts.new(v(q, d1)) for q in outline]
+    n = len(outline)
+    bm.faces.new(a)
+    bm.faces.new(b)
+    for k in range(n):
+        bm.faces.new([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def _ring_prism(outer, inner, y0, y1):
+    bm = bmesh.new()
+    rings = [[bm.verts.new((q[0], y, q[1])) for q in loop] for loop, y in ((outer, y0), (outer, y1), (inner, y1), (inner, y0))]
+    n = len(outer)
+    for a in range(4):
+        r0, r1 = rings[a], rings[(a + 1) % 4]
+        for k in range(n):
+            bm.faces.new([r0[k], r0[(k + 1) % n], r1[(k + 1) % n], r1[k]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def _cyl_bm(a, b, r, n=16, r2=None):
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=r, radius2=r2 if r2 is not None else r, depth=d.length)
+    q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    bmesh.ops.transform(bm, matrix=q.to_matrix().to_4x4(), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(a + b) / 2, verts=bm.verts)
+    return bm
+
+
+def _box_bm(a, b, bevel=0.0, segs=1):
+    c = [(a[i] + b[i]) / 2 for i in range(3)]
+    s = [abs(a[i] - b[i]) for i in range(3)]
+    return Part.cube(c, s, bevel, segs)
+
+
+def _tmp_obj(bm, mat):
+    me = bpy.data.meshes.new("vend_tmp")
+    bm.to_mesh(me)
+    bm.free()
+    m = bpy.data.materials.get("vend_" + mat) or bpy.data.materials.new("vend_" + mat)
+    me.materials.append(m)
+    o = bpy.data.objects.new("vend_tmp", me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def _solid(p, bm, mat, cuts=(), bevel=0.003, segs=3, angle=30):
+    """bm(재질 mat)에서 cuts[(bm, 재질)]를 불리언으로 파내고(파인 면은 자르개 재질), 각진 모서리를 베벨 모디파이어로 둥글려 p에 넣는다."""
+    base = _tmp_obj(bm, mat)
+    temps = [base]
+    for cbm, cmat in cuts:
+        c = _tmp_obj(cbm, cmat)
+        c.hide_render = True
+        temps.append(c)
+        m = base.modifiers.new("cut", 'BOOLEAN')
+        m.operation = 'DIFFERENCE'
+        m.solver = 'EXACT'
+        m.object = c
+        m.material_mode = 'TRANSFER'
+    if bevel > 0:
+        m = base.modifiers.new("bevel", 'BEVEL')
+        m.width = bevel
+        m.segments = segs
+        m.limit_method = 'ANGLE'
+        m.angle_limit = math.radians(angle)
+        m.use_clamp_overlap = True
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = base.evaluated_get(dg)
+    me = ev.to_mesh()
+    names = [s.name[5:] if s else mat for s in me.materials]
+    full = bmesh.new()
+    full.from_mesh(me)
+    ev.to_mesh_clear()
+    for i, name in enumerate(names):
+        if name in names[:i]:
+            continue
+        idx = {j for j, nm in enumerate(names) if nm == name}
+        b = full.copy()
+        bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index not in idx], context='FACES')
+        if b.faces:
+            bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4], quad_method='BEAUTY', ngon_method='BEAUTY')
+            p.add(name, b)
+        b.free()
+    full.free()
+    for o in temps:
+        me = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        bpy.data.meshes.remove(me)
+
+
+def vending():
+    """후원 자판기(6-451). 벽면 y = 0, 가운데가 원점, 바닥 z = 0. 폭 0.86, 문 앞면 y = 0.46(벽에서 5cm 띄운 슬림형), 높이 1.86.
+    몸통은 평면 모서리를 둥글린 기둥에 문 이음 홈 · 큰 화면 홈 · 배출구 · 조작판 홈 · 반환구 · 옆 환기구 · 옆 흰 띠를 불리언으로 파고 베벨로 둥글린다.
+    위에 앞으로 나온 조명 간판 상자(간판 면은 파인 화면), 큰 화면 둘레 은색 테, 배출구 속 밀개 덮개와 미끄럼판, 조작판(표시창, 동전 · 지폐 투입구, 빨간 버튼, 반환 단추),
+    자물쇠, 왼쪽 경첩, 받침 루버와 조절 발.
+    간판(ACO SUPPLY) · 가공의 음료 광고 띠(AFTERBURNER) · 안내 스티커 · 명판 · 옆면 스티커와 삐뚤게 붙인 포스터(Tools/aco_vend_poster.png)는 ACO_Int_vend 아틀라스(VEND_UV) 데칼이고 간판은 발광 재질 vendglow다.
+    캔버스 자리(앞면 y): 큰 화면 F-0.0205, 표시창 F+0.0035, 빨간 버튼 꼭대기 F+0.025."""
+    p = Part("Int_Vending")
+    F = 0.46          # 문 앞면
+    W = 0.43          # 몸통 반폭
+    WIN = (-0.37, 0.14, 0.6, 1.58)      # 큰 화면 구멍
+    BAY = (-0.37, 0.14, 0.17, 0.42)     # 배출구
+    PAN = (0.19, 0.39, 0.6, 1.58)       # 조작판
+    Pz = F - 0.006                      # 조작판 면
+
+    # 몸통
+    cuts = [
+        (_ring_prism(_rr(-W + 0.011, W - 0.011, 0.097, 1.628, 0.012), _rr(-W + 0.014, W - 0.014, 0.1, 1.625, 0.009), F - 0.005, F + 0.01), "rubber"),   # 문 이음 홈
+        (_prism(_rr(WIN[0], WIN[1], WIN[2], WIN[3], 0.02), "y", F - 0.022, F + 0.01), "rubber"),
+        (_prism(_rr(BAY[0], BAY[1], BAY[2], BAY[3], 0.025), "y", F - 0.15, F + 0.01), "rubber"),
+        (_prism(_rr(PAN[0], PAN[1], PAN[2], PAN[3], 0.02), "y", Pz, F + 0.01), "steel"),
+        (_prism(_rr(0.26, 0.36, 0.64, 0.74, 0.015), "y", F - 0.04, F + 0.01), "rubber"),        # 반환구
+    ]
+    for sx in (-1, 1):
+        cuts.append((Part.cube((sx * W, 0.18, 0.31), (0.016, 0.16, 0.22), 0.01, 2), "rubber"))  # 옆 환기구
+        cuts.append((_box_bm((sx * (W - 0.001), F - 0.125, 0.14), (sx * (W + 0.01), F - 0.065, 1.6)), "white"))  # 옆 흰 띠(1mm 상감)
+    _solid(p, _prism(_rr(-W, W, 0.05, F, (0.03, 0.03, 0.008, 0.008), 5), "z", 0.09, 1.835), "blue", cuts)
+    # 조명 간판 상자: 문 위로 3cm 나오고 간판 면이 8mm 파였다
+    _solid(p, _prism(_rr(-W - 0.004, W + 0.004, 0.05, F + 0.03, (0.034, 0.034, 0.008, 0.008), 5), "z", 1.63, 1.835), "blue",
+           [(_prism(_rr(-0.37, 0.37, 1.665, 1.795, 0.014), "y", F + 0.022, F + 0.05), "rubber")], 0.006, 3)
+    p.loop_ring("silver", _rr(-0.378, 0.378, 1.657, 1.803, 0.02), _rr(-0.37, 0.37, 1.665, 1.795, 0.014), F + 0.03, F + 0.033)
+    # 지붕 판
+    _solid(p, _box_bm((-W - 0.01, 0.04, 1.835), (W + 0.01, F + 0.042, 1.86)), "steel", (), 0.006, 3)
+    # 큰 화면: 파인 홈 바닥에 화면, 둘레 은색 테
+    p.span("screen", (WIN[0], F - 0.0225, WIN[2]), (WIN[1], F - 0.0205, WIN[3]))
+    p.loop_ring("silver", _rr(WIN[0] - 0.01, WIN[1] + 0.01, WIN[2] - 0.01, WIN[3] + 0.01, 0.03), _rr(WIN[0], WIN[1], WIN[2], WIN[3], 0.02), F, F + 0.004)
+    # 배출구: 둘레 은색 테, 바닥 미끄럼판, 위 경첩에 매달린 덮개(아래가 안으로 10° 기운다)
+    p.loop_ring("silver", _rr(BAY[0] - 0.012, BAY[1] + 0.012, BAY[2] - 0.012, BAY[3] + 0.012, 0.037), _rr(BAY[0], BAY[1], BAY[2], BAY[3], 0.025), F, F + 0.005)
+    p.box("steel", (-0.115, F - 0.08, 0.19), (0.49, 0.15, 0.016), 0.003, 1, Matrix.Rotation(math.radians(-10), 4, 'X'))
+    hinge = Vector((-0.115, F - 0.022, 0.405))
+    d = Vector((0, -math.sin(math.radians(10)), -math.cos(math.radians(10))))
+    p.box("steel", hinge + d * 0.075, (0.48, 0.005, 0.15), 0.002, 1, Matrix.Rotation(math.radians(-10), 4, 'X'))
+    p.box("rubber", hinge + d * 0.135 + Vector((0, 0.004, 0)), (0.16, 0.006, 0.018), 0.003, 2, Matrix.Rotation(math.radians(-10), 4, 'X'))
+    p.cyl("steel", (-0.365, hinge.y, hinge.z), (0.135, hinge.y, hinge.z), 0.006, 8)
+    # 문 경첩(왼쪽, 화면 쪽)과 자물쇠(오른쪽 아래)
+    for z0 in (0.2, 1.43):
+        _solid(p, _cyl_bm((-W + 0.004, F - 0.004, z0), (-W + 0.004, F - 0.004, z0 + 0.12), 0.011, 12), "steel", (), 0.003, 2)
+    _solid(p, _cyl_bm((0.29, F - 0.004, 0.5), (0.29, F + 0.008, 0.5), 0.024, 20), "steel", (), 0.003, 2)
+    _solid(p, _cyl_bm((0.29, F, 0.5), (0.29, F + 0.014, 0.5), 0.015, 20), "silver",
+           [(_box_bm((0.287, F + 0.006, 0.488), (0.293, F + 0.02, 0.512)), "rubber")], 0.002, 2)
+    # 조작판
+    _solid(p, _box_bm((0.215, Pz - 0.002, 1.42), (0.365, Pz + 0.008, 1.56)), "rubber", (), 0.004, 3)               # 표시창 테
+    p.span("screen", (0.225, Pz + 0.008, 1.43), (0.355, Pz + 0.0095, 1.55))                                          # 표시창(캔버스 — 후원자 수)
+    _solid(p, _box_bm((0.268, Pz - 0.002, 1.26), (0.322, Pz + 0.012, 1.37)), "silver",
+           [(_box_bm((0.291, Pz + 0.004, 1.285), (0.299, Pz + 0.02, 1.345), 0.003, 2), "rubber")], 0.005, 3)          # 동전 투입구
+    _solid(p, _box_bm((0.215, Pz - 0.002, 1.13), (0.365, Pz + 0.035, 1.22)), "rubber",
+           [(_box_bm((0.237, Pz + 0.01, 1.171), (0.343, Pz + 0.05, 1.183), 0.004, 2), "screen")], 0.006, 3)          # 지폐 투입기
+    p.span("silver", (0.229, Pz + 0.035, 1.164), (0.351, Pz + 0.037, 1.19))                                         # 지폐 입구 테
+    p.span("led", (0.24, Pz + 0.035, 1.198), (0.34, Pz + 0.0365, 1.204))                                           # 지폐 안내등
+    _solid(p, _cyl_bm((0.29, Pz - 0.002, 0.92), (0.29, Pz + 0.01, 0.92), 0.07, 32), "steel", (), 0.004, 3)          # 큰 버튼 테
+    p.ring("silver", (0.29, Pz + 0.01, 0.92), (0, 1, 0), 0.062, 0.004, 32, 6)
+    _solid(p, _cyl_bm((0.29, Pz + 0.006, 0.92), (0.29, Pz + 0.031, 0.92), 0.054, 32), "red", (), 0.012, 4)          # 큰 버튼([후원하기] — 캔버스 단추가 겹친다)
+    _solid(p, _cyl_bm((0.24, Pz - 0.002, 0.79), (0.24, Pz + 0.012, 0.79), 0.015, 16), "silver", (), 0.004, 2)        # 반환 단추
+    p.box("silver", (0.31, F - 0.012, 0.712), (0.09, 0.004, 0.048), 0.002, 1, Matrix.Rotation(math.radians(-15), 4, 'X'))   # 반환구 덮개
+    # 받침: 안으로 들어간 고무 받침 + 앞 걷어차기판(루버) + 조절 발 4개
+    p.span("rubber", (-W + 0.03, 0.08, 0.025), (W - 0.03, F - 0.045, 0.09), 0.004)
+    _solid(p, _box_bm((-W + 0.02, F - 0.045, 0.025), (W - 0.02, F - 0.033, 0.09)), "steel",
+           [(_box_bm((-0.3, F - 0.04, 0.035), (0.3, F - 0.02, 0.08), 0.006, 2), "rubber")], 0.003, 2)
+    for k in range(4):   # 걷어차기판 루버: 바깥(앞) 끝이 아래로 숙인다
+        p.box("steel", (0, F - 0.037, 0.043 + k * 0.011), (0.6, 0.003, 0.012), 0, 1, Matrix.Rotation(math.radians(35), 4, 'X'))
+    for sx in (-1, 1):
+        for y in (0.11, F - 0.07):
+            x = sx * (W - 0.06)
+            p.cyl("steel", (x, y, 0.006), (x, y, 0.025), 0.012, 10)
+            p.cyl("rubber", (x, y, 0.0), (x, y, 0.006), 0.022, 12)
+        # 옆 환기구 속 비늘살: 바깥 끝이 아래로 숙인다(빗물 · 시선 막는 보통 루버). 바깥 끝이 옆면 밖으로 나오지 않게 홈 안에 둔다
+        for k in range(5):
+            p.box("steel", (sx * (W - 0.0085), 0.18, 0.225 + k * 0.04), (0.003, 0.15, 0.022), 0, 1, Matrix.Rotation(math.radians(-sx * 35), 4, 'Y'))
+    # ── 데칼(ACO_Int_vend 아틀라스): 얇은 판, 앞면 글자가 바로 읽히게 UV를 준다 ──
+    def decal(key, mat, face, a0, a1, z0, z1, at):
+        u0, v0, u1, v1 = VEND_UV[key] if isinstance(key, str) else key
+        t = 0.0015
+        if face == "front":
+            a, b = (a0, at, z0), (a1, at + t, z1)
+            f = lambda co: (u0 + (a1 - co.x) / (a1 - a0) * (u1 - u0), v0 + (co.z - z0) / (z1 - z0) * (v1 - v0))
+        else:
+            a, b = (at, a0, z0), (at + t, a1, z1)
+            f = lambda co: (u0 + (co.y - a0) / (a1 - a0) * (u1 - u0), v0 + (co.z - z0) / (z1 - z0) * (v1 - v0))
+        p.span(mat, a, b, 0.0, 1, f)
+
+    def sticker(key, side, cy, cz, w, h, ang, shape="rect", mat="vend", t=0.0015, at=W):
+        """옆면(side = +1 / -1)에 붙인 스티커. 모양대로 자른 얇은 판을 ang도 기울인다. 글자는 바깥에서 바로 읽힌다."""
+        u0, v0, u1, v1 = VEND_UV[key]
+        if shape == "circle":
+            pts = [(math.cos(k / 28 * math.tau) * w / 2, math.sin(k / 28 * math.tau) * h / 2) for k in range(28)]
+        elif shape == "burst":
+            pts = [((q - 0.5) * w, (r_ - 0.5) * h) for q, r_ in _star_pts(0.5, 0.5, 0.5, 0.4, 14, 90)]
+        else:
+            pts = _rr(-w / 2, w / 2, -h / 2, h / 2, shape if isinstance(shape, float) else 0.002, 2)
+        c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        bm = bmesh.new()
+        def v3(q, x):
+            a_, b_ = q[0] * c - q[1] * s_, q[0] * s_ + q[1] * c
+            return (x, cy + side * a_, cz + b_)
+        x0, x1 = side * at, side * (at + t)
+        A = [bm.verts.new(v3(q, x0)) for q in pts]
+        B = [bm.verts.new(v3(q, x1)) for q in pts]
+        n_ = len(pts)
+        bm.faces.new(A)
+        bm.faces.new(B)
+        for k in range(n_):
+            bm.faces.new([A[k], A[(k + 1) % n_], B[(k + 1) % n_], B[k]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method='BEAUTY', ngon_method='EAR_CLIP')
+
+        def f(co):
+            a_, b_ = (co.y - cy) * side, co.z - cz
+            la, lb = a_ * c + b_ * s_, -a_ * s_ + b_ * c
+            return (u0 + (la / w + 0.5) * (u1 - u0), v0 + (lb / h + 0.5) * (v1 - v0))
+        p.add(mat, bm, None, f)
+        bm.free()
+
+    decal((0.0, 0.0, 1.0, 1.0), "vendglow", "front", -0.37, 0.37, 1.665, 1.795, F + 0.022)   # LED 간판(ACO/LedSign — 텍스처 ACO_Int_vendled의 페이지를 넘긴다)
+    decal("slogan", "vend", "front", -0.37, 0.14, 0.468, 0.548, F)                   # 화면 아래 광고 띠
+    decal("pushsup", "vend", "front", 0.205, 0.375, 1.015, 1.049, Pz)                 # 버튼 위 안내
+    decal("return", "vend", "front", 0.262, 0.372, 0.779, 0.801, Pz)                  # 반환 단추 옆
+    decal("maker", "vend", "front", 0.2, 0.365, 0.15, 0.205, F)                       # 제조사 명판
+    p.bolts([(x, F + 0.0015, z) for x in (0.208, 0.357) for z in (0.157, 0.198)], (0, 1, 0), 0.0035, 0.0015, 6, "silver")
+    decal("caution", "vend", "+x", 0.145, 0.215, 0.45, 0.52, W)                       # 전원선 쪽 감전 주의
+    # 옆면 -x(복도 쪽): 사용자 포스터를 삐뚤게, 위 두 귀를 테이프로. 아래에 스티커
+    PY = 0.25   # 뒤쪽은 벽 늑골에 가려 보이니 앞으로 당겨 흰 띠에 살짝 걸친다
+    sticker("poster", -1, PY, 1.25, 0.22, 0.34375, -6)
+    pc, ps = math.cos(math.radians(-6)), math.sin(math.radians(-6))
+    for ta, tb, tr in ((-0.1, 0.162, 35), (0.1, 0.162, -40)):
+        a_, b_ = ta * pc - tb * ps, ta * ps + tb * pc
+        p.box("white", (-(W + 0.0015 + 0.00075), PY - a_, 1.25 + b_), (0.0015, 0.055, 0.018), 0, 1, Matrix.Rotation(math.radians(-(tr - 6)), 4, 'X'))
+    sticker("burst", -1, 0.31, 0.95, 0.09, 0.09, 12, "burst")
+    sticker("heart", -1, 0.2, 0.8, 0.125, 0.05, 4, 0.006)
+    sticker("inspected", -1, 0.32, 0.64, 0.06, 0.048, -3, 0.003)
+    # 옆면 +x(전원선 쪽)
+    sticker("patch", 1, 0.22, 1.36, 0.11, 0.11, 8, "circle")
+    sticker("credits", 1, 0.19, 1.12, 0.16, 0.064, -3, 0.008)
+    sticker("keepclear", 1, 0.2, 0.62, 0.2, 0.048, 2, 0.002)
+    # 배출구 덮개의 PUSH: 덮개와 같이 10° 기운 판
+    nrm = Vector((0, math.cos(math.radians(10)), -math.sin(math.radians(10))))
+    fc = hinge + d * 0.075 + nrm * 0.0033
+    fu0, fv0, fu1, fv1 = VEND_UV["flap"]
+    fh = 0.05 * math.cos(math.radians(10))
+    p.box("vend", fc, (0.2, 0.0015, 0.05), 0, 1, Matrix.Rotation(math.radians(-10), 4, 'X'),
+          lambda co: (fu0 + (fc.x + 0.1 - co.x) / 0.2 * (fu1 - fu0), fv0 + (co.z - (fc.z - fh / 2)) / fh * (fv1 - fv0)))
+    # 전원선: 몸통 오른쪽 아래 → 옆 벽 전원함(Int_Socket, 원점에서 x + 0.6, z 0.35) 아래 꽂개
+    p.tube("cable", [(W, 0.12, 0.13), (0.54, 0.12, 0.13), (0.6, 0.12, 0.19), (0.6, 0.12, 0.41), (0.6, 0.086, 0.41)], 0.008, 8)
+    p.cyl("rubber", (0.6, 0.086, 0.41), (0.6, 0.106, 0.41), 0.014, 8)
+    return p
+
+
 def wall_shelf():
     """벽 선반 0.95m. 벽면 y = 0, 왼쪽 끝이 x = 0, 선반 윗면 z = 0. 파일철이 있다."""
     p = Part("Int_Shelf")
@@ -1854,7 +2124,7 @@ def all_parts():
              wall_frame("Int_Frame_120", 1.6, 1.2), wall_frame("Int_Frame_Notice", 1.26, 0.95, "cork"), wall_frame("Int_Frame_Hud", 2.1, 1.46, "screen", 0.125), beam(6.2),
              trophy(0, 0.24), trophy(1, 0.3), trophy(2, 0.38), trophy(3, 0.28), trophy(4, 0.22),
              plot_table(), cic_desk(), station(), rack(), radio_desk(), spectator_desk(),
-             duct(CIC_RUN), speaker(), detector(), wall_phone(), conduit_run(0.8), conduit_run(1.4), conduit_run(2.02), breaker(), wall_shelf(), clipboards(), wall_fan(), clutter_a(), clutter_b(), floor_mat()]
+             duct(CIC_RUN), speaker(), detector(), wall_phone(), conduit_run(0.8), conduit_run(1.4), conduit_run(2.02), breaker(), vending(), wall_shelf(), clipboards(), wall_fan(), clutter_a(), clutter_b(), floor_mat()]
     parts += [plate(i) for i in range(len(PLATES))]
     parts += [chair(i) for i in range(len(CHAIR_LABELS))]
     parts += clock_hands()
@@ -2271,7 +2541,8 @@ def corridor_room():
     put("Int_Plate_7", bay(1), Y0 + 0.02, 0.9)
     put("Int_ValveBank", bay(3) - 0.7, Y0 + 0.02, 1.2)
     put_picture(put, 4, bay(4), Y0 + 0.02, 1.75, 0)   # 브리핑실과 겹치지 않는 사진(6-222)
-    put("Int_Breaker", bay(5), Y0 + 0.02, 1.62)
+    put("Int_Vending", bay(5), Y0 + 0.02, 0)   # 후원 자판기(6-451 — 사용자 "하이스코어 맞은편 침실 옆 배전반을 지우고 거기"), 배전반 자리
+    put("Int_Socket", bay(5) + 0.6, Y0 + 0.02, 0.35)   # 자판기 전원
     put("Int_VestRack", bay(7) - 0.55, Y0 + 0.02, 1.9)
     put("Int_Socket", bay(8), Y0 + 0.02, 0.5)
     put("Int_Plate_1", cic_x, Y0 + 0.02, 2.27)
@@ -2816,6 +3087,284 @@ def save_image(out, name, img):
     return p
 
 
+# ── 후원 자판기 데칼 아틀라스(ACO_Int_vend.png, 간판은 같은 텍스처를 쓰는 발광 재질 vendglow) ──
+VEND_POSTER = os.path.join(ROOT, "Tools", "aco_vend_poster.png")   # 사용자가 준 포스터(512 x 800) — 옆면에 삐뚤게 붙인다
+VEND_UV = {   # (u0, v0, u1, v1)
+    "poster": (0.0, 0.0, 0.25, 0.390625),   # 512 x 800px 그대로
+    "patch": (0.0, 0.4, 0.125, 0.525),      # 둥근 부대 스티커
+    "burst": (0.125, 0.4, 0.25, 0.525),     # 별 모양 NEW!
+    "credits": (0.0, 0.535, 0.25, 0.635),   # CREDITS ACCEPTED
+    "heart": (0.0, 0.645, 0.25, 0.745),     # I ♥ ACO
+    "keepclear": (0.0, 0.755, 0.25, 0.815), # KEEP CLEAR 줄무늬
+    "inspected": (0.0, 0.825, 0.125, 0.925),# 검사필
+    "slogan": (0.25, 0.74, 1.0, 0.855),     # 화면 아래 띠 0.51 x 0.08m
+    "pushsup": (0.25, 0.66, 0.625, 0.735),  # 버튼 위 0.17 x 0.034m
+    "return": (0.625, 0.66, 1.0, 0.735),    # 반환 단추 옆 0.11 x 0.022m
+    "flap": (0.25, 0.56, 0.625, 0.655),     # 배출구 덮개 0.2 x 0.05m
+    "maker": (0.625, 0.53, 1.0, 0.655),     # 제조사 명판 0.165 x 0.055m
+    "caution": (0.25, 0.35, 0.45, 0.55),    # 감전 주의 0.07 x 0.07m
+}
+VEND_BLUE = (0.06, 0.16, 0.42)
+VEND_LED_PAGE_H = 360 / 2048   # LED 간판 페이지 높이(v). 페이지 k는 v = k * 0.25부터 — ACO_LedSign.shader의 _PageStep · _PageH와 같다
+VEND_LED_UV = {"p%d" % k: (0.0, k * 0.25, 1.0, k * 0.25 + VEND_LED_PAGE_H) for k in range(4)}   # 0 ACO SUPPLY, 1 AFTERBURNER, 2 ICE COLD, 3 THANK YOU
+
+
+def _star_pts(cx, cy, R, r, n=5, rot=90.0, sx=1.0):
+    out = []
+    for k in range(n * 2):
+        t = math.radians(rot + k * 180.0 / n)
+        q = R if k % 2 == 0 else r
+        out.append((cx + math.cos(t) * q * sx, cy + math.sin(t) * q))
+    return out
+
+
+def _poly_mask(x, y, pts):
+    """짝홀 규칙으로 다각형 안쪽(오목해도 된다)."""
+    inside = np.zeros(x.shape, dtype=bool)
+    n = len(pts)
+    for i in range(n):
+        x0, y0 = pts[i]
+        x1, y1 = pts[(i + 1) % n]
+        cond = (y0 > y) != (y1 > y)
+        xi = x0 + (y - y0) * (x1 - x0) / ((y1 - y0) if y1 != y0 else 1e-9)
+        inside ^= cond & (x < xi)
+    return inside
+
+
+def vend_maps(n, led=False):
+    """led면 LED 간판 페이지 텍스처(ACO_Int_vendled), 아니면 데칼 아틀라스(ACO_Int_vend)."""
+    UV = VEND_LED_UV if led else VEND_UV
+    img = np.full((n, n, 3), 0.02 if led else 0.4, dtype=np.float32)
+    blue = np.array(VEND_BLUE, dtype=np.float32)
+
+    def reg(key):
+        u0, v0, u1, v1 = UV[key]
+        return int(round(v0 * n)), int(round(v1 * n)), int(round(u0 * n)), int(round(u1 * n))
+
+    def local(key):
+        r0, r1, c0, c1 = reg(key)
+        rr, cc = np.mgrid[0:r1 - r0, 0:c1 - c0].astype(np.float32)
+        return (cc + 0.5) / (c1 - c0), (rr + 0.5) / (r1 - r0), r1 - r0, c1 - c0
+
+    def fill(key, col):
+        r0, r1, c0, c1 = reg(key)
+        img[r0:r1, c0:c1] = col
+
+    def blend(key, mask, col):
+        r0, r1, c0, c1 = reg(key)
+        m = np.asarray(mask, dtype=np.float32)[..., None]
+        img[r0:r1, c0:c1] = img[r0:r1, c0:c1] * (1 - m) + np.asarray(col, dtype=np.float32) * m
+
+    def border(key, px, col):
+        lu, lv, h, w = local(key)
+        rr, cc = lv * h, lu * w
+        blend(key, (rr < px) | (rr > h - px) | (cc < px) | (cc > w - px), col)
+
+    def grain(key, seed, amt):
+        r0, r1, c0, c1 = reg(key)
+        img[r0:r1, c0:c1] *= (1 + (fbm(n, seed)[r0:r1, c0:c1] - 0.5)[..., None] * amt)
+
+    if led:
+        # LED 간판 페이지(ACO/LedSign이 순서대로 넘긴다). 페이지 하나 = 2048 x 360px(간판 0.74 x 0.13m와 같은 비율)
+        gold, orange = np.array((1.0, 0.78, 0.25), dtype=np.float32), np.array((1.0, 0.5, 0.1), dtype=np.float32)
+        # p0 ACO SUPPLY: 가운데가 밝은 파랑 바탕, 방사형 빛줄기, 위아래 금 · 주황 테, 양 끝 갈매기표, 주황 알약 띠
+        lu, lv, h, w = local("p0")
+        X, Y = (lu - 0.5) * w / h, lv - 0.56
+        r = np.sqrt(X ** 2 + Y ** 2)
+        g_ = np.exp(-(r / 1.6) ** 2)[..., None]
+        fill("p0", np.array((0.03, 0.07, 0.24), dtype=np.float32) * (1 - g_) + np.array((0.12, 0.34, 0.9), dtype=np.float32) * g_)
+        ang = np.arctan2(Y, X)
+        blend("p0", ((((ang / math.tau) * 36) % 1) < 0.5) * np.clip(1 - r / 3.0, 0, 1) * 0.22, (0.6, 0.8, 1.0))
+        for y0, y1, col in ((0.0, 0.07, gold), (0.07, 0.09, orange), (0.91, 0.93, orange), (0.93, 1.0, gold)):
+            blend("p0", (lv >= y0) & (lv < y1), col)
+        for sd in (-1, 1):
+            for k in range(3):
+                q = X * sd - (2.25 + k * 0.28)
+                blend("p0", (np.abs(q + np.abs(lv - 0.5) * 0.55) < 0.07) & (lv > 0.18) & (lv < 0.82), gold if k == 1 else orange)
+        pill = ((np.abs(X) < 1.6) & (np.abs(lv - 0.215) < 0.11)) | ((np.abs(X) - 1.6) ** 2 + (lv - 0.215) ** 2 < 0.11 ** 2)
+        blend("p0", pill, orange)
+        # p1 AFTERBURNER: 검정에서 주황으로 번지는 불꽃, 금선, 오른쪽 끝 속도선
+        lu, lv, h, w = local("p1")
+        fire = np.clip((lu - 0.35) / 0.65, 0, 1)[..., None]
+        fill("p1", np.array((0.04, 0.04, 0.05), dtype=np.float32) * (1 - fire) + np.array((0.95, 0.42, 0.05), dtype=np.float32) * fire)
+        for k, (y0, y1) in enumerate(((0.12, 0.16), (0.84, 0.88))):
+            blend("p1", (lv > y0) & (lv < y1) & (lu > 0.05 + k * 0.06), gold)
+        blend("p1", ((((lu * w - lv * h * 0.5) / 24) % 1) < 0.2) & (lu > 0.935), (1.0, 0.85, 0.4))
+        # p2 ICE COLD DRINKS: 위가 어두운 청록 그러데이션, 옅은 하늘색 테, 양 끝 눈송이
+        lu, lv, h, w = local("p2")
+        X = (lu - 0.5) * w / h
+        fill("p2", np.array((0.04, 0.31, 0.47), dtype=np.float32) * (1 - lv[..., None]) + np.array((0.02, 0.14, 0.24), dtype=np.float32) * lv[..., None])
+        for y0, y1, col in ((0.0, 0.07, (0.75, 0.93, 1.0)), (0.07, 0.095, (0.18, 0.71, 0.91)), (0.905, 0.93, (0.18, 0.71, 0.91)), (0.93, 1.0, (0.75, 0.93, 1.0))):
+            blend("p2", (lv >= y0) & (lv < y1), col)
+        for fx_, fy_, fs in ((-2.4, 0.5, 0.2), (2.4, 0.5, 0.2), (-1.95, 0.72, 0.09), (1.95, 0.28, 0.09)):
+            dxv, dyv = X - fx_, lv - fy_
+            flake = np.zeros_like(lu, dtype=bool)
+            for a6 in range(3):
+                t6 = a6 * math.pi / 3
+                along = dxv * math.cos(t6) + dyv * math.sin(t6)
+                perp = -dxv * math.sin(t6) + dyv * math.cos(t6)
+                flake |= (np.abs(along) < fs) & (np.abs(perp) < 0.018)
+            blend("p2", flake, (0.62, 0.9, 1.0))
+        # p3 THANK YOU, PILOTS!: 어두운 바탕, 금 테, 양쪽 날개 같은 금빛 사선
+        lu, lv, h, w = local("p3")
+        X = (lu - 0.5) * w / h
+        fill("p3", (0.07, 0.055, 0.02))
+        for y0, y1, col in ((0.0, 0.07, gold), (0.07, 0.09, (0.78, 0.53, 0.1)), (0.91, 0.93, (0.78, 0.53, 0.1)), (0.93, 1.0, gold)):
+            blend("p3", (lv >= y0) & (lv < y1), col)
+        for sd in (-1, 1):
+            for k in range(3):   # 날개깃처럼 바깥으로 갈수록 올라가는 금빛 줄 3개(아래 줄일수록 짧다)
+                t_ = (X * sd - 1.9) / (0.75 - k * 0.15)
+                yl = 0.42 + k * 0.1 + t_ * 0.12
+                blend("p3", (t_ > 0) & (t_ < 1) & (np.abs(lv - yl) < 0.018), gold)
+        texts = [
+            ("ACO SUPPLY", "p0", 0.5, 0.6, 0.078, 1.05, {"fill": (1.0, 1.0, 1.0), "outline": (0.03, 0.06, 0.2), "shadow": (1.0, 0.5, 0.1), "ow": 7}),
+            # 작은 글씨도 LED 53줄에서 대문자가 7줄 이상 되게(0.034 이상)
+            ("DRINKS • SNACKS • SUPPORT", "p0", 0.5, 0.215, 0.036, 1.0, (0.05, 0.08, 0.25)),
+            ("AFTERBURNER", "p1", 0.28, 0.5, 0.062, 1.0, {"fill": (1.0, 1.0, 1.0), "shadow": (0.7, 0.23, 0.0)}),
+            ("ENERGY DRINK", "p1", 0.715, 0.69, 0.034, 1.0, (1.0, 0.85, 0.55)),
+            ("FULL THROTTLE TASTE!", "p1", 0.715, 0.33, 0.034, 1.0, (1.0, 1.0, 1.0)),
+            ("ICE COLD DRINKS", "p2", 0.5, 0.6, 0.058, 1.0, {"fill": (0.92, 1.0, 1.0), "outline": (0.04, 0.23, 0.36), "ow": 6}),
+            ("OPEN 24H", "p2", 0.5, 0.21, 0.036, 1.0, (0.5, 0.88, 1.0)),
+            ("THANK YOU, PILOTS!", "p3", 0.5, 0.61, 0.052, 1.0, {"fill": (1.0, 0.83, 0.35), "outline": (0.23, 0.15, 0.0), "ow": 6}),
+            ("SEE YOU IN THE SKY", "p3", 0.5, 0.21, 0.034, 1.0, (0.91, 0.76, 0.48)),
+        ]
+    else:
+        # 포스터: 받은 그림 그대로 + 종이 결과 가장자리 바램
+        im = bpy.data.images.load(VEND_POSTER)
+        pw, ph = im.size
+        a = np.array(im.pixels[:], dtype=np.float32).reshape(ph, pw, 4)[..., :3]
+        bpy.data.images.remove(im)
+        r0, r1, c0, c1 = reg("poster")
+        img[r0:r1, c0:c1] = a[:r1 - r0, :c1 - c0]
+        lu, lv, h, w = local("poster")
+        edge = np.minimum(np.minimum(lu, 1 - lu) * w, np.minimum(lv, 1 - lv) * h)
+        img[r0:r1, c0:c1] *= (0.88 + 0.12 * np.clip(edge / 40, 0, 1))[..., None]
+        img[r0:r1, c0:c1] += (np.clip(1 - edge / 14, 0, 1) * 0.06)[..., None]
+        grain("poster", 84, 0.08)
+        # 부대 스티커: 남색 원, 금테, 흰 별
+        lu, lv, h, w = local("patch")
+        d = np.sqrt((lu - 0.5) ** 2 + (lv - 0.5) ** 2)
+        fill("patch", (0.05, 0.09, 0.22))
+        blend("patch", (d > 0.415) & (d < 0.47), (0.9, 0.7, 0.25))
+        blend("patch", d >= 0.47, (0.95, 0.95, 0.92))
+        blend("patch", _poly_mask(lu, lv, _star_pts(0.5, 0.57, 0.22, 0.09)), (0.97, 0.97, 0.95))
+        # 별 모양 NEW!: 빨간 테두리 안 노랑
+        lu, lv, h, w = local("burst")
+        fill("burst", (0.85, 0.1, 0.08))
+        blend("burst", _poly_mask(lu, lv, _star_pts(0.5, 0.5, 0.44, 0.35, 14, 90)), (1.0, 0.86, 0.12))
+        # CREDITS ACCEPTED: 흰 바탕, 초록 테, 금화
+        lu, lv, h, w = local("credits")
+        fill("credits", (0.96, 0.96, 0.93))
+        border("credits", 10, (0.1, 0.45, 0.22))
+        dc = np.sqrt(((lu - 0.17) * w) ** 2 + ((lv - 0.5) * h) ** 2)
+        blend("credits", dc < h * 0.33, (0.85, 0.62, 0.15))
+        blend("credits", (dc < h * 0.27) & (dc > h * 0.24), (0.6, 0.4, 0.08))
+        # I ♥ ACO
+        lu, lv, h, w = local("heart")
+        fill("heart", (0.97, 0.97, 0.97))
+        border("heart", 5, (0.1, 0.1, 0.1))
+        hx, hy = (lu - 0.5) * w / (h * 0.36), (lv - 0.47) * h / (h * 0.36)
+        blend("heart", (hx ** 2 + hy ** 2 - 1) ** 3 - hx ** 2 * hy ** 3 <= 0, (0.88, 0.1, 0.15))
+        # KEEP CLEAR: 노랑 검정 사선 띠 + 가운데 노란 칸
+        lu, lv, h, w = local("keepclear")
+        s = ((lu * w + lv * h) / 40) % 1 < 0.5
+        fill("keepclear", (0.95, 0.75, 0.05))
+        blend("keepclear", s, (0.05, 0.05, 0.05))
+        blend("keepclear", (lu > 0.16) & (lu < 0.84) & (lv > 0.12) & (lv < 0.88), (0.95, 0.75, 0.05))
+        # 검사필
+        lu, lv, h, w = local("inspected")
+        fill("inspected", (0.95, 0.94, 0.9))
+        border("inspected", 4, (0.1, 0.1, 0.1))
+        ds = np.sqrt(((lu - 0.5) * w) ** 2 + ((lv - 0.47) * h) ** 2)
+        blend("inspected", (ds < h * 0.27) & (ds > h * 0.23), (0.8, 0.12, 0.1))
+        # 화면 아래 띠: 가공의 음료 광고(AFTERBURNER 에너지 드링크) — 검정에서 주황으로 번지는 불꽃 그러데이션, 비스듬한 속도선
+        lu, lv, h, w = local("slogan")
+        fire = np.clip((lu - 0.35) / 0.65, 0, 1)[..., None]
+        fill("slogan", np.array((0.04, 0.04, 0.05), dtype=np.float32) * (1 - fire) + np.array((0.95, 0.42, 0.05), dtype=np.float32) * fire)
+        grain("slogan", 82, 0.06)
+        for k, (y0, y1) in enumerate(((0.12, 0.17), (0.83, 0.88))):
+            blend("slogan", (lv > y0) & (lv < y1) & (lu > 0.05 + k * 0.1), (1.0, 0.78, 0.2))
+        blend("slogan", ((((lu * w - lv * h * 0.5) / 18) % 1) < 0.18) & (lu > 0.82), (1.0, 0.85, 0.4))
+        # 작은 표지들
+        fill("pushsup", (0.95, 0.72, 0.08))
+        border("pushsup", 7, (0.03, 0.03, 0.03))
+        fill("return", (0.04, 0.04, 0.045))
+        border("return", 5, (0.85, 0.85, 0.85))
+        fill("flap", (0.13, 0.135, 0.14))
+        border("flap", 6, (0.85, 0.85, 0.85))
+        lu, lv, h, w = local("maker")
+        fill("maker", np.array((0.66, 0.67, 0.69), dtype=np.float32) * (0.94 + 0.06 * np.sin(lv[..., None] * h * 2.1 + fbm(n, 83)[:h, :w, None] * 9)))
+        border("maker", 6, (0.08, 0.08, 0.09))
+        for cu, cv in ((0.04, 0.12), (0.96, 0.12), (0.04, 0.88), (0.96, 0.88)):
+            blend("maker", np.sqrt(((lu - cu) * w) ** 2 + ((lv - cv) * h) ** 2) < 9, (0.35, 0.35, 0.37))
+        lu, lv, h, w = local("caution")
+        fill("caution", (0.96, 0.76, 0.06))
+        tri_o = [(0.5, 0.92), (0.1, 0.3), (0.9, 0.3)]
+        tri_i = [(0.5, 0.82), (0.19, 0.345), (0.81, 0.345)]
+        blend("caution", _poly_mask(lu, lv, tri_o) & ~_poly_mask(lu, lv, tri_i), (0.02, 0.02, 0.02))
+        for key in ("patch", "burst", "credits", "heart", "keepclear", "inspected", "caution", "pushsup"):
+            grain(key, 85, 0.05)
+        # 글자(한 번에 그린다): (글자, 영역, x, y, 크기, 가로 배율, 색)
+        texts = [
+            ("ACO", "patch", 0.5, 0.27, 0.022, 1.0, (0.97, 0.97, 0.95)),
+            ("NEW!", "burst", 0.5, 0.47, 0.028, 0.9, (0.85, 0.1, 0.08)),
+            ("CREDITS", "credits", 0.62, 0.64, 0.03, 1.0, (0.1, 0.4, 0.2)),
+            ("ACCEPTED", "credits", 0.62, 0.33, 0.024, 1.0, (0.1, 0.4, 0.2)),
+            ("C", "credits", 0.17, 0.47, 0.04, 1.0, (0.55, 0.36, 0.06)),
+            ("I", "heart", 0.2, 0.46, 0.05, 1.0, (0.08, 0.08, 0.08)),
+            ("ACO", "heart", 0.8, 0.46, 0.04, 1.0, (0.08, 0.08, 0.08)),
+            ("KEEP CLEAR", "keepclear", 0.5, 0.44, 0.03, 0.85, (0.05, 0.05, 0.05)),
+            ("INSPECTED", "inspected", 0.5, 0.86, 0.0125, 1.0, (0.1, 0.1, 0.1)),
+            ("OK", "inspected", 0.5, 0.45, 0.02, 1.0, (0.8, 0.12, 0.1)),
+            ("QC-07", "inspected", 0.5, 0.11, 0.011, 1.0, (0.1, 0.1, 0.1)),
+            ("AFTERBURNER", "slogan", 0.3, 0.5, 0.045, 1.0, (1.0, 1.0, 1.0)),
+            ("ENERGY DRINK", "slogan", 0.66, 0.62, 0.018, 1.0, (1.0, 0.9, 0.6)),
+            ("FULL THROTTLE TASTE!", "slogan", 0.66, 0.36, 0.022, 1.0, (1.0, 1.0, 1.0)),
+            ("PUSH TO BUY", "pushsup", 0.5, 0.45, 0.03, 1.0, (0.03, 0.03, 0.03)),
+            ("COIN RETURN", "return", 0.5, 0.45, 0.03, 1.0, (0.9, 0.9, 0.9)),
+            ("PUSH", "flap", 0.5, 0.45, 0.05, 1.2, (0.9, 0.9, 0.9)),
+            ("ACO VENDING CO.", "maker", 0.5, 0.72, 0.024, 1.0, (0.06, 0.06, 0.07)),
+            ("MODEL AV-451   SER. 0451", "maker", 0.5, 0.47, 0.0165, 1.0, (0.06, 0.06, 0.07)),
+            ("AC 100V  50/60Hz  3.2A", "maker", 0.5, 0.25, 0.0165, 1.0, (0.06, 0.06, 0.07)),
+            ("!", "caution", 0.5, 0.52, 0.08, 1.0, (0.02, 0.02, 0.02)),
+            ("CAUTION", "caution", 0.5, 0.13, 0.03, 0.9, (0.02, 0.02, 0.02)),
+        ]
+
+    def at(key, cu, cv):
+        u0, v0, u1, v1 = UV[key]
+        return u0 + (u1 - u0) * cu, v0 + (v1 - v0) * cv
+
+    m = text_layer(n, [(b, *at(k, cu, cv), size, sx) for b, k, cu, cv, size, sx, col in texts])
+    for body, key, cu, cv, size, sx, col in texts:
+        r0, r1, c0, c1 = reg(key)
+        x, y = at(key, cu, cv)
+        hy = int(size * n * 0.75)
+        hx = int((len(body) * size * 0.72 * sx / 2 + size * 0.4) * n)
+        ya, yb = max(int(y * n) - hy, r0), min(int(y * n) + hy, r1)
+        xa, xb = max(int(x * n) - hx, c0), min(int(x * n) + hx, c1)
+        band = np.zeros((r1 - r0, c1 - c0), dtype=np.float32)
+        band[ya - r0:yb - r0, xa - c0:xb - c0] = m[ya:yb, xa:xb]
+        band = np.clip(band, 0, 1)
+        if isinstance(col, dict):   # 꾸민 큰 글자: 그림자 → 외곽선 → 채움
+            def dil(mk, rad):
+                out = mk.copy()
+                for dy in range(-rad, rad + 1):
+                    for dx in range(-rad, rad + 1):
+                        if dx * dx + dy * dy <= rad * rad:
+                            out = np.maximum(out, np.roll(np.roll(mk, dy, 0), dx, 1))
+                return out
+            rad = col.get("ow", 6)
+            outline = dil(band, rad) if "outline" in col else band
+            if "shadow" in col:
+                blend(key, np.roll(np.roll(dil(band, rad) if "outline" in col else band, -(rad + 2), 0), rad + 2, 1), col["shadow"])
+            if "outline" in col:
+                blend(key, outline, col["outline"])
+            blend(key, band, col["fill"])
+            continue
+        blend(key, band, col)
+    return img
+
+
 def make_textures(out):
     os.makedirs(out, exist_ok=True)
     res = {}
@@ -2865,6 +3414,8 @@ def make_textures(out):
     put("ball", paint_base(n // 4, (0.02, 0.05, 0.13), 60, 0.1))
     put("cable", paint_base(n, (0.03, 0.03, 0.032), 53, 0.3))
     put("sign", sign_maps(n))
+    put("vend", vend_maps(2048))
+    put("vendled", vend_maps(2048, True))
     c = paint_base(n, (0.46, 0.3, 0.13), 55, 0.25)
     put("cork", c * (0.9 + 0.2 * noise(n, 200, 56)[..., None]))
     photos = os.path.join(out, "Photos")

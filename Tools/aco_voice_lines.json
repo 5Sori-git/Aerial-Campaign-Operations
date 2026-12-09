@@ -79,6 +79,18 @@
       "settings": {
         "stability": 0.5
       }
+    },
+    "scarlet": {
+      "id": "bOgATmJRmsYXdBkNvpYE",
+      "name": "uktovanian (SCARLET 1 — fanatical, v3)",
+      "model": "eleven_v3",
+      "settings": {
+        "stability": 0.0,
+        "similarity_boost": 0.75,
+        "style": 0.0,
+        "use_speaker_boost": true,
+        "speed": 1.0
+      }
     }
   },
   "lines": [
@@ -2231,6 +2243,205 @@
         "stability": 0.0
       },
       "text": "[strained, last breath, fading, quiet] For the homeland..."
+    },
+    {
+      "id": "scarlet_laugh",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Laugh.mp3",
+      "text": "[low, menacing chuckle, cold amusement] Heh heh heh... hahaha..."
+    },
+    {
+      "id": "scarlet_warn",
+      "speaker": "awacs",
+      "path": "Scarlet/Scarlet_Warn.mp3",
+      "model": "eleven_v4",
+      "text": "[panicked, urgent] High-energy signature, coming from above! [shouting, desperate] Brace! Brace!"
+    },
+    {
+      "id": "scarlet_reboot",
+      "speaker": "awacs",
+      "path": "Scarlet/Scarlet_Reboot_Voice.wav",
+      "model": "eleven_v4",
+      "text": "[dazed, groaning] Agh... [panicked, flustered] what?! Everything's dead! Radar, datalink, all of it! [frantic, muttering] Rebooting... come on, come on... [breathless] rebooting now!"
+    },
+    {
+      "id": "scarlet_clear",
+      "speaker": "awacs",
+      "path": "Scarlet/Scarlet_Clear.mp3",
+      "model": "eleven_v4",
+      "text": "[somber, relieved] Scarlet is down. [pause] Search and rescue teams are on their way. We lost too many today, but we stopped it from getting any worse. Good work, all aircraft."
+    },
+    {
+      "id": "scarlet_spawn",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Spawn.mp3",
+      "text": "[cold, slow, contemptuous] You're a slave to history."
+    },
+    {
+      "id": "scarlet_spawn2",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Spawn2.mp3",
+      "text": "[cold, quiet, accusing] You, solely, are responsible for this."
+    },
+    {
+      "id": "scarlet_snipe",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Snipe.mp3",
+      "text": "[low, intense, focused] Limiters off. I don't miss twice."
+    },
+    {
+      "id": "scarlet_vls",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Vls.mp3",
+      "text": "[mocking, bitter] What are you even fighting for now? Medals? Ghosts? [cold] Count these instead."
+    },
+    {
+      "id": "scarlet_flare",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Flare.mp3",
+      "text": "[contemptuous, flat] Predictable. You always were."
+    },
+    {
+      "id": "scarlet_laststand",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_LastStand.mp3",
+      "text": "[screaming, enraged, voice cracking] NO! NO!! NOT YET!! [furious roar] GOD DAMN IT!!"
+    },
+    {
+      "id": "scarlet_down",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_Down.mp3",
+      "text": "[suddenly calm, quiet, almost gentle] Listen... when the sky turns red again... [fading] you'll know I'm still up here."
+    },
+    {
+      "id": "scarlet_t01",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_T01.mp3",
+      "text": "[cold, fanatical conviction] I burned this sky so no one else would have to. You'll never understand that."
+    },
+    {
+      "id": "scarlet_t02",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_T02.mp3",
+      "text": "[low, accusing] Look down. Every fire down there has your name on it."
+    },
+    {
+      "id": "scarlet_t03",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_T03.mp3",
+      "text": "[contemptuous, sneering] You call yourself a pilot? You're a weapon someone forgot to put away."
+    },
+    {
+      "id": "scarlet_t04",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_T04.mp3",
+      "text": "[mocking, cruel] What will you go home to when this is over? There's nothing left down there."
+    },
+    {
+      "id": "scarlet_t05",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_T05.mp3",
+      "text": "[proud, unshakable] Peace needed someone willing to do this. I was willing."
+    },
+    {
+      "id": "scarlet_l01",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_L01.mp3",
+      "text": "[coughs] [ragged, snarling] Closer... come closer and finish it!"
+    },
+    {
+      "id": "scarlet_l02",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_L02.mp3",
+      "text": "[agonized, enraged, throat-tearing scream] GRAAAAAAAAAGH!!!"
+    },
+    {
+      "id": "scarlet_l03",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_L03.mp3",
+      "text": "[furious, shouting] This was my sky before it was yours!"
+    },
+    {
+      "id": "scarlet_l04",
+      "speaker": "scarlet",
+      "path": "Scarlet/Scarlet_L04.mp3",
+      "text": "[desperate, breathless] I had you... I had you! [coughs]"
+    },
+    {
+      "id": "ckw_start",
+      "speaker": "awacs",
+      "path": "CKW/CKW_Start.mp3",
+      "model": "eleven_v4",
+      "text": "[tense, disbelieving] Large object descending from orbit... [alarmed, urgent] That's no satellite. It's a weapon. [grave] The Circum-orbital Kinetic Weapon, C, K, W!"
+    },
+    {
+      "id": "ckw_l01",
+      "speaker": "awacs",
+      "path": "CKW/CKW_L01.mp3",
+      "model": "eleven_v4",
+      "text": "[urgent, grave] They dragged it down from orbit to drop it on the city. [firm, resolute] This airspace is our last line. Once it crosses, nothing can stop it!"
+    },
+    {
+      "id": "ckw_l02",
+      "speaker": "enemy",
+      "path": "CKW/CKW_L02.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[fervent, proud, rallying the squadron] For our homeland! [defiant, passionate] We'll restore her glory!"
+    },
+    {
+      "id": "ckw_l03",
+      "speaker": "awacs",
+      "path": "CKW/CKW_L03.mp3",
+      "model": "eleven_v4",
+      "text": "[sharp, commanding] Escorts are down. [urgent] Hit the arms, take out its defenses!"
+    },
+    {
+      "id": "ckw_l04",
+      "speaker": "awacs",
+      "path": "CKW/CKW_L04.mp3",
+      "model": "eleven_v4",
+      "text": "[excited, quick] Arm down! [firm] Keep it up!"
+    },
+    {
+      "id": "ckw_l05",
+      "speaker": "awacs",
+      "path": "CKW/CKW_L05.mp3",
+      "model": "eleven_v4",
+      "text": "[urgent, alert] Its rear hatch is open. There's a warhead in the barrel. [commanding] Destroy it!"
+    },
+    {
+      "id": "ckw_l06",
+      "speaker": "awacs",
+      "path": "CKW/CKW_L06.mp3",
+      "model": "eleven_v4",
+      "text": "[alarmed, shouting] It's going to blow! Break away!"
+    },
+    {
+      "id": "ckw_l07",
+      "speaker": "enemy",
+      "path": "CKW/CKW_L07.mp3",
+      "model": "eleven_v4",
+      "settings": {
+        "stability": 0.0
+      },
+      "text": "[strained, wounded, gritting teeth over a failing engine] Activating the C, K, W's defense systems... [fading, defiant, last breath] Glory to the homeland...!"
+    },
+    {
+      "id": "ckw_clear",
+      "speaker": "awacs",
+      "path": "CKW/CKW_Clear.mp3",
+      "model": "eleven_v4",
+      "text": "[relieved, exhaling] The C, K, W is gone. [warm] The city's safe."
+    },
+    {
+      "id": "ckw_fail",
+      "speaker": "awacs",
+      "path": "CKW/CKW_Fail.mp3",
+      "model": "eleven_v4",
+      "text": "[stunned, quiet] It's crossed the line... [despairing] Nothing can stop it now. [heavy] It's falling on the city."
     }
   ]
 }

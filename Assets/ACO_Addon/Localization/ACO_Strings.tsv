@@ -294,10 +294,12 @@ flow.btn.airframe.f	2인승	2-SEAT	複座
 flow.airframe.e	F/A-18E	F/A-18E	F/A-18E
 flow.airframe.f	F/A-18F	F/A-18F	F/A-18F
 flow.airframe.f35b	F-35B	F-35B	F-35B
+flow.airframe.f14	F-14	F-14	F-14
 flow.btn.close	닫기	CLOSE	閉じる
 flow.airframe.e.trait	스탠다드	STANDARD	スタンダード
 flow.airframe.f.trait	후방석 무장 · 둔하지만 장갑이 두꺼움	REAR-SEAT WEAPONS · SLOW BUT THICK ARMOR	後席武装 · 鈍いが装甲が厚い
 flow.airframe.f35b.trait	수직 이착륙 · 날렵하지만 장갑이 얇음	VTOL · AGILE BUT THIN ARMOR	垂直離着陸 · 機敏だが装甲が薄い
+flow.airframe.f14.trait	후방석 장거리 미사일 · 빠르지만 기동이 둔함	REAR-SEAT PHOENIX · FAST BUT SLUGGISH	後席長距離ミサイル · 速いが機動が鈍い
 flow.pick.title	{0}번기 기체 선택	AIRCRAFT {0} - SELECT TYPE	{0}番機 機体選択
 flow.pick.current	현재	CURRENT	現在
 # 로드아웃 기종 탭(2026-11-28 — 기체 선택 창을 대신)
@@ -337,6 +339,9 @@ shop.aircraft.trait.sluggish	둔한 기동	SLUGGISH HANDLING	鈍い機動
 shop.aircraft.trait.vtol	수직 이착륙	VTOL	垂直離着陸
 shop.aircraft.trait.agile	날렵한 기동	AGILE HANDLING	機敏な機動
 shop.aircraft.trait.thinarmor	얇은 장갑	THIN ARMOR	薄い装甲
+shop.aircraft.trait.twoseat	2인승	TWO-SEAT	複座
+shop.aircraft.trait.fastaccel	빠른 가속 · 고속	FAST · QUICK ACCEL	高速 · 加速が速い
+shop.aircraft.trait.rearlrm	후방석 장거리 미사일	REAR-SEAT PHOENIX	後席長距離ミサイル
 help.prev	< 이전	< PREV	< 前へ
 help.next	다음 >	NEXT >	次へ >
 help.stovl.title	F-35B 저속 모드 (STOVL)	F-35B LOW-SPEED MODE (STOVL)	F-35B 低速モード (STOVL)
@@ -355,6 +360,25 @@ help.stovl.p2.l5	저속 모드에서는 애프터버너를 사용할 수 없습�
 help.stovl.p3.head	이착륙	TAKEOFF AND LANDING	離着陸
 help.stovl.p3.l1	<b>수직 착륙</b>  내릴 곳 위에 떠 있는 상태에서 조종간을 밀어 내려갑니다. 착륙장치를 올려 두었다면 30 m 아래에서 자동으로 내려옵니다.	<b>Vertical landing</b>  Hover over the spot and push the stick to descend. If the landing gear is up, it comes down automatically below 30 m.	<b>垂直着陸</b>  降りる場所の上に浮いた状態で操縦桿を押して降下します。降着装置を上げていた場合は、30 m以下で自動的に下ります。
 help.stovl.p3.l2	<b>이륙</b>  제자리에서 조종간을 당기면 그대로 떠오릅니다. 스로틀을 올려 조금 달리다가 조종간을 당겨 뜰 수도 있습니다. F-35B에는 캐터펄트와 착함 후크가 없습니다.	<b>Takeoff</b>  Pull the stick to lift straight up from where you are. You can also add throttle, roll forward a little and pull up. The F-35B has no catapult or arresting hook.	<b>離陸</b>  その場で操縦桿を引くとそのまま浮き上がります。スロットルを上げて少し走ってから操縦桿を引いて浮くこともできます。F-35Bにはカタパルトと着艦フックがありません。
+help.wso.title	F/A-18F 후방석 미사일 (WSO)	F/A-18F BACK-SEAT MISSILES (WSO)	F/A-18F 後席ミサイル (WSO)
+help.wso.p1.head	조작	Controls	操作
+help.wso.p1.l1	<b>타기</b>  F형이 출격하면 명단에 없는 사람이 브리핑실 명단 카드를 눌러 후방석에 탑니다. 후방석에 사람이 있을 때만 이 미사일을 쓸 수 있습니다.	<b>Boarding</b>  Once an F/A-18F has launched, a player who is not on the roster taps its card in the briefing room to ride in the back seat. This missile works only while someone is in the back seat.	<b>搭乗</b>  F型が出撃したら、名簿に入っていない人がブリーフィングルームの名簿カードを押して後席に乗ります。後席に人がいるときだけこのミサイルを使えます。
+help.wso.p1.l2	<b>락온</b>  고개를 돌려 <b>바라보는 방향</b>의 적을 락온합니다. 왼쪽 트리거(데스크톱 <b>F</b>)를 당기면 조준점에 가장 가까운 다른 적으로 바꿉니다. 바꾼 표적을 놓치면 다시 자동으로 잡습니다.	<b>Lock-on</b>  Turn your head: you lock on to the enemy <b>where you are looking</b>. Pull the left trigger (<b>F</b> on desktop) to switch to the nearest other enemy to the aim point. If you lose that target, locking goes back to automatic.	<b>ロックオン</b>  頭を向けた<b>見ている方向</b>の敵をロックオンします。左トリガー（デスクトップは<b>F</b>）を引くと、照準点に一番近い別の敵に切り替えます。切り替えた目標を見失うと、また自動でロックオンします。
+help.wso.p1.l3	<b>발사</b>  오른쪽 트리거(데스크톱 <b>Space</b>)로 쏩니다. 2슬롯이고 탄 수 · 장전은 일반 미사일과 같습니다.	<b>Fire</b>  Fire with the right trigger (<b>Space</b> on desktop). Two slots; ammo and reload match standard missiles.	<b>発射</b>  右トリガー（デスクトップは<b>Space</b>）で撃ちます。2スロットで、弾数・装填は通常ミサイルと同じです。
+help.wso.p1.l4	<b>추적</b>  쏜 뒤 <b>2초</b> 동안은 표적이 락온 각도 밖에 있어도 놓치지 않고 그쪽으로 돕니다. 바로 뒤에 있는 적은 2초 안에 돌지 못하면 놓칩니다.	<b>Tracking</b>  For <b>2 seconds</b> after launch the missile keeps chasing the target even outside the lock angle. A target directly behind is lost if the missile cannot turn in time.	<b>追尾</b>  発射後<b>2秒</b>間は、目標がロックオン角度の外にいても見失わずにそちらへ旋回します。真後ろの敵は2秒以内に向けなければ見失います。
+help.wso.p1.l5	<b>강화</b>  후방석에 앉은 사람의 일반 미사일 강화가 적용됩니다. 격추 점수도 후방석 사람에게 갑니다.	<b>Upgrades</b>  The back-seat rider's own standard missile upgrades apply, and kills are credited to the back-seat rider.	<b>強化</b>  後席に座った人の通常ミサイル強化が適用されます。撃墜も後席の人に記録されます。
+help.phx.title	F-14 후방석 장거리 미사일 (AIM-54)	F-14 BACK-SEAT LONG-RANGE MISSILE (AIM-54)	F-14 後席長距離ミサイル (AIM-54)
+help.phx.p1.head	레이더 스코프 · 락온 · 발사	Radar Scope · Lock-on · Fire	レーダースコープ · ロックオン · 発射
+help.phx.p1.l1	<b>스코프</b>  후방석 위 화면이 레이더 스코프입니다. 기수 좌우 45°, 30 km 안의 적 항공기가 노란 네모로 나옵니다. 2 km 안이거나 45° 밖의 적은 흐리게 나오고 락온할 수 없습니다.	<b>Scope</b>  The upper back-seat display is the radar scope. Enemy aircraft within 45° of the nose and 30 km show as yellow squares. Enemies closer than 2 km or outside 45° are dimmed and cannot be locked.	<b>スコープ</b>  後席の上の画面がレーダースコープです。機首の左右45°、30 km以内の敵機が黄色い四角で表示されます。2 km以内や45°の外の敵は暗く表示され、ロックオンできません。
+help.phx.p1.l2	<b>커서</b>  왼쪽 스틱(데스크톱 <b>W A S D</b>)으로 스코프 위의 커서를 움직입니다. 손을 떼면 커서는 그 자리에 남습니다. 오른쪽 스틱 위 · 아래(데스크톱 <b>E</b> · <b>Q</b>)로 커서 주변을 ×4 · ×8로 확대합니다.	<b>Cursor</b>  Move the scope cursor with the left stick (<b>W A S D</b> on desktop). It stays where you leave it. Flick the right stick up/down (<b>E</b>/<b>Q</b> on desktop) to zoom around the cursor ×4 or ×8.	<b>カーソル</b>  左スティック（デスクトップは<b>W A S D</b>）でスコープ上のカーソルを動かします。手を離すとカーソルはその場に残ります。右スティックの上・下（デスクトップは<b>E</b>・<b>Q</b>）でカーソル周辺を×4・×8に拡大します。
+help.phx.p1.l3	<b>락온</b>  왼쪽 트리거(데스크톱 <b>F</b>)를 당기면 커서에 가장 가까운 적을 락온합니다. 다시 당기면 지금 표적이 아닌 가장 가까운 다른 적으로 바꿉니다.	<b>Lock-on</b>  Pull the left trigger (<b>F</b> on desktop) to lock the enemy nearest the cursor. Pull again to switch to the nearest other enemy.	<b>ロックオン</b>  左トリガー（デスクトップは<b>F</b>）を引くと、カーソルに一番近い敵をロックオンします。もう一度引くと、今の目標以外で一番近い敵に切り替えます。
+help.phx.p1.l4	<b>발사</b>  락온이 끝나면 오른쪽 트리거(데스크톱 <b>Space</b>)로 쏩니다. 락온 없이는 쏠 수 없습니다. 2슬롯이고 한 슬롯 장전에 10초 걸립니다.	<b>Fire</b>  Once locked, fire with the right trigger (<b>Space</b> on desktop). It cannot be fired without a lock. Two slots, 10 seconds to reload each.	<b>発射</b>  ロックオンが終わったら右トリガー（デスクトップは<b>Space</b>）で撃ちます。ロックオンなしでは撃てません。2スロットで、1スロットの装填に10秒かかります。
+help.phx.p1.l5	<b>강화</b>  후방석에 앉은 사람의 특수 대공 강화(피해 · 탄 수 · 장전 · 락온 속도)가 적용됩니다. 락온 거리와 사거리는 강화와 관계없이 30 km입니다.	<b>Upgrades</b>  The back-seat rider's special anti-air upgrades (damage, ammo, reload, lock speed) apply. Lock range and missile range are fixed at 30 km.	<b>強化</b>  後席に座った人の特殊対空強化（威力・弾数・装填・ロック速度）が適用されます。ロックオン距離と射程は強化に関係なく30 kmです。
+help.phx.p2.head	유도	Guidance	誘導
+help.phx.p2.l1	<b>중간 유도</b>  미사일은 높이 솟았다가 표적으로 내리꽂고, 표적 4 km 앞에서 스스로 추적(ACTIVE)합니다. 플레어에 속지 않습니다.	<b>Midcourse</b>  The missile climbs high, then dives on the target and goes ACTIVE (self-guided) 4 km out. Flares do not fool it.	<b>中間誘導</b>  ミサイルは高く上昇してから目標へ急降下し、目標の4 km手前で自ら追尾（ACTIVE）します。フレアには惑わされません。
+help.phx.p2.l2	<b>45° 원</b>  ACTIVE가 되기 전까지는 표적이 기수 45° 안에 있어야 합니다. 조종사와 후방석 화면에 점선 원으로 보이고, 가장자리에 가까울수록 노랑 · 빨강으로 바뀝니다.	<b>45° circle</b>  Until it goes ACTIVE, the target must stay within 45° of the nose. Both the pilot and the back seat see this as a dotted circle that turns yellow, then red near the edge.	<b>45°の円</b>  ACTIVEになるまでは、目標が機首から45°以内にいる必要があります。パイロットと後席の画面に点線の円で表示され、端に近づくほど黄・赤に変わります。
+help.phx.p2.l3	<b>놓치는 경우</b>  ACTIVE 전에 표적이 원 밖으로 2초 넘게 나가 있거나, 후방석 사람이 내리거나, 기체가 격추되면 미사일이 표적을 놓칩니다. ACTIVE가 된 뒤에는 끝까지 쫓아갑니다.	<b>Losing the target</b>  Before ACTIVE, the missile loses its target if the target stays outside the circle for more than 2 seconds, the back-seat rider leaves, or the aircraft is shot down. After ACTIVE it chases to the end.	<b>見失う場合</b>  ACTIVE前に目標が円の外に2秒以上出ていたり、後席の人が降りたり、機体が撃墜されたりすると、ミサイルは目標を見失います。ACTIVEになった後は最後まで追いかけます。
+help.phx.p2.l4	<b>조종사</b>  후방석이 락온한 적은 조종사 화면에 주황 테두리와 <b>PH</b>로 표시됩니다(10 km 밖에서도). 기수를 그쪽으로 두어 원 안에 붙잡아 두세요.	<b>Pilot</b>  The enemy the back seat has locked shows on the pilot's screen with an orange frame and <b>PH</b>, even beyond 10 km. Keep the nose pointed that way to hold it inside the circle.	<b>パイロット</b>  後席がロックオンした敵は、パイロットの画面にオレンジの枠と<b>PH</b>で表示されます（10 km以上離れていても）。機首をそちらに向け、円の中に捉え続けてください。
 flow.msg.pickinloadout	로드아웃 패널의 기종 탭에서 고르세요	PICK THE AIRCRAFT TYPE IN THE AIRCRAFT TAB ON THE LOADOUT PANEL	ロードアウトパネルの機種タブで選んでください
 flow.msg.aircraftreverted	보유하지 않은 기종이라 F/A-18E로 바꿨습니다	THIS AIRCRAFT TYPE ISN'T OWNED - SWITCHED TO F/A-18E	未所有の機種のため F/A-18E に変更しました
 flow.msg.prefapplied	선호 기종으로 바꿨습니다: {0}	SWITCHED TO YOUR PREFERRED AIRCRAFT: {0}	優先機種に切り替えました: {0}
@@ -506,6 +530,7 @@ flow.wx.2	안개	FOG	霧
 flow.wx.3	비	RAIN	雨
 flow.wx.4	폭풍	STORM	嵐
 flow.wx.5	눈	SNOW	雪
+flow.wx.6	붉은 폭풍	RED STORM	赤い嵐
 # 2단계 — 작전판 · 하이스코어(log.*), BGM(bgm.*), TAC 네임 · 헐넘버(tac.*), 데칼 스튜디오(decal.*), 관전 패널(spec.*), 크레딧(credits.*)
 log.title	작전 기록	OPERATION LOG	作戦記録
 log.awaiting	미션 대기 중	AWAITING MISSION	ミッション待機中
@@ -835,6 +860,36 @@ radio.phase8294.07	2년 동안 너희 깃발을 달고 날았다. 우리가 누�
 radio.phase8294.08	비행대 절반이… 자료에 적힌 것보다 잘하는군.	Half the squadron... They're better than the files said.	飛行隊の半分が……資料に書かれていたより手強い。
 radio.phase8294.09	이제 나 하나다. 그렇다면 값지게 끝내 주지.	Just me now. Then I'll make it count.	残ったのは俺一人か。ならば、価値ある最期にしてやる。
 radio.phase8294.10	조국을 위해……	For the homeland...	祖国のために……
+radio.phaseckw.01	도시에 떨어뜨리려고 궤도에서 끌어내렸다. 이 공역이 최후 저지선이다. 넘어가면 아무도 못 막는다!	They dragged it down from orbit to drop it on the city. This airspace is our last line. Once it crosses, nothing can stop it!	都市に墜とすために軌道から引きずり降ろしたんだ。この空域が最終防衛線だ。越えられたら、もう誰にも止められない！
+radio.phaseckw.02	조국을 위하여! 그 영광을 되찾겠다!	For our homeland! We'll restore her glory!	祖国のために！その栄光を取り戻す！
+radio.phaseckw.03	호위기 전멸. 팔을 노려라, 방어 무장을 제거하라!	Escorts are down. Hit the arms, take out its defenses!	護衛機全滅。アームを狙え、防御兵装を潰せ！
+radio.phaseckw.04	팔 하나 격파! 계속 몰아붙여라!	Arm down! Keep it up!	アーム撃破！このまま押し込め！
+radio.phaseckw.05	뒤 해치가 열렸다. 포신 안에 탄두가 있다. 파괴하라!	Its rear hatch is open. There's a warhead in the barrel. Destroy it!	後部ハッチが開いた。砲身内に弾頭がある。破壊しろ！
+radio.phaseckw.06	폭발한다! 이탈하라!	It's going to blow! Break away!	爆発するぞ！離脱しろ！
+radio.phaseckw.07	궤도에서 대형 물체 강하 중... 위성이 아니다. 병기다. 궤도 순환 운동 병기, C.K.W!	Large object descending from orbit... That's no satellite. It's a weapon. The Circum-orbital Kinetic Weapon, C.K.W!	軌道から大型物体が降下中……衛星じゃない。兵器だ。軌道周回運動兵器、C.K.W！
+radio.phaseckw.08	C.K.W 소멸. 도시는 무사하다.	The C.K.W is gone. The city's safe.	C.K.W消滅。都市は無事だ。
+radio.phaseckw.09	저지선을 넘었다... 이제 막을 수 없다. 도시로 떨어진다.	It's crossed the line... Nothing can stop it now. It's falling on the city.	防衛線を越えた……もう止められない。都市へ落ちていく。
+radio.phaseckw.10	C.K.W 방어 시스템을 가동한다... 조국에 영광을...!	Activating the C.K.W's defense systems... Glory to the homeland...!	C.K.W防衛システム、起動……祖国に栄光を……！
+radio.scarletace.01	넌 역사의 노예다.	You're a slave to history.	お前は歴史の奴隷だ。
+radio.scarletace.02	리미터 해제. 두 번은 빗나가지 않아.	Limiters off. I don't miss twice.	リミッター解除。二度は外さない。
+radio.scarletace.03	이제 뭘 위해 싸우지? 훈장? 망령? 그 대신 이거나 세어 봐.	What are you even fighting for now? Medals? Ghosts? Count these instead.	今さら何のために戦う？勲章か？亡霊か？代わりにこれでも数えてみろ。
+radio.scarletace.04	뻔하군. 넌 늘 그랬지.	Predictable. You always were.	予想通りだ。お前はいつもそうだ。
+radio.scarletace.05	안 돼, 안 돼! 아직이야! 빌어먹을!	No no! Not yet! God damnit!	違う、違う！まだだ！クソッ！
+radio.scarletace.06	들어라… 하늘이 다시 붉어지면… 내가 아직 여기 있다는 걸 알게 될 거다.	Listen... when the sky turns red again... you'll know I'm still up here.	聞け……空がまた赤く染まったら……俺がまだここにいると分かるだろう。
+radio.scarletace.07	아무도 그럴 필요 없게 내가 이 하늘을 태웠다. 넌 절대 이해 못 해.	I burned this sky so no one else would have to. You'll never understand that.	誰も燃やさずに済むよう、俺がこの空を焼いた。お前には一生分からない。
+radio.scarletace.08	아래를 봐라. 저 불길 하나하나에 네 이름이 새겨져 있다.	Look down. Every fire down there has your name on it.	下を見ろ。あの炎の一つ一つにお前の名が刻まれている。
+radio.scarletace.09	그러고도 조종사라고? 넌 누가 치우는 걸 잊은 무기일 뿐이야.	You call yourself a pilot? You're a weapon someone forgot to put away.	それでもパイロットのつもりか？お前は誰かが片付け忘れた兵器だ。
+radio.scarletace.10	이게 끝나면 어디로 돌아갈 거지? 저 아래엔 아무것도 남지 않았어.	What will you go home to when this is over? There's nothing left down there.	これが終わったらどこへ帰る？下にはもう何も残っていない。
+radio.scarletace.11	평화엔 이걸 할 각오가 있는 자가 필요했다. 난 각오가 돼 있었어.	Peace needed someone willing to do this. I was willing.	平和にはこれをやる覚悟のある者が必要だった。俺にはその覚悟があった。
+radio.scarletace.12	(기침) 더 가까이… 가까이 와서 끝내 봐!	(coughs) Closer... come closer and finish it!	（咳）もっと近く……近くに来て終わらせてみろ！
+radio.scarletace.13	이 하늘은 너보다 먼저 내 거였어!	This was my sky before it was yours!	この空はお前より先に俺のものだった！
+radio.scarletace.14	잡았는데… 잡았었는데! (기침)	I had you... I had you! (coughs)	捉えたのに……捉えていたのに！（咳）
+radio.scarletace.15	이건 전부… 오직 네 책임이다.	You, solely, are responsible for this.	これは全て……お前ひとりの責任だ。
+radio.scarletace.16	그아아아아악!!	GRAAAAAAGH!!	ぐああああああっ!!
+radio.phasescarlet.01	고에너지 반응, 위에서 온다! 대비해! 대비해!	High-energy signature, coming from above! Brace! Brace!	高エネルギー反応、上から来る！備えろ！備えろ！
+radio.phasescarlet.02	으윽… 뭐야?! 전— 먹통이야! 레이더도, 데이터— 전부! 재부— 제발, 제발… 지금 재부팅 중!	Agh... what?! Every— dead! Radar, data— all of it! Reboot— come on, come... rebooting now!	うっ……何だ！？全— 死んでる！レーダーも、データ— 全部だ！再起— 頼む、頼む……今再起動中だ！
+radio.phasescarlet.03	스칼렛 격추 확인. …수색구조팀이 출발했다. 희생이 너무 컸지만, 더 큰 피해는 막아냈다. 잘했다, 전 항공기.	Scarlet is down. ...Search and rescue teams are on their way. We lost too many today, but we stopped it from getting any worse. Good work, all aircraft.	スカーレット撃墜を確認。……捜索救難隊が出発した。犠牲はあまりに大きかったが、これ以上の被害は食い止めた。よくやった、全機。
+radio.phasescarlet.04	...	...	...
 radio.lunaace.01	거기 가만히 있어. 금방 끝내 줄게... 아름답게.	Stay right there. I'll make it quick... and beautiful.	そこでじっとしてて。すぐに終わらせてあげる……綺麗にね。
 radio.lunaace.02	아직이야. 넌 나한테 손 못 대.	Not yet. You don't get to touch me.	まだよ。あなたには触れさせない。
 radio.lunaace.03	오늘 밤 도시가 참 밝네. 더 밝게 만들어 줄게.	The city is so bright tonight. Let me make it brighter.	今夜の街はとても明るいわね。もっと明るくしてあげる。
@@ -1380,3 +1435,53 @@ title.boss_8294sq_kill	8294SQ 사냥꾼	8294SQ HUNTER	8294SQハンター
 title.boss_8294sq_s	8294SQ 정복자	8294SQ CONQUEROR	8294SQの征服者
 title.boss_8294sq_solo	8294SQ 처형인	8294SQ EXECUTIONER	8294SQの処刑人
 title.boss_8294sq_party	8294SQ 공략대	8294SQ STRIKE TEAM	8294SQ攻略隊
+title.boss.scarlet	스칼렛1	SCARLET 1	スカーレット1
+title.boss_scarlet_kill	스칼렛1 사냥꾼	SCARLET 1 HUNTER	スカーレット1ハンター
+title.boss_scarlet_s	스칼렛1 정복자	SCARLET 1 CONQUEROR	スカーレット1の征服者
+title.boss_scarlet_solo	스칼렛1 처형인	SCARLET 1 EXECUTIONER	スカーレット1の処刑人
+title.boss_scarlet_party	스칼렛1 공략대	SCARLET 1 STRIKE TEAM	スカーレット1攻略隊
+title.boss.ckw	C.K.W	C.K.W	C.K.W
+title.boss_ckw_kill	C.K.W 사냥꾼	C.K.W HUNTER	C.K.Wハンター
+title.boss_ckw_s	C.K.W 정복자	C.K.W CONQUEROR	C.K.Wの征服者
+title.boss_ckw_solo	C.K.W 처형인	C.K.W EXECUTIONER	C.K.Wの処刑人
+title.boss_ckw_party	C.K.W 공략대	C.K.W STRIKE TEAM	C.K.W攻略隊
+# 후원 자판기 (ACO_SupporterBoard, 6-451) — 복도 자판기 큰 화면 · 표시창 · 빨간 버튼
+supporter.title	후원자	SUPPORTERS	サポーター
+supporter.info	ACO 개발을 후원해 주신 분들입니다.\n빨간 버튼을 누르면 VRChat 스토어가 열립니다(VRC 크레딧 결제).\n후원하면 칭호 「수호천사」가 열리고 이 목록에 이름이 오르며, 자판기 음료가 무료입니다.\n게임 성능에는 영향 없음.	THESE PILOTS SUPPORT ACO'S DEVELOPMENT.\nRED BUTTON: VRCHAT STORE (VRC CREDITS).\nSUPPORTERS GET THE TITLE "GUARDIAN ANGEL",\nA PLACE ON THIS LIST AND FREE DRINKS.\nNO EFFECT ON GAMEPLAY.	ACOの開発を支援してくださった皆さんです。\n赤いボタンでVRChatストアが開きます（VRCクレジット決済）。\n支援すると称号「守護天使」が解放され、このリストに名前が載り、自販機のドリンクが無料になります。\nゲーム性能には影響しません。
+supporter.count	후원자 {0}명	{0} SUPPORTERS	サポーター {0}名
+supporter.thanks	{0}님, 후원 감사합니다!	THANK YOU FOR YOUR SUPPORT, {0}!	{0}さん、ご支援ありがとうございます！
+supporter.loading	목록을 불러오는 중...	LOADING THE LIST...	リストを読み込み中...
+supporter.failed	목록을 불러오지 못했습니다	COULD NOT LOAD THE LIST	リストを読み込めませんでした
+supporter.notready	준비 중	COMING SOON	準備中
+supporter.empty	첫 후원자를 기다리고 있습니다	WAITING FOR THE FIRST SUPPORTER	最初のサポーターを待っています
+supporter.lcd	후원자	SUPPORTERS	サポーター
+supporter.buy	후원하기	SUPPORT	支援する
+supporter.tab	후원자	SUPPORTERS	サポーター
+drinks.tab	음료	DRINKS	ドリンク
+drinks.desc.0	시원한 라거 맥주	CRISP LAGER BEER	キリッとラガービール
+drinks.desc.1	에너지 드링크	ENERGY DRINK	エナジードリンク
+drinks.desc.2	탄산음료	SODA	炭酸飲料
+drinks.effect.0	효과: 2분간 기분 좋은 취기	EFFECT: A PLEASANT BUZZ FOR 2 MIN	効果：2分間 ほろ酔い気分
+drinks.effect.1	효과: 2분간 이동 속도 2배	EFFECT: MOVE SPEED x2 FOR 2 MIN	効果：2分間 移動速度2倍
+drinks.effect.2	효과: 2분간 점프 높이 2배	EFFECT: JUMP HEIGHT x2 FOR 2 MIN	効果：2分間 ジャンプの高さ2倍
+drinks.price	{0} CR	{0} CR	{0} CR
+drinks.free	무료	FREE	無料
+drinks.stock	남은 수 {0}	LEFT {0}	残り {0}
+drinks.buy	구매	BUY	購入
+drinks.take	받기	GET	受け取る
+drinks.soldout	매진	SOLD OUT	売り切れ
+drinks.wallet	보유 CR {0}	YOUR CR {0}	所持 CR {0}
+drinks.wallet.free	수호천사 — 음료 무료	GUARDIAN ANGEL - DRINKS ARE FREE	守護天使 — ドリンク無料
+drinks.pick	마실 것을 고르세요	CHOOSE A DRINK	ドリンクを選んでください
+drinks.hint	놓아둔 캔은 2분, 빈 캔은 10초 뒤 회수됩니다.\n조종석 · 후방석에서 놓거나 마지막으로 든 사람이 나가면 바로 회수됩니다.	LEFT CANS ARE COLLECTED IN 2 MIN, EMPTY CANS IN 10 S.\nCANS DROPPED IN A SEAT OR LEFT BY A DEPARTED HOLDER ARE COLLECTED AT ONCE.	置いた缶は2分、空き缶は10秒で回収されます。\nコックピット・後席で手放すか、最後に持った人が退出するとすぐ回収されます。
+drinks.msg.wait	꺼내는 중...	DISPENSING...	取り出し中...
+drinks.msg.take	배출구에서 꺼내 가세요!	GRAB IT FROM THE TRAY!	取り出し口から取ってください！
+drinks.msg.mmp	...MMP 탄두가 나왔다?!	...AN MMP WARHEAD?!	...MMP弾頭が出てきた?!
+drinks.msg.nocr	CR이 부족합니다	NOT ENOUGH CR	CRが足りません
+drinks.msg.soldout	매진입니다	SOLD OUT	売り切れです
+drinks.msg.tray	배출구의 캔을 먼저 꺼내 주세요	TAKE THE CANS IN THE TRAY FIRST	取り出し口の缶を先に取ってください
+drinks.msg.noreply	응답이 없습니다. 다시 눌러 주세요	NO RESPONSE - TRY AGAIN	応答がありません。もう一度押してください
+drinks.msg.notready	기록을 불러오는 중입니다	LOADING YOUR RECORD...	記録を読み込み中です
+title.cat.supporter	후원	SUPPORTER	支援
+title.supporter	수호천사	GUARDIAN ANGEL	守護天使
+title.cond.supporter	후원 상품 보유(복도 ACO SUPPLY 자판기)	OWN THE SUPPORTER ITEM (ACO SUPPLY MACHINE IN THE CORRIDOR)	支援アイテムを所持（通路のACO SUPPLY自販機）

@@ -157,7 +157,7 @@ public static partial class ACO_PrefabBuilder
         health.Health = 300f;
         ai.BaseHealth = 300f;   // 배율을 받지 않는다(편대 4기)
         ai.Flares.FlareSalvos = 12;
-        ai.AceFlareChance = 1f;
+        ai.AceFlareChance = 0.6f;   // 6-423(사용자 2026-12-07): 보스 0.6 통일
         ai.Flight.LowSpeedLimit = 50f;    // 코브라 감속 하한(동기화 예측도 이 값까지)
         TuneShadeExtend(ai);
 
@@ -491,7 +491,7 @@ public static partial class ACO_PrefabBuilder
         health.Health = 600f;
         ai.BaseHealth = 600f;   // 슈퍼에이스는 숙련도 배율을 받지 않는다
         ai.Flares.FlareSalvos = 12;
-        ai.AceFlareChance = 1f;
+        ai.AceFlareChance = 0.6f;   // 6-423(사용자 2026-12-07): 보스 0.6 통일
 
         // 모델 색(일반 전투기와 구분 — 형 빨강, 동생 짙은 파랑)
         Transform model = root.transform.Find("Model");
@@ -583,7 +583,7 @@ public static partial class ACO_PrefabBuilder
         ai.BaseHealth = 150f;
         flight.CruiseSpeed = 120f;
         flight.MaxSpeed = 220f;
-        ai.Flares.FlareSalvos = 6;   // 2 → 6(2026-12-01 사용자)
+        ai.Flares.FlareSalvos = 4;   // 2 → 6(2026-12-01 사용자) → 4(6-423 사용자 2026-12-07 "일반 전투기는 4개로 통일")
         ai.Gun.DamagePerTick = 8f;
         ai.MissileLauncher.LockTime = 2.5f;
         ai.MissileLauncher.NumMissiles = 4;
@@ -1679,7 +1679,7 @@ public static partial class ACO_PrefabBuilder
         GameObject root = CreateFighterObject("NPC_Fighter", missilePrefab);
         // 일반 전투기 플레어 확률(프리팹에서 맞춘 0.05/0.25/0.5를 생성기에도) → 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2
         ACO_NPCFighterAI fai = root.GetComponent<ACO_NPCFighterAI>();
-        if (fai != null) { fai.RookieFlareChance = 0.1f; fai.VeteranFlareChance = 0.44f; fai.AceFlareChance = 0.75f; }
+        if (fai != null) { fai.RookieFlareChance = 0.1f; fai.VeteranFlareChance = 0.4f; fai.AceFlareChance = 0.5f; }   // 6-423
         return SaveAndCleanup(root, $"{PrefabDir}/NPC_Fighter.prefab");
     }
 

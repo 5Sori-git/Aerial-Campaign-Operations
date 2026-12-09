@@ -87,6 +87,7 @@ namespace ACO
         private int _ctxStart;
         private bool _ctxBoss;   // 보스 곡 풀인가 — 페이즈 도중에 보스가 되면(6-382 8294SQ 정체 공개) 곡을 바꾼다
         private int _ctxStage;   // 단계가 있는 보스의 BGM 단계(실제로 쓰는 단계 풀 — 6-203)
+        private bool _ctxMute;   // 페이즈 모듈이 BGM을 껐는가(IsBgmMuted — 6-407 스칼렛1 정체 공개 전 무음)
         private VRCUrl[] _pool;
         private string[] _names;      // _pool과 같은 순서의 곡 이름
         private float[] _gains;       // _pool과 같은 순서의 곡별 볼륨 배율
@@ -235,8 +236,10 @@ namespace ACO
                 else if (want >= 1 && HasAny(m.BgmUrls2)) { stage = 1; }
             }
             bool boss = m != null && m.IsBossPhase();
-            if (ctx == _ctx && start == _ctxStart && stage == _ctxStage && boss == _ctxBoss) { return; }
+            bool mute = m != null && m.IsBgmMuted();
+            if (ctx == _ctx && start == _ctxStart && stage == _ctxStage && boss == _ctxBoss && mute == _ctxMute) { return; }
             _ctxBoss = boss;
+            _ctxMute = mute;
             _ctx = ctx;
             _ctxStart = start;
             _ctxStage = stage;
@@ -244,7 +247,7 @@ namespace ACO
             string[] names = null;
             float[] gains = null;
             if (ctx == CTX_LOBBY) { pool = LobbyUrls; names = LobbyNames; gains = LobbyGains; }
-            else if (ctx == CTX_PHASE && m != null)
+            else if (ctx == CTX_PHASE && m != null && !mute)
             {
                 if (stage == 2) { pool = m.BgmUrls3; names = m.BgmNames3; gains = m.BgmGains3; }
                 else if (stage == 1) { pool = m.BgmUrls2; names = m.BgmNames2; gains = m.BgmGains2; }

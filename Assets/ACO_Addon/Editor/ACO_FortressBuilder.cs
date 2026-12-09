@@ -343,9 +343,7 @@ public static partial class ACO_PrefabBuilder
             new[] { new GradientColorKey(new Color(1f, 0.55f, 0.15f), 0f), new GradientColorKey(new Color(0.12f, 0.11f, 0.1f), 0.2f), new GradientColorKey(new Color(0.08f, 0.08f, 0.08f), 1f) },
             new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) });
         color.color = new ParticleSystem.MinMaxGradient(gradient);
-        ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
-        Material mat = AssetDatabase.GetBuiltinExtraResource<Material>("Default-ParticleSystem.mat");
-        if (mat) { renderer.sharedMaterial = mat; }
+        ACO_FxBuilder.StylePartSmoke(ps);   // 연기 · 불꽃 시트(기본 동그라미 파티클 대신 — 사용자 2026-12-05)
         return go;
     }
 

@@ -29,8 +29,10 @@ namespace ACO
         public const int AIRCRAFT_TRAITS = 3;
         /// 그래프 한 항목의 칸 수
         public const int AIRCRAFT_CELLS = 10;
-        /// 특성 '?' 도움말 번호(프로필 TraitHelp — 2026-11-29): 0 = F-35B 저속 모드(STOVL)
+        /// 특성 '?' 도움말 번호(프로필 TraitHelp — 2026-11-29): 0 = F-35B 저속 모드(STOVL), 1 = F/A-18F 후방석 미사일, 2 = F-14 후방석 피닉스(6-435)
         public const int HELP_STOVL = 0;
+        public const int HELP_WSO = 1;
+        public const int HELP_PHOENIX = 2;
 
         // 탭 설명(CAT_* 순서 + 소모품) — 영어(번역 장치가 없을 때). 번역 키는 _tabInfoKeys
         private string[] _tabInfoKeys = new string[] { "shop.tabinfo.airframe", "shop.tabinfo.missile", "shop.tabinfo.aam", "shop.tabinfo.agm", "shop.tabinfo.bomb", "shop.tabinfo.support", "shop.tabinfo.equipment", "shop.tabinfo.aircraft" };

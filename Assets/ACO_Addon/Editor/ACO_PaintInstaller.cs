@@ -26,7 +26,7 @@ public static class ACO_PaintInstaller
     private const string EBodyMat = "Assets/Pit-bool/FA-18/material/E/FA-18E.mat";
     private const string AcoFBodyMat = "Assets/ACO_Addon/Generated/ACO_FA-18F.mat";
     /// 마스크 굽는 방식이 바뀌면 올린다(Setup Check가 다시 굽게 알린다)
-    public const int MaskVersion = 3;   // 2: UV3(꼬리 좌표) 0을 넣음(6-376), 3: F-35B UV4(실제 좌표) · 뿌리 이음(6-376)
+    public const int MaskVersion = 4;   // 2: UV3(꼬리 좌표) 0을 넣음(6-376), 3: F-35B UV4(실제 좌표) · 뿌리 이음(6-376), 4: F-14 흡입구 안쪽 제외 · 엔진 덮개 이음매 메움(2026-12-07)
     private const int RayCount = 160;          // 구 전체 방향 수(법선 쪽 반구 ≈ 80)
     private const float EscapeRatio = 0.10f;   // 이만큼 넘게 빠져나가면 바깥
     private const float RayLength = 60f;
@@ -79,6 +79,7 @@ public static class ACO_PaintInstaller
 
         ACO_F35BRoundelErase.Apply();   // F-35B 몸체 텍스처 라운델 지운 복사본(도장 머티리얼이 복사해 간다)
         var f35Masks = ACO_F35BPaint.Bake(asset, log);   // F-35B(6-376 — 있으면)
+        var f14Masks = ACO_F14Paint.Bake(asset, log);    // F-14(6-412 — 있으면, 파일런 좌표 옮기기도 여기서 준비)
 
         // 2) 도장 머티리얼
         Material pe = PaintMaterial(PaintMatE, shader, eBody);
@@ -117,6 +118,8 @@ public static class ACO_PaintInstaller
             log.Add($"파일런 · 장갑판: 렌더러 {partN}개 · 자리별 메시 {partCache.Count}개");
             int f35N = ACO_F35BPaint.Attach(root.transform, f35Masks, shader, renderers, slots, mats);
             if (f35N > 0) { log.Add($"F-35B: 렌더러 {f35N}개"); }
+            int f14N = ACO_F14Paint.Attach(root.transform, f14Masks, shader, renderers, slots, mats);
+            if (f14N > 0) { log.Add($"F-14: 렌더러 {f14N}개"); }
             Transform holder = entity.transform.Find("ACO_Paint");
             if (holder == null) { holder = new GameObject("ACO_Paint").transform; holder.SetParent(entity.transform, false); }
             ACO_VehiclePaint vp = holder.GetComponent<ACO_VehiclePaint>();
@@ -144,6 +147,7 @@ public static class ACO_PaintInstaller
         CardMaterial();
         InstallSample(masks);
         InstallSampleParts(partCache, shader);
+        log.Add(ACO_F14Paint.InstallStudio());   // 꾸미기 스튜디오 F-14 미리보기(6-412 — 마스크를 옮겨 굽는다)
         InstallSampleKeep();
         AssetDatabase.SaveAssets();
         Debug.Log("[ACO] 기체 도장을 E형 프리팹에 넣었습니다(마스크 메시 4개 · 파일런 · 장갑판 · 도장 머티리얼 · ACO_Paint · 고르기 카드 지도 · 샘플 기체). Bake 하세요.\n" + string.Join("\n", log));
@@ -181,9 +185,10 @@ public static class ACO_PaintInstaller
         ACO_VehiclePaint vp = asset.GetComponentInChildren<ACO_VehiclePaint>(true);
         // 몸통 · 캐노피 4 + 프리팹 안의 파일런 · 장갑판 전부
         int parts = 0;
-        foreach (MeshFilter mf in asset.GetComponentsInChildren<MeshFilter>(true)) { if (IsPartMesh(mf.sharedMesh) && !InMeshKeep(mf.transform)) { parts++; } }
+        foreach (MeshFilter mf in asset.GetComponentsInChildren<MeshFilter>(true)) { if (IsPartMesh(mf.sharedMesh) && !InMeshKeep(mf.transform) && !UnderUnpaintedProfile(mf.transform)) { parts++; } }
         int f35 = ACO_F35BPaint.ExpectedCount(asset);   // F-35B 몸체 · 문 · 조종면(6-376)
-        int want = 4 + parts + f35;
+        int f14 = ACO_F14Paint.ExpectedCount(asset);    // F-14 몸체(6-412)
+        int want = 4 + parts + f35 + f14;
         if (vp == null || vp.Renderers == null || vp.Renderers.Length != want || vp.PaintMaterials == null || vp.PaintMaterials.Length != want) { return false; }
         VRC.Udon.UdonBehaviour vub = UdonSharpEditorUtility.GetBackingUdonBehaviour(vp);
         if (vub == null || vub.programSource == null || vub.SyncMethod != VRC.SDKBase.Networking.SyncType.Manual) { return false; }
@@ -195,7 +200,7 @@ public static class ACO_PaintInstaller
             else if (r != null) { MeshFilter mf = r.GetComponent<MeshFilter>(); mesh = mf != null ? mf.sharedMesh : null; }
             if (mesh == null) { return false; }
             string path = AssetDatabase.GetAssetPath(mesh);
-            if (!path.StartsWith(MaskDir) && !path.StartsWith(ACO_F35BPaint.Dir)) { return false; }
+            if (!path.StartsWith(MaskDir) && !path.StartsWith(ACO_F35BPaint.Dir) && !path.StartsWith(ACO_F14Paint.Dir)) { return false; }
             if (ReadUserData(path, "v") != (r is SkinnedMeshRenderer ? MaskVersion : PartVersion).ToString()) { return false; }
         }
         if (smrN < 4) { return false; }
@@ -420,6 +425,7 @@ public static class ACO_PaintInstaller
         {
             if (IsPartMesh(mf.sharedMesh) && !IsPaintPart(mf.sharedMesh)) { return false; }
         }
+        if (!ACO_F14Paint.StudioCurrent(studio.SampleRoot)) { return false; }   // 스튜디오 F-14 미리보기(6-412)
         SampleTargets(studio.SampleRoot, out List<Renderer> rs, out List<Material> _);
         Transform keep = studio.SampleRoot.Find(MeshKeepName);
         return rs.Count == 0 || KeepCovers(keep != null ? keep.gameObject : null, rs.ToArray());
@@ -436,6 +442,17 @@ public static class ACO_PaintInstaller
     public static bool InMeshKeep(Transform t)
     {
         for (; t != null; t = t.parent) { if (t.name == MeshKeepName) { return true; } }
+        return false;
+    }
+
+    /// 도장을 지원하지 않는 형식의 프로필 아래: 도장 부품으로 세지 않는다(F-14 무장 모형의 E 파일런 복사본은 6-412부터 F-14 좌표로 칠한다 — BakePart).
+    public static bool UnderUnpaintedProfile(Transform t)
+    {
+        for (; t != null; t = t.parent)
+        {
+            ACO_AirframeProfile p = t.GetComponent<ACO_AirframeProfile>();
+            if (p != null) { return !p.PaintSupported; }
+        }
         return false;
     }
 
@@ -520,6 +537,7 @@ public static class ACO_PaintInstaller
             ms.Add(pm);
         }
         ACO_F35BStudio.SampleTargets(sampleRoot, rs, null, ms);   // 스튜디오 F-35B 미리보기(6-376 4c)
+        ACO_F14Paint.SampleTargets(sampleRoot, rs, null, ms);     // 스튜디오 F-14 미리보기(6-412)
     }
 
     /// 격납고 샘플 기체(씬)에도 지킴이(고르기 화면이 끈다 — 연결은 Bake).
@@ -581,7 +599,8 @@ public static class ACO_PaintInstaller
         var paintMats = new Dictionary<Material, Material>();
         foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
         {
-            if (!IsPartMesh(mf.sharedMesh) || InMeshKeep(mf.transform)) { continue; }
+            if (!IsPartMesh(mf.sharedMesh) || InMeshKeep(mf.transform) || UnderUnpaintedProfile(mf.transform)) { continue; }
+            if (ACO_F14Paint.UnderProfile(mf.transform) && !ACO_F14Paint.Ready()) { continue; }   // F-14 좌표를 못 구웠다(6-412)
             MeshRenderer mr = mf.GetComponent<MeshRenderer>();
             if (mr == null) { continue; }
             int slot = FirstMaterialSlot(mr);
@@ -615,25 +634,37 @@ public static class ACO_PaintInstaller
         Vector3 lp = eMain.InverseTransformPoint(t.position);
         Vector3 lf = eMain.InverseTransformDirection(t.forward), lu = eMain.InverseTransformDirection(t.up);
         Vector3 ls = new Vector3(t.lossyScale.x / eMain.lossyScale.x, t.lossyScale.y / eMain.lossyScale.y, t.lossyScale.z / eMain.lossyScale.z);
-        string key = src.name + "|" + V3(lp, 1000f) + "|" + V3(lf, 1000f) + "|" + V3(lu, 1000f) + "|" + V3(ls, 1000f);
+        // F-14 무장 모형의 파일런(6-412): 매달린 자리의 F-14 부위 좌표를 F/A-18 좌표로 옮겨 칠한다 — 날개 아래면 날개, 안쪽이면 글러브 · 동체
+        bool f14 = ACO_F14Paint.UnderProfile(t);
+        bool f14Wing = f14 && Mathf.Abs(lp.x) > ACO_F14Paint.WingSideX;
+        string key = src.name + "|" + V3(lp, 1000f) + "|" + V3(lf, 1000f) + "|" + V3(lu, 1000f) + "|" + V3(ls, 1000f) + (f14 ? (f14Wing ? "|f14w" : "|f14") : "");
         if (cache.TryGetValue(key, out Mesh done)) { return done; }
         Vector3[] v = src.vertices;
         Vector3[] nr = src.normals;
         var cols = new Color[v.Length];
         var pos = new List<Vector3>(v.Length);
+        var real = new List<Vector3>(v.Length);
         for (int i = 0; i < v.Length; i++)
         {
             Vector3 wn = t.rotation * (nr != null && i < nr.Length ? nr[i] : Vector3.up);
             Vector3 ln = eMain.InverseTransformDirection(wn).normalized;
             cols[i] = new Color(1f, ln.x * 0.5f + 0.5f, ln.y * 0.5f + 0.5f, ln.z * 0.5f + 0.5f);
-            pos.Add(eMain.InverseTransformPoint(t.TransformPoint(v[i])));
+            Vector3 lv = eMain.InverseTransformPoint(t.TransformPoint(v[i]));
+            real.Add(lv);
+            pos.Add(f14 ? ACO_F14Paint.PartToE(lv, f14Wing) : lv);
         }
         Mesh copy = Object.Instantiate(src);
         string file = PartPrefix + Safe(src.name) + "_" + Fnv(key).ToString("x8");
         copy.name = file;
         copy.colors = cols;
         copy.SetUVs(2, pos);
-        copy.SetUVs(3, new List<Vector4>(new Vector4[pos.Count]));   // 꼬리 좌표 없음(0 — 6-376)
+        if (f14)
+        {
+            // F-14 그 밖(4) + 부위(날개 아래 1 — 날개 무늬를 따른다) · 실제 좌표(6-412)
+            copy.SetUVs(3, Enumerable.Repeat(new Vector4(f14Wing ? 1f : 0f, 0f, 4f, 0f), pos.Count).ToList());
+            copy.SetUVs(4, real);
+        }
+        else { copy.SetUVs(3, new List<Vector4>(new Vector4[pos.Count])); }   // 꼬리 좌표 없음(0 — 6-376)
         Mesh saved = SavePart(copy, src, file);
         cache[key] = saved;
         return saved;
@@ -1046,6 +1077,7 @@ public static class ACO_PaintInstaller
         dst.colors = src.colors;
         var u2 = new List<Vector3>(); src.GetUVs(2, u2); if (u2.Count == dst.vertexCount) { dst.SetUVs(2, u2); }
         var u3 = new List<Vector4>(); src.GetUVs(3, u3); if (u3.Count == dst.vertexCount) { dst.SetUVs(3, u3); }
+        var u4 = new List<Vector3>(); src.GetUVs(4, u4); if (u4.Count == dst.vertexCount) { dst.SetUVs(4, u4); }   // F-14 파일런 실제 좌표(6-412)
     }
 
     // F-35B 도장(ACO_F35BPaint)이 같이 쓴다

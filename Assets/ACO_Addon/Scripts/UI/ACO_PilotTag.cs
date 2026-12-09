@@ -263,6 +263,9 @@ namespace ACO
         /// 그 사람의 저장값이 이 화면에 처음 왔다.
         public override void OnPlayerRestored(VRCPlayerApi player) { MarkPlayer(player); }
 
+        /// 후원 자판기(6-451)가 부른다: 그 사람의 구매 정보가 왔다 · 바뀌었다(후원 칭호 표시).
+        public void RefreshPlayer(VRCPlayerApi player) { MarkPlayer(player); }
+
         /// 번역 장치가 언어를 바꾸면 부른다(칭호 · 레벨 표기).
         public void LocalizationChanged() { MarkAll(); }
 

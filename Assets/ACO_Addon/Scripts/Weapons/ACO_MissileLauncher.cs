@@ -51,10 +51,18 @@ namespace ACO
         public AudioSource LaunchSound;
         [Tooltip("한 번 쏠 때 연달아 쏘는 발 수(1 = 한 발). 발사 이벤트 한 번에 모든 화면이 BurstGap 간격으로 같은 연사를 재생한다(탄창에서 발마다 뺀다). 발 수는 오너가 정해 이벤트에 싣는다(6-159)")]
         public int BurstCount = 1;
+        [Tooltip("탄의 비틀거림 씨앗 기준(런처마다 다르게 — 흔들림이 켜진 탄만 쓴다, 6-407 스칼렛1 VLS)")]
+        public float WanderSeedBase = 0f;
         public float BurstGap = 0.3f;
+        [Tooltip("0보다 크면 쏠 때 미사일 수명(MaxLifetime)을 이 값(초)으로 — 플레이어 무장(DFUNC)의 MissileLifetime과 같다. 0이면 미사일 프리팹 수명. 적 VLS는 락온 거리까지 수명의 50%, 그 밖의 VLS · SAM은 미사일 수명 그대로(6-410 — Setup Check가 맞춘다)")]
+        public float MissileLifetime = 0f;
         [Tooltip("곧게 나는 레일건 탄(LUNA): 쏠 때마다 스침 소리 판정(ACO_BulletFlyby.ReportRail — Bake가 Flyby를 넣는다, 6-156)")]
         public bool RailFlyby;
         public ACO_BulletFlyby Flyby;
+        [Tooltip("쏠 때마다(모든 화면 — 연사의 발마다) 이 스크립트의 _OnLauncherShot을 부른다(LastShot · LastShotFrom을 읽는다). 비면 없음 — 스칼렛1 레일건 궤적(6-407)")]
+        public UdonSharpBehaviour ShotListener;
+        [System.NonSerialized] public GameObject LastShot;
+        [System.NonSerialized] public Vector3 LastShotFrom;
         public float RailFlybySpeed = 4000f;
         public float RailFlybyRange = 6000f;
         public float RailFlybyHitRadius = 10f;
@@ -82,6 +90,8 @@ namespace ACO
         public ACO_NPCFlightController InheritVelocityFrom;
         [Tooltip("모기체가 서버 시각으로 움직이는 보스(HYDRA, 6-359 ③)면 여기에 — 발사 순간 그 속도 벡터를 미사일에 물려준다(콜드 런치 사출 속도 · 발사 속력)")]
         public ACO_HydraBomber InheritPlatform;
+        [Tooltip("C.K.W 발사기면 여기에 — InheritPlatform과 같다")]
+        public ACO_Ckw InheritCkw;
 
         // SAV_AAMController가 GetProgramVariable로 읽는 값들 — 이름을 바꾸면 안 된다.
         [System.NonSerialized] public UdonSharpBehaviour SAVControl = null;
@@ -204,6 +214,24 @@ namespace ACO
             _nextFireTime = 0f;
         }
 
+        /// 오너: 발 수와 연사 간격(초)을 정해 쏜다(BurstCount · BurstGap 대신 — 스칼렛1 VLS가 사람 수로 나눈 몫 · 순차 발사 간격, 6-407). 탄창보다 많으면 탄창만큼.
+        public void FireBurstGap(int targetIndex, int shots, float gap)
+        {
+            if (!CanFire()) { return; }
+            if (targetIndex < 0) { return; }
+            int n = Mathf.Clamp(Mathf.Min(Mathf.Max(shots, 1), _ammo), 1, 255);
+            int cs = Mathf.Clamp(Mathf.RoundToInt(gap * 100f), 2, 255);
+            SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.All, nameof(LaunchEventGap), (ushort)targetIndex, (byte)n, (byte)cs);
+        }
+
+        /// 발사 이벤트(간격 포함 — FireBurstGap). gapCs = 연사 간격(1/100초).
+        [NetworkCallable]
+        public void LaunchEventGap(ushort targetIndex, byte shots, byte gapCs)
+        {
+            _burstGapNow = Mathf.Max(gapCs * 0.01f, 0.02f);
+            StartBurst(targetIndex, shots);
+        }
+
         public int GetAmmo()
         {
             return _ammo;
@@ -320,13 +348,21 @@ namespace ACO
         [NetworkCallable]
         public void LaunchEvent(ushort targetIndex, byte shots)
         {
+            _burstGapNow = Mathf.Max(BurstGap, 0.02f);
+            StartBurst(targetIndex, shots);
+        }
+
+        private float _burstGapNow = 0.3f;   // 이번 연사 간격(LaunchEvent = BurstGap, LaunchEventGap = 실려 온 값)
+
+        private void StartBurst(ushort targetIndex, byte shots)
+        {
             Launch(targetIndex, true);
             if (shots > 1)
             {
                 _burstLeft = shots - 1;
                 _burstNext = 1;
                 _burstTarget = targetIndex;
-                SendCustomEventDelayedSeconds(nameof(_BurstShot), Mathf.Max(BurstGap, 0.02f));
+                SendCustomEventDelayedSeconds(nameof(_BurstShot), _burstGapNow);
             }
         }
 
@@ -340,7 +376,7 @@ namespace ACO
             if (_burstLeft > 0)
             {
                 _burstNext++;
-                SendCustomEventDelayedSeconds(nameof(_BurstShot), Mathf.Max(BurstGap, 0.02f));
+                SendCustomEventDelayedSeconds(nameof(_BurstShot), _burstGapNow);
             }
             else { _burstLeft = 0; _burstNext = 0; }
         }
@@ -383,7 +419,7 @@ namespace ACO
                 // 모든 클라이언트가 같은 비행 상태를 재생하므로 여기서 계산해도 값이 일치한다.
                 rb.velocity = InheritVelocityFrom != null
                     ? InheritVelocityFrom.transform.forward * InheritVelocityFrom.Speed
-                    : (InheritPlatform != null ? InheritPlatform.GetVelocity() : Vector3.zero);
+                    : (InheritPlatform != null ? InheritPlatform.GetVelocity() : (InheritCkw != null ? InheritCkw.GetVelocity() : Vector3.zero));
                 rb.angularVelocity = Vector3.zero;
             }
 
@@ -398,9 +434,9 @@ namespace ACO
                 acoMissile.LaunchMissileType = MissileType;
                 acoMissile.LaunchInheritSpeed = InheritVelocityFrom != null ? InheritVelocityFrom.Speed : 0f;
                 acoMissile.LaunchInheritVelocity = Vector3.zero;
-                if (InheritPlatform != null)
+                if (InheritPlatform != null || InheritCkw != null)
                 {
-                    Vector3 pv = InheritPlatform.GetVelocity();
+                    Vector3 pv = InheritPlatform != null ? InheritPlatform.GetVelocity() : InheritCkw.GetVelocity();
                     acoMissile.LaunchInheritVelocity = pv;
                     acoMissile.LaunchInheritSpeed = Mathf.Max(Vector3.Dot(pv, launchPoint.forward), 0f);
                 }
@@ -413,9 +449,18 @@ namespace ACO
                 acoMissile.EcmHub = EcmHub;
                 // 플레이어 무장이 넣는 특수 동작은 NPC 미사일에선 늘 끈다(풀은 이 런처 것)
                 acoMissile.SeaSkim = false;
+                if (MissileLifetime > 0f) { acoMissile.MaxLifetime = MissileLifetime; }
+                // 비틀거림 씨앗(흔들림이 켜진 탄만 쓴다 — 스칼렛1 VLS): 런처 · 연사 순서 · 표적으로 정해 모든 화면이 같고, 발마다 다르게 흔들린다(예전엔 모두 0이라 함께 꺾였다)
+                acoMissile.WanderSeed = WanderSeedBase + (first ? 0 : _burstNext) * 5.31f + targetIndex * 1.73f;
             }
 
             missile.SetActive(true);
+            if (ShotListener != null)
+            {
+                LastShot = missile;
+                LastShotFrom = launchPoint.position;
+                ShotListener.SendCustomEvent("_OnLauncherShot");
+            }
 
             if (LaunchSound && LaunchSound.clip) { LaunchSound.PlayOneShot(LaunchSound.clip); }
 

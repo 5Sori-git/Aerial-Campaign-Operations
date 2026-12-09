@@ -14,6 +14,7 @@ public static class ACO_AircraftSilhouette
 {
     private const string OwnDir = "Assets/ACO_Addon/Generated/Silhouettes";
     private const string HhiDir = "Assets/HHI/Generated/Silhouettes";
+    private const string SsyDir = "Assets/studio_symphony/Generated/Silhouettes";   // F-14(studio symphony 유료 모델 파생 — gitignore, 6-411)
     private const int Size = 512;
 
     [MenuItem("ACO/Airframe Variant/Build Aircraft Silhouettes")]
@@ -44,7 +45,7 @@ public static class ACO_AircraftSilhouette
                 EditorSceneManager.ClosePreviewScene(sc);
             }
             if (tex == null) { paths.Add(null); continue; }
-            string dir = t >= 2 ? HhiDir : OwnDir;
+            string dir = t == 2 ? HhiDir : (t >= 3 ? SsyDir : OwnDir);
             string path = $"{dir}/ACO_Silhouette_{t}.png";
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(path, tex.EncodeToPNG());
@@ -158,15 +159,33 @@ public static class ACO_AircraftSilhouette
             rt = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGB32);
             rt.antiAliasing = 1;
             cam.targetTexture = rt;
-            Color[] black = Grab(cam, rt, Color.black);
-            Color[] white = Grab(cam, rt, Color.white);
-            var outTex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
-            var px = new Color[black.Length];
-            for (int i = 0; i < px.Length; i++)
+            Color[] px = ShootAlpha(cam, rt);
+            // 그림이 테두리에 닿으면(상자가 실제 모양보다 작음 — F-14 스킨 메시, 2026-12-07 "포트레이트가 잘린거같은데") 넓혀 다시 찍고,
+            // 다 들어오면 보이는 모양에 맞춰 가운데 · 크기를 다시 잡는다. 처음부터 다 들어온 형식은 예전 그대로
+            bool refit = false;
+            for (int pass = 0; pass < 6; pass++)
             {
-                float d = ((white[i].r - black[i].r) + (white[i].g - black[i].g) + (white[i].b - black[i].b)) / 3f;
-                px[i] = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d));
+                if (!AlphaBox(px, out int x0, out int y0, out int x1, out int y1)) { break; }
+                bool edge = x0 <= 0 || y0 <= 0 || x1 >= Size - 1 || y1 >= Size - 1;
+                if (edge)
+                {
+                    refit = true;
+                    half *= 1.5f;
+                    cam.orthographicSize = half;
+                    px = ShootAlpha(cam, rt);
+                    continue;
+                }
+                if (!refit) { break; }
+                float wpp = 2f * half / Size;   // 화소당 m
+                Vector3 shift = camGo.transform.right * (((x0 + x1 + 1) * 0.5f - Size * 0.5f) * wpp)
+                              + camGo.transform.up * (((y0 + y1 + 1) * 0.5f - Size * 0.5f) * wpp);
+                camGo.transform.position += shift;
+                half = Mathf.Max(x1 - x0 + 1, y1 - y0 + 1) * 0.5f * wpp * 1.04f;
+                cam.orthographicSize = half;
+                px = ShootAlpha(cam, rt);
+                break;
             }
+            var outTex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
             outTex.SetPixels(px);
             outTex.Apply();
             return outTex;
@@ -178,6 +197,38 @@ public static class ACO_AircraftSilhouette
             foreach (Renderer r in restoreEnabled) { if (r != null) { r.enabled = true; } }
             foreach (var kv in restoreActive) { if (kv.Key != null) { kv.Key.SetActive(kv.Value); } }
         }
+    }
+
+    /// 검정 · 흰 배경 두 번 찍은 차이로 흰 실루엣(알파)을 만든다
+    private static Color[] ShootAlpha(Camera cam, RenderTexture rt)
+    {
+        Color[] black = Grab(cam, rt, Color.black);
+        Color[] white = Grab(cam, rt, Color.white);
+        var px = new Color[black.Length];
+        for (int i = 0; i < px.Length; i++)
+        {
+            float d = ((white[i].r - black[i].r) + (white[i].g - black[i].g) + (white[i].b - black[i].b)) / 3f;
+            px[i] = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d));
+        }
+        return px;
+    }
+
+    /// 보이는 화소(알파 > 0.02)의 상자. 화소 순서는 아래 줄부터(ReadPixels)
+    private static bool AlphaBox(Color[] px, out int x0, out int y0, out int x1, out int y1)
+    {
+        x0 = Size; y0 = Size; x1 = -1; y1 = -1;
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                if (px[y * Size + x].a <= 0.02f) { continue; }
+                if (x < x0) { x0 = x; }
+                if (x > x1) { x1 = x; }
+                if (y < y0) { y0 = y; }
+                if (y > y1) { y1 = y; }
+            }
+        }
+        return x1 >= 0;
     }
 
     private static Color[] Grab(Camera cam, RenderTexture rt, Color bg)

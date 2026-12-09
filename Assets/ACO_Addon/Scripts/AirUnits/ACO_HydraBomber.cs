@@ -574,8 +574,28 @@ namespace ACO
             _impacted = false;
             _hasRun = false;
             _pendingExplodeAt = -1f;
+            RefillFixedWeapons();
             SendAll(FixedWeapons, "MissionDespawn");
             ResetContrails();
+        }
+
+        /// 6-403 풀 복귀 로컬 채우기(모든 화면, 동기화 없음 — 6-338과 같다): 날개 런처는 부위 목록 밖이라 생성기 채우기를 못 받는다.
+        /// 추락 때 Silence로 0이 된 채 풀에 남으면 방장 교체 · 늦은 동기화로 다음 출격에 퍼질 수 있다.
+        private void RefillFixedWeapons()
+        {
+            if (FixedWeapons == null) { return; }
+            int n = 0;
+            for (int i = 0; i < FixedWeapons.Length; i++)
+            {
+                if (FixedWeapons[i] == null) { continue; }
+                SaccTarget t = FixedWeapons[i].GetComponent<SaccTarget>();
+                if (t == null || t.FullHealth <= 0f || t.Health >= t.FullHealth) { continue; }
+                if (t.GetProgramVariable("TargetAnimator") == null) { continue; }   // Start 전(월드 시작 풀 숨김)
+                t.Health = t.FullHealth;
+                t.SendCustomEvent("_onDeserialization");
+                n++;
+            }
+            if (n > 0) { Debug.Log("[ACO_SYNC] HYDRA 날개 런처 풀 복귀 채우기: " + gameObject.name + " " + n + "문"); }
         }
 
         private void SendAll(UdonSharpBehaviour[] list, string ev)

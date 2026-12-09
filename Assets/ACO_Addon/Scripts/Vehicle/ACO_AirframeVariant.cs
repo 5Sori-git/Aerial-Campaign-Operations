@@ -252,6 +252,7 @@ namespace ACO
                 ApplyWheels(t);
                 ApplyLaunchPoints(t);
                 ApplyWeaponVisuals(t);
+                ApplyMissileTemplates(t);
                 ApplyPerformance(t);
                 if (Decal) { Decal.Refresh(); }
                 if (Marks) { Marks.RefreshNow(); }
@@ -287,10 +288,23 @@ namespace ACO
             _hiddenCount = 0;
             ACO_AirframeProfile np = ProfileAt(t);
             Renderer[] mine = np ? np.Renderers : null;
-            int total = 0;
+            Renderer[] hide = np ? np.HideShared : null;   // 이 형식일 때 끄는 공용 렌더러(F-14 — E 자리 충돌방지등, 2026-12-07)
+            int total = hide != null ? hide.Length : 0;
             for (int i = 0; i < Profiles.Length; i++) { if (i != t && Profiles[i] && Profiles[i].Renderers != null) { total += Profiles[i].Renderers.Length; } }
             if (total == 0) { return; }
             if (_hidden == null || _hidden.Length < total) { _hidden = new Renderer[total]; _hiddenWas = new bool[total]; }
+            for (int j = 0; hide != null && j < hide.Length; j++)
+            {
+                Renderer r = hide[j];
+                if (!r) { continue; }
+                bool dup = false;
+                for (int k = 0; k < _hiddenCount; k++) { if (_hidden[k] == r) { dup = true; break; } }
+                if (dup) { continue; }
+                _hidden[_hiddenCount] = r;
+                _hiddenWas[_hiddenCount] = r.enabled;
+                _hiddenCount++;
+                r.enabled = false;
+            }
             for (int i = 0; i < Profiles.Length; i++)
             {
                 if (i == t || !Profiles[i] || Profiles[i].Renderers == null) { continue; }
@@ -551,6 +565,64 @@ namespace ACO
                 m.LaunchFlashes = flashes;
                 m.SlotReadyIndicators = ind;
             }
+        }
+
+        // ── 기종별 탄 프리팹(6-411 — F-14 AIM-54): 프로필 MissileModules → MissileTemplates, 없으면 원래 프리팹 ──
+        private ACO_DFUNC_Missile[] _tmMods;
+        private GameObject[] _tmOrig;
+
+        private void ApplyMissileTemplates(int t)
+        {
+            if (_tmMods == null)
+            {
+                int total = 0;
+                for (int i = 0; i < ProfileCount(); i++) { if (Profiles[i] && Profiles[i].MissileModules != null) { total += Profiles[i].MissileModules.Length; } }
+                ACO_DFUNC_Missile[] tmp = new ACO_DFUNC_Missile[total];
+                int c = 0;
+                for (int i = 0; i < ProfileCount(); i++)
+                {
+                    ACO_AirframeProfile pp = Profiles[i];
+                    if (!pp || pp.MissileModules == null) { continue; }
+                    for (int j = 0; j < pp.MissileModules.Length; j++)
+                    {
+                        ACO_DFUNC_Missile m = pp.MissileModules[j];
+                        if (!m) { continue; }
+                        bool dup = false;
+                        for (int k = 0; k < c; k++) { if (tmp[k] == m) { dup = true; break; } }
+                        if (!dup) { tmp[c] = m; c++; }
+                    }
+                }
+                _tmMods = new ACO_DFUNC_Missile[c];
+                _tmOrig = new GameObject[c];
+                for (int i = 0; i < c; i++) { _tmMods[i] = tmp[i]; _tmOrig[i] = tmp[i].Missile; }   // 아직 어느 형식도 적용 전 = 프리팹 그대로
+            }
+            ACO_AirframeProfile p = ProfileAt(t);
+            for (int i = 0; i < _tmMods.Length; i++)
+            {
+                ACO_DFUNC_Missile m = _tmMods[i];
+                if (!m) { continue; }
+                GameObject want = _tmOrig[i];
+                if (p != null && p.MissileModules != null && p.MissileTemplates != null)
+                {
+                    for (int j = 0; j < p.MissileModules.Length && j < p.MissileTemplates.Length; j++) { if (p.MissileModules[j] == m && p.MissileTemplates[j]) { want = p.MissileTemplates[j]; break; } }
+                }
+                m.SetMissileTemplate(want);
+            }
+        }
+
+        /// 지금 형식에 후방석 미사일이 있는가(2인승이고 NoRearWeapon이 아님 — ACO_WsoWeapon이 묻는다).
+        public bool RearWeaponAllowed()
+        {
+            ACO_AirframeProfile p = CurrentProfile();
+            if (p != null) { return p.TwoSeat && !p.NoRearWeapon; }
+            return IsTwoSeat();
+        }
+
+        /// 지금 형식의 후방석 무장이 RIO 피닉스인가(F-14 — 6-415).
+        public bool RearPhoenix()
+        {
+            ACO_AirframeProfile p = CurrentProfile();
+            return p != null && p.RearPhoenix;
         }
 
         private Transform AnchorOf(int t, int i)

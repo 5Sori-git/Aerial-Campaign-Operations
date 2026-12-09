@@ -1636,7 +1636,40 @@ public static class ACO_PrefabTuning
         new Entry { Id = "msmc-damage-120-1", Text = "MSMC 한 발 피해 100 → 120(출격당 총 9,600 → 11,520). 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 기체", Apply = ACO_SpecialWeaponCatalog.TuneMsmcDamage120 },
         new Entry { Id = "msmc-fuse-splash-1", Text = "MSMC 근접 신관 8 → 15m · 범위 피해 8 → 20m(가장자리 50% 그대로). 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 기체", Apply = ACO_SpecialWeaponCatalog.TuneMsmcFuseSplash },
         new Entry { Id = "msmc-accel-1", Text = "MSMC 가속도 506 → 4000 — 점화하자마자 약 0.2초 만에 최고 속도 900m/s(예전 약 1.7초). 정의 프리팹 · 기체 프리팹 슬롯 모듈 · 씬 기체", Apply = ACO_SpecialWeaponCatalog.TuneMsmcAccel },
+        new Entry { Id = "scarlet-lines-1", Text = "스칼렛1 대사 3판(6-407 — 크림슨1 프레시디아 오마주): ??? 실소 → AWACS 고에너지 경고 → 운석 → AWACS 재부팅(통신 불량) → 스칼렛1 등장, 두 번째 조준 · 첫 VLS · 시간 대사 25초 · 음성 Audio/AWACSVoiceLines/Scarlet/. 프리팹 NPC_Scarlet과 씬 Phase_Scarlet(손으로 고친 대사는 덮어쓴다). 뒤에 씬 저장", Apply = TuneScarletLines },
+        new Entry { Id = "scarlet-detect-8km-1", Text = "스칼렛1(사용자 2026-12-04): AI 탐지 거리 6 → 8km · 놓침 8 → 10km(NPC_Scarlet 프리팹, 씬 인스턴스의 덮어쓴 값은 지운다), Phase_Scarlet 나오는 거리 6~8 → 6~7km(떠 있는 플레이어 기체 기준 — 호위 에이스 3기와 함께). 뒤에 씬 저장", Apply = TuneScarletDetect },
+        new Entry { Id = "scarlet-reveal-hold-1", Text = "스칼렛1 연출(사용자 2026-12-04): 등장 대사가 끝날 때까지 이름 · 목표 ??? · BGM 무음, 그 뒤 빨간 배너 · 보스 곡 — 씬 Phase_Scarlet 공개 시각(RevealAfterLine)을 재부팅 · 등장 음성 길이로. 뒤에 씬 저장", Apply = TuneScarletReveal },
+        new Entry { Id = "scarlet-clear-line-1", Text = "스칼렛1 클리어 AWACS 대사(사용자 2026-12-04): \"Scarlet is down. ...Search and rescue teams are on their way...\" — 수색구조팀 출발 · 큰 희생 · 더 큰 피해는 막음(음성 Scarlet_Clear 다시 만듦). 씬 Phase_Scarlet. 뒤에 씬 저장", Apply = TuneScarletClearLine },
+        new Entry { Id = "scarlet-boom-1", Text = "스칼렛1 운석 폭발 강화(사용자 2026-12-04): 등장 연출(ScarletIntro)을 다시 만든다 — 화구 · 버섯구름 · 화이트아웃 구 반지름 50m, 화이트아웃 0.5초 뒤, 붉은 폭풍 안개 9→4 · 비 없음. 뒤에 Bake · 씬 저장", Apply = TuneScarletBoom },
+        new Entry { Id = "scarlet-hunt-1", Text = "스칼렛1 등장 거리(사용자 2026-12-04): 씬 Phase_Scarlet 나오는 거리 6~7km → 14~16km(탐지 8km 밖 — 스칼렛1 · 호위는 표적이 없으면 가장 가까운 떠 있는 플레이어 기체로 곧장 온다, 코드). 뒤에 씬 저장", Apply = TuneScarletHunt },
+        new Entry { Id = "scarlet-fog-health-1", Text = "스칼렛1 손질(사용자 2026-12-04): NPC_Scarlet 체력 3000 → 7000(프리팹 SaccTarget.Health · AI BaseHealth, 씬 덮어쓴 값 지우기), 씬 날씨 붉은 폭풍 안개 4 → 1.5(시야 훨씬 넓게). 뒤에 씬 저장", Apply = TuneScarletFogHealth },
+        new Entry { Id = "scarlet-vls-split-1", Text = "스칼렛1 VLS 나눠 쏘기(사용자 2026-12-04): NPC_Scarlet VLS 런처 탄창 6 → 8(미리 만들기 8), 총 24발을 사람 수로 나눈다(1명 24 · 2명 12 · 3명 8 · 4명 6 — 코드). 씬 덮어쓴 값 지우기. 뒤에 씬 저장", Apply = TuneScarletVlsSplit },
+        new Entry { Id = "scarlet-vls-wander-1", Text = "스칼렛1 VLS 비틀거림 · 순차 발사(사용자 2026-12-04): 탄 ACO_Missile_ScarletMMP 흔들림 55° · 0.8Hz · 선회 90 · 100m 안에서 줄어 50m부터 곧게 · 시커 90°, NPC_Scarlet 런처마다 다른 흔들림 씨앗 · 0.06초 순차(코드). 씬 덮어쓴 값 지우기. 뒤에 씬 저장", Apply = TuneScarletVlsWander },
+        new Entry { Id = "scarlet-vls-fuse-1", Text = "스칼렛1 VLS 근접 신관(사용자 2026-12-04): 탄 ACO_Missile_ScarletMMP 근접 신관 0 → 15m(견제용 — 흔들리다 직격만으로는 거의 빗나갔다). 비틀거림 값도 같이 다시 넣는다", Apply = TuneScarletVlsFuse },
+        new Entry { Id = "scarlet-vls-life-1", Text = "스칼렛1 VLS 탄 수명 20 → 12초(사용자 2026-12-04): 탄 ACO_Missile_ScarletMMP MaxLifetime. 비틀거림 · 근접 신관 값도 같이 다시 넣는다", Apply = TuneScarletVlsFuse },
+        new Entry { Id = "scarlet-vls-life-2", Text = "스칼렛1 VLS 탄 수명 12 → 15초(사용자 2026-12-04): 탄 ACO_Missile_ScarletMMP MaxLifetime. 비틀거림 · 근접 신관 값도 같이 다시 넣는다", Apply = TuneScarletVlsFuse },
+        new Entry { Id = "scarlet-vls-damage-1", Text = "Scarlet1 VLS micro missile damage 15 -> 10 (user 2026-12-05): ACO_Missile_ScarletMMP Damage", Apply = TuneScarletVlsFuse },
+        new Entry { Id = "scarlet-whiteout-split-1", Text = "Scarlet1 intro whiteout split like rain/fog (user 2026-12-05): scene ScarletIntro Whiteout sphere -> FX layer 28 (spectator camera no longer draws it); spectator gets its own sphere via ACO_SpectatorPanel v4, indoors off via Bake", Apply = TuneScarletWhiteoutLayer },
+        new Entry { Id = "debris-mesh-3", Text = "Debris rocks were black silhouettes: charred tint 0.1 removed (white start color, color over lifetime off) so the faceted shading shows - same particles as debris-mesh-2", Apply = TuneDebrisStreams },
+        new Entry { Id = "debris-mesh-2", Text = "Debris rock meshes rendered black: add the Tangent vertex stream (Debris.mat is a bumped shader) to every particle using Debris.mat in ACO prefabs + scene objects", Apply = TuneDebrisStreams },
+        new Entry { Id = "debris-mesh-1", Text = "Explosion debris drawn as rock meshes instead of flat squares (user 2026-12-05): every Debris/Fx_Debris particle using Debris.mat in ACO prefabs + scene objects -> Debris.fbx meshes, 3-axis tumble, size x5", Apply = TuneDebrisMesh },
+        new Entry { Id = "scarlet-scream-1", Text = "스칼렛1 발악 뒤 대사에 고함 \"GRAAAAAAGH!!\" 추가(사용자 2026-12-04 — 둘째 줄, 음성 Scarlet_L02 · 예전 L02 · L03은 L03 · L04로) + 발악 대사 음성 다시 만듦: NPC_Scarlet 대사 · 음성 다시 넣기, 번역 표(radio.scarletace.16)", Apply = TuneScarletScream },
+        new Entry { Id = "scarlet-fireball-spawn2-1", Text = "스칼렛1 손질(사용자 2026-12-04): NPC_Scarlet 화구 — 발악 뒤 8초마다(꼬리 쪽 3km에 플레이어가 있으면) 한 회차 5개 · 날아갈 때 반지름 30m · 300~1000m · 멈추면 150m, 등장 둘째 줄 \"You, solely, are responsible for this.\"(음성 · 번역 표 다시 넣기 · 정체 공개 시각). 뒤에 씬 저장", Apply = TuneScarletFireballSpawn2 },
+        new Entry { Id = "scarlet-fall-sound-1", Text = "스칼렛1 운석 낙하 소리(사용자 2026-12-04 \"왜 레일건 차징 소리야\"): 씬 ScarletIntro/FallSound를 레일건 충전 루프 → 대기권을 찢고 내려오는 굉음(Audio/SFX/ACO_Scarlet_Fall.mp3, 한 번 7초). 뒤에 씬 저장", Apply = TuneScarletFallSound },
+        new Entry { Id = "scarlet-embers-1", Text = "스칼렛1 엔진 불씨(사용자 2026-12-04): NPC_Scarlet 두 노즐에 불씨 파티클(Embers — 노랑 → 주황 → 붉게, 1.2~2.2초, 초당 55개씩)을 붙인다(있으면 다시 만든다)", Apply = TuneScarletEmbers },
+        new Entry { Id = "part-smoke-texture-1", Text = "보스 부위 · 격침 불길 연기 텍스처(사용자 2026-12-05 \"동그라미 기본 파티클이 보기 싫다\"): 부서진 아크엔젤 엔진 · 랜스 냉각탑 · C.K.W 팔 · 전지판 · 히드라 엔진 · 칼리번 환기구 · 보스 격침 불 · 항모 화재 등 CreateFortressSmoke 연기를 연기 시트로, 가운데에 불꽃 시트를 더한다(ACO 프리팹 원본 + 씬에 직접 있는 것). 뒤에 씬 저장", Apply = TunePartSmokeTexture },
         new Entry { Id = "8294-flares-4-1", Text = "8294SQ 플레어 6 → 4번(사용자 2026-12-03): NPC_8294 프리팹 플레어 장치, 씬 인스턴스의 덮어쓴 값은 지운다. 뒤에 씬 저장", Apply = Tune8294Flares },
+        new Entry { Id = "scm-damage-1", Text = "SCM 자탄 피해 80 → 110(6-422, 사용자 2026-12-07 \"코드에 있는 수치로\"): 플레이어 기체 프리팹 Module_SCM 피해를 카탈로그 값(ACO_SpecialWeaponCatalog.ScmDamage)으로. 탄수 · 범위는 그대로", Apply = TuneScmDamage },
+        new Entry { Id = "npc-flares-6-423", Text = "NPC 플레어 확률 · 횟수(6-423, 사용자 2026-12-07): 일반 전투기(NPC_Attacker) 횟수 6 → 4 · 확률 루키/베테랑/에이스 0.19/0.75/0.99 → 0.1/0.4/0.5(NPC_Fighter 값도 — 플레어 장치는 없음), 보스(Borderless · Heads · Tails · Shade · MrS · Scarlet · Luna · 8294) 에이스 확률 → 0.6. 씬 인스턴스의 덮어쓴 값은 지운다. 뒤에 씬 저장", Apply = TuneNpcFlares6423 },
+        new Entry { Id = "scm-ammo-1", Text = "SCM 탄수 16 → 8(6-424): 플레이어 기체 프리팹 Module_SCM, 특수무장 정의 ACO_Special_SCM(피해 110도 맞춤)", Apply = TuneScmAmmo },
+        new Entry { Id = "scm-ammo-2", Text = "SCM 탄수(미사일 수) 8 → 16 되돌림(6-424, 사용자 2026-12-07 \"16발로 롤백해줘\"): 기체 프리팹 Module_SCM, 특수무장 정의 ACO_Special_SCM(피해 110 그대로)", Apply = TuneScmAmmo },
+        new Entry { Id = "ugb-nerf-1", Text = "UGB 너프(6-425, 사용자 2026-12-07): 탄수 24 → 20, 가장자리 피해 25% → 0%(반경 · 중심 피해 · 재장전 그대로). 플레이어 기체 프리팹 Module_UGB, 특수무장 정의 ACO_Special_UGB, 씬이 덮어쓴 값은 지운다", Apply = TuneUgbNerf },
+        new Entry { Id = "mmp-msmc-buff-1", Text = "MMP · MSMC 상향(6-426, 사용자 2026-12-07): MMP 피해 60 → 100, MSMC 120 → 140, 둘 다 재장전 15 → 12초. 플레이어 기체 프리팹 Module_MMP · Module_MSMC, 특수무장 정의 ACO_Special_MMP · MSMC, 씬이 덮어쓴 값은 지운다", Apply = TuneMmpMsmcBuff },
+        new Entry { Id = "mmp-msmc-buff-2", Text = "MMP · MSMC 피해 다시(6-426, 사용자 2026-12-07 \"MSMC는 220, MMP는 120\"): MMP 100 → 120, MSMC 140 → 220(재장전 12초 그대로). 기체 · 정의 프리팹, 씬 덮어쓴 값 지움", Apply = TuneMmpMsmcBuff },
+        new Entry { Id = "mmp-msmc-buff-3", Text = "MSMC 피해 220 → 225(6-426, 사용자 2026-12-07 — 2발 450으로 8294 격추). 기체 · 정의 프리팹, 씬 덮어쓴 값 지움", Apply = TuneMmpMsmcBuff },
+        new Entry { Id = "mmp-wander-fade-1", Text = "MMP · MSMC 종말 직선비행 앞당김(6-427, 사용자 2026-12-07): 탄체 ACO_Missile_MMP · MSMC 비틀거림이 줄기 시작하는 거리 400 → 600m(곧게 나는 구간 200 → 300m)", Apply = TuneMmpWanderFade },
+        new Entry { Id = "ckw-lastescort-1", Text = "C.K.W 대사 표 7줄(6-431, 사용자 2026-12-07): 마지막 호위가 떨어지며 8294 편대장 \"방어 시스템 가동 … 조국에 영광을\"(SIT_LASTESCORT · CKW_L07) — 씬 Phase_CKW 대사 표를 스크립트 기본값으로 다시 넣고 음성 칸을 채움. 뒤에 씬 저장", Apply = TuneCkwLastEscort },
+        new Entry { Id = "rear-seat-help-1", Text = "후방석 도움말(6-435, 사용자 2026-12-07): E형 프리팹 — 기종 특성 다시(F형 후방석 무장 · F-14 후방석 장거리 미사일 줄에 '?'), 후방석 미사일 시커 무시 1 → 2초(WSO 설치 다시) · 번역 표 적용. 뒤에 Bake · 씬 저장", Apply = TuneRearSeatHelp },
     };
 
     /// tlp-range-1(6-357): TLP 빔 사거리 → TlpRange(10km). 락온(조준 보정) 6km는 그대로.
@@ -2169,6 +2202,241 @@ public static class ACO_PrefabTuning
         }
     }
 
+    /// scm-damage-1(6-422): 플레이어 기체 프리팹의 SCM 자탄 피해 80 → 카탈로그 ScmDamage(110). 프리팹만 80이었다(코드 · 문서는 110).
+    public static void TuneScmDamage()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            int n = 0;
+            foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+            {
+                if (m.name != "Module_SCM") { continue; }
+                m.Damage = ACO_SpecialWeaponCatalog.ScmDamage;
+                n++;
+            }
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            Debug.Log($"[ACO] SCM 피해(6-422): {path}의 SCM 모듈 {n}개 — 피해 {ACO_SpecialWeaponCatalog.ScmDamage}.");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name == "Module_SCM" && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "Damage"); }
+        }
+    }
+
+    public const float FlareRookie6423 = 0.1f, FlareVeteran6423 = 0.4f, FlareAce6423 = 0.5f, FlareBoss6423 = 0.6f;
+    public const int FlareSalvosFighter6423 = 4;
+    private static readonly string[] FlareBosses6423 = { "NPC_Borderless", "NPC_Heads", "NPC_Tails", "NPC_Shade", "NPC_MrS", "NPC_Scarlet", "NPC_Luna", "NPC_8294" };
+
+    /// npc-flares-6-423: 일반 전투기 · 보스 플레어 확률 · 횟수. 보스는 늘 에이스 등급으로 나와(ACO_PhaseDestroy · 8294 편대) AceFlareChance만 쓴다.
+    public static void TuneNpcFlares6423()
+    {
+        var changed = new List<string>();
+        var names = new List<string> { "NPC_Attacker", "NPC_Fighter" }; names.AddRange(FlareBosses6423);
+        foreach (string name in names)
+        {
+            string path = PrefabDir + "/" + name + ".prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { continue; }
+            bool boss = Array.IndexOf(FlareBosses6423, name) >= 0;
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                ACO_NPCFighterAI ai = root.GetComponent<ACO_NPCFighterAI>();
+                if (ai == null) { continue; }
+                if (boss) { ai.AceFlareChance = FlareBoss6423; }
+                else { ai.RookieFlareChance = FlareRookie6423; ai.VeteranFlareChance = FlareVeteran6423; ai.AceFlareChance = FlareAce6423; }
+                if (!boss && ai.Flares != null) { ai.Flares.FlareSalvos = FlareSalvosFighter6423; }
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                changed.Add(path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_NPCFighterAI ai in FindInScene<ACO_NPCFighterAI>())
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(ai) || !changed.Contains(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(ai))) { continue; }
+            Revert(ai, "RookieFlareChance", "VeteranFlareChance", "AceFlareChance");
+            if (ai.Flares != null && PrefabUtility.IsPartOfPrefabInstance(ai.Flares)) { Revert(ai.Flares, "FlareSalvos"); }
+            s++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] NPC 플레어(6-423): 프리팹 {changed.Count}개, 씬 인스턴스 {s}개의 덮어쓴 값을 지웠습니다. 씬을 저장하세요.");
+    }
+
+    /// scm-ammo-1 · 2(6-424): 플레이어 기체 프리팹 SCM 탄수 → ScmAmmo(8로 줄였다가 16으로 되돌림), 특수무장 정의도 피해 · 탄수를 기체와 같게.
+    public static void TuneScmAmmo()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        const string defPath = "Assets/ACO_Addon/SpecialWeapons/ACO_Special_SCM.prefab";
+        int n = 0;
+        foreach (string p in new[] { path, defPath })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                bool any = false;
+                foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+                {
+                    if (p == path && m.name != "Module_SCM") { continue; }
+                    m.MaxAmmo = ACO_SpecialWeaponCatalog.ScmAmmo;
+                    m.Damage = ACO_SpecialWeaponCatalog.ScmDamage;
+                    any = true; n++;
+                }
+                if (any) { PrefabUtility.SaveAsPrefabAsset(root, p); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name == "Module_SCM" && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "MaxAmmo"); }
+        }
+        Debug.Log($"[ACO] SCM 탄수(6-424): 모듈 {n}개 — 탄수 {ACO_SpecialWeaponCatalog.ScmAmmo}, 피해 {ACO_SpecialWeaponCatalog.ScmDamage}.");
+    }
+
+    /// ugb-nerf-1(6-425): UGB 탄수 → UgbAmmo(20), 가장자리 피해 → UgbEdge(0). 정의 프리팹도 기체와 같게(피해 300).
+    public static void TuneUgbNerf()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        const string defPath = "Assets/ACO_Addon/SpecialWeapons/ACO_Special_UGB.prefab";
+        int n = 0;
+        foreach (string p in new[] { path, defPath })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                bool any = false;
+                foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+                {
+                    if (p == path && m.name != "Module_UGB") { continue; }
+                    m.MaxAmmo = ACO_SpecialWeaponCatalog.UgbAmmo;
+                    m.MinSplashFraction = ACO_SpecialWeaponCatalog.UgbEdge;
+                    m.Damage = ACO_SpecialWeaponCatalog.UgbDamage;
+                    any = true; n++;
+                }
+                if (any) { PrefabUtility.SaveAsPrefabAsset(root, p); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name == "Module_UGB" && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "MaxAmmo", "MinSplashFraction", "Damage"); }
+        }
+        Debug.Log($"[ACO] UGB 너프(6-425): 모듈 {n}개 — 탄수 {ACO_SpecialWeaponCatalog.UgbAmmo}, 가장자리 {ACO_SpecialWeaponCatalog.UgbEdge}.");
+    }
+
+    /// mmp-msmc-buff-1(6-426): MMP · MSMC 한 발 피해 · 재장전(카탈로그 MmpDamage · MsmcDamage · MmpReload).
+    public static void TuneMmpMsmcBuff()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        int n = 0;
+        foreach (string p in new[] { path, "Assets/ACO_Addon/SpecialWeapons/ACO_Special_MMP.prefab", "Assets/ACO_Addon/SpecialWeapons/ACO_Special_MSMC.prefab" })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                bool any = false;
+                foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+                {
+                    bool msmc = p == path ? m.name == "Module_MSMC" : p.EndsWith("_MSMC.prefab");
+                    bool mmp = p == path ? m.name == "Module_MMP" : p.EndsWith("_MMP.prefab");
+                    if (!msmc && !mmp) { continue; }
+                    m.Damage = msmc ? ACO_SpecialWeaponCatalog.MsmcDamage : ACO_SpecialWeaponCatalog.MmpDamage;
+                    m.SlotReloadTime = ACO_SpecialWeaponCatalog.MmpReload;
+                    any = true; n++;
+                }
+                if (any) { PrefabUtility.SaveAsPrefabAsset(root, p); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if ((m.name == "Module_MMP" || m.name == "Module_MSMC") && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "Damage", "SlotReloadTime"); }
+        }
+        Debug.Log($"[ACO] MMP · MSMC 상향(6-426): 모듈 {n}개 — MMP {ACO_SpecialWeaponCatalog.MmpDamage} · MSMC {ACO_SpecialWeaponCatalog.MsmcDamage}, 재장전 {ACO_SpecialWeaponCatalog.MmpReload}초.");
+    }
+
+    /// rear-seat-help-1(6-435): E형 프리팹의 형식 프로필 특성을 다시 넣고(ApplyTraits — F형 · F-14 '?' 도움말), 후방석 미사일을 다시 맞추고(시커 무시 2초), 번역 표를 넣는다.
+    private static void TuneRearSeatHelp()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(ACO_AirframeInstaller.EPath);
+        int n = 0;
+        try
+        {
+            ACO_AirframeVariant v = root.GetComponentInChildren<ACO_AirframeVariant>(true);
+            if (v != null && v.Profiles != null)
+            {
+                foreach (ACO_AirframeProfile p in v.Profiles)
+                {
+                    if (p == null) { continue; }
+                    ACO_AirframeInstaller.ApplyTraits(p, p.TypeId);
+                    if (p.TypeId == ACO_F14Installer.TypeF14) { p.TraitFallback = "REAR-SEAT PHOENIX · FAST BUT SLUGGISH"; }
+                    n++;
+                }
+            }
+            ACO_WsoInstaller.Ensure(root);
+            PrefabUtility.SaveAsPrefabAsset(root, ACO_AirframeInstaller.EPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        AssetDatabase.SaveAssets();
+        ACO_LocalizationSetup.ApplyTable();   // help.wso.* · help.phx.* · shop.aircraft.trait.rearlrm
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 후방석 도움말(6-435): 형식 프로필 {n}개 특성 · 후방석 미사일 시커 무시 {ACO_WsoInstaller.SeekerFreeTime}초 · 번역 표. Bake 하고 씬을 저장하세요.");
+    }
+
+    /// ckw-lastescort-1(6-431): C.K.W 대사 표를 스크립트 기본값(7줄 — 마지막 호위 대사 추가)으로 다시 넣고 음성(CKW_L01 ~ L07)을 채운다.
+    private static void TuneCkwLastEscort()
+    {
+        var go = new GameObject("ACO_CkwDefaults");
+        go.hideFlags = HideFlags.HideAndDontSave;
+        int n = 0;
+        try
+        {
+            ACO_PhaseCkw d = go.AddComponent<ACO_PhaseCkw>();
+            foreach (ACO_PhaseCkw m in FindInScene<ACO_PhaseCkw>())
+            {
+                Undo.RecordObject(m, "ACO C.K.W lines");
+                m.LineEvent = (int[])d.LineEvent.Clone();
+                m.LineSpeaker = (int[])d.LineSpeaker.Clone();
+                m.LineText = (string[])d.LineText.Clone();
+                m.LineClip = new AudioClip[d.LineText.Length];
+                ACO_VoiceLines.ApplyPhase(m);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+                EditorUtility.SetDirty(m);
+                n++;
+            }
+        }
+        finally { Object.DestroyImmediate(go); }
+        ACO_LocalizationSetup.ApplyTable();   // radio.phaseckw.10(자막 번역 — 빠뜨렸던 것, 2026-12-07)
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] C.K.W 대사 표 7줄(마지막 호위 대사 — 6-431)을 모듈 {n}개에 넣었습니다. 씬을 저장하세요.");
+    }
+
+    /// mmp-wander-fade-1(6-427): MMP · MSMC 탄체 WanderFadeDistance → ACO_PrefabBuilder.MmpWanderFade(600).
+    public static void TuneMmpWanderFade()
+    {
+        int n = 0;
+        foreach (string p in new[] { PrefabDir + "/ACO_Missile_MMP.prefab", PrefabDir + "/ACO_Missile_MSMC.prefab" })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                ACO_Missile m = root.GetComponent<ACO_Missile>();
+                if (m == null) { continue; }
+                m.WanderFadeDistance = ACO_PrefabBuilder.MmpWanderFade;
+                PrefabUtility.SaveAsPrefabAsset(root, p);
+                n++;
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        Debug.Log($"[ACO] MMP · MSMC 종말 직선(6-427): 탄체 {n}개 — 비틀거림이 {ACO_PrefabBuilder.MmpWanderFade}m부터 줄어 {ACO_PrefabBuilder.MmpWanderFade * 0.5f}m부터 곧게.");
+    }
+
     /// lgb-lgr-balance-2(6-261): 플레이어 기체 프리팹의 LGB 피해 350 → 500 · 범위 150 → 50m · 탄수 18 → 12(한 발이 가장 센 정밀 폭탄),
     /// LGR 탄수 54 → 60 · 재장전 8 → 6초(유도형 짝은 무유도형의 약 5/6 총량, 짝 안에선 로켓이 화력 높고 총량 같게).
     public static void TuneLgbLgr()
@@ -2517,6 +2785,494 @@ public static class ACO_PrefabTuning
         }
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         Debug.Log($"[ACO] 정밀 타격 식별 300m · UAV 700m(6-290): Phase_Precision {n}곳을 바꿨습니다. 씬을 저장하세요.");
+    }
+
+    /// scarlet-detect-8km-1(6-407): NPC_Scarlet AI 탐지 6 → 8km · 놓침 8 → 10km(빌더도 같게), 씬 Phase_Scarlet 나오는 거리 6~8 → 6~7km.
+    public static void TuneScarletDetect()
+    {
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_NPCFighterAI ai in root.GetComponentsInChildren<ACO_NPCFighterAI>(true)) { ai.DetectRange = 8000f; ai.LoseTargetRange = 10000f; n++; }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_NPCFighterAI ai in FindInScene<ACO_NPCFighterAI>())
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(ai)) { continue; }
+            if (PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(ai) != path) { continue; }
+            Revert(ai, "DetectRange", "LoseTargetRange");
+            s++;
+        }
+        int p = 0;
+        foreach (ACO_PhaseScarlet m in FindInScene<ACO_PhaseScarlet>())
+        {
+            Undo.RecordObject(m, "ACO scarlet spawn");
+            m.SpawnDistanceMin = 6000f;
+            m.SpawnDistanceMax = 7000f;
+            EditorUtility.SetDirty(m);
+            p++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 탐지 8km: 프리팹 AI {n}개, 씬 인스턴스 {s}개의 덮어쓴 값을 지웠고, Phase_Scarlet {p}곳의 나오는 거리를 6~7km로 바꿨습니다. 씬을 저장하세요.");
+    }
+
+    /// scarlet-hunt-1(6-407 — 사용자 2026-12-04): 씬 Phase_Scarlet 나오는 거리 14~16km.
+    public static void TuneScarletHunt()
+    {
+        int p = 0;
+        foreach (ACO_PhaseScarlet m in FindInScene<ACO_PhaseScarlet>())
+        {
+            Undo.RecordObject(m, "ACO scarlet hunt");
+            m.SpawnDistanceMin = 14000f;
+            m.SpawnDistanceMax = 16000f;
+            EditorUtility.SetDirty(m);
+            p++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 등장 거리 14~16km: Phase_Scarlet {p}곳. 씬을 저장하세요.");
+    }
+
+    /// scarlet-fog-health-1(6-407 — 사용자 2026-12-04): NPC_Scarlet 체력 7000(시작 체력 = 최대 체력), 씬 날씨 붉은 폭풍 안개 1.5.
+    public static void TuneScarletFogHealth()
+    {
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_NPCFighterAI ai in root.GetComponentsInChildren<ACO_NPCFighterAI>(true))
+                {
+                    ai.BaseHealth = 7000f;
+                    SaccTarget t = ai.GetComponent<SaccTarget>();
+                    if (t != null) { t.Health = 7000f; }
+                    n++;
+                }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_NPCFighterAI ai in FindInScene<ACO_NPCFighterAI>())
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(ai)) { continue; }
+            if (PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(ai) != path) { continue; }
+            Revert(ai, "BaseHealth");
+            SaccTarget t = ai.GetComponent<SaccTarget>();
+            if (t != null) { Revert(t, "Health"); }
+            s++;
+        }
+        int w = 0;
+        foreach (ACO_Weather x in FindInScene<ACO_Weather>())
+        {
+            if (x.FogDensityScale == null || x.FogDensityScale.Length <= ACO_Weather.WX_REDSTORM) { continue; }
+            Undo.RecordObject(x, "ACO scarlet fog");
+            x.FogDensityScale[ACO_Weather.WX_REDSTORM] = 1.5f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(x);
+            EditorUtility.SetDirty(x);
+            w++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 체력 7000: 프리팹 AI {n}개, 씬 인스턴스 {s}개의 덮어쓴 값을 지웠고, 날씨 {w}곳 붉은 폭풍 안개를 1.5로 바꿨습니다. 씬을 저장하세요.");
+    }
+
+    /// scarlet-vls-split-1(6-407 — 사용자 2026-12-04): NPC_Scarlet VLS 런처 탄창 8 · 총 24발.
+    public static void TuneScarletVlsSplit()
+    {
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_ScarletAce ace in root.GetComponentsInChildren<ACO_ScarletAce>(true))
+                {
+                    ace.VlsTotal = 24;
+                    if (ace.VlsLaunchers == null) { continue; }
+                    foreach (ACO_MissileLauncher l in ace.VlsLaunchers)
+                    {
+                        if (l == null) { continue; }
+                        l.NumMissiles = 8;
+                        l.NumPreInstantiated = 8;
+                        n++;
+                    }
+                }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_ScarletAce ace in FindInScene<ACO_ScarletAce>())
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(ace)) { continue; }
+            if (PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(ace) != path) { continue; }
+            Revert(ace, "VlsTotal");
+            if (ace.VlsLaunchers != null) { foreach (ACO_MissileLauncher l in ace.VlsLaunchers) { if (l != null) { Revert(l, "NumMissiles", "NumPreInstantiated"); } } }
+            s++;
+        }
+        if (s > 0) { UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene()); }
+        Debug.Log($"[ACO] 스칼렛1 VLS 나눠 쏘기: 프리팹 런처 {n}개 탄창 8, 씬 인스턴스 {s}개의 덮어쓴 값을 지웠습니다. 씬을 저장하세요.");
+    }
+
+    /// scarlet-vls-wander-1(6-407 — 사용자 2026-12-04): 스칼렛1 VLS 탄 비틀거림 · 런처 씨앗 · 순차 발사 간격.
+    public static void TuneScarletVlsWander()
+    {
+        const string micro = PrefabDir + "/" + ACO_PrefabBuilder.ScarletMicroPrefab + ".prefab";
+        int mi = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(micro) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(micro);
+            try
+            {
+                ACO_Missile m = root.GetComponent<ACO_Missile>();
+                if (m != null) { ACO_PrefabBuilder.ApplyScarletMicroWander(m); PrefabUtility.SaveAsPrefabAsset(root, micro); mi++; }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_ScarletAce ace in root.GetComponentsInChildren<ACO_ScarletAce>(true))
+                {
+                    ace.VlsShotGap = 0.06f;
+                    if (ace.VlsLaunchers == null) { continue; }
+                    for (int k = 0; k < ace.VlsLaunchers.Length; k++)
+                    {
+                        ACO_MissileLauncher l = ace.VlsLaunchers[k];
+                        if (l == null) { continue; }
+                        l.WanderSeedBase = 2.3f + k * 13.7f;
+                        l.BurstGap = 0.24f;
+                        n++;
+                    }
+                }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_ScarletAce ace in FindInScene<ACO_ScarletAce>())
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(ace)) { continue; }
+            if (PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(ace) != path) { continue; }
+            Revert(ace, "VlsShotGap");
+            if (ace.VlsLaunchers != null) { foreach (ACO_MissileLauncher l in ace.VlsLaunchers) { if (l != null) { Revert(l, "WanderSeedBase", "BurstGap"); } } }
+            s++;
+        }
+        if (s > 0) { UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene()); }
+        Debug.Log($"[ACO] 스칼렛1 VLS 비틀거림: 탄 프리팹 {mi}개, 런처 {n}개, 씬 인스턴스 {s}개. 씬을 저장하세요.");
+    }
+
+    /// scarlet-vls-fuse-1(6-407 — 사용자 2026-12-04): 스칼렛1 VLS 탄 근접 신관 15m(비틀거림 값과 함께 — ApplyScarletMicroWander).
+    public static void TuneScarletVlsFuse()
+    {
+        const string micro = PrefabDir + "/" + ACO_PrefabBuilder.ScarletMicroPrefab + ".prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(micro) == null) { return; }
+        GameObject root = PrefabUtility.LoadPrefabContents(micro);
+        try
+        {
+            ACO_Missile m = root.GetComponent<ACO_Missile>();
+            if (m != null) { ACO_PrefabBuilder.ApplyScarletMicroWander(m); PrefabUtility.SaveAsPrefabAsset(root, micro); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        Debug.Log("[ACO] 스칼렛1 VLS 탄: 근접 신관 15m · 수명 15초 · 피해 10."); 
+    }
+
+    /// scarlet-fireball-spawn2-1(6-407 — 사용자 2026-12-04): NPC_Scarlet 화구 주기 발사 값 · 등장 둘째 줄(대사 · 음성 · 공개 시각 · 번역 표).
+    public static void TuneScarletFireballSpawn2()
+    {
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_ScarletAce a in root.GetComponentsInChildren<ACO_ScarletAce>(true))
+                {
+                    a.FireballCount = Mathf.Max((a.Fireballs != null ? a.Fireballs.Length : 10) / 2, 1);
+                    a.FireballInterval = 8f;
+                    a.FireballTailRange = 3000f;
+                    a.FireballTailAngle = 60f;
+                    a.FireballDistMin = 300f;
+                    a.FireballDistMax = 1000f;
+                    a.FireballFlyRadius = 30f;
+                    a.FireballRadius = 150f;
+                    a.IntroQuietTime = 21f;   // 등장 둘째 줄만큼 조준 · VLS 대사 쉬는 시간도 늘린다
+                    n++;
+                }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_ScarletAce a in FindInScene<ACO_ScarletAce>())
+        {
+            Revert(a, "IntroQuietTime", "FireballCount", "FireballInterval", "FireballTailRange", "FireballTailAngle", "FireballDistMin", "FireballDistMax", "FireballFlyRadius", "FireballRadius");
+        }
+        TuneScarletLines();   // 등장 둘째 줄 · 음성(프리팹) + 페이즈 표 · 정체 공개 시각
+        ACO_LocalizationSetup.ApplyTable();   // radio.scarletace.15
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 화구 주기 · 등장 둘째 줄: 프리팹 {n}개. 씬을 저장하세요.");
+    }
+
+    /// scarlet-fall-sound-1(6-407 — 사용자 2026-12-04): 씬 ScarletIntro 낙하 소리를 전용 효과음으로.
+    public static void TuneScarletFallSound()
+    {
+        int n = 0;
+        foreach (ACO_ScarletIntro intro in FindInScene<ACO_ScarletIntro>())
+        {
+            if (intro.FallSound == null) { continue; }
+            Undo.RecordObject(intro.FallSound, "ACO scarlet fall sound");
+            ACO_PrefabBuilder.ConfigureScarletFallSound(intro.FallSound);
+            n++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 운석 낙하 소리: {n}곳. 씬을 저장하세요.");
+    }
+
+    /// scarlet-embers-1(6-407 — 사용자 2026-12-04): NPC_Scarlet 엔진 불씨 파티클.
+    public static void TuneScarletEmbers()
+    {
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { return; }
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            ACO_PrefabBuilder.BuildScarletEmbers(root.transform);
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        Debug.Log("[ACO] 스칼렛1 엔진 불씨: NPC_Scarlet 노즐 2곳.");
+    }
+
+    /// part-smoke-texture-1(사용자 2026-12-05): CreateFortressSmoke가 만든 기본 재질(동그라미) 연기 → ACO_FxBuilder.StylePartSmoke(연기 시트 + 불꽃 시트 자식).
+    /// ACO 프리팹 원본에 직접 있는 것 + 씬에 직접 있는 것(프리팹 인스턴스가 아닌 것)만 — 중첩 · 인스턴스는 원본을 따른다. 이미 바꾼 것(재질이 기본이 아님)은 건드리지 않는다.
+    public static void TunePartSmokeTexture()
+    {
+        int n = 0, files = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/ACO_Addon/Prefabs" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            int c = 0;
+            try
+            {
+                foreach (ParticleSystem ps in root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (PrefabUtility.IsPartOfPrefabInstance(ps) || !ACO_FxBuilder.IsPlainPartSmoke(ps)) { continue; }
+                    ACO_FxBuilder.StylePartSmoke(ps);
+                    c++;
+                }
+                if (c > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); files++; n += c; }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int sc = 0;
+        foreach (ParticleSystem ps in FindInScene<ParticleSystem>())
+        {
+            if (PrefabUtility.IsPartOfPrefabInstance(ps) || !ACO_FxBuilder.IsPlainPartSmoke(ps)) { continue; }
+            Undo.RegisterFullObjectHierarchyUndo(ps.gameObject, "ACO part smoke texture");
+            ACO_FxBuilder.StylePartSmoke(ps);
+            EditorUtility.SetDirty(ps.gameObject);
+            sc++;
+        }
+        if (sc > 0) { UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene()); }
+        Debug.Log($"[ACO] 보스 부위 연기 텍스처: 프리팹 {files}개에서 {n}곳, 씬 {sc}곳.");
+    }
+
+    /// debris-mesh-1(사용자 2026-12-05 "거대 폭발 파편이 네모 덩어리"): 파편 머티리얼(Debris.mat — 단색 불투명)을 판으로 그리던 파티클을 돌덩이 메시로.
+    /// ACO 프리팹 원본에 직접 있는 것 + 씬에 직접 있는 것(프리팹 인스턴스가 아닌 것)만 — 중첩 · 인스턴스는 원본을 따른다(크기 덮어쓰기 없음 확인). 이미 메시면 건드리지 않는다.
+    public static void TuneDebrisMesh()
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Mecha bullet effects/material/Debris.mat");
+        if (mat == null) { Debug.LogWarning("[ACO] 파편 머티리얼이 없습니다."); return; }
+        int n = 0, files = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/ACO_Addon/Prefabs" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            int c = 0;
+            try
+            {
+                foreach (ParticleSystemRenderer r in root.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                {
+                    if (r.sharedMaterial != mat || r.renderMode == ParticleSystemRenderMode.Mesh || PrefabUtility.IsPartOfPrefabInstance(r)) { continue; }
+                    if (ACO_FxBuilder.ChunkMesh(r.GetComponent<ParticleSystem>(), true)) { c++; }
+                }
+                if (c > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); files++; n += c; }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int sc = 0;
+        foreach (ParticleSystemRenderer r in Object.FindObjectsOfType<ParticleSystemRenderer>(true))
+        {
+            if (r.sharedMaterial != mat || r.renderMode == ParticleSystemRenderMode.Mesh || PrefabUtility.IsPartOfPrefabInstance(r)) { continue; }
+            if (EditorUtility.IsPersistent(r)) { continue; }
+            Undo.RecordObject(r, "ACO debris mesh");
+            Undo.RecordObject(r.GetComponent<ParticleSystem>(), "ACO debris mesh");
+            if (ACO_FxBuilder.ChunkMesh(r.GetComponent<ParticleSystem>(), true)) { sc++; }
+        }
+        if (sc > 0) { UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene()); }
+        Debug.Log("[ACO] 폭발 파편 돌덩이 메시: 프리팹 " + files + "개(" + n + "곳) · 씬 " + sc + "곳.");
+    }
+
+    /// scarlet-whiteout-split-1(6-407 — 사용자 2026-12-05): 씬 ScarletIntro 화이트아웃 구를 효과 레이어(28)로 — 관전 카메라가 내 머리 둘레 구를 흰 원판으로 찍던 것.
+    public static void TuneScarletWhiteoutLayer()
+    {
+        int n = 0;
+        foreach (ACO_ScarletIntro intro in FindInScene<ACO_ScarletIntro>())
+        {
+            if (intro.Whiteout == null || intro.Whiteout.gameObject.layer == ACO_SceneBaker.FxLayer) { continue; }
+            Undo.RecordObject(intro.Whiteout.gameObject, "ACO whiteout layer");
+            intro.Whiteout.gameObject.layer = ACO_SceneBaker.FxLayer;
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(intro.gameObject.scene);
+            n++;
+        }
+        Debug.Log("[ACO] 스칼렛1 화이트아웃 구 효과 레이어: " + n + "곳.");
+    }
+
+    /// debris-mesh-2(2026-12-05): 돌덩이 파편이 새까맣게 — 파편 머티리얼(노멀맵 셰이더)에 탄젠트 스트림이 없었다. 원본 · 씬에 직접 있는 파편 파티클 모두(요새 · 전차 포탄 포함).
+    public static void TuneDebrisStreams()
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Mecha bullet effects/material/Debris.mat");
+        if (mat == null) { return; }
+        int n = 0, files = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/ACO_Addon/Prefabs" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            int c = 0;
+            try
+            {
+                foreach (ParticleSystemRenderer r in root.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                {
+                    if (r.sharedMaterial != mat || PrefabUtility.IsPartOfPrefabInstance(r)) { continue; }
+                    ACO_FxBuilder.ChunkStreams(r);
+                    c++;
+                }
+                if (c > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); files++; n += c; }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int sc = 0;
+        foreach (ParticleSystemRenderer r in Object.FindObjectsOfType<ParticleSystemRenderer>(true))
+        {
+            if (r.sharedMaterial != mat || PrefabUtility.IsPartOfPrefabInstance(r) || EditorUtility.IsPersistent(r)) { continue; }
+            Undo.RecordObject(r, "ACO debris streams");
+            if (r.GetComponent<ParticleSystem>() != null) { Undo.RecordObject(r.GetComponent<ParticleSystem>(), "ACO debris streams"); }
+            ACO_FxBuilder.ChunkStreams(r);
+            sc++;
+        }
+        if (sc > 0) { UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene()); }
+        Debug.Log("[ACO] 파편 탄젠트 스트림: 프리팹 " + files + "개(" + n + "곳) · 씬 " + sc + "곳.");
+    }
+
+    /// scarlet-scream-1(6-407 — 사용자 2026-12-04): 발악 뒤 대사 둘째 줄 고함 · 음성 파일 밀림(L02 → L03, L03 → L04) — 대사 · 음성 다시 넣고 번역 표.
+    public static void TuneScarletScream()
+    {
+        AssetDatabase.Refresh();
+        TuneScarletLines();
+        ACO_LocalizationSetup.ApplyTable();   // radio.scarletace.16
+    }
+
+    /// scarlet-boom-1(6-407 — 사용자 2026-12-04): 씬 Phase_Scarlet 화이트아웃 0.5초 뒤 · 등장 연출 다시 만들기(화구 · 버섯구름 · 큰 화이트아웃 구), 씬 날씨 붉은 폭풍 안개 4 · 비 0.
+    public static void TuneScarletBoom()
+    {
+        int p = 0, w = 0;
+        foreach (ACO_PhaseScarlet m in FindInScene<ACO_PhaseScarlet>())
+        {
+            Undo.RecordObject(m, "ACO scarlet boom");
+            m.WhiteDelay = 0.5f;
+            ACO_PrefabBuilder.BuildScarletIntro(m);
+            EditorUtility.SetDirty(m);
+            p++;
+        }
+        foreach (ACO_Weather x in FindInScene<ACO_Weather>())
+        {
+            if (x.FogDensityScale == null || x.RainIntensity == null || x.FogDensityScale.Length <= ACO_Weather.WX_REDSTORM || x.RainIntensity.Length <= ACO_Weather.WX_REDSTORM) { continue; }
+            Undo.RecordObject(x, "ACO scarlet boom");
+            x.FogDensityScale[ACO_Weather.WX_REDSTORM] = 4f;
+            x.RainIntensity[ACO_Weather.WX_REDSTORM] = 0f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(x);
+            EditorUtility.SetDirty(x);
+            w++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 운석 폭발: Phase_Scarlet {p}곳 등장 연출을 다시 만들었고, 날씨 {w}곳 붉은 폭풍 안개 · 비를 바꿨습니다. Bake 뒤 씬을 저장하세요.");
+    }
+
+    /// scarlet-clear-line-1(6-407 — 사용자 2026-12-04): 씬 Phase_Scarlet 대사 · 음성을 다시 넣는다(클리어 대사 포함).
+    public static void TuneScarletClearLine()
+    {
+        int p = 0;
+        foreach (ACO_PhaseScarlet m in FindInScene<ACO_PhaseScarlet>())
+        {
+            Undo.RecordObject(m, "ACO scarlet clear line");
+            ACO_PhaseModuleSetup.ApplyScarletTexts(m);
+            p++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 클리어 대사: Phase_Scarlet {p}곳. 씬을 저장하세요.");
+    }
+
+    /// scarlet-reveal-hold-1(6-407 연출 손질 — 사용자 2026-12-04): 씬 Phase_Scarlet 정체 공개 시각.
+    public static void TuneScarletReveal()
+    {
+        int p = 0;
+        foreach (ACO_PhaseScarlet m in FindInScene<ACO_PhaseScarlet>())
+        {
+            Undo.RecordObject(m, "ACO scarlet reveal");
+            ACO_PhaseModuleSetup.ApplyScarletReveal(m);
+            p++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 정체 공개 시각: Phase_Scarlet {p}곳. 씬을 저장하세요.");
+    }
+
+    /// scarlet-lines-1(6-407 대사 3판 — 사용자 2026-12-04 확정): NPC_Scarlet 대사 · 시간 대사 · 음성(프리팹, 씬 인스턴스의 덮어쓴 값은 지운다),
+    /// 씬 Phase_Scarlet 시작 대사 비움 · 표(실소 · 경고 · 재부팅) · 운석 9.5초 · 시간 대사 45초부터 25초마다 · 음성.
+    public static void TuneScarletLines()
+    {
+        const string path = PrefabDir + "/NPC_Scarlet.prefab";
+        int n = 0;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (ACO_ScarletAce a in root.GetComponentsInChildren<ACO_ScarletAce>(true)) { ACO_PhaseModuleSetup.ApplyScarletAceTexts(a); n++; }
+                if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        int s = 0;
+        foreach (ACO_ScarletAce a in FindInScene<ACO_ScarletAce>())
+        {
+            Revert(a, "LineSpawn", "LineSpawn2", "ClipSpawn2", "LineSnipe", "LineVls", "LineFlare", "LineLastStand", "LineDown", "LineTimed", "LineTimedLast",
+                "ClipSpawn", "ClipSnipe", "ClipVls", "ClipFlare", "ClipLastStand", "ClipDown", "ClipTimed", "ClipTimedLast");
+            s++;
+        }
+        int p = 0;
+        foreach (ACO_PhaseScarlet m in FindInScene<ACO_PhaseScarlet>())
+        {
+            Undo.RecordObject(m, "ACO scarlet lines");
+            ACO_PhaseModuleSetup.ApplyScarletTexts(m);
+            p++;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"[ACO] 스칼렛1 대사 3판: 프리팹 기체 {n}개(씬 인스턴스 {s}개 덮어쓴 값 지움), Phase_Scarlet {p}곳(시작 대사 비움 · 실소 · 경고 · 재부팅 · 운석 9.5초 · 시간 대사 45초부터 25초마다). 씬을 저장하세요.");
     }
 
     /// 8294-flares-4-1: 8294SQ 한 기당 플레어 횟수 6 → 4(빌더 ACO_8294Builder도 4).

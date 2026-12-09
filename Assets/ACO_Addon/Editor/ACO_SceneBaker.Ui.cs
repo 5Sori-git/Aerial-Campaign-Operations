@@ -64,6 +64,13 @@ public partial class ACO_SceneBaker
                 if (rr != null) { s.RainRenderer = rr; changed = true; Debug.Log($"[ACO] 관전 패널 '{s.name}': 비어 있던 관전 비(SpectatorRain)를 다시 연결했습니다.", s); }
                 else { Debug.LogWarning($"[ACO] 관전 패널 '{s.name}': 관전 비(SpectatorRain)가 없습니다 — 관전 화면에 비가 안 옵니다. 프리팹 생성 창에서 관전 패널을 다시 만드세요.", s); }
             }
+            // 씬 오버라이드로 비어 버린 관전 화이트아웃 구(카메라 자식 SpectatorWhiteout)를 다시 잇는다(2026-12-05)
+            if (s.WhiteoutSphere == null && s.Cam != null)
+            {
+                Transform sw = s.Cam.transform.Find("SpectatorWhiteout");
+                Renderer wr = sw != null ? sw.GetComponent<Renderer>() : null;
+                if (wr != null) { s.WhiteoutSphere = wr; changed = true; }
+            }
             if (gen != null && (s.SeaLevel != gen.SeaLevel || s.GroundLayers != gen.GroundLayers)) { s.SeaLevel = gen.SeaLevel; s.GroundLayers = gen.GroundLayers; changed = true; }
             if (s.SkyFogDome != null && clouds != null && clouds.SkyFog != null && s.SkyFogDome.sharedMaterial != clouds.SkyFog.sharedMaterial)
             {
@@ -372,6 +379,7 @@ public partial class ACO_SceneBaker
             foreach (ACO_HangarButton c in root.GetComponentsInChildren<ACO_HangarButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_HudSettingButton c in root.GetComponentsInChildren<ACO_HudSettingButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_PilotRecordRow c in root.GetComponentsInChildren<ACO_PilotRecordRow>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_SupporterButton c in root.GetComponentsInChildren<ACO_SupporterButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_DebugButton c in root.GetComponentsInChildren<ACO_DebugButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_SpectatorButton c in root.GetComponentsInChildren<ACO_SpectatorButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_LogScrollButton c in root.GetComponentsInChildren<ACO_LogScrollButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
@@ -729,6 +737,7 @@ public partial class ACO_SceneBaker
             foreach (ACO_ScreenFader c in root.GetComponentsInChildren<ACO_ScreenFader>(true)) { if (c.FadeRenderer != null) { roots.Add(c.FadeRenderer.gameObject); } }
             foreach (ACO_Underwater c in root.GetComponentsInChildren<ACO_Underwater>(true)) { if (c.Tint != null) { roots.Add(c.Tint.gameObject); } }
             foreach (ACO_FlightHud c in root.GetComponentsInChildren<ACO_FlightHud>(true)) { if (c.Root != null) { roots.Add(c.Root.gameObject); } }
+            foreach (ACO_DrinkEffects c in root.GetComponentsInChildren<ACO_DrinkEffects>(true)) { if (c.Buzz != null) { roots.Add(c.Buzz.gameObject); } }
         }
         int moved = 0;
         var seen = new HashSet<GameObject>();

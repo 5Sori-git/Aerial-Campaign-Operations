@@ -394,6 +394,8 @@ namespace ACO
         public ACO_HydraBomber[] Hydras;
         [Tooltip("HYDRA 대함 미사일 풀(모듈 Phase_Hydra 아래 — 표적 마커 · 레이더가 SLCM처럼 그린다). Bake가 넣는다")]
         public ACO_Slcm[] HydraSlcms;
+        [Tooltip("C.K.W(보스 전용, 6-408). Bake가 풀에서 찾아 넣는다")]
+        public ACO_Ckw Ckw;
         [Tooltip("육상전함이 멈추는 자리: 도시 가장자리에서 이만큼(m) 바깥")]
         public float LandShipStopMargin = 900f;
         [Tooltip("육상전함 항로 경유점의 옆 흩뜨림(항로 길이 비율) — 작을수록 크게 돈다")]
@@ -574,6 +576,10 @@ namespace ACO
         /// 매복 편대 count기(태그 그대로 — 보통 0, 목표 아님) — focus = 편대장 자리(높이 포함), tier = 숙련도, minDist = 기수 방위(도), maxDist = 그 방향으로 이만큼 앞이 집결 지점(쫓는 표적 자리).
         /// 8294SQ 공개 때 가장 가까운 플레이어 뒤(ACO_Phase8294 — 6-382).
         public const int OBJ_AMBUSH = 27;
+        /// 붉은 폭풍 에이스 스칼렛1 1기(태그, 호위 없음), focus 쪽으로 진입 — 스칼렛1 페이즈(ACO_PhaseScarlet)만 쓴다(6-407).
+        public const int OBJ_SCARLET = 28;
+        /// C.K.W(태그) — focus = 출발점(높이 포함), tier = 처음 방위(도). C.K.W 페이즈(ACO_PhaseCkw)만 쓴다(6-408). 자리는 페이즈가 동기화한 경로로 곧 옮긴다.
+        public const int OBJ_CKW = 29;
 
         // 로컬: 이 클라이언트가 마지막으로 적용한 serial(-1 = 아직 없음)
         private int[] _appliedGroundSerial = new int[0];
@@ -734,6 +740,45 @@ namespace ACO
 
         public void ClearAll()
         {
+            ClearUnits("자유 비행: 병력 철수");
+        }
+
+        /// 붉은 폭풍(6-407 스칼렛1 2단계): 화면이 가장 하얄 때 배치된 병력(전투기 · 지상 · 고가치 · 호위 · 함대 · 무인기)을 모두 거두고
+        /// 같은 호출 안에서 목표를 놓는다 — 순서가 보장되도록(정리가 새 목표를 거두지 않게). 플레이어가 부른 지원(윙맨 · 급유기 등)은 생성기 풀이 아니라 남는다.
+        /// escorts = 에이스 옆 편대로 함께 놓을 일반 전투기(에이스 등급, 태그 없음 — 목표 아님). atFocusAlt면 focus.y 높이에서 나와 그 높이로 진입한다(6-407).
+        public void RequestClearFieldDeploy(int kind, int tag, Vector3 focus, float minDist, float maxDist, int escorts, bool atFocusAlt)
+        {
+            if (Networking.IsOwner(gameObject)) { ClearFieldDeploy(kind, tag, focus, minDist, maxDist, escorts, atFocusAlt); }
+            else
+            {
+                SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.Owner, nameof(NetClearFieldDeploy),
+                    kind, tag, focus, minDist, maxDist, escorts, atFocusAlt);
+            }
+        }
+
+        [NetworkCallable]
+        public void NetClearFieldDeploy(int kind, int tag, Vector3 focus, float minDist, float maxDist, int escorts, bool atFocusAlt)
+        {
+            ClearFieldDeploy(kind, tag, focus, minDist, maxDist, escorts, atFocusAlt);
+        }
+
+        private void ClearFieldDeploy(int kind, int tag, Vector3 focus, float minDist, float maxDist, int escorts, bool atFocusAlt)
+        {
+            if (!Networking.IsOwner(gameObject)) { return; }
+            // 관리자 오너가 바뀌며 요청이 두 번 와도 이미 놓인 목표는 거두지 않는다
+            if (tag != 0 && HasTaggedUnits(ObjectiveCategory(kind), tag)) { return; }
+            ClearUnits("붉은 폭풍: 병력 소멸");
+            _aceEscorts = Mathf.Clamp(escorts, 0, 8);
+            _spawnAtFocusAlt = atFocusAlt;
+            _escortLongDetect = true;
+            DeployObjective(kind, tag, 0, -1, focus, minDist, maxDist);
+            _aceEscorts = 0;
+            _spawnAtFocusAlt = false;
+            _escortLongDetect = false;
+        }
+
+        private void ClearUnits(string label)
+        {
             if (!Networking.IsOwner(gameObject)) { return; }
             EnsureArrays();
             int now = Networking.GetServerTimeInMilliseconds();
@@ -746,7 +791,7 @@ namespace ACO
             _waitingTerrain = false;
             _deploying = false;
             _previewSeed = 0;
-            Publish("자유 비행: 병력 철수", 0, 0, 0, 0, 0);
+            Publish(label, 0, 0, 0, 0, 0);
         }
 
         /// 목표 지점 증원: 지상 그룹은 focus 주변(FocusGroundRadius)에, 전투기는 focus 상공 엄호 임무로 공역 밖(목표 쪽 경계)에서 진입.
@@ -783,6 +828,30 @@ namespace ACO
         public void NetDeployObjective(int kind, int tag, int count, int tier, Vector3 focus, float minDist, float maxDist)
         {
             DeployObjective(kind, tag, count, tier, focus, minDist, maxDist);
+        }
+
+        /// RequestDeployObjective와 같고, 에이스가 focus.y 높이에서 나와 그 높이로 진입한다(평소 배치 높이 SpawnAltitudeMin~Max 대신 — C.K.W 호위 8294SQ, 6-408).
+        public void RequestDeployObjectiveAtAlt(int kind, int tag, int count, int tier, Vector3 focus, float minDist, float maxDist)
+        {
+            if (Networking.IsOwner(gameObject)) { DeployObjectiveAtAlt(kind, tag, count, tier, focus, minDist, maxDist); }
+            else
+            {
+                SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.Owner, nameof(NetDeployObjectiveAtAlt),
+                    kind, tag, count, tier, focus, minDist, maxDist);
+            }
+        }
+
+        [NetworkCallable]
+        public void NetDeployObjectiveAtAlt(int kind, int tag, int count, int tier, Vector3 focus, float minDist, float maxDist)
+        {
+            DeployObjectiveAtAlt(kind, tag, count, tier, focus, minDist, maxDist);
+        }
+
+        private void DeployObjectiveAtAlt(int kind, int tag, int count, int tier, Vector3 focus, float minDist, float maxDist)
+        {
+            _spawnAtFocusAlt = true;
+            DeployObjective(kind, tag, count, tier, focus, minDist, maxDist);
+            _spawnAtFocusAlt = false;
         }
 
         /// 태그가 tag인 유닛을 거둬들인다(시한 표적이 시간 안에 안 잡혀 "도주"했을 때).
@@ -3344,6 +3413,7 @@ namespace ACO
             else if (kind == OBJ_LANDSHIP) { placed = DeployLandShip(tag, tier, focus, now); label = "목표 배치(육상전함)"; }
             else if (kind == OBJ_SUBMARINE) { placed = DeploySubmarine(tag, focus, now); label = "목표 배치(잠수함)"; }
             else if (kind == OBJ_HYDRA) { placed = DeployHydra(tag, tier, focus, now); label = "목표 배치(HYDRA)"; }
+            else if (kind == OBJ_CKW) { placed = DeployCkw(tag, tier, focus, now); label = "목표 배치(C.K.W)"; }
             else if (kind == OBJ_SUB_DRONE) { placed = DeploySubDrone(tag, count, tier, focus, minDist, now); label = "잠수함 무인기 사출"; }
             else if (kind == OBJ_SITE) { placed = DeploySite(tag, count, focus, minDist, maxDist, now); label = "목표 배치(방공 시설)"; }
             else if (kind == OBJ_GROUND) { placed = DeploySingles(tag, count, focus, minDist, maxDist, now); label = "목표 배치(시한 표적)"; }
@@ -3355,6 +3425,7 @@ namespace ACO
             else if (kind == OBJ_AMBUSH) { placed = DeployAmbush(tag, count, tier, focus, minDist, maxDist, now); label = "매복 편대"; }
             else if (kind == OBJ_LUNA) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_LUNA, null, 0), tag, 0, focus, minDist, maxDist, now); label = "목표 배치(LUNA)"; }
             else if (kind == OBJ_MRS) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_MRS, null, 0), tag, 0, focus, minDist, maxDist, now); label = "목표 배치(MR. S)"; }
+            else if (kind == OBJ_SCARLET) { placed = DeployAce(FreeAceOfKind(ACO_AceBase.KIND_SCARLET, null, 0), tag, _aceEscorts, focus, minDist, maxDist, now); label = "목표 배치(SCARLET 1 + 호위 에이스 " + _aceEscorts + ")"; }
             else if (kind == OBJ_ATTACK) { placed = DeployFlight(tag, count, tier, focus, minDist, maxDist, now, true); label = "공격기 배치"; }
             else if (kind == OBJ_HATCH_FLIGHT) { placed = DeployHatchLaunch(tag, count, tier, focus, minDist, now); label = "요새 해치 출격"; }
             else if (kind == OBJ_CARRIER_FLIGHT || kind == OBJ_CARRIER_ATTACK) { placed = DeployCarrierLaunch(tag, count, tier, focus, now, kind == OBJ_CARRIER_ATTACK); label = "함재기 발진"; }
@@ -3370,8 +3441,8 @@ namespace ACO
         /// 목표 종류(OBJ_*)가 놓이는 분류(CAT_*).
         private int ObjectiveCategory(int kind)
         {
-            if (kind == OBJ_HVT || kind == OBJ_FORTRESS || kind == OBJ_RAILGUN || kind == OBJ_LASERTOWER || kind == OBJ_LANDSHIP || kind == OBJ_SUBMARINE || kind == OBJ_HYDRA) { return CAT_HVT; }
-            if (kind == OBJ_FLIGHT || kind == OBJ_FLIGHT_MORE || kind == OBJ_TWINS || kind == OBJ_BORDERLESS || kind == OBJ_SHADE || kind == OBJ_8294 || kind == OBJ_AMBUSH || kind == OBJ_LUNA || kind == OBJ_MRS || kind == OBJ_ATTACK || kind == OBJ_CARRIER_FLIGHT || kind == OBJ_CARRIER_ATTACK || kind == OBJ_HATCH_FLIGHT || kind == OBJ_SUB_DRONE) { return CAT_FIGHTER; }
+            if (kind == OBJ_HVT || kind == OBJ_FORTRESS || kind == OBJ_RAILGUN || kind == OBJ_LASERTOWER || kind == OBJ_LANDSHIP || kind == OBJ_SUBMARINE || kind == OBJ_HYDRA || kind == OBJ_CKW) { return CAT_HVT; }
+            if (kind == OBJ_FLIGHT || kind == OBJ_FLIGHT_MORE || kind == OBJ_TWINS || kind == OBJ_BORDERLESS || kind == OBJ_SHADE || kind == OBJ_8294 || kind == OBJ_AMBUSH || kind == OBJ_LUNA || kind == OBJ_MRS || kind == OBJ_SCARLET || kind == OBJ_ATTACK || kind == OBJ_CARRIER_FLIGHT || kind == OBJ_CARRIER_ATTACK || kind == OBJ_HATCH_FLIGHT || kind == OBJ_SUB_DRONE) { return CAT_FIGHTER; }
             return CAT_GROUND;
         }
 
@@ -3942,7 +4013,7 @@ namespace ACO
 
         private bool IsReservedHvt(UdonSharpBehaviour unit)
         {
-            return IsFortressUnit(unit) || IsRailgunUnit(unit) || IsLaserTowerUnit(unit) || IsLandShipUnit(unit) || IsSubmarineUnit(unit) || IsHydraUnit(unit) || (Carrier != null && unit != null && unit == (UdonSharpBehaviour)Carrier);
+            return IsFortressUnit(unit) || IsRailgunUnit(unit) || IsLaserTowerUnit(unit) || IsLandShipUnit(unit) || IsSubmarineUnit(unit) || IsHydraUnit(unit) || IsCkwUnit(unit) || (Carrier != null && unit != null && unit == (UdonSharpBehaviour)Carrier);
         }
 
         /// HYDRA 폭격기 본체(ACO_Warship)인가.
@@ -3958,6 +4029,37 @@ namespace ACO
             if (Hydras == null || k < 0 || k >= Hydras.Length || Hydras[k] == null || HighValueTargets == null) { return -1; }
             for (int i = 0; i < HighValueTargets.Length; i++) { if (HighValueTargets[i] != null && HighValueTargets[i] == (UdonSharpBehaviour)Hydras[k].Warship) { return i; } }
             return -1;
+        }
+
+        /// C.K.W 본체(ACO_Warship)인가(6-408).
+        private bool IsCkwUnit(UdonSharpBehaviour unit)
+        {
+            return Ckw != null && unit != null && unit == (UdonSharpBehaviour)Ckw.Warship;
+        }
+
+        private int CkwIndex()
+        {
+            if (Ckw == null || HighValueTargets == null) { return -1; }
+            for (int i = 0; i < HighValueTargets.Length; i++) { if (HighValueTargets[i] != null && HighValueTargets[i] == (UdonSharpBehaviour)Ckw.Warship) { return i; } }
+            return -1;
+        }
+
+        /// C.K.W를 쓸 수 있는가(풀에 있고, 이미 살아서 나와 있지 않다).
+        public bool CanDeployCkw()
+        {
+            EnsureArrays();
+            int i = CkwIndex();
+            if (i < 0 || i >= _hvtUsed.Length) { return false; }
+            return !(_hvtUsed[i] && !IsDestroyed(TargetAt(CAT_HVT, i)));
+        }
+
+        /// C.K.W 배치: 출발점에(자리는 페이즈가 동기화한 경로로 곧 옮긴다), 방위 = 진행 방향(정수 + 0.5도).
+        private int DeployCkw(int tag, int yaw, Vector3 start, int now)
+        {
+            if (!CanDeployCkw()) { return 0; }
+            _markTag = tag;
+            MarkHvt(CkwIndex(), true, start, Quaternion.Euler(0f, yaw + 0.5f, 0f), now);
+            return 1;
         }
 
         /// HYDRA 2기를 쓸 수 있는가(둘 다 풀에 있고, 이미 살아서 날고 있지 않다).
@@ -4487,12 +4589,12 @@ namespace ACO
         /// 공중 요새 본체·부위인가(표적 마커·레이더가 공중 표적으로 그린다).
         public bool IsFortressTarget(int category, int i)
         {
-            if (Fortress == null && Hydras == null) { return false; }
+            if (Fortress == null && Hydras == null && Ckw == null) { return false; }
             // HYDRA(6-359)도 공중 보스 — 본체 · 부위를 공중 표적으로 그린다
-            if (category == CAT_HVT) { UdonSharpBehaviour h = UnitAt(CAT_HVT, i); return IsFortressUnit(h) || IsHydraUnit(h); }
+            if (category == CAT_HVT) { UdonSharpBehaviour h = UnitAt(CAT_HVT, i); return IsFortressUnit(h) || IsHydraUnit(h) || IsCkwUnit(h); }
             if (category != CAT_PART) { return false; }
             UdonSharpBehaviour owner = UnitAt(PartOwnerCategory(i), PartOwner(i));
-            return IsFortressUnit(owner) || IsHydraUnit(owner);
+            return IsFortressUnit(owner) || IsHydraUnit(owner) || IsCkwUnit(owner);
         }
 
         private int FortressIndex()
@@ -4864,6 +4966,35 @@ namespace ACO
 
         private int _extraAces;      // DeployAce가 첫 기체 옆 편대 자리에 함께 내보낼 같은 종류 에이스 수(형제·SHADE 편대 — 모두 같은 태그)
         private int _extraAceKind;
+        private int _aceEscorts;         // 붉은 폭풍 배치(ClearFieldDeploy)가 정한 호위 에이스 수 — DeployObjective의 스칼렛1 배치만 쓴다
+        private bool _spawnAtFocusAlt;   // 붉은 폭풍 배치: DeployAce가 focus.y 높이에서 나와 그 높이로 진입
+        private bool _escortLongDetect;  // 붉은 폭풍 배치: 호위 에이스가 FIGHTER_LONG_DETECT(탐지 8km)로 나온다
+
+        /// 전투기 숙련도 동기화 값(_fighterTier)의 표시 비트: 탐지 ESCORT_DETECT_RANGE · 놓침 ESCORT_LOSE_RANGE(6-407 스칼렛1 호위). 아래 4비트가 숙련도.
+        public const int FIGHTER_LONG_DETECT = 0x10;
+        /// 표시 비트: 표적이 없으면 가장 가까운 떠 있는 플레이어 기체로 곧장 온다(ACO_NPCFighterAI.SetHunt — 6-407 스칼렛1 · 호위, 사용자 2026-12-04).
+        public const int FIGHTER_HUNT = 0x20;
+        public const float ESCORT_DETECT_RANGE = 8000f;
+        public const float ESCORT_LOSE_RANGE = 10000f;
+        /// 붉은 폭풍 배치의 집결 지점(사냥 대상이 없을 때 돌아가는 자리)은 모항(첫 안전지대 중심)에서 수평 이만큼 밖(사용자 2026-12-05 — 항모 바로 위를 맴돌았다).
+        public const float HUNT_HOME_DISTANCE = 8000f;
+
+        /// p가 모항(SafeZones 중 첫 콜라이더 중심)에서 수평 HUNT_HOME_DISTANCE 안이면 모항에서 그 거리의 무작위 방위로 옮긴다(높이는 그대로). 오너만 부른다(결과는 진입점으로 동기화).
+        private Vector3 PushOffHome(Vector3 p)
+        {
+            Collider home = null;
+            if (SafeZones != null)
+            {
+                for (int i = 0; i < SafeZones.Length && home == null; i++) { home = SafeZones[i]; }
+            }
+            if (home == null) { return p; }
+            Vector3 c = home.bounds.center;
+            float dx = p.x - c.x;
+            float dz = p.z - c.z;
+            if (dx * dx + dz * dz >= HUNT_HOME_DISTANCE * HUNT_HOME_DISTANCE) { return p; }
+            float a = Random.Range(0f, Mathf.PI * 2f);
+            return new Vector3(c.x + Mathf.Cos(a) * HUNT_HOME_DISTANCE, p.y, c.z + Mathf.Sin(a) * HUNT_HOME_DISTANCE);
+        }
         private bool _squadFormation;   // 편대 자리를 8기 자리(SquadOffset)로 — 8294SQ
 
         /// 8294SQ 편대 count기(모두 태그) — 첫 기체를 DeployAce로, 나머지는 8기 편대 자리(4기 편대 둘)에(6-382).
@@ -4928,18 +5059,37 @@ namespace ACO
                 float a = Random.Range(0f, Mathf.PI * 2f);
                 float d = Random.Range(Mathf.Max(minDist, 0f), Mathf.Max(maxDist, minDist));
                 spawn = new Vector3(focus.x + Mathf.Cos(a) * d, 0f, focus.z + Mathf.Sin(a) * d);
+                if (_spawnAtFocusAlt && !InNpcField(spawn.x, spawn.z))
+                {
+                    // 붉은 폭풍 배치(14~16km): 경계 밖이면 다른 방위를 몇 번 — 그래도 밖이면 맵 중심 쪽으로(경계로 당기면 기준 기체에 너무 가까워진다)
+                    bool ok = false;
+                    for (int t = 0; t < 8 && !ok; t++)
+                    {
+                        a = Random.Range(0f, Mathf.PI * 2f);
+                        spawn = new Vector3(focus.x + Mathf.Cos(a) * d, 0f, focus.z + Mathf.Sin(a) * d);
+                        ok = InNpcField(spawn.x, spawn.z);
+                    }
+                    if (!ok)
+                    {
+                        Vector3 toCenter = new Vector3(-focus.x, 0f, -focus.z);
+                        toCenter = toCenter.sqrMagnitude > 1f ? toCenter.normalized : Vector3.forward;
+                        spawn = new Vector3(focus.x, 0f, focus.z) + toCenter * d;
+                    }
+                }
             }
             else { spawn = RandomPointOutsideArea(); }
             spawn.y = Random.Range(SpawnAltitudeMin, SpawnAltitudeMax);
             float taskY = focus.y >= SpawnAltitudeMin * 0.5f ? Mathf.Clamp(focus.y, SpawnAltitudeMin * 0.5f, SpawnAltitudeMax) : Random.Range(SpawnAltitudeMin, SpawnAltitudeMax);
+            if (_spawnAtFocusAlt) { spawn.y = focus.y; taskY = focus.y; }   // 기준 플레이어 기체 높이(부른 쪽이 범위를 맞춘다 — 6-407 스칼렛1)
             Vector3 task = new Vector3(focus.x, taskY, focus.z);
+            if (_escortLongDetect) { task = PushOffHome(task); }   // 붉은 폭풍 배치: 집결 지점은 모항 바로 위가 아니라 8km 밖 무작위 방위(사용자 2026-12-05)
             Vector3 flat = task - spawn;
             flat.y = 0f;
             if (flat.sqrMagnitude < 1f) { flat = Vector3.forward; }
             Quaternion heading = Quaternion.LookRotation(flat.normalized, Vector3.up);
 
             _markTag = tag;
-            MarkFighter(ace, true, spawn, heading, task, ACO_NPCFighterAI.SKILL_ACE, now);
+            MarkFighter(ace, true, spawn, heading, task, ACO_NPCFighterAI.SKILL_ACE | (_escortLongDetect ? FIGHTER_HUNT : 0), now);
             int placed = 1;
             // 편대(형제·SHADE): 남은 같은 종류 에이스를 첫 기체 옆 편대 자리에(같은 태그)
             if (_extraAces > 0)
@@ -4963,7 +5113,7 @@ namespace ACO
             int n = Mathf.Min(Mathf.Max(escorts, 0), candCount);
             for (int k = 0; k < n; k++)
             {
-                MarkFighter(cands[k], true, spawn + heading * FormationOffset(k + 1), heading, task, ACO_NPCFighterAI.SKILL_ACE, now);
+                MarkFighter(cands[k], true, spawn + heading * FormationOffset(k + 1), heading, task, ACO_NPCFighterAI.SKILL_ACE | (_escortLongDetect ? FIGHTER_LONG_DETECT | FIGHTER_HUNT : 0), now);
                 placed++;
             }
             return placed;
@@ -5228,7 +5378,7 @@ namespace ACO
         /// 전투기 숙련도(0 신병, 1 베테랑, 2 에이스).
         public int GetFighterTier(int i)
         {
-            return i < _fighterTier.Length ? _fighterTier[i] : ACO_NPCFighterAI.SKILL_VETERAN;
+            return i < _fighterTier.Length ? (_fighterTier[i] & 0x0F) : ACO_NPCFighterAI.SKILL_VETERAN;
         }
 
         /// 유닛 오브젝트(지상/고가치 표적/부위). 전투기는 Fighters 배열을 쓴다.
@@ -5255,7 +5405,9 @@ namespace ACO
             if (ship == null) { return false; }
             if (IsDestroyed(TargetAt(PartOwnerCategory(i), h))) { return true; }
             // 공중 요새의 엔진·랜스 포대의 냉각기·육상전함의 궤도·배기구는 드러나기 전엔 표시하지 않는다
-            if (!IsFortressUnit(ship) && !IsRailgunUnit(ship) && !IsLaserTowerUnit(ship) && !IsLandShipUnit(ship) && !IsHydraUnit(ship)) { return false; }   // HYDRA: 내보내지 않은 디코이
+            // C.K.W(6-408): 호위 중 · 탄두 파괴 뒤엔 부위 · 포탑 모두 숨긴다(잠김)
+            if (IsCkwUnit(ship) && Ckw.IsHeld()) { return true; }
+            if (!IsFortressUnit(ship) && !IsRailgunUnit(ship) && !IsLaserTowerUnit(ship) && !IsLandShipUnit(ship) && !IsHydraUnit(ship) && !IsCkwUnit(ship)) { return false; }   // HYDRA: 내보내지 않은 디코이
             EnsureHealth();   // 위 TargetAt이 이미 불렀지만 순서에 기대지 않는다
             ACO_FortressPart fp = (i >= 0 && i < _partFp.Length) ? _partFp[i] : null;
             // 막힘 표시(레이저 탑 환풍구 JAMMED, 6-331)는 드러나기 전에도 마커만 보인다 — 락온 · 피해는 여전히 없다
@@ -5506,7 +5658,11 @@ namespace ACO
                 if (_fighterUsed[i])
                 {
                     fighter.gameObject.SetActive(true);
-                    int tier = i < _fighterTier.Length ? Mathf.Clamp(_fighterTier[i], 0, 2) : ACO_NPCFighterAI.SKILL_VETERAN;
+                    int rawTier = i < _fighterTier.Length ? _fighterTier[i] : ACO_NPCFighterAI.SKILL_VETERAN;
+                    int tier = Mathf.Clamp(rawTier & 0x0F, 0, 2);
+                    bool longDetect = (rawTier & FIGHTER_LONG_DETECT) != 0;
+                    fighter.SetDetectOverride(longDetect ? ESCORT_DETECT_RANGE : 0f, longDetect ? ESCORT_LOSE_RANGE : 0f);
+                    fighter.SetHunt((rawTier & FIGHTER_HUNT) != 0);
                     fighter.SetCarrierBased(i < _fighterCarrier.Length && _fighterCarrier[i]);
                     fighter.ApplySkill(tier, TierValue(TierTurnGMultiplier, tier), TierValue(TierSpeedMultiplier, tier),
                         TierValue(TierLockTimeMultiplier, tier), TierValue(TierGunDwellMultiplier, tier), TierValue(TierMissileConeMultiplier, tier),

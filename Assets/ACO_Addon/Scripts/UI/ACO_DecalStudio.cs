@@ -103,13 +103,18 @@ namespace ACO
         public GameObject[] PreviewF35Objects;
         [Tooltip("F-35B 미리보기일 때 끄는 것(F/A-18 미리보기 묶음 · 표시 · 라운델 판)")]
         public GameObject[] PreviewNotF35Objects;
+        [Tooltip("F-14 형식이 설치돼 있다(6-411 — Bake가 넣는다). 미리보기 순환에 F-14를 넣는다 — 도장(6-412) · 데칼 · 표시(6-413)")]
+        public bool HasF14;
+        [Tooltip("미리보기 F-14 부품(F-14일 때만 켠다 — 6-412 도장 미리보기 · 6-413 데칼 조준면 · 표시 판, 도장 설치가 굽고 Bake가 넣는다)")]
+        public GameObject[] PreviewF14Objects;
         [Tooltip("미리보기 형식마다 데칼 자리 저장 키(형식 번호 순서, 비면 DecalKey) — 실기체 ACO_VehicleDecal.TypeDecalKeys와 같게")]
         public string[] PreviewDecalKeys;
         [Tooltip("샘플 기체 표시(ACO_Marks) — 미리보기 형식을 알려 그 형식의 글자 묶음 · 플랩 판을 켠다(6-376 4d, 설치 도구가 넣는다)")]
         public ACO_VehicleMarks PreviewMarks;
         [Tooltip("E/F 버튼 글자")]
         public TextMeshProUGUI AirframeText;
-        private int _previewType;   // 0 E · 1 F · 2 F-35B(6-347 · 6-376)
+        private int _previewType;   // 0 E · 1 F · 2 F-35B · 3 F-14(6-347 · 6-376 · 6-411)
+        private const int PREVIEW_F35B = 2, PREVIEW_F14 = 3;
         [Header("도장 탭 (6-367 — 프리팹 빌더가 넣는다)")]
         public ACO_PaintPicker Picker;
         [Tooltip("표시 탭(6-368) — 자리 켜기 · 색")]
@@ -276,12 +281,18 @@ namespace ACO
         {
             SetObjects(PreviewEObjects, _previewType == 0);
             SetObjects(PreviewFObjects, _previewType == 1);
-            SetObjects(PreviewF35Objects, _previewType == 2);
-            SetObjects(PreviewNotF35Objects, _previewType != 2);
-            if (PreviewMarks) { PreviewMarks.SetPreviewType(_previewType); }
+            SetObjects(PreviewF35Objects, _previewType == PREVIEW_F35B);
+            SetObjects(PreviewNotF35Objects, _previewType != PREVIEW_F35B && _previewType != PREVIEW_F14);   // F-14: F/A-18 샘플 · 표시는 숨김(6-411)
+            SetObjects(PreviewF14Objects, _previewType == PREVIEW_F14);   // F-14 도장 미리보기(6-412)
+            if (PreviewMarks)
+            {
+                PreviewMarks.SetPreviewType(_previewType);
+                PreviewMarks.SetPreviewHidden(false);   // F-14도 표시 지원(6-413 — 예전엔 숨김)
+            }
             if (AirframeText)
             {
-                AirframeText.text = _previewType == 2 ? T("flow.airframe.f35b", "F-35B") : (_previewType == 1 ? T("flow.airframe.f", "F/A-18F") : T("flow.airframe.e", "F/A-18E"));
+                AirframeText.text = _previewType == PREVIEW_F14 ? T("flow.airframe.f14", "F-14")
+                    : (_previewType == PREVIEW_F35B ? T("flow.airframe.f35b", "F-35B") : (_previewType == 1 ? T("flow.airframe.f", "F/A-18F") : T("flow.airframe.e", "F/A-18E")));
             }
         }
 
@@ -333,12 +344,16 @@ namespace ACO
             }
             if (action == ACT_AIRFRAME)
             {
-                // E → F → F-35B(미리보기 부품이 있으면) → E. 형식이 바뀌면 그 형식의 데칼 자리를 불러온다(6-376)
-                int n = PreviewF35Objects != null && PreviewF35Objects.Length > 0 && PreviewF35Objects[0] != null ? 3 : 2;
+                // E → F → F-35B(미리보기 부품이 있으면) → F-14(설치돼 있으면 — 6-411) → E. 형식이 바뀌면 그 형식의 데칼 자리를 불러온다(6-376)
+                bool hasF35 = PreviewF35Objects != null && PreviewF35Objects.Length > 0 && PreviewF35Objects[0] != null;
                 // 슬라이더를 움직이고 0.5초 안에 누르면 저장 예약(_FlushSave)이 새 형식 키로 저장해 마지막 조정이 사라졌다 — 바꾸기 전에 이전 형식에 저장(2026-11-30 검토)
                 for (int i = 0; i < 2; i++) { if (_saveDirty[i]) { _saveDirty[i] = false; Save(i); } }
                 string before = CurKey();
-                _previewType = (_previewType + 1) % n;
+                int next = _previewType + 1;
+                if (next == PREVIEW_F35B && !hasF35) { next++; }
+                if (next == PREVIEW_F14 && !HasF14) { next++; }
+                if (next > PREVIEW_F14) { next = 0; }
+                _previewType = next;
                 ApplyPreviewAirframe();
                 if (_restored && CurKey() != before)
                 {

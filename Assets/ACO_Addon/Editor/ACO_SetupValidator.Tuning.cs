@@ -225,7 +225,7 @@ public partial class ACO_SetupValidator
         }
         if (ACO_SkyBuilder.NeedsSnowParts(main))
         {
-            Add(g, WARN, "눈 날씨(6-394) 부품이 없습니다 — 눈 머티리얼 · 눈 소리 · 날씨 배열 6칸.", main, () => ACO_SkyBuilder.EnsureSnowParts(main));
+            Add(g, WARN, "날씨 부품이 없습니다 — 눈 머티리얼 · 눈 소리(6-394), 날씨 배열 " + ACO_Weather.WEATHER_COUNT + "칸(붉은 폭풍 6-407).", main, () => ACO_SkyBuilder.EnsureSnowParts(main));
         }
         if (ACO_DeckLightsBuilder.Missing())
         {
@@ -234,6 +234,16 @@ public partial class ACO_SetupValidator
         else if (ACO_DeckLightsBuilder.Stale())
         {
             Add(g, WARN, "항모 착함 등화가 지금 ILS 축(비행 HUD IlsAim · IlsDir)과 다릅니다 — Bake로 착함 방향이 바뀌었습니다. [고치기] = 다시 만들기.", ACO_DeckLightsBuilder.Find(), ACO_DeckLightsBuilder.Build);
+        }
+        string lodProblem = ACO_RenderLod.Problem();
+        if (lodProblem != null)
+        {
+            Add(g, WARN, "항모 주변 거리 숨김(6-409 — 격실 · 갑판 요원 · 격납고 LODGroup)이 없거나 낡았습니다: " + lodProblem + ". [고치기] = 다시 맞추기.", null, ACO_RenderLod.Apply);
+        }
+        string vlsProblem = ACO_VlsLifetime.Problem();
+        if (vlsProblem != null)
+        {
+            Add(g, WARN, "VLS · SAM 발사대 미사일 수명(6-410 — 적 VLS는 락온 거리까지 수명의 50%, 나머지는 탄 수명)이 없거나 맞지 않습니다: " + vlsProblem + ". [고치기] = 다시 맞추기.", null, ACO_VlsLifetime.Apply);
         }
         if (ACO_CarrierRadioBuilder.Missing())
         {

@@ -12,7 +12,7 @@ public static class ACO_AceWreck
     private const string PrefabDir = "Assets/ACO_Addon/Prefabs";
     private const string MaterialPath = "Assets/ACO_Addon/Generated/ACO_WreckBurnt.mat";
     private const string Holder = "WreckFall";
-    private static readonly string[] Aces = { "NPC_Borderless", "NPC_Shade", "NPC_Heads", "NPC_Tails", "NPC_Luna", "NPC_MrS", "NPC_8294" };
+    private static readonly string[] Aces = { "NPC_Borderless", "NPC_Shade", "NPC_Heads", "NPC_Tails", "NPC_Luna", "NPC_MrS", "NPC_8294", "NPC_Scarlet" };
     private const int GroundLayers = 2049 | 16;   // 기본·지형(11)·물(4)
 
     /// Setup Check ace-wreck-1.

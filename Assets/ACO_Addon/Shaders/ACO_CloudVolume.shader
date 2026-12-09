@@ -25,6 +25,7 @@ Shader "ACO/CloudVolume"
         _WindDir ("Drift direction (deg)", Range(0, 360)) = 25
         _WindSpeed ("Drift speed (m/s)", Float) = 6
         _MaxDistance ("Max distance (m)", Float) = 60000
+        _FarFill ("Fill sky beyond max distance (script — red storm)", Range(0, 1)) = 0
         _NearRadius ("Never cover closer than (m)", Float) = 40
         _NearFade ("Full effect from (m)", Float) = 90
         _Darken ("Storm darken (script)", Range(0, 1)) = 0
@@ -51,7 +52,7 @@ Shader "ACO/CloudVolume"
             #pragma target 3.0
             #include "UnityCG.cginc"
 
-            float _SlabBottom, _SlabTop, _SeaY, _Density, _Fade, _Bump, _NoiseScale, _Contrast, _WindDir, _WindSpeed, _MaxDistance;
+            float _FarFill, _SlabBottom, _SlabTop, _SeaY, _Density, _Fade, _Bump, _NoiseScale, _Contrast, _WindDir, _WindSpeed, _MaxDistance;
             float _Darken, _Flash, _FlashRadius, _NearRadius, _NearFade;
             float4 _FlashPos;
             fixed4 _TopColor, _BottomColor, _FlashColor;
@@ -69,6 +70,7 @@ Shader "ACO/CloudVolume"
                 float4 pos : SV_POSITION;
                 float3 dir : TEXCOORD0;
                 float4 screenPos : TEXCOORD1;
+                float3 camPos : TEXCOORD2;   // 카메라 자리 - 픽셀 셰이더에서 _WorldSpaceCameraPos 금지(VR D3D11, 6-288)
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -108,20 +110,24 @@ Shader "ACO/CloudVolume"
                 o.dir = normalize(v.vertex.xyz);
                 o.pos = UnityWorldToClipPos(_WorldSpaceCameraPos + o.dir * _NearRadius);
                 o.screenPos = ComputeScreenPos(o.pos);
+                o.camPos = _WorldSpaceCameraPos;
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                float3 ro = _WorldSpaceCameraPos;
+                float3 ro = i.camPos;
                 float3 rd = normalize(i.dir);
 
                 // 시선이 멈추는 곳: 물체, 바다
                 float tEnd = _MaxDistance;
+                bool sky = true;   // 이 픽셀 뒤에 물체가 없다(먼 클립면)
                 if (_CameraDepthTexture_TexelSize.z > 16)
                 {
-                    float sceneZ = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture, UNITY_PROJ_COORD(i.screenPos)));
+                    float rawZ = SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture, UNITY_PROJ_COORD(i.screenPos));
+                    sky = Linear01Depth(rawZ) > 0.999;
+                    float sceneZ = LinearEyeDepth(rawZ);
                     float3 forward = -UNITY_MATRIX_V[2].xyz;
                     tEnd = min(tEnd, sceneZ / max(dot(rd, forward), 0.001));
                 }
@@ -153,8 +159,19 @@ Shader "ACO/CloudVolume"
                 }
                 t1 = min(t1, tEnd);
                 float len = t1 - t0;
+                // 붉은 폭풍(_FarFill — 층이 14km): 층 아래에서 올려다본 하늘은 층 두께 전체를 지난다고 본다 — _MaxDistance 너머도(안 채우면 낮은 하늘에 파란 띠),
+                // _MaxDistance 바로 안쪽도(층에 들어가자마자 60km에서 잘려 두께가 0에 가까워져 경계에 가는 푸른 선이 남았다 — 2026-12-04)
+                // 수평선 바로 아래(바다가 먼 클립면에서 잘려 뒤에 아무것도 없는 0.5° 남짓)도 같은 색으로 — 안 채우면 붉은 하늘과 바다 사이에 스카이박스 흰 줄(2026-12-04)
+                // (깊이 텍스처가 없으면 sky가 늘 참이라, 수평선 아래는 바다가 먼 클립면 너머일 때만 — 보이는 바다를 덮지 않게)
+                bool open = rd.y > -0.0001 || (_SeaY - ro.y) / rd.y > _ProjectionParams.z * 0.95;
+                if (_FarFill > 0 && ro.y < y0 && sky && open)
+                {
+                    t0 = rd.y > 0.0001 ? min((y0 - ro.y) / rd.y, _MaxDistance) : _MaxDistance;   // 안개 · 번개 자리는 60km까지만(수평에 가까운 시선은 수만 km가 되어 지평선에 흰 줄)
+                    len = lerp(max(len, 0), (y1 - y0) / max(rd.y, 0.0001), _FarFill);
+                }
                 if (len <= 0) { discard; }
                 float alpha = (1 - exp(-_Density * len * lerp(0.7, 1.3, n))) * _Fade;
+                if (t0 >= _MaxDistance) { alpha *= _FarFill; }
                 alpha *= smoothstep(_NearRadius, max(_NearFade, _NearRadius + 1), tEnd);
 
                 // 색: 층 아래 → 위. 폭풍은 아래쪽만 더 어둡게

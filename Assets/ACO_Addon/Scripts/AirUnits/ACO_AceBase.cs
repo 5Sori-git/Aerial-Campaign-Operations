@@ -18,6 +18,7 @@ namespace ACO
         public const int KIND_LUNA = 4;    // UAV 에이스 LUNA
         public const int KIND_MRS = 5;     // 태양 에이스 MR. S
         public const int KIND_8294 = 6;    // IFF 위장 에이스 편대 8294SQ(6-382)
+        public const int KIND_SCARLET = 7; // 붉은 폭풍 에이스 스칼렛1(PJ.W MK2 — 6-407)
 
         [Tooltip("격추되면 기체 메시를 앞으로 쏘아 떨어뜨리는 추락 파티클(6-145 — Setup Check ace-wreck-1이 넣는다, 비면 예전처럼 사라진다)")]
         public ACO_AirWreck Wreck;

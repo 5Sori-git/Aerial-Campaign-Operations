@@ -246,11 +246,11 @@ public static class ACO_F35BPaint
 
     // ───────────── 좌표 옮기기 ─────────────
 
-    private static float Lerp01(float a, float b, float t) { return a + (b - a) * t; }
-    private static float Inv(float a, float b, float v) { return Mathf.Abs(b - a) < 1e-5f ? 0f : (v - a) / (b - a); }
+    internal static float Lerp01(float a, float b, float t) { return a + (b - a) * t; }
+    internal static float Inv(float a, float b, float v) { return Mathf.Abs(b - a) < 1e-5f ? 0f : (v - a) / (b - a); }
 
     /// 조각 직선(xs 오름차순 → ys).
-    private static float Pl(float v, float[] xs, float[] ys)
+    internal static float Pl(float v, float[] xs, float[] ys)
     {
         if (v <= xs[0]) { return ys[0] + (v - xs[0]) * (ys[1] - ys[0]) / Mathf.Max(xs[1] - xs[0], 1e-5f); }
         for (int i = 1; i < xs.Length; i++)
@@ -311,7 +311,7 @@ public static class ACO_F35BPaint
         return r;
     }
 
-    private static float Smooth(float a, float b, float v) { return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((v - a) / (b - a))); }
+    internal static float Smooth(float a, float b, float v) { return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((v - a) / (b - a))); }
 
     private static float FinPlane(float z) { return FFinRootX + FinSlope * (z - FFinRootZ); }
 
@@ -415,7 +415,7 @@ public static class ACO_F35BPaint
         return p.y > 3.55f && p.y < 7.1f && p.z > -0.12f && ax > 0.88f + 0.38f * p.z;
     }
 
-    private static float[] EWidthProfile(SkinnedMeshRenderer eMainSmr, Transform eMain)
+    internal static float[] EWidthProfile(SkinnedMeshRenderer eMainSmr, Transform eMain)
     {
         var m = new Mesh();
         eMainSmr.BakeMesh(m, true);
@@ -424,7 +424,7 @@ public static class ACO_F35BPaint
         return WidthProfile(pts, true);
     }
 
-    private static float Sample(float[] w, float y)
+    internal static float Sample(float[] w, float y)
     {
         float f = (y - WMin) / WStep;
         int i = Mathf.Clamp(Mathf.FloorToInt(f), 0, WN - 2);
@@ -459,6 +459,7 @@ public static class ACO_F35BPaint
                 foreach (Renderer rr in pr.Renderers) { if (rr != null) { rr.enabled = false; } }
             }
             if (type == 2) { Pose(Profile(go.transform)); }
+            if (type == 3) { ACO_F14Paint.Pose(ACO_F14Paint.Profile(go.transform), false); }   // F-14(6-412)
             var vp = go.GetComponentInChildren<ACO_VehiclePaint>(true);
             var lightGo = new GameObject("sun");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(lightGo, scene);
@@ -479,7 +480,7 @@ public static class ACO_F35BPaint
             cam.nearClipPlane = 0.1f; cam.farClipPlane = 100f;
             // 기체 기준(Main.E — X 날개폭, Y 길이(기수 −), Z 위)
             Transform eMain = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(s => s.name == "Main.E").transform;
-            Vector3 c = eMain.TransformPoint(new Vector3(0f, 0.3f, 0f));
+            Vector3 c = eMain.TransformPoint(new Vector3(0f, type == 3 ? 1.0f : 0.3f, 0f));
             Vector3 up = eMain.TransformDirection(Vector3.forward);      // 기체 위(Z)
             Vector3 fwd = eMain.TransformDirection(Vector3.down);        // 기수(−Y)
             Vector3 right = eMain.TransformDirection(Vector3.right);
@@ -508,7 +509,7 @@ public static class ACO_F35BPaint
                     if (nose)
                     {
                         // 기수 확대: 0 = 오른쪽 옆, 1 = 위
-                        Vector3 nc = eMain.TransformPoint(new Vector3(0f, type == 2 ? -4.6f : -6.6f, -0.1f));
+                        Vector3 nc = eMain.TransformPoint(new Vector3(0f, type == 2 ? -4.6f : (type == 3 ? -5.4f : -6.6f), -0.1f));
                         Vector3 dir = view == 0 ? right : up;
                         cam.transform.position = nc + dir * 40f;
                         cam.transform.rotation = Quaternion.LookRotation(-dir, view == 0 ? up : fwd);
@@ -517,9 +518,9 @@ public static class ACO_F35BPaint
                     else if (fin)
                     {
                         // 꼬리 확대: 0 = +X 꼬리 바깥면(면에 수직), 1 = 위 · 뒤에서 두 꼬리 안쪽 면
-                        Vector3 fc = eMain.TransformPoint(type == 2 ? new Vector3(1.9f, 6.75f, 1.2f) : new Vector3(1.45f, 6.0f, 1.1f));
-                        Vector3 dir = view == 0 ? (right * 1.0f - up * 0.38f).normalized : (up * 1.0f - fwd * 0.35f).normalized;
-                        Vector3 cc = view == 0 ? fc : eMain.TransformPoint(new Vector3(0f, type == 2 ? 6.75f : 6.0f, 1.0f));
+                        Vector3 fc = eMain.TransformPoint(type == 2 ? new Vector3(1.9f, 6.75f, 1.2f) : (type == 3 ? new Vector3(1.4f, 7.7f, 0.8f) : new Vector3(1.45f, 6.0f, 1.1f)));
+                        Vector3 dir = view == 0 ? (type == 3 ? right : (right * 1.0f - up * 0.38f).normalized) : (up * 1.0f - fwd * 0.35f).normalized;
+                        Vector3 cc = view == 0 ? fc : eMain.TransformPoint(new Vector3(0f, type == 2 ? 6.75f : (type == 3 ? 7.7f : 6.0f), 1.0f));
                         cam.transform.position = cc + dir * 40f;
                         cam.transform.rotation = Quaternion.LookRotation(-dir, view == 0 ? up : fwd);
                         cam.orthographicSize = view == 0 ? 1.4f : 2.4f;
@@ -530,7 +531,7 @@ public static class ACO_F35BPaint
                         Vector3 dir = (up * 1.0f - fwd * 0.55f + right * 0.45f).normalized;
                         cam.transform.position = c + dir * 40f;
                         cam.transform.rotation = Quaternion.LookRotation(-dir, fwd);
-                        cam.orthographicSize = 6.2f;
+                        cam.orthographicSize = type == 3 ? 6.6f : 6.2f;
                     }
                     else
                     {
@@ -538,7 +539,7 @@ public static class ACO_F35BPaint
                         Vector3 dir = (right * 1.0f - up * 0.15f).normalized;
                         cam.transform.position = c + dir * 40f;
                         cam.transform.rotation = Quaternion.LookRotation(-dir, up);
-                        cam.orthographicSize = 3.4f;
+                        cam.orthographicSize = type == 3 ? 3.6f : 3.4f;
                     }
                     cam.Render();
                     RenderTexture.active = rt;
@@ -582,7 +583,7 @@ public static class ACO_F35BPaint
     }
 
     /// 렌더러의 지금 모양(스킨 포함)을 월드 좌표 메시로.
-    private static Mesh BakedWorld(Renderer r)
+    internal static Mesh BakedWorld(Renderer r)
     {
         Mesh m;
         if (r is SkinnedMeshRenderer s)
@@ -597,7 +598,8 @@ public static class ACO_F35BPaint
             if (mf == null || mf.sharedMesh == null) { return null; }
             m = Object.Instantiate(mf.sharedMesh);
         }
-        Matrix4x4 tr = r is SkinnedMeshRenderer ? Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one) : r.transform.localToWorldMatrix;
+        // BakeMesh(useScale: true)는 렌더러 로컬(축척 제외) 좌표 — 부모 축척(F-14 모델 1.2)까지 localToWorldMatrix로 곱한다
+        Matrix4x4 tr = r.transform.localToWorldMatrix;
         Vector3[] v = m.vertices;
         Vector3[] n = m.normals;
         for (int i = 0; i < v.Length; i++) { v[i] = tr.MultiplyPoint3x4(v[i]); }
@@ -608,7 +610,7 @@ public static class ACO_F35BPaint
         return m;
     }
 
-    private static void SetMesh(Renderer r, Mesh m)
+    internal static void SetMesh(Renderer r, Mesh m)
     {
         if (r is SkinnedMeshRenderer s) { s.sharedMesh = m; }
         else { MeshFilter mf = r.GetComponent<MeshFilter>(); if (mf != null) { mf.sharedMesh = m; } }
@@ -664,7 +666,7 @@ public static class ACO_F35BPaint
     }
 
     /// 세부 밝기 기준(_DetailRef): E 텍스처 평균 밝기 대비 F-35B 텍스처 평균 밝기로 맞춘다(E 0.42 — 같은 색이 비슷한 밝기로 나오게).
-    private static void DetailRef(Material paint)
+    internal static void DetailRef(Material paint)
     {
         Material e = AssetDatabase.LoadAssetAtPath<Material>(ACO_PaintInstaller.PaintMatE);
         float le = MeanLum(e != null ? e.GetTexture("_MainTex") : null);
@@ -677,7 +679,7 @@ public static class ACO_F35BPaint
     }
 
     /// F-35B 몸체 재질은 금속성 · 광택 맵이 강해 위에서 보면 하늘이 비쳐 칠한 색이 지워졌다(2026-11-28) — 도장 머티리얼은 맵 대신 금속성 0 · 광택 0.3(E 도장과 비슷하게).
-    private static void Matte(Material paint)
+    internal static void Matte(Material paint)
     {
         paint.SetFloat("_UseMetallicMap", 0f);
         paint.SetFloat("_Metallic", 0f);
@@ -705,7 +707,7 @@ public static class ACO_F35BPaint
         return n > 0 ? s / n : 0f;
     }
 
-    private static Vector3[] Dirs(int n)
+    internal static Vector3[] Dirs(int n)
     {
         var d = new Vector3[n];
         float ga = Mathf.PI * (3f - Mathf.Sqrt(5f));

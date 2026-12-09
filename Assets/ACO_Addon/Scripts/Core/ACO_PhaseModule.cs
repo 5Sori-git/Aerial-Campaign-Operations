@@ -118,8 +118,18 @@ namespace ACO
         /// 끝난 상황을 연출로 잠시 붙잡고 있다(공중 요새의 충돌 폭발) — 이때는 제한 시간으로 실패하지 않는다.
         public virtual bool HoldsResult() { return false; }
 
+        /// 실패했을 때 유닛을 바로 거두지 않고 매니저가 EscortLingerTime 뒤에 거둔다(End에서 거두지 않는 모듈 — C.K.W).
+        public virtual bool LingersOnFail() { return false; }
+
+        /// 성공한 뒤 다음 페이즈를 PhaseTransitionDelay보다 이만큼(초) 더 늦춘다 — 격추 · 클리어 대사가 긴 보스(스칼렛1)가 대사 중에 다음 페이즈가 나오지 않게.
+        public virtual float ClearHoldTime() { return 0f; }
+
         /// 2페이즈부터 페이즈 시작 증원 웨이브를 보내는가(시한 표적처럼 목표가 차례로 나오는 페이즈는 false).
         public virtual bool WaveOnStart() { return true; }
+        /// 진행이 멈추면(StallTime) 교착 증원 웨이브를 보내는가(스칼렛1처럼 증원 없이 치르는 페이즈는 false — 6-407).
+        public virtual bool StallWaves() { return true; }
+        /// 시작 대사가 비었을 때 무전의 기본 시작 대사("New objective...")도 내지 않는다 — 연출이 대사를 시각에 맞춰 직접 부르는 모듈(스칼렛1, 6-407).
+        public virtual bool NoDefaultStartLine() { return false; }
 
         // ───────────── 자체 동기화 도우미 (Manual 모듈만) ─────────────
 
@@ -176,6 +186,8 @@ namespace ACO
 
         /// 지금 BGM 단계(0 = BgmUrls, 1 = BgmUrls2, 2 = BgmUrls3 — 6-203). 동기화된 값으로만 정해 모든 화면이 같은 순간에 바꾼다. 기본 0.
         public virtual int GetBgmStage() { return 0; }
+        /// BGM을 끄는가(무음 — 6-407 스칼렛1 정체 공개 전). 동기화된 값으로만 정한다. 기본 false.
+        public virtual bool IsBgmMuted() { return false; }
 
         /// 무전 대사: which 0 = 시작, 1 = 성공, 2 = 실패. 비면 "".
         public string GetChatterText(int which)

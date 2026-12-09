@@ -178,6 +178,9 @@ namespace ACO
         [System.NonSerialized] public Vector3 MissionSpawnPosition;
         [System.NonSerialized] public Quaternion MissionSpawnRotation = Quaternion.identity;
         [System.NonSerialized] public bool MissionRevive;
+        /// 잠김(C.K.W 호위 단계 — 보스 스크립트가 켠다): 쏘지도 노리지도 않는다(판정 상자 · 마커는 보스 스크립트가 끈다).
+        [System.NonSerialized] public bool Held;
+        private bool _wasHeld;
         private bool _initialized;
 
         void Start()
@@ -216,6 +219,12 @@ namespace ACO
         void Update()
         {
             if (_disabled) { return; }
+            if (Held)
+            {
+                if (!_wasHeld) { _wasHeld = true; if (Gun) { Gun.ForceStop(); } }
+                return;
+            }
+            _wasHeld = false;
             float dt = Time.deltaTime;
             _ownerCheckTimer -= dt;
             if (_ownerCheckTimer <= 0f)
@@ -744,7 +753,7 @@ namespace ACO
         /// 이 CIWS가 이 미사일을 막을 수 있는가: 살아 있음, 지키는 레이어의 표적, 미사일이 요격 사거리 · 좌우 한계 안, 표적이 자기 유닛이거나 방어 반경 안.
         public bool CanIntercept(Vector3 missilePos, Transform target)
         {
-            if (InterceptProtectLayers.value == 0 || _disabled || !gameObject.activeInHierarchy || !target) { return false; }
+            if (InterceptProtectLayers.value == 0 || _disabled || Held || !gameObject.activeInHierarchy || !target) { return false; }
             Init();
             if (TargetHealth && TargetHealth.Health <= 0f) { return false; }
             if (((1 << target.gameObject.layer) & InterceptProtectLayers.value) == 0) { return false; }
@@ -790,7 +799,7 @@ namespace ACO
         /// 요격에 쓸 수 있는가(지키는 레이어가 있고 살아 있고 켜져 있다).
         public bool HubAlive()
         {
-            if (InterceptProtectLayers.value == 0 || _disabled || !gameObject.activeInHierarchy) { return false; }
+            if (InterceptProtectLayers.value == 0 || _disabled || Held || !gameObject.activeInHierarchy) { return false; }
             return !(TargetHealth && TargetHealth.Health <= 0f);
         }
 

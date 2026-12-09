@@ -138,16 +138,25 @@ namespace ACO
             for (int i = 0; i < BodyColliders.Length; i++) { if (BodyColliders[i]) { BodyColliders[i].gameObject.layer = layer; } }
         }
 
-        /// 출격 순간이동(ACO_GameFlow — 갑판 지점은 E 기준이라 E는 캐터펄트가 높이를 다시 맞춘다): 캐터펄트를 쓰지 않는 형식은
-        /// 바퀴가 갑판에 닿는 높이로 올린다(플레이 시험: F-35B는 바퀴가 갑판 속 0.8 m에 묻혀 동체로 얹혀 있었다).
+        /// 출격 순간이동(ACO_GameFlow): 모든 형식을 바퀴가 갑판에 닿는 높이로 올린다. 갑판 지점은 갑판 면에서 0.63 m 위라 바퀴 축이 갑판 속에서 시작한다 —
+        /// 바퀴 충돌체는 "다 눌린 자리 + 반지름"에서 아래로 재는데, E는 그 시작점이 갑판 위 0.16 m라 서스펜션이 0.86 m를 튕겨 올렸고(우연히 됐다),
+        /// F-35B는 0.8 m 묻혀 동체로 얹혔고(플레이 시험), F-14는 바퀴가 작고 낮아 시작점이 갑판 아래 1~4 cm → 0.46 m 떨어져 동체로 얹혔다
+        /// (2026-12-07 사용자 "런치하니까 기어가 뭍힌상태로 시작" — 6-417). 처음에는 캐터펄트를 쓰지 않는 형식만 올렸다.
         public void SFEXT_O_VehicleTeleported()
         {
             // 이벤트 이름 그대로 네트워크로 불릴 수 있다 — 비행 중인 기체를 바닥에 붙이지 않게(2026-11-29 검토). 출격 순간이동은 앉기 전이다
             if (NetworkCalling.InNetworkCall) { return; }
             if (SAV != null && SAV.Piloting) { return; }
-            ACO_AirframeProfile p = Airframe != null ? Airframe.CurrentProfile() : null;
-            if (p == null || p.HasCatapult) { return; }
             LiftOntoWheels(false);
+            // 기어를 올린 채 출격하면(ACO_VehicleAutomation이 이때 내린다) 방금은 접힌 바퀴로 쟀다 — 내려온 뒤 묻혀 있으면 한 번 더
+            SendCustomEventDelayedFrames(nameof(_LiftAfterTeleport), 5);
+        }
+
+        public void _LiftAfterTeleport()
+        {
+            if (SAV == null) { return; }
+            if (_rb != null && _rb.velocity.sqrMagnitude > 4f) { return; }
+            LiftOntoWheels(true);
         }
 
         /// 바퀴 바닥이 아래 지면 · 갑판에 닿는 높이로 기체를 올린다(내리지는 않는다 — onlyIfSunk면 바퀴가 표면보다 5 cm 넘게 묻혔을 때만).

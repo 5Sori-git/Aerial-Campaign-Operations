@@ -30,7 +30,7 @@ public static partial class ACO_PrefabBuilder
         health.Health = 450f;
         ai.BaseHealth = 450f;   // 배율을 받지 않는다(편대 8기)
         ai.Flares.FlareSalvos = 4;   // 10 → 6(사용자 2026-12-02) → 4(사용자 2026-12-03 "8294 플레어갯수좀 낮추자")
-        ai.AceFlareChance = 0.84f;
+        ai.AceFlareChance = 0.6f;   // 6-423(사용자 2026-12-07): 보스 0.6 통일
         // 호전적 수치(전용 기동 없음 — 사용자 2026-12-02)
         ai.DetectRange = 6000f;
         ai.LoseTargetRange = 8000f;

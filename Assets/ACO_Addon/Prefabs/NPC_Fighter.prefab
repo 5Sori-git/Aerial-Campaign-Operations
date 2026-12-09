@@ -5212,6 +5212,7 @@ MonoBehaviour:
   ShooterFlight: {fileID: 8374105969983717166}
   InheritShooterVelocity: 1
   ShooterPlatform: {fileID: 0}
+  ShooterCkw: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 6
   EffectiveAngle: 3
@@ -10737,8 +10738,8 @@ MonoBehaviour:
   PlayerVehicles: []
   Flares: {fileID: 0}
   RookieFlareChance: 0.1
-  VeteranFlareChance: 0.44
-  AceFlareChance: 0.75
+  VeteranFlareChance: 0.4
+  AceFlareChance: 0.5
   RespawnPoint: {fileID: 0}
   TargetLayers:
     serializedVersion: 2
@@ -11009,9 +11010,12 @@ MonoBehaviour:
   ReloadTime: 20
   LaunchSound: {fileID: 0}
   BurstCount: 1
+  WanderSeedBase: 0
   BurstGap: 0.3
+  MissileLifetime: 0
   RailFlyby: 0
   Flyby: {fileID: 0}
+  ShotListener: {fileID: 0}
   RailFlybySpeed: 4000
   RailFlybyRange: 6000
   RailFlybyHitRadius: 10
@@ -11027,6 +11031,7 @@ MonoBehaviour:
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 8374105969983717166}
   InheritPlatform: {fileID: 0}
+  InheritCkw: {fileID: 0}
 --- !u!114 &8331962586892104305
 MonoBehaviour:
   m_ObjectHideFlags: 0

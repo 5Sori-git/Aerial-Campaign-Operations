@@ -89,7 +89,7 @@ public static class ACO_SpecialWeaponCatalog
         {
             new Example { Id = "4AAM", Name = "4AAM", Order = 10, Price = 6000, Icon = "weapon_4aam", Preset = ACO_PlayerMissileSetup.Apply4AAMPreset,
                 Projectile = P + "ACO_Missile_MRAAM.prefab", Desc = "MULTI-TARGET AAM\nLOCKS UP TO 4 AIR TARGETS - ONE MISSILE EACH" },
-            new Example { Id = "UGB", Name = "UGB", Order = 20, Price = 8000, Icon = "weapon_ugb", Preset = ACO_PlayerMissileSetup.ApplyBombPreset,
+            new Example { Id = "UGB", Name = "UGB", Order = 20, Price = 8000, Icon = "weapon_ugb", Preset = ApplyUGB,
                 Projectile = P + "ACO_Bomb.prefab", Ccip = true, Desc = "UNGUIDED BOMB\nFREE-FALL BOMBS FOR GROUND TARGETS" },
             new Example { Id = "RKT", Name = "RKT", Order = 30, Price = 8000, Icon = "weapon_rkt", Preset = ACO_PlayerMissileSetup.ApplyRocketPreset,
                 Projectile = P + "ACO_Rocket.prefab", Desc = "ROCKET LAUNCHER\nUNGUIDED ROCKETS FOR GROUND TARGETS" },
@@ -285,6 +285,18 @@ public static class ACO_SpecialWeaponCatalog
         m.SplashRadius = 100f; m.MinSplashFraction = 0.6f;
     }
 
+    /// UGB(Unguided Bomb): 가장 넓은 폭발(200m — 풀업 500m). 6-425(사용자 2026-12-07 "탄수 너프하고 반경끝데미지는 0으로 고정"): 탄수 24 → 20,
+    /// 가장자리 피해 25% → 0%(중심 300에서 반경 끝 0으로 — 풀업 750 · 500m에서 SAM(200)이 한 발에 죽는 거리 약 490 → 367m). 반경 · 중심 피해 · 재장전은 그대로.
+    public const float UgbDamage = 300f, UgbEdge = 0f;
+    public const int UgbAmmo = 20;
+    private static void ApplyUGB(ACO_DFUNC_Missile m)
+    {
+        ACO_PlayerMissileSetup.ApplyBombPreset(m);
+        m.Damage = UgbDamage;
+        m.MaxAmmo = UgbAmmo;
+        m.MinSplashFraction = UgbEdge;
+    }
+
     /// LGB(Laser-Guided Bomb): 락온한 지상 표적으로 속도 방향을 돌려 떨어진다(초당 10도, 시커 90도). 한 발이 가장 센 정밀 폭탄(6-261) —
     /// 피해 500 · 범위 50m · 12발 · 장전 10초(풀업 1250 · 125m · 24발 — 구축함 · 순양함 직격 1발). 락온 없이 떨어뜨리면 UGB처럼 자유 낙하(CCIP 표시).
     public const float LgbDamage = 500f, LgbSplash = 50f, LgbLockRange = 4000f;
@@ -419,9 +431,11 @@ public static class ACO_SpecialWeaponCatalog
     /// SCM(Stand-off Cluster Missile): 멀리서(6km) 락온해 쏘면 느리게(550) 날아가 표적 위로 올라갔다 내리꽂으며, 표적 420m 앞에서 터져 자탄 16발을 뿌린다(ACO_Dispenser — 탄체 프리팹 값).
     /// 자탄마다 범위 피해 110 / 30m라 한 표적에 몇 발 겹칠 수 있고, 뿌려진 넓이(약 220 × 180m)로 호송대·기지처럼 모인 표적을 친다. 단일 표적엔 LAGM이 낫다. 슬롯 2 / 8발 / 14초.
     /// 올라가는 동안 표적이 시커 밖으로 나가도 놓치지 않게 시커 180도. 강화는 특수 대지 탭(피해·폭발 범위는 자탄마다 적용).
+    public const float ScmDamage = 110f;   // 자탄마다(6-422: 기체 프리팹이 80이었다 → 이 값으로 맞춤)
+    public const int ScmAmmo = 16;   // 미사일 수(자탄 수 아님). 6-424에서 8로 줄였다가 같은 날 사용자 "16발로 롤백" — 게임에 쓰이던 값
     private static void ApplySCM(ACO_DFUNC_Missile m)
     {
-        Guided(m, true, 1, 2, 8, 14f, 6000f, 30f, 2f, 110f, 550f, 200f, 60f, 6f);
+        Guided(m, true, 1, 2, ScmAmmo, 14f, 6000f, 30f, 2f, ScmDamage, 550f, 200f, 60f, 6f);
         m.SplashRadius = 30f; m.MinSplashFraction = 0.4f;
         m.SeekerAngle = 180f;
         m.MissileLifetime = 30f;
@@ -432,10 +446,12 @@ public static class ACO_SpecialWeaponCatalog
     /// 한 발은 작다(피해 60, 범위 8m) — 전투기는 2발, 무리 지은 지상 표적을 한 번에. 16슬롯 / 64발 / 15초. 락온 없이는 쏘지 않는다.
     /// 강화를 받지 않는다(UpgradeFamily None — 16발이 다 강화되면 너무 세다). 격납고 분류는 OTHER.
     /// 발사 지점은 포드 외형의 셀(셋업 검사 [고치기]) — 포드가 없으면 날개 파일런에서 나간다.
+    public const float MmpDamage = 120f, MmpReload = 12f, MsmcDamage = 225f;   // 6-426: 100 · 140 → 120 · 220(사용자 2026-12-07 "MSMC는 220, MMP는 120") → MSMC 225(2발 450 = 8294 체력)
     private static void ApplyMMP(ACO_DFUNC_Missile m)
     {
         // 최고 속도 500 · 선회 120 · 근접 3m = 정의 · 기체 프리팹 값(2026-12-03 사용자 "프리펩기준으로" — 카탈로그는 800 · 140 · 8m였다)
-        Guided(m, false, 8, 16, 64, 15f, 3500f, 40f, 0.8f, 60f, 500f, 450f, 120f, 3f);
+        // 6-426(사용자 2026-12-07): 피해 60 → MmpDamage(120 — 적 하나에 2발로 베테랑 전투기 · SAM), 재장전 15 → MmpReload(12초)
+        Guided(m, false, 8, 16, 64, MmpReload, 3500f, 40f, 0.8f, MmpDamage, 500f, 450f, 120f, 3f);
         m.TargetLayers = (1 << 29) | (1 << 30);
         m.OneMissilePerTarget = false;
         m.MissileSplash = true;
@@ -457,7 +473,7 @@ public static class ACO_SpecialWeaponCatalog
     {
         ApplyMMP(m);
         m.MaxAmmo = 96;
-        m.Damage = 120f;      // 110 → 100(2026-12-01 사용자) → 120(2026-12-03 사용자 "발당 120", Setup Check msmc-damage-120-1)
+        m.Damage = MsmcDamage;      // 110 → 100(2026-12-01 사용자) → 120(2026-12-03 사용자 "발당 120", Setup Check msmc-damage-120-1) → 220(6-426 — 2발로 에이스, 한 표적에 16발 3,520 — 보스 한 번에 못 잡음, 재장전은 MMP와 같이 12초)
         m.TurnRate = 140f;         // 정의 · 기체 프리팹 값(MMP 120보다 잘 돈다 — 2026-12-03 MMP를 프리팹 값으로 맞추며 따로 적음)
         m.ProximityRadius = 15f;   // 8 → 15m(2026-12-03 사용자 "신관이랑 범위피해 15, 20으로", Setup Check msmc-fuse-splash-1) — MMP 3m
         m.SplashRadius = 20f;      // 8 → 20m(같은 때) — 가장자리 50%는 MMP와 같다
@@ -1373,6 +1389,7 @@ public static class ACO_SpecialWeaponCatalog
             loadout.PreviewVisuals = previews.ToArray();
             statsChanged = true;
             ACO_F35BStudio.LinkLoadouts();   // F-35B 무장 미리보기도 같은 순서로(6-376 4e)
+            ACO_F14Studio.LinkLoadouts();    // F-14도(6-413)
         }
         // 프레스티지 무장: 목록 순서대로 필요한 횟수(정의에 없는 ID = 0)
         var prest = ids.ConvertAll(id => { ACO_SpecialWeaponDef d = defs.Find(x => x.Id == id); return d != null ? Mathf.Max(d.PrestigeRequired, 0) : 0; });

@@ -106,7 +106,7 @@ namespace ACO
 
         [Header("상황별 대사 표 (같은 순서의 배열 — 한 줄 = 대사 하나)")]
         public int[] LineEvent = new int[] {
-            SIT_START,
+            -1,   // AWACS 등장 대사 — 페이즈 시작 대사(StartText · Hydra_L01)로 옮겨 표에선 끈다(6-446)
             SIT_START,
             SIT_START,
             SIT_LAUNCH,

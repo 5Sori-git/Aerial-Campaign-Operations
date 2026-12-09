@@ -69,9 +69,10 @@ namespace ACO
         [Tooltip("플레어 장치(같은 오브젝트). 출격할 때 횟수를 채우고 등급에 맞춰 확률·반응 거리(신병 ×0.7, 에이스 ×1.3)를 넣는다. 비우면 플레어 없음")]
         public ACO_FlareDispenser Flares;
         [Tooltip("숙련도별: 판정 한 번에 플레어를 뿌릴 확률(동시에 들어온 여러 발은 한 번 판정)")]
-        [Range(0f, 1f)] public float RookieFlareChance = 0.19f;   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.1/0.5/0.9 → 0.19/0.75/0.99)
-        [Range(0f, 1f)] public float VeteranFlareChance = 0.75f;
-        [Range(0f, 1f)] public float AceFlareChance = 0.99f;
+        [Range(0f, 1f)] public float RookieFlareChance = 0.1f;   // 6-423(사용자 2026-12-07): 0.19/0.75/0.99 → 0.1/0.4/0.5 — 에이스는 보스(0.6)보다 낮게
+        // 이전: 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.1/0.5/0.9 → 0.19/0.75/0.99)
+        [Range(0f, 1f)] public float VeteranFlareChance = 0.4f;
+        [Range(0f, 1f)] public float AceFlareChance = 0.5f;
 
         [Header("부활")]
         [Tooltip("부활 위치. 비우면 시작 위치로 돌아간다")]
@@ -225,6 +226,15 @@ namespace ACO
         private bool _missionHold;
         private Vector3 _missionHoldPos;
 
+        // 사냥(6-407 스칼렛1 · 호위 — 생성기 FIGHTER_HUNT): 표적이 없으면 HUNT_INTERVAL초마다 집결 지점을 가장 가까운 떠 있는 플레이어 기체로 옮긴다(오너만).
+        private bool _hunt;
+        private Vector3 _huntHome;   // 생성기가 준 집결 지점 — 떠 있는 플레이어 기체가 없으면 여기로 돌아간다(마지막 플레이어 자리에 남지 않게 — 2026-12-05)
+        private float _huntTimer;
+        private VRCPlayerApi[] _huntPlayers;
+        private const float HUNT_INTERVAL = 2f;
+        private const float HUNT_MIN_ALTITUDE = 150f;     // 갑판 · 격납고 · 보관 자리(-5000m) 제외
+        private const float HUNT_PLAYER_RADIUS = 40f;     // 플레이어가 탄 기체만(윙맨 · 지원기 제외)
+
         // 숙련도: 인스펙터 값(=베테랑 기준)을 시작 시 저장해 두고, 단계 배율을 곱해 적용한다(누적되지 않게).
         public const int SKILL_ROOKIE = 0;
         public const int SKILL_VETERAN = 1;
@@ -232,6 +242,9 @@ namespace ACO
         private int _skillTier = SKILL_VETERAN;
 
         private bool _hasSkillBase;
+        private bool _hasDetectBase;
+        private float _baseDetectRange;
+        private float _baseLoseRange;
         private float _baseTurnG;
         private float _baseMaxSpeed;
         private float _baseCruiseSpeed;
@@ -347,6 +360,12 @@ namespace ACO
         /// 모델 숨김과 폭발 파티클은 SaccTarget의 Animator가 처리하므로 여기서는 AI만 멈춘다.
         public void Explode()
         {
+            // 6-401: 스폰 직후 피해 없이 온 0은 지난 미션 값(꺼져 있던 동안 밀린 동기화가 켜진 뒤 늦게 적용) — 소유자는 격추로 받지 않고 다시 채운다
+            if (TargetHealth && TargetHealth.LastHitDamage <= 0f && Time.time - _spawnTime < STALE_ZERO_WINDOW && Networking.IsOwner(TargetHealth.gameObject))
+            {
+                if (!_staleRefilled) { StaleRefill("격추 신호"); return; }
+                Debug.Log("[ACO_SYNC] 다시 채운 뒤에도 피해 없이 체력 0 — 격추로 둔다: " + gameObject.name + ", 스폰 뒤 " + (Time.time - _spawnTime).ToString("F1") + "초");
+            }
             _alive = false;
             ClearTarget();
             if (Gun) { Gun.ForceStop(); }
@@ -404,6 +423,7 @@ namespace ACO
             if (Retreating) { SetRetreat(false, Vector3.zero); }
             _missionHold = true;
             _missionHoldPos = ingress;
+            _huntHome = ingress;
             if (revive) { RespawnAt(position, rotation); return; }
 
             // 부활 없이 받는 경우(늦게 들어온 클라이언트): 월드 시작 시 풀 숨김(MissionDespawn)으로 꺼진 상태를
@@ -457,6 +477,14 @@ namespace ACO
 
         public int GetSkillTier() { return _skillTier; }
 
+        /// 탐지 · 놓침 거리 덮어쓰기(생성기 적용 — 모든 클라이언트, 6-407 스칼렛1 호위 8km). 0 이하면 인스펙터 값으로 되돌린다(풀 재사용 때마다 불린다).
+        public void SetDetectOverride(float detect, float lose)
+        {
+            if (!_hasDetectBase) { _hasDetectBase = true; _baseDetectRange = DetectRange; _baseLoseRange = LoseTargetRange; }
+            DetectRange = detect > 0f ? detect : _baseDetectRange;
+            LoseTargetRange = lose > 0f ? lose : _baseLoseRange;
+        }
+
         /// 표적 마커·작전판 표시 이름: 종류 + 숙련도("FTR ACE", "ATK VET" — 숙련도는 RKY 신병 / VET 베테랑 / ACE 에이스).
         public string GetDisplayLabel(int tier)
         {
@@ -478,6 +506,45 @@ namespace ACO
         // SaccTarget.Start가 잡은 시작 체력(프리팹 Health). 남은 체력이 이 값 그대로면 부활 채우기를 못 받은 것(6-241)
         private float _startHealth = -1f;
 
+        // 6-401 지난 0 막기: 스폰 뒤 이 시간(초) 안에 피해(SaccTarget.LastHitDamage) 없이 체력 0이면 지난 미션 값으로 본다(소유자 화면)
+        private const float STALE_ZERO_WINDOW = 5f;
+        private const int REFILL_RETRY_MAX = 30;   // SaccTarget.Start 전 채우기 다시 시도(2프레임 간격 — 약 1초)
+        private float _spawnTime = -100f;
+        private bool _staleRefilled;   // 이번 스폰에서 지난 0을 한 번 다시 채웠다(두 번째부터는 격추로 둔다)
+        private int _refillTries;
+
+        /// 지난 0(6-401 — 소유자): 이 프레임부터 살아 있게 체력만 바로 채우고(보스 스크립트가 격추로 보지 않게), 보내기는 다음 프레임(SaccTarget.OnDeserialization 안일 수 있다).
+        private void StaleRefill(string why)
+        {
+            _staleRefilled = true;
+            if (TargetHealth.FullHealth > 0f) { TargetHealth.Health = TargetHealth.FullHealth; }
+            SendCustomEventDelayedFrames(nameof(_StaleRefillSend), 1);
+            Debug.Log("[ACO_SYNC] 스폰 직후 피해 없이 체력 0(지난 미션 값) — 소유자로 다시 채움(" + why + "): " + gameObject.name + ", 스폰 뒤 " + (Time.time - _spawnTime).ToString("F1") + "초");
+        }
+
+        public void _StaleRefillSend()
+        {
+            if (!TargetHealth || !gameObject.activeInHierarchy || !Networking.IsOwner(TargetHealth.gameObject)) { return; }
+            if (TargetHealth.GetProgramVariable("TargetAnimator") == null) { return; }
+            _ApplyTierHealth();
+            TargetHealth.LastHitDamage = 0f;
+            TargetHealth.RespawnTarget();
+            if (!_alive) { ReviveLocal(); }
+        }
+
+        /// SaccTarget.Start 전이면 2프레임 뒤 다시(최대 REFILL_RETRY_MAX번). true = 아직 못 한다(호출한 쪽은 그냥 돌아간다).
+        private bool WaitForTargetStart(string retryEvent)
+        {
+            if (TargetHealth.GetProgramVariable("TargetAnimator") != null) { return false; }
+            if (_refillTries < REFILL_RETRY_MAX)
+            {
+                _refillTries++;
+                SendCustomEventDelayedFrames(retryEvent, 2);
+            }
+            else { Debug.Log("[ACO_SYNC] 스폰 채우기 못 함(SaccTarget 시작 전): " + gameObject.name); }
+            return true;
+        }
+
         /// 스폰 1.5초 · 4초 뒤(모든 클라이언트에서 예약, 소유자만 한다 — 6-241): 남은 체력을 다시 보낸다 — 스폰 순간 꺼져 있던 클라이언트도 받게.
         /// 남은 체력이 아직 시작 체력(프리팹 값) 그대로면(스폰 순간 소유권이 바뀌어 아무도 채우지 않았다) 최대 체력으로 다시 채운다.
         public void _HealthResend()
@@ -485,7 +552,13 @@ namespace ACO
             if (!TargetHealth || !gameObject.activeInHierarchy) { return; }
             if (!Networking.IsOwner(TargetHealth.gameObject)) { _SyncRevive(); return; }   // 소유자가 아닌 화면: 표시만 맞춘다(6-249)
             // 이미 격추됐으면 0을 다시 보낸다 — 켜기 전에 격추 갱신을 놓친 화면에서 살아 있는 채로 남지 않게(6-247)
-            if (TargetHealth.Health <= 0f) { TargetHealth.SendNetworkUpdate(); return; }
+            // 단 스폰 직후 피해 없이 0이면 지난 미션 값 — 퍼뜨리지 않고 다시 채운다(6-401)
+            if (TargetHealth.Health <= 0f)
+            {
+                if (!_staleRefilled && TargetHealth.LastHitDamage <= 0f && Time.time - _spawnTime < STALE_ZERO_WINDOW) { StaleRefill("다시 보내기"); return; }
+                TargetHealth.SendNetworkUpdate();
+                return;
+            }
             if (!_alive) { return; }
             if (_tierFullHealth > 0f && _startHealth > 0f && !Mathf.Approximately(_startHealth, _tierFullHealth) && Mathf.Approximately(TargetHealth.Health, _startHealth))
             {
@@ -557,7 +630,11 @@ namespace ACO
         private void RespawnAt(Vector3 position, Quaternion rotation)
         {
             _isOwner = Net != null ? Net.RefreshOwnerSilent() : Networking.IsOwner(gameObject);
-
+            // 6-401: 이번 스폰 기준 — 피해 기록을 지우고 지난 0 검사 창을 연다
+            _spawnTime = Time.time;
+            _staleRefilled = false;
+            _refillTries = 0;
+            if (TargetHealth) { TargetHealth.LastHitDamage = 0f; }
             // 체력 복구는 한 클라이언트만 해야 한다(RespawnTarget이 내부에서 소유권을 가져가고 동기화한다).
             if (TargetHealth)
             {
@@ -663,7 +740,11 @@ namespace ACO
             else
             {
                 if (_target) { TryEngage(); }
-                else { PatrolTick(dt); }
+                else
+                {
+                    if (_hunt) { HuntTick(dt); }
+                    PatrolTick(dt);
+                }
             }
         }
 
@@ -849,7 +930,7 @@ namespace ACO
             else
             {
                 Flight.DesiredDirection = PatrolDirection();
-                Flight.DesiredSpeed = Flight.CruiseSpeed;
+                Flight.DesiredSpeed = _hunt && HuntFar() ? Flight.MaxSpeed : Flight.CruiseSpeed;   // 사냥: 멀면 최대 속도로 온다(순항으론 15km에 45초)
             }
 
             UpdateSeparation(dt);
@@ -1211,6 +1292,64 @@ namespace ACO
             return dx * dx + dz * dz <= r * r;
         }
 
+        /// 사냥 켜기 · 끄기(생성기 적용 — 모든 클라이언트, 풀 재사용 때마다 불린다). 켜면 다음 순찰 틱에 바로 찾는다.
+        public void SetHunt(bool on)
+        {
+            _hunt = on;
+            _huntTimer = 0f;
+        }
+
+        /// 사냥 중 집결 지점(가장 가까운 플레이어 기체)이 선회 반경의 3배보다 멀다(곧장 날아가는 구간).
+        private bool HuntFar()
+        {
+            if (!_missionHold) { return false; }
+            float dx = _missionHoldPos.x - transform.position.x;
+            float dz = _missionHoldPos.z - transform.position.z;
+            float r = HoldRadius * 3f;
+            return dx * dx + dz * dz > r * r;
+        }
+
+        /// 사냥: 내 위치에서 가장 가까운, 플레이어가 타고 떠 있는 기체(TargetLayers 표적)로 집결 지점을 옮긴다. 없으면 생성기가 준 자리(_huntHome)로 되돌린다.
+        private void HuntTick(float dt)
+        {
+            if (Retreating || !_missionHold) { return; }
+            _huntTimer -= dt;
+            if (_huntTimer > 0f) { return; }
+            _huntTimer = HUNT_INTERVAL;
+            if (!EntityControl) { return; }
+            GameObject[] t = EntityControl.AAMTargets;
+            if (t == null) { return; }
+            int pc = VRCPlayerApi.GetPlayerCount();
+            if (_huntPlayers == null || _huntPlayers.Length < pc) { _huntPlayers = new VRCPlayerApi[pc + 8]; }
+            VRCPlayerApi.GetPlayers(_huntPlayers);
+            int mask = TargetLayers.value;
+            float pr2 = HUNT_PLAYER_RADIUS * HUNT_PLAYER_RADIUS;
+            Vector3 me = transform.position;
+            float best = float.MaxValue;
+            Vector3 bestPos = Vector3.zero;
+            for (int i = 0; i < t.Length; i++)
+            {
+                GameObject g = t[i];
+                if (g == null || !g.activeInHierarchy || ((1 << g.layer) & mask) == 0) { continue; }
+                Vector3 p = g.transform.position;
+                if (p.y < HUNT_MIN_ALTITUDE) { continue; }
+                float dx = p.x - me.x;
+                float dz = p.z - me.z;
+                float d = dx * dx + dz * dz;
+                if (d >= best) { continue; }
+                bool manned = false;
+                for (int j = 0; j < pc && j < _huntPlayers.Length; j++)
+                {
+                    VRCPlayerApi pl = _huntPlayers[j];
+                    if (Utilities.IsValid(pl) && (pl.GetPosition() - p).sqrMagnitude <= pr2) { manned = true; break; }
+                }
+                if (!manned) { continue; }
+                best = d;
+                bestPos = p;
+            }
+            _missionHoldPos = best < float.MaxValue ? bestPos : _huntHome;   // 없으면 생성기가 준 자리로(붉은 폭풍 배치는 모항 8km 밖)
+        }
+
         /// 아군 편대(6-273): 집결 지점을 옮긴다(표적이 없을 때 이 주변을 돈다 — 부른 사람이 없을 때 마지막 자리).
         public void SetMissionHold(Vector3 pos)
         {
@@ -1402,7 +1541,9 @@ namespace ACO
             if (!TargetHealth) { return; }
             // 2프레임 사이에 다른 사람이 소유권을 가져갔다(아군 편대를 부른 사람 등 — 6-273): RespawnTarget은 소유권을 다시 뺏으므로 값만 맞춘다
             if (!Networking.IsOwner(TargetHealth.gameObject)) { _LocalRefillHealth(); return; }
+            if (WaitForTargetStart(nameof(_RespawnTargetHealth))) { return; }   // Start 전에 RespawnTarget을 부르면 SaccTarget이 멈춘다(6-401 — 예전엔 검사 없음)
             _ApplyTierHealth();   // 숙련도 최대 체력으로 채운다(RespawnTarget = FullHealth)
+            TargetHealth.LastHitDamage = 0f;
             TargetHealth.RespawnTarget();
         }
 
@@ -1412,7 +1553,7 @@ namespace ACO
         public void _LocalRefillHealth()
         {
             if (!TargetHealth || !TargetHealth.gameObject.activeInHierarchy) { return; }
-            if (TargetHealth.GetProgramVariable("TargetAnimator") == null) { return; }
+            if (WaitForTargetStart(nameof(_LocalRefillHealth))) { return; }   // 예전엔 Start 전이면 로그 없이 포기했다(6-401 — 처음 켜진 풀 유닛)
             if (Networking.IsOwner(TargetHealth.gameObject))
             {
                 // 스폰 0~3프레임 사이에 소유자가 됐다(6-338): 아무도 채우지 않아 1.5초 뒤 0을 다시 보내 모두에게 격추로 보이던 것 — 소유자로서 채운다
@@ -1438,12 +1579,18 @@ namespace ACO
         public void _SyncRevive()
         {
             if (_alive || !TargetHealth || TargetHealth.Health <= 0f || !gameObject.activeInHierarchy || Networking.IsOwner(TargetHealth.gameObject)) { return; }
+            ReviveLocal();
+            Debug.Log("[ACO_SYNC] 표시 복구(격추 상태였음): " + gameObject.name + " 체력 " + TargetHealth.Health.ToString("F0") + "/" + TargetHealth.FullHealth.ToString("F0"));
+        }
+
+        /// 격추 표시를 되돌린다(이 화면) — 모델 · 잔해 · 콜라이더 · AI.
+        private void ReviveLocal()
+        {
             SetDeathVisuals(false);
             if (Ace != null && Ace.Wreck != null) { Ace.Wreck.Clear(); }
             IgnorePlayerCollisions();
             SendCustomEventDelayedSeconds(nameof(IgnorePlayerCollisions), 0.5f);
             _alive = true;
-            Debug.Log("[ACO_SYNC] 표시 복구(격추 상태였음): " + gameObject.name + " 체력 " + TargetHealth.Health.ToString("F0") + "/" + TargetHealth.FullHealth.ToString("F0"));
         }
     }
 }

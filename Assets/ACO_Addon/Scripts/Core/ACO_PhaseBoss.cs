@@ -14,6 +14,7 @@ namespace ACO
         public const int SPEAKER_CREW = 3;     // 적 선원(육상전함 — 적 채널)
         public const int SPEAKER_SYSTEM = 4;   // 적 자동 시스템 안내(육상전함 자동 사통 — 적 채널)
         public const int SPEAKER_ALLY_CREW = 5;   // 아군 승무원(아군 지휘관의 명령에 대답 — 아군 채널, 6-209)
+        public const int SPEAKER_UNKNOWN = 6;     // 정체를 숨긴 적(이름 "???" · 적 색 · 적 채널 — 스칼렛1 실소, 6-407)
 
         [Header("대사 — 공통")]
         [Tooltip("Bake가 넣는다")]
@@ -83,6 +84,7 @@ namespace ACO
                 else if (speaker == SPEAKER_CREW) { SayAs(mode, CrewName, CrewColor, text, clip, keep, ACO_Chatter.CH_ENEMY); }
                 else if (speaker == SPEAKER_SYSTEM) { SayAs(mode, SystemName, SystemColor, text, clip, keep, ACO_Chatter.CH_ENEMY); }
                 else if (speaker == SPEAKER_ALLY_CREW) { SayAs(mode, AllyCrewName, AllyCrewColor, text, clip, keep, ACO_Chatter.CH_ALLY); }
+                else if (speaker == SPEAKER_UNKNOWN) { SayAs(mode, "???", EnemyColor, text, clip, keep, ACO_Chatter.CH_ENEMY); }
                 else if (mode == SAY_VOICE) { Chatter.SayControl(text, clip, keep); }
                 else { Chatter.SayControlLow(text, clip, keep); }
             }

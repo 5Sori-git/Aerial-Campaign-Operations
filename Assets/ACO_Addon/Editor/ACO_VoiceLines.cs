@@ -187,6 +187,24 @@ public static class ACO_VoiceLines
         return c;
     }
 
+    /// 스칼렛1(6-407 대사 3판): 등장 · 두 번째 조준 · 첫 VLS · 플레어 · 발악 · 격추 + 시간 대사(T01~05 발악 전, L01~03 발악 뒤).
+    public static bool ApplyScarlet(ACO_ScarletAce ace)
+    {
+        if (ace == null) { return false; }
+        bool c = false;
+        c |= Fill(ref ace.ClipSpawn, "Scarlet/Scarlet_Spawn");
+        c |= Fill(ref ace.ClipSpawn2, "Scarlet/Scarlet_Spawn2");
+        c |= Fill(ref ace.ClipSnipe, "Scarlet/Scarlet_Snipe");
+        c |= Fill(ref ace.ClipVls, "Scarlet/Scarlet_Vls");
+        c |= Fill(ref ace.ClipFlare, "Scarlet/Scarlet_Flare");
+        c |= Fill(ref ace.ClipLastStand, "Scarlet/Scarlet_LastStand");
+        c |= Fill(ref ace.ClipDown, "Scarlet/Scarlet_Down");
+        if (ace.LineTimed != null) { c |= FillArray(ref ace.ClipTimed, ace.LineTimed.Length, "Scarlet/Scarlet_T{0:00}", 0, ace.LineTimed.Length); }
+        if (ace.LineTimedLast != null) { c |= FillArray(ref ace.ClipTimedLast, ace.LineTimedLast.Length, "Scarlet/Scarlet_L{0:00}", 0, ace.LineTimedLast.Length); }
+        if (c) { EditorUtility.SetDirty(ace); }
+        return c;
+    }
+
     public static bool ApplyLuna(ACO_LunaAce ace)
     {
         if (ace == null) { return false; }
@@ -254,6 +272,22 @@ public static class ACO_VoiceLines
             if (luna.LineText != null && luna.LineText.Length == 15) { c |= FillArray(ref luna.LineClip, 15, "Luna/Luna_L{0:00}", 0, 15, 2); }
         }
         else if (m is ACO_PhaseMrS) { c |= Common(m, "MrS/MrS_", false); }
+        else if (m is ACO_PhaseScarlet scarlet)
+        {
+            // 스칼렛1(6-407 대사 3판): 성공(AWACS 격추) + 표 3줄(실소 · 경고 · 재부팅 — 재부팅은 잡음 · 끊김을 섞은 wav, Tools/aco_breakup_mix.py)
+            c |= Common(m, "Scarlet/Scarlet_", false);
+            if (scarlet.LineText != null && scarlet.LineText.Length == ScarletClips.Length)
+            {
+                if (scarlet.LineClip == null || scarlet.LineClip.Length != ScarletClips.Length) { scarlet.LineClip = new AudioClip[ScarletClips.Length]; c = true; }
+                for (int i = 0; i < ScarletClips.Length; i++) { c |= Fill(ref scarlet.LineClip[i], "Scarlet/Scarlet_" + ScarletClips[i]); }
+            }
+        }
+        else if (m is ACO_PhaseCkw ckw)
+        {
+            // C.K.W(6-408): 시작(정체) · 성공 · 실패(AWACS) + 대사 표 7줄(SIT_* 순서 — CKW_L01 ~ L07, L07 = 마지막 호위 6-431)
+            c |= Common(m, "CKW/CKW_", true);
+            if (ckw.LineText != null && ckw.LineText.Length == 7) { c |= FillArray(ref ckw.LineClip, 7, "CKW/CKW_L{0:00}", 0, 7); }
+        }
         else if (m is ACO_Phase8294 sq)
         {
             // 8294SQ(6-382): 시작(AWACS 아군기 접근) · 성공(통신 복구) + 합류(8294SQ 아군인 척) · 공개(편대장) · 끊김(AWACS + 잡음 — Tools/aco_linklost_mix.py)
@@ -288,8 +322,10 @@ public static class ACO_VoiceLines
         }
         else if (m is ACO_PhaseHydra hydra)
         {
-            // HYDRA(6-359): 성공 · 실패(시작 무전은 대사 표가 말한다 — StartText 비움) + 대사 표 20줄(Hydra_L01~20). AWACS · 항모 함장 · 적 모두 eleven_v4
+            // HYDRA(6-359): 성공 · 실패 + 대사 표 20줄(Hydra_L01~20). AWACS · 항모 함장 · 적 모두 eleven_v4
+            // 시작 대사(6-446): AWACS 등장 대사(표 첫 줄)를 페이즈 시작 대사로 — 음성은 같은 Hydra_L01
             c |= Common(m, "Hydra/Hydra_", true);
+            if (m.StartText == ACO_PhaseModuleSetup.HydraStartLine) { c |= Fill(ref m.StartClip, "Hydra/Hydra_L01"); }
             if (hydra.LineText != null && hydra.LineText.Length == 20) { c |= FillArray(ref hydra.LineClip, 20, "Hydra/Hydra_L{0:00}", 0, 20); }
         }
         else if (m is ACO_PhaseLaserTower caliburn)
@@ -344,6 +380,8 @@ public static class ACO_VoiceLines
     private static readonly string[] CaliburnClips = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L11", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28" };
 
     // 8294SQ 대사 표 줄 순서(ACO_Phase8294.SIT_*)의 음성 파일 이름
+    // 스칼렛1 대사 표 줄 순서(ACO_PhaseModuleSetup.ScarletLineText)의 음성 파일 이름
+    private static readonly string[] ScarletClips = { "Laugh", "Warn", "Reboot" };
     private static readonly string[] Sq8294Clips = { "CheckIn", "Approach", "Reveal", "Taunt", "Half", "Last", "Down" };
 
     private static readonly string[] SubmarineV4Clips =
@@ -374,6 +412,7 @@ public static class ACO_VoiceLines
             foreach (ACO_ShadeAce s in root.GetComponentsInChildren<ACO_ShadeAce>(true)) { c |= ApplyShade(s); }
             foreach (ACO_Borderless l in root.GetComponentsInChildren<ACO_Borderless>(true)) { c |= ApplyBorderless(l); }
             foreach (ACO_LunaAce l in root.GetComponentsInChildren<ACO_LunaAce>(true)) { c |= ApplyLuna(l); }
+            foreach (ACO_ScarletAce l in root.GetComponentsInChildren<ACO_ScarletAce>(true)) { c |= ApplyScarlet(l); }
             foreach (ACO_MrS l in root.GetComponentsInChildren<ACO_MrS>(true)) { c |= ApplyMrS(l); }
             return c;
         });

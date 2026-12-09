@@ -154,6 +154,8 @@ namespace ACO
         public GameObject[] PreviewVisuals;
         [Tooltip("F-35B 미리보기 무장(6-376 4e — PreviewVisuals와 같은 순서, 무장창 문이 열린 자세로 구운 것). 여러 칸이 같은 묶음을 가리킬 수 있다. 데칼 스튜디오가 F-35B를 고르면 보인다(부모가 켜짐)")]
         public GameObject[] PreviewVisualsF35;
+        [Tooltip("F-14 미리보기 무장(6-413 — PreviewVisuals와 같은 순서). 여러 칸이 같은 묶음을 가리킬 수 있다. F-14 모형이 없는 무장은 빈 칸. 데칼 스튜디오가 F-14를 고르면 보인다(부모가 켜짐)")]
+        public GameObject[] PreviewVisualsF14;
         [Tooltip("F-35B 미리보기: 무장을 보고 있을 때 켜는 것(열린 무장창 문)")]
         public GameObject[] PreviewBayOpen;
         [Tooltip("F-35B 미리보기: 무장을 보고 있을 때 끄는 것(닫힌 무장창 문)")]
@@ -635,6 +637,17 @@ namespace ACO
                 bool bay = shownF != null;   // 무장창에 넣는 무장을 보고 있으면 문을 연다(ECM 같은 내장 장비는 묶음이 없어 닫힌 채)
                 SetPreviewObjects(PreviewBayOpen, bay);
                 SetPreviewObjects(PreviewBayClosed, !bay);
+            }
+            if (PreviewVisualsF14 != null)
+            {
+                GameObject shown14 = _preview >= 0 && _preview < PreviewVisualsF14.Length ? PreviewVisualsF14[_preview] : null;
+                for (int i = 0; i < PreviewVisualsF14.Length; i++)
+                {
+                    GameObject g = PreviewVisualsF14[i];
+                    if (!g) { continue; }
+                    bool on = g == shown14;
+                    if (g.activeSelf != on) { g.SetActive(on); }
+                }
             }
             if (BuyText && locked) { BuyText.text = GetPrestigeReq(_preview) > 0 ? LockedCostText(_preview) : T1("load.buy", "BUY {0} CR", GetPrice(_preview).ToString("N0")); }
             // 크레딧이 모자라면 구매 버튼을 회색으로(그래도 누르면 안내 + 거절음).

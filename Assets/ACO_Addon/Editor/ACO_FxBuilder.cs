@@ -14,6 +14,9 @@ public static class ACO_FxBuilder
     private const string MaterialDir = "Assets/ACO_Addon/Generated";
     private const string ShaderName = "ACO/FxParticle";
     private const string DebrisMaterialPath = "Assets/Mecha bullet effects/material/Debris.mat";
+    private const string DebrisMeshPath = "Assets/Mecha bullet effects/3D model/Debris.fbx";
+    /// 파편 돌덩이 메시(Debris1~3)는 0.2m 남짓이라, 판(빌보드) 기준 크기 값(m)에 이만큼 곱해 같은 크기로 보이게 한다.
+    public const float ChunkMeshScale = 5f;
     private const string RailgunPath = "Assets/ACO_Addon/Prefabs/NPC_Railgun.prefab";
     private const string PreviewPath = "Assets/ACO_Addon/Prefabs/ACO_FxPreview.prefab";
 
@@ -375,18 +378,9 @@ public static class ACO_FxBuilder
             Scale(blast.Debris, new Vector2(150f, 420f), new Vector2(6f, 20f), 80f);
             SetBursts(blast.Debris, 1f, 0f, 100f);
             Material chunks = AssetDatabase.LoadAssetAtPath<Material>(DebrisMaterialPath);
-            ParticleSystem.TextureSheetAnimationModule sheet = blast.Debris.textureSheetAnimation;
-            sheet.enabled = chunks != null;
-            if (chunks != null)
-            {
-                sheet.mode = ParticleSystemAnimationMode.Grid;
-                sheet.numTilesX = 4;
-                sheet.numTilesY = 4;
-                sheet.animation = ParticleSystemAnimationType.WholeSheet;
-                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f, 1f);   // 두 상수: 파편마다 칸 하나를 골라 그대로 둔다
-            }
             Spin(blast.Debris, 3f);
             Draw(blast.Debris, chunks, 0f);
+            if (chunks != null) { ChunkMesh(blast.Debris, true); }   // 돌덩이 메시(판으로 그리면 단색 네모 — 2026-12-05)
         }
         if (blast.Smoke)
         {
@@ -595,7 +589,136 @@ public static class ACO_FxBuilder
     /// 레이저 빔 재질(가산 — 빛줄기 텍스처). LineRenderer가 쓴다.
     /// 가산 섬광 재질(MR. S 레일건 충전 빛).
     public static Material FlashMaterial() { return Flash(); }
+    public static Material SparkMaterial() { return Spark(); }
     public static Material LaserBeamMaterial() { return EnsureMaterial("ACO_FxLaserBeam", "fx_trail.png", true, 3.5f); }
+    /// 불덩이 · 연기 플립북 재질(8×8 — 스칼렛1 화구 불꽃 · 마지막 발악 연기, 6-407).
+    public static Material FireMaterial() { return Fire(); }
+    public static Material SmokeMaterial() { return Smoke(); }
+    public static void FlipbookSheet(ParticleSystem ps) { Flipbook(ps); }
+
+    /// 보스 부위 · 격침 불길 연기(ACO_PrefabBuilder.CreateFortressSmoke — 부서진 엔진 · 냉각탑 · 팔 · 환기구, 격침 불 등)에 텍스처를 입힌다(사용자 2026-12-05 "동그라미 기본 파티클이 보기 싫다").
+    /// 연기는 연기 시트(8×8)로 짙게 · 커지며 돌게, 가운데에 불꽃 시트 자식(Flames)을 더한다. 나오는 자리 · 양 · 수명 · 속도는 그대로.
+    public static void StylePartSmoke(ParticleSystem ps)
+    {
+        if (ps == null) { return; }
+        FixTextures();
+        float radius = Mathf.Max(ps.shape.radius, 0.5f);
+        float rate = ps.emission.rateOverTime.constantMax;
+
+        ParticleSystem.MainModule main = ps.main;
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.1f, 0.095f, 0.09f), new Color(0.2f, 0.19f, 0.18f));
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        Flipbook(ps);
+        Fade(ps, new Color(1f, 0.6f, 0.32f), Color.white, 0.85f, 0.06f);   // 처음엔 불빛을 받은 주황, 곧 검은 연기
+        Grow(ps, 0.5f, 2f);
+        Spin(ps, 0.12f);
+        Draw(ps, Smoke(), 10f).maxParticleSize = 8f;
+
+        ParticleSystem flames = Part(ps.transform, "Flames", new Vector2(0.7f, 1.4f), new Vector2(3f, 10f) * Mathf.Clamp(radius / 10f, 0.3f, 3f), new Vector2(radius * 1f, radius * 1.7f), -0.08f, 80);
+        flames.transform.localPosition = Vector3.zero;
+        Shape(flames, ParticleSystemShapeType.Sphere, radius * 0.3f, false);
+        ParticleSystem.MainModule fm = flames.main;
+        fm.loop = true;
+        fm.playOnAwake = true;
+        fm.duration = 5f;
+        ParticleSystem.EmissionModule fe = flames.emission;
+        fe.enabled = true;
+        fe.rateOverTime = Mathf.Clamp(rate * 0.4f, 6f, 30f);
+        fe.SetBursts(new ParticleSystem.Burst[0]);
+        Flipbook(flames);
+        Fade(flames, Color.white, new Color(1f, 0.7f, 0.5f), 1f, 0.08f);
+        Grow(flames, 0.5f, 1.2f);
+        Spin(flames, 0.35f);
+        Draw(flames, Fire(), -10f).maxParticleSize = 8f;
+    }
+
+    /// C.K.W 가스 누출(6-429 — 사용자 2026-12-07 "곳곳의 배관같은데서 가스가 새는것처럼"): 표면 틈에서 outward 쪽으로 뿜어 퍼지는 연한 회백색 가스.
+    /// 월드 좌표라 C.K.W가 움직이거나 팔이 돌면 꼬리로 남는다. puff > 0이면 그 주기(초)로 한 번 세게 "푸쉭", sparks면 가끔 불티. 동기화 없는 장식(코드 없음).
+    /// drift = 뒤로 흘러가는 힘(parent 좌표, m/s²) — 멈춰 있어도 연기가 공 모양으로 뭉치지 않고 한쪽으로 흐른다.
+    public static ParticleSystem BuildGasLeak(Transform parent, string name, Vector3 localPos, Vector3 outward, Vector3 drift, float size, float puff, bool sparks, uint seed)
+    {
+        FixTextures();
+        Transform old = parent.Find(name);
+        if (old != null) { Object.DestroyImmediate(old.gameObject); }
+        ParticleSystem gas = Part(parent, name, new Vector2(3f, 5f), new Vector2(22f, 36f), new Vector2(size * 0.5f, size * 0.9f), 0f, 60);
+        gas.transform.localPosition = localPos;
+        gas.transform.localRotation = Quaternion.LookRotation(outward);
+        ParticleSystem.ShapeModule shape = gas.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 8f;
+        shape.radius = size * 0.08f;
+        ParticleSystem.ForceOverLifetimeModule force = gas.forceOverLifetime;
+        force.enabled = true;
+        force.space = ParticleSystemSimulationSpace.Local;
+        Vector3 f = gas.transform.InverseTransformDirection(parent.TransformDirection(drift));
+        force.x = f.x; force.y = f.y; force.z = f.z;
+        ParticleSystem.MainModule main = gas.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.duration = puff > 0f ? puff : 5f;
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.86f, 0.87f, 0.88f), new Color(0.7f, 0.72f, 0.74f));
+        gas.useAutoRandomSeed = false;
+        gas.randomSeed = seed;
+        ParticleSystem.EmissionModule emission = gas.emission;
+        emission.enabled = true;
+        emission.rateOverTime = puff > 0f ? 6f : 11f;
+        emission.SetBursts(puff > 0f ? new[] { new ParticleSystem.Burst(puff * 0.5f, (short)8, (short)12, 1, 0.01f) } : new ParticleSystem.Burst[0]);
+        ParticleSystem.LimitVelocityOverLifetimeModule limit = gas.limitVelocityOverLifetime;
+        limit.enabled = true;
+        limit.limit = 8f;
+        limit.dampen = 0.04f;   // 뿜어 나온 뒤 느려지며 퍼진다
+        Flipbook(gas);
+        Fade(gas, Color.white, new Color(0.9f, 0.91f, 0.93f), 0.4f, 0.03f);
+        Grow(gas, 0.35f, 4f);
+        Spin(gas, 0.2f);
+        Draw(gas, Smoke(), 5f).maxParticleSize = 8f;
+
+        if (sparks)
+        {
+            ParticleSystem sp = Part(gas.transform, "Sparks", new Vector2(0.4f, 0.9f), new Vector2(25f, 55f), new Vector2(0.5f, 1.1f), 1f, 24);
+            sp.transform.localPosition = Vector3.zero;
+            sp.transform.localRotation = Quaternion.identity;
+            ParticleSystem.ShapeModule ss = sp.shape;
+            ss.enabled = true;
+            ss.shapeType = ParticleSystemShapeType.Cone;
+            ss.angle = 30f;
+            ss.radius = size * 0.1f;
+            ParticleSystem.MainModule sm = sp.main;
+            sm.loop = true;
+            sm.playOnAwake = true;
+            sm.duration = 4.3f + seed % 3;
+            sm.startColor = new Color(1f, 0.75f, 0.4f);
+            sp.useAutoRandomSeed = false;
+            sp.randomSeed = seed + 1;
+            ParticleSystem.EmissionModule se = sp.emission;
+            se.enabled = true;
+            se.rateOverTime = 0f;
+            se.SetBursts(new[] { new ParticleSystem.Burst(1f, (short)5, (short)9), new ParticleSystem.Burst(1.2f, (short)2, (short)5) });
+            NoFlipbook(sp);
+            Fade(sp, Color.white, new Color(1f, 0.5f, 0.2f), 1f, 0f);
+            ParticleSystemRenderer sr = Draw(sp, Spark(), -5f);
+            sr.renderMode = ParticleSystemRenderMode.Stretch;
+            sr.velocityScale = 0.04f;
+            sr.lengthScale = 1f;
+        }
+        return gas;
+    }
+
+    /// CreateFortressSmoke가 만든 채 아직 기본 재질(동그라미) — 또는 SAV vape(얼룩진 네모 — 아크엔젤 엔진 4곳)인 연기인가 — 반복 · 구 모양 · 처음 색 주황(1, 0.55, 0.15).
+    public static bool IsPlainPartSmoke(ParticleSystem ps)
+    {
+        if (ps == null) { return false; }
+        ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+        if (r == null) { return false; }
+        Material m = r.sharedMaterial;
+        if (m != null && m.name != "Default-ParticleSystem" && m.name != "vape") { return false; }
+        if (!ps.main.loop || ps.shape.shapeType != ParticleSystemShapeType.Sphere || !ps.colorOverLifetime.enabled) { return false; }
+        Gradient g = ps.colorOverLifetime.color.gradient;
+        if (g == null || g.colorKeys.Length == 0) { return false; }
+        Color c = g.colorKeys[0].color;
+        return Mathf.Abs(c.r - 1f) < 0.01f && Mathf.Abs(c.g - 0.55f) < 0.01f && Mathf.Abs(c.b - 0.15f) < 0.01f;
+    }
 
     /// 빔이 닿은 곳의 불티(월드 — 스크립트가 Emit). 있으면 값만 다시 맞춘다.
     public static ParticleSystem BuildLaserSparks(Transform parent)
@@ -962,19 +1085,89 @@ public static class ACO_FxBuilder
         debrisShape.angle = 42f;
         SetBursts(debris, 0.5f, 0f, 14f);
         Material chunks = AssetDatabase.LoadAssetAtPath<Material>(DebrisMaterialPath);
-        ParticleSystem.TextureSheetAnimationModule sheet = debris.textureSheetAnimation;
-        sheet.enabled = chunks != null;
-        if (chunks != null)
-        {
-            sheet.mode = ParticleSystemAnimationMode.Grid;
-            sheet.numTilesX = 4;
-            sheet.numTilesY = 4;
-            sheet.animation = ParticleSystemAnimationType.WholeSheet;
-            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f, 1f);   // 두 상수: 파편마다 칸 하나를 골라 그대로 둔다
-        }
         Spin(debris, 3f);
         Draw(debris, chunks, 0f);
+        if (chunks != null) { ChunkMesh(debris, true); }   // 돌덩이 메시(판으로 그리면 단색 네모 — 2026-12-05)
         AutoPlay(debris);
+    }
+
+    /// 파편 파티클을 돌덩이 메시(Debris.fbx의 Debris1~3 — 팩 원래 쓰임)로 그린다. 파편 머티리얼은 단색 불투명이라 판(빌보드)으로 그리면 네모 덩어리로 보였다(2026-12-05).
+    /// 처음 방향을 세 축 모두 무작위로, 도는 속도는 지금 Spin 값으로 세 축 모두(굴러가게). 크기 그림 칸(텍스처 시트)은 끈다(칸이 없는 단색 텍스처).
+    /// scaleSize: 크기 값이 판 기준(m)이면 참 — ChunkMeshScale을 곱해 같은 크기로 보이게 한다. 메시가 없으면 아무것도 바꾸지 않고 거짓.
+    public static bool ChunkMesh(ParticleSystem ps, bool scaleSize)
+    {
+        if (ps == null) { return false; }
+        Object[] all = AssetDatabase.LoadAllAssetsAtPath(DebrisMeshPath);
+        System.Collections.Generic.List<Mesh> list = new System.Collections.Generic.List<Mesh>();
+        foreach (Object o in all) { if (o is Mesh) { list.Add((Mesh)o); } }
+        if (list.Count == 0) { Debug.LogWarning("[ACO] 파편 메시가 없습니다: " + DebrisMeshPath, ps); return false; }
+        list.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+
+        ParticleSystem.MainModule main = ps.main;
+        if (scaleSize)
+        {
+            if (main.startSize3D)
+            {
+                main.startSizeX = ScaledCurve(main.startSizeX, ChunkMeshScale);
+                main.startSizeY = ScaledCurve(main.startSizeY, ChunkMeshScale);
+                main.startSizeZ = ScaledCurve(main.startSizeZ, ChunkMeshScale);
+            }
+            else { main.startSize = ScaledCurve(main.startSize, ChunkMeshScale); }
+        }
+        float turn = Mathf.PI * 2f;
+        main.startRotation3D = true;
+        main.startRotationX = new ParticleSystem.MinMaxCurve(0f, turn);
+        main.startRotationY = new ParticleSystem.MinMaxCurve(0f, turn);
+        main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, turn);
+
+        ParticleSystem.RotationOverLifetimeModule rot = ps.rotationOverLifetime;
+        float spin = rot.enabled ? Mathf.Max(Mathf.Abs(rot.z.constantMin), Mathf.Abs(rot.z.constantMax)) : 0f;
+        if (spin <= 0f) { spin = 3f; }
+        rot.enabled = true;
+        rot.separateAxes = true;
+        rot.x = new ParticleSystem.MinMaxCurve(-spin, spin);
+        rot.y = new ParticleSystem.MinMaxCurve(-spin, spin);
+        rot.z = new ParticleSystem.MinMaxCurve(-spin, spin);
+
+        ParticleSystem.TextureSheetAnimationModule sheet = ps.textureSheetAnimation;
+        sheet.enabled = false;
+
+        ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Mesh;
+        r.SetMeshes(list.ToArray());
+        r.alignment = ParticleSystemRenderSpace.World;
+        ChunkStreams(r);
+        EditorUtility.SetDirty(ps);
+        EditorUtility.SetDirty(r);
+        return true;
+    }
+
+    /// 파편 머티리얼은 노멀맵 셰이더(VRChat/Mobile/Bumped Diffuse)라 탄젠트가 없으면 빛이 0이 되어 새까맣게 보인다 — 파티클 정점 스트림에 탄젠트를 넣는다.
+    /// 색은 흰색(텍스처 갈색 그대로): 대폭발 파편은 그을린 검정(0.1)을 곱해 면 명암이 안 보이고 검은 실루엣이 됐다(2026-12-05).
+    public static void ChunkStreams(ParticleSystemRenderer r)
+    {
+        if (r == null) { return; }
+        ParticleSystem ps = r.GetComponent<ParticleSystem>();
+        if (ps != null)
+        {
+            ParticleSystem.MainModule main = ps.main;
+            main.startColor = Color.white;
+            ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
+            col.enabled = false;
+            EditorUtility.SetDirty(ps);
+        }
+        r.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream> {
+            ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Tangent,
+            ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV });
+        EditorUtility.SetDirty(r);
+    }
+
+    private static ParticleSystem.MinMaxCurve ScaledCurve(ParticleSystem.MinMaxCurve c, float k)
+    {
+        if (c.mode == ParticleSystemCurveMode.Constant) { c.constant *= k; }
+        else if (c.mode == ParticleSystemCurveMode.TwoConstants) { c.constantMin *= k; c.constantMax *= k; }
+        else { c.curveMultiplier *= k; }
+        return c;
     }
 
     private static void BuildWater(Transform parent, float k, float life)

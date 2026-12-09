@@ -132,7 +132,7 @@ namespace ACO
         public const int BOSS_FLAG_SOLO = 2;    // 위 + 출격 1명(나) + 미션 시작부터 있었음
         public const int BOSS_FLAG_PARTY = 4;   // 위 + 출격 4명 이상 + 미션 시작부터 있었음
         // 보스 기록 ID(페이즈 모듈 GetAchievementId와 같은 값) — 순서 = 기록판 순서. 절대 바꾸지 않는다(새 보스는 끝에)
-        private string[] _bossIds = new string[] { "borderless", "luna", "twins", "shade", "mrs", "fortress", "landship", "lance", "submarine", "caliburn", "hydra", "8294sq" };
+        private string[] _bossIds = new string[] { "borderless", "luna", "twins", "shade", "mrs", "fortress", "landship", "lance", "submarine", "caliburn", "hydra", "8294sq", "scarlet", "ckw" };
 
         // 소모품(CONS_* 순서). 저장 ID는 절대 바꾸거나 재사용하지 않는다(인스펙터에 두지 않는다).
         public const int CONS_ARMOR = 0;      // 장갑판: 체력 배수
@@ -170,6 +170,8 @@ namespace ACO
         public SaccEntity[] Vehicles;
         [Tooltip("조종사 기록판(Bake) — 칭호 글자 앞 아이콘(등급 색)을 받는다")]
         public ACO_PilotRecord Record;
+        [Tooltip("후원 자판기(Bake, 6-451) — 다른 사람의 후원 칭호는 그 사람이 상품을 가졌을 때만 보인다")]
+        public ACO_SupporterBoard Supporter;
         [Tooltip("번역 장치(6-166). Bake가 넣는다. 이름 · 효과 · 보상 요약을 지금 언어로 돌려준다(비면 영어 — 아래 이름 배열)")]
         public ACO_Localization Loc;
 
@@ -658,6 +660,16 @@ namespace ACO
             return true;
         }
 
+        /// 크레딧 쓰기(자판기 음료 6-452 등 — 저장까지). 불러오기 전이거나 모자라면 false(그대로 둔다).
+        public bool SpendCredits(int n)
+        {
+            if (!_restored || n < 0 || _credits < n) { return false; }
+            _credits -= n;
+            SaveCredits();
+            _version++;
+            return true;
+        }
+
         /// 디버그 패널 지급(관리자 → 이 플레이어, 2026-11-26): 크레딧 더하기. 0 = 넣고 저장, 1 = 저장 로딩 전이라 로딩 뒤 넣기로 미룸, -1 = 잘못된 값.
         public int GiftCredits(int n)
         {
@@ -1003,6 +1015,8 @@ namespace ACO
         {
             string id = GetPlayerTitleId(p);
             if (id.Length == 0 || Loc == null) { return ""; }
+            // 후원 칭호(6-451)는 이 화면에서도 그 사람의 상품 보유를 확인할 때만(저장값만 고쳐 다는 것을 막는다)
+            if (id == ACO_PilotRecord.SUPPORTER_TITLE && (Supporter == null || !Supporter.IsSupporter(p))) { return ""; }
             string key = "title." + id;
             string s = Loc.Get(key);
             if (s == key) { return ""; }

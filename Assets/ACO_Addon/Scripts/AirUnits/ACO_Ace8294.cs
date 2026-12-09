@@ -52,6 +52,8 @@ namespace ACO
         public GameObject Ecm;
         [Tooltip("Bake가 넣는다")]
         public ACO_Phase8294 Phase;
+        [Tooltip("Bake가 넣는다 — C.K.W 호위로 나왔을 때(6-408)는 처음부터 정체를 드러낸 채(위장 없음)")]
+        public ACO_PhaseCkw Ckw;
 
         private bool _started;
         private bool _disguised;
@@ -61,6 +63,8 @@ namespace ACO
         private bool _ecmOn = true;
         private bool _steering;
         private float _steerTimer;
+        private float _ckwHoldTimer;   // C.K.W 호위 집결 지점 갱신(오너 — 6-408)
+        private bool _ckwEscort;       // 이번 출격이 C.K.W 호위였다 — 페이즈가 끝나도(실패 뒤 남아 있는 동안) 다시 위장하지 않는다. 풀로 들어가면 지운다
 
         void Start()
         {
@@ -79,6 +83,7 @@ namespace ACO
             _disguised = false;
             _wasDisguised = false;
             _steering = false;
+            _ckwEscort = false;
         }
 
         /// 살아 있는가(체력 동기화 — 모든 화면).
@@ -90,8 +95,9 @@ namespace ACO
         {
             if (!_started) { Start(); }
             bool alive = IsAliveNow();
-            // 페이즈가 없거나(연결 안 됨) 드러났으면 위장하지 않는다
-            bool disguised = alive && Phase != null && !Phase.IsRevealed();
+            // 페이즈가 없거나(연결 안 됨) 드러났으면 위장하지 않는다. C.K.W 호위로 나온 출격은 페이즈가 끝나도(실패 뒤 남는 30초) 드러난 채로
+            if (!_ckwEscort && alive && Ckw != null && Ckw.IsEscortLive()) { _ckwEscort = true; }
+            bool disguised = alive && Phase != null && !Phase.IsRevealed() && !_ckwEscort;
             _disguised = disguised;
             // 공개 지지직(6-387): 동기화된 공개 시각에서 RevealFlickerTime초 동안(늦게 들어온 화면은 남은 만큼)
             // 위장 중 · 켜질 때만 다시 볼 준비를 하고, 지지직이 끝났거나 해당 없으면 더 묻지 않는다(매 프레임 페이즈를 부르지 않게)
@@ -106,7 +112,7 @@ namespace ACO
             }
             RevealFlicker = flick;
             SetMarker(alive && !disguised);
-            SetEcm(alive && !disguised);
+            SetEcm(alive && !disguised && !_ckwEscort);   // 6-428(사용자 2026-12-07): C.K.W 호위는 재밍하지 않는다 — 호위전 내내 락온 ×0.5가 걸렸다
             if (TargetHealth && TargetHealth.DisableBulletHitEvent != disguised) { TargetHealth.DisableBulletHitEvent = disguised; }
             if (AI)
             {
@@ -130,6 +136,17 @@ namespace ACO
             {
                 _steering = false;
                 AI.SteerOverride = false;
+            }
+            // C.K.W 호위(6-408 — 사용자 2026-12-05): 표적이 없을 때 도는 집결 지점을 C.K.W 앞 · 위로 계속 옮긴다(교전 중엔 집결 지점을 쓰지 않으므로 그대로 둬도 된다 — 놓치면 그때의 C.K.W 곁으로 돌아온다)
+            // _ckwEscort를 먼저 본다: CanEscort는 페이즈 진행 중일 때만 참이고 그때는 위에서 _ckwEscort가 켜져 있다 — 일반 8294SQ 페이즈에서 매 프레임 C.K.W 페이즈를 부르지 않게(검토 2026-12-07)
+            if (_ckwEscort && !disguised && alive && Ckw != null && !AI.Retreating && Ckw.CanEscort())
+            {
+                _ckwHoldTimer -= Time.deltaTime;
+                if (_ckwHoldTimer <= 0f)
+                {
+                    _ckwHoldTimer = 2f;
+                    AI.SetMissionHold(Ckw.GetEscortPoint());
+                }
             }
         }
 

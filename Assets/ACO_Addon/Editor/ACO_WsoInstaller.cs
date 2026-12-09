@@ -17,7 +17,7 @@ public static class ACO_WsoInstaller
 {
     public const string ModuleName = "WSO_MSL";
     public const string WeaponName = "WSO_Weapon";
-    public const float SeekerFreeTime = 1f;
+    public const float SeekerFreeTime = 2f;   // 6-435: 1 → 2초(사용자 2026-12-07 "후방석 미사일 2초까지 시커각외 표적 안놓지게")
 
     [MenuItem("ACO/Airframe Variant/Install Rear Seat Missile In E Prefab")]
     public static void InstallInEPrefab()
@@ -87,7 +87,7 @@ public static class ACO_WsoInstaller
     {
         ACO_DFUNC_Missile[] all = root.GetComponentsInChildren<ACO_DFUNC_Missile>(true);
         foreach (ACO_DFUNC_Missile m in all) { if (m.name == ModuleName) { return m; } }
-        foreach (ACO_DFUNC_Missile m in all) { if (m.HeadAim && m.name != "DFUNC_MSL") { return m; } }
+        foreach (ACO_DFUNC_Missile m in all) { if (m.HeadAim && !m.RadarDesignate && m.name != "DFUNC_MSL") { return m; } }   // F-14 RIO 피닉스(6-415)는 따로
         return null;
     }
 

@@ -135,6 +135,7 @@ public partial class ACO_SceneBaker
                     pm.Add(ppm);
                 }
                 ACO_F35BStudio.SampleTargets(studio.SampleRoot, rs, sl, pm);   // 스튜디오 F-35B 미리보기(6-376 4c)
+                ACO_F14Paint.SampleTargets(studio.SampleRoot, rs, sl, pm);     // 스튜디오 F-14 미리보기(6-412)
             }
             // 빌드 메시 데이터 지킴이(도장 설치가 샘플 아래 만든다 — 고르기 화면이 시작할 때 끈다)
             Transform keepT = studio != null && studio.SampleRoot != null ? studio.SampleRoot.Find(ACO_PaintInstaller.MeshKeepName) : null;
@@ -197,6 +198,9 @@ public partial class ACO_SceneBaker
         BakePaints();
         if (studio == null) { return; }
         studio.VehicleDecals = decals.ToArray();
+        studio.HasF14 = ACO_F14Installer.HasProfile();   // F-14 형식이 있으면 미리보기 순환에 넣는다(6-411)
+        GameObject f14Preview = ACO_F14Paint.StudioHolder(studio.SampleRoot);   // F-14 도장 미리보기(6-412 — 도장 설치가 굽는다)
+        studio.PreviewF14Objects = f14Preview != null ? new[] { f14Preview } : new GameObject[0];
         MarkChanged(studio);
         if (studio.SampleRoot == null)
         {
@@ -277,7 +281,8 @@ public partial class ACO_SceneBaker
         var guns = new SaccFlightAndVehicles.DFUNC_Gun[n];
         var flares = new SaccFlightAndVehicles.DFUNC_Flares[n];
         var missiles = new ACO_DFUNC_Missile[n];
-        var wsoMissiles = new ACO_DFUNC_Missile[n];   // 6-363: F형 후방석 미사일(뒷자리 HUD)
+        var wsoMissiles = new ACO_DFUNC_Missile[n];
+        var wsoPhoenix = new ACO_DFUNC_Missile[n];   // 6-415: F-14 RIO 피닉스   // 6-363: F형 후방석 미사일(뒷자리 HUD)
         var specials = new ACO_DFUNC_Special[n];
         var supports = new ACO_DFUNC_Support[n];
         var stovls = new ACO_StovlControl[n];   // F-35B 저속 모드(6-372) — 없으면 빈칸
@@ -305,7 +310,12 @@ public partial class ACO_SceneBaker
             stovls[i] = e.GetComponentInChildren<ACO_StovlControl>(true);
             foreach (ACO_DFUNC_Missile m in e.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
-                if (m.HeadAim) { if (wsoMissiles[i] == null) { wsoMissiles[i] = m; } continue; }   // 후방석 모듈은 조종사 기본 미사일이 아니다
+                if (m.HeadAim)   // 후방석 모듈은 조종사 기본 미사일이 아니다
+                {
+                    if (m.RadarDesignate) { if (wsoPhoenix[i] == null) { wsoPhoenix[i] = m; } }   // F-14 RIO 피닉스(6-415)
+                    else if (wsoMissiles[i] == null) { wsoMissiles[i] = m; }
+                    continue;
+                }
                 if (missiles[i] == null && m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { missiles[i] = m; }
             }
             // 기총 탄도: 데미지 파티클의 시작 속도·중력·속도 물려받기·초당 방출
@@ -350,7 +360,7 @@ public partial class ACO_SceneBaker
         }
         if (!SameRefs(hud.Vehicles, vehicles.ToArray())) { hud.Vehicles = vehicles.ToArray(); changed = true; }
         hud.Air = air; hud.Gears = gears; hud.FlapFuncs = flaps; hud.Hooks = hooks; hud.Brakes = brakes;
-        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.Specials = specials; hud.Supports = supports; hud.Stovls = stovls;
+        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.WsoPhoenix = wsoPhoenix; hud.Specials = specials; hud.Supports = supports; hud.Stovls = stovls;
         hud.GunSpeed = gunSpeed; hud.GunGravity = gunGravity; hud.GunInherit = gunInherit; hud.GunRate = gunRate;
         if (!hud.HideSavHud) { hiddenParts.Clear(); }
         hud.HiddenSavHudParts = hiddenParts.ToArray();
@@ -1022,6 +1032,7 @@ public partial class ACO_SceneBaker
             foreach (ACO_Borderless c in root.GetComponentsInChildren<ACO_Borderless>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
             foreach (ACO_LunaAce c in root.GetComponentsInChildren<ACO_LunaAce>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
             foreach (ACO_MrS c in root.GetComponentsInChildren<ACO_MrS>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
+            foreach (ACO_ScarletAce c in root.GetComponentsInChildren<ACO_ScarletAce>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
             foreach (ACO_LaserTower c in root.GetComponentsInChildren<ACO_LaserTower>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
         }
     }
@@ -1589,7 +1600,7 @@ public partial class ACO_SceneBaker
             // ACO_PaintMeshKeep = 빌드 메시 데이터 지킴이(도장 설치 — 시작할 때 꺼지는 아주 작은 렌더러, 콜라이더 달면 안 된다)
             if (t.name == "WeaponVis" || t.name == "ACO_Roundels" || t.name == "ACO_Marks" || t.name == ACO_PaintInstaller.MeshKeepName) { return false; }
             // F-35B 미리보기는 스튜디오 설치가 조준용 겉면에만 콜라이더를 단다(무장 · 실내 · 등화는 일부러 없음 — 달면 데칼 건이 그걸 맞힌다, 2026-11-30 디버깅)
-            if (t.name == ACO_F35BStudio.HolderName) { return false; }
+            if (t.name == ACO_F35BStudio.HolderName || t.name == ACO_F14Paint.HolderName) { return false; }   // F-14 미리보기는 데칼 미지원(6-412)
         }
         return true;
     }

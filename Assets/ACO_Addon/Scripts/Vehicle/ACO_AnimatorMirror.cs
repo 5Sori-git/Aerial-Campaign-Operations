@@ -5,7 +5,10 @@ using UnityEngine;
 namespace ACO
 {
     /// 기체 형식 모델 애니메이터 복사(6-374): SAV 애니메이터(E 뼈대용)의 파라미터를 매 프레임 다른 형식 모델의 애니메이터로 옮긴다.
-    /// 이름 · 종류가 같은 파라미터만 시작할 때 짝지어 둔다(SAV 표준 이름 — gearup · flaps · canopyopen · vtolangle · throttle …). 트리거는 옮기지 않는다.
+    /// 이름 · 종류가 같은 파라미터만 시작할 때 짝지어 둔다(SAV 표준 이름 — gearup · flaps · canopyopen · vtolangle · throttle …). 트리거는 옮기지 않는다 —
+    /// 기어 바로 내리기(instantgeardown — 리스폰 · 기어를 올린 채 재출격)만 따로: SAV 애니메이터 기어 층이 그 상태에 들어가면 모델 애니메이터 기어 층을
+    /// 내리는 상태(GearDown)의 끝으로 바로 보낸다(2026-12-06 사용자 — 안 하면 모델만 기어가 접힌 채 갑판에 나와 몇 초 동안 내려왔다. 상태를 보므로 모든 화면이 같다).
+    /// 모델의 instantgeardown 상태(빈 상태 · Write Defaults)는 쓰지 않는다 — 트리거로 그 상태에 넣어도 올린 자세가 그대로 남았다(ClientSim 실측).
     /// 이 오브젝트는 그 형식의 부품 묶음 안에 있어 다른 형식일 때는 통째로 꺼진다(비용 없음). 원격 화면에서도 SAV 애니메이터가 돌므로 똑같이 따라간다.
     /// 무장창 문: 무장창에서 나가는 특수무장(BayModules)을 고른 동안 양쪽 문(대공 · 대지 bool 모두)을 연다(2026-11-27 사용자 — 종류 상관없이 둘 다).
     /// 문 안쪽에 붙은 무장(2026-11-27 사용자): F-35B 전용 특수무장 모형(Model/WeaponVis_F35B — E 묶음 복사본)은 무장창 문 뼈 밑에 있어 문 애니메이션을 그대로 따라간다(6-380).
@@ -104,6 +107,51 @@ namespace ACO
         private float _swapWantSince = -1f;
         private bool _ready;
 
+        [Header("가변익(F-14 — 6-411)")]
+        [Tooltip("모델 애니메이터 float(0 다 폄 ~ 1 다 접음 — 설치 도구가 컨트롤러 복사본에 더한 가변익 층). 비면 쓰지 않는다")]
+        public string SweepParam = "";
+        [Tooltip("이 속도(노트) 아래는 다 펴고, SweepHighKnots 위는 다 접는다(사이는 비례). 속도는 SAV 애니메이터 mach10(모든 화면 같은 값)")]
+        public float SweepLowKnots = 250f;
+        public float SweepHighKnots = 500f;
+        [Tooltip("끝에서 끝까지 움직이는 시간(초)")]
+        public float SweepTime = 2f;
+        [Tooltip("주기 자세(오버스윕) float(0 ~ 1 — 엔진이 꺼진 채 땅에 있을 때 1). 비면 쓰지 않는다")]
+        public string ParkParam = "";
+        public float ParkTime = 3f;
+        [Tooltip("날개를 따라가는 공용 부품(항법등 · 날개 끝 비행운). 같은 칸 WingFollowBones 뼈 기준 자리(WingFollowPos) · 자세(WingFollowRot)로 — 날개가 움직이는 동안만 놓는다")]
+        public Transform[] WingFollowers;
+        public Transform[] WingFollowBones;
+        public Vector3[] WingFollowPos;
+        public Quaternion[] WingFollowRot;
+        private int _sweepHash, _parkHash, _machHash, _engHash, _gndHash;
+        private bool _hasSweep, _hasPark;
+        private float _sweep, _park;
+        private bool _wingInit;
+        private float _lastSweep = -1f, _lastPark = -1f;
+        private int _followFrames;
+
+        [Header("급유 프로브(F-14 — 6-421)")]
+        [Tooltip("모델 애니메이터 float(0 접힘 ~ 1 다 폄 — 설치 도구가 더한 재생 위치 층). 비면 쓰지 않는다")]
+        public string ProbeParam = "";
+        [Tooltip("SAV 애니메이터 bool(급유 프로브를 펴라)")]
+        public string ProbeSourceBool = "PROBE";
+        [Tooltip("끝에서 끝까지 움직이는 시간(초 — 클립 길이)")]
+        public float ProbeTime = 1f;
+        private int _probeHash, _probeSrcHash;
+        private bool _hasProbe, _probeInit;
+        private float _probe;
+
+        // 기어 바로 내리기 옮기기: SAV 애니메이터 층 GEAR_LAYER의 상태 GEAR_INSTANT(SAV 표준) → 모델 애니메이터 같은 이름 층의 상태 GEAR_LOWER 끝
+        private const string GEAR_LAYER = "Gear";
+        private const string GEAR_INSTANT = "instantgeardown";
+        private const string GEAR_LOWER = "GearDown";
+        private int _gearLayer = -1;      // SAV 쪽 층
+        private int _gearLayerDst = -1;   // 모델 쪽 층
+        private int _instantHash;
+        private int _lowerHash;
+        private bool _hasInstant;
+        private int _instantLast = -1;    // -1 모름(켜진 직후 — 그때는 건너뛰지 않는다: 모델은 내린 자세에서 시작한다), 0 아님, 1 그 상태
+
         [Tooltip("기체 도장 — 이 모델이 켜질 때(형식 전환 · 리스폰) 애니메이터가 프로퍼티 블록을 덮으므로 다시 칠하게 한다(2026-11-28)")]
         public ACO_VehiclePaint Paint;
 
@@ -118,6 +166,9 @@ namespace ACO
             _railSig = -2;
             _textsShown = -1;   // 계기판 글자 보이기를 다시 맞춘다
             _swapWantSince = -1f;
+            _instantLast = -1;   // 기어 바로 내리기: 다시 켜지면 지금 SAV 상태부터 다시 본다
+            _wingInit = false;   // 가변익: 다시 켜지면(리스폰 · 형식 전환) 지금 속도 · 상태의 자세에서 바로 시작
+            _lastSweep = -1f; _lastPark = -1f;   // 날개를 따라가는 부품도 다시 놓는다
             // 다시 켜지면 애니메이터 값이 기본값으로 돌아가므로 보낸 값을 잊고, 선택 · 장착 무장을 다시 센다(6-380)
             _bayDirty = true;
             _sigTimer = 0f;
@@ -150,7 +201,26 @@ namespace ACO
             _railHash = Animator.StringToHash(RailParam);
             _hasRail = false;
             for (int i = 0; i < dst.Length; i++) { if (dst[i].nameHash == _railHash && dst[i].type == AnimatorControllerParameterType.Float) { _hasRail = true; } }
+            _sweepHash = Animator.StringToHash(SweepParam); _parkHash = Animator.StringToHash(ParkParam);
+            _machHash = Animator.StringToHash("mach10"); _engHash = Animator.StringToHash("EngineOn"); _gndHash = Animator.StringToHash("onground");
+            _hasSweep = false; _hasPark = false;
+            _probeHash = Animator.StringToHash(ProbeParam); _probeSrcHash = Animator.StringToHash(ProbeSourceBool);
+            bool probeDst = false, probeSrc = false;
+            for (int i = 0; i < dst.Length; i++) { if (ProbeParam != "" && dst[i].nameHash == _probeHash && dst[i].type == AnimatorControllerParameterType.Float) { probeDst = true; } }
+            for (int i = 0; i < src.Length; i++) { if (src[i].nameHash == _probeSrcHash && src[i].type == AnimatorControllerParameterType.Bool) { probeSrc = true; } }
+            _hasProbe = probeDst && probeSrc;
+            for (int i = 0; i < dst.Length; i++)
+            {
+                if (dst[i].type != AnimatorControllerParameterType.Float) { continue; }
+                if (SweepParam != "" && dst[i].nameHash == _sweepHash) { _hasSweep = true; }
+                if (ParkParam != "" && dst[i].nameHash == _parkHash) { _hasPark = true; }
+            }
             for (int i = 0; i < src.Length; i++) { if (src[i].nameHash == _nozHash && src[i].type == AnimatorControllerParameterType.Float) { _hasNoz = true; } }
+            _instantHash = Animator.StringToHash(GEAR_INSTANT);
+            _lowerHash = Animator.StringToHash(GEAR_LOWER);
+            _gearLayer = Source.GetLayerIndex(GEAR_LAYER);
+            _gearLayerDst = Target.GetLayerIndex(GEAR_LAYER);
+            _hasInstant = _gearLayer >= 0 && _gearLayerDst >= 0 && Target.HasState(_gearLayerDst, _lowerHash);
             for (int i = 0; i < dst.Length; i++)
             {
                 if (dst[i].nameHash == _aamHash && dst[i].type == AnimatorControllerParameterType.Bool) { _hasAam = true; }
@@ -267,6 +337,49 @@ namespace ACO
         private int[] _force;
         private int _forceCount;
 
+        /// 가변익(6-411): 속도로 접는 정도, 엔진이 꺼진 채 땅에 있으면 주기 자세. 각 화면이 SAV 애니메이터 값으로 따로 계산한다(동기화 없음).
+        private void UpdateWings()
+        {
+            float kt = Source.GetFloat(_machHash) * 6667.4f;   // mach10 = 속력 / 3430 → 노트(× 3430 × 1.94384)
+            float want = Mathf.Clamp01((kt - SweepLowKnots) / Mathf.Max(SweepHighKnots - SweepLowKnots, 1f));
+            float wantPark = !Source.GetBool(_engHash) && Source.GetBool(_gndHash) ? 1f : 0f;
+            float dt = Time.deltaTime;
+            if (!_wingInit) { _wingInit = true; _sweep = want; _park = wantPark; }
+            else
+            {
+                _sweep = Mathf.MoveTowards(_sweep, want, dt / Mathf.Max(SweepTime, 0.01f));
+                _park = Mathf.MoveTowards(_park, wantPark, dt / Mathf.Max(ParkTime, 0.01f));
+            }
+            if (_hasSweep) { Target.SetFloat(_sweepHash, _sweep); }
+            if (_hasPark) { Target.SetFloat(_parkHash, _park); }
+            // 날개를 따라가는 부품: 값이 바뀐 프레임과 그다음 프레임(애니메이터는 다음 프레임에 새 값으로 뼈를 움직인다)만
+            if (_sweep != _lastSweep || _park != _lastPark) { _lastSweep = _sweep; _lastPark = _park; _followFrames = 2; }
+            if (_followFrames > 0) { _followFrames--; MoveWingFollowers(); }
+        }
+
+        /// 급유 프로브(6-421): SAV PROBE를 따라 0 ↔ 1을 ProbeTime에 걸쳐. 처음(스폰 · 형식 전환)은 그 자리에서 시작 — 접히는 장면 없음.
+        /// 모델이 다시 켜지면 애니메이터 값이 기본값으로 돌아가므로 매 프레임 넣는다
+        private void UpdateProbe()
+        {
+            float want = Source.GetBool(_probeSrcHash) ? 1f : 0f;
+            if (!_probeInit) { _probeInit = true; _probe = want; }
+            else { _probe = Mathf.MoveTowards(_probe, want, Time.deltaTime / Mathf.Max(ProbeTime, 0.01f)); }
+            Target.SetFloat(_probeHash, _probe);
+        }
+
+        private void MoveWingFollowers()
+        {
+            int n = WingFollowers != null ? WingFollowers.Length : 0;
+            if (WingFollowBones == null || WingFollowPos == null || WingFollowRot == null) { return; }
+            for (int i = 0; i < n && i < WingFollowBones.Length && i < WingFollowPos.Length && i < WingFollowRot.Length; i++)
+            {
+                Transform f = WingFollowers[i];
+                Transform b = WingFollowBones[i];
+                if (!f || !b) { continue; }
+                f.SetPositionAndRotation(b.TransformPoint(WingFollowPos[i]), b.rotation * WingFollowRot[i]);
+            }
+        }
+
         void LateUpdate()
         {
             if (!_ready) { Build(); if (!_ready) { return; } }
@@ -300,7 +413,17 @@ namespace ACO
                     else if (k == 3) { Target.SetInteger(_aliasTo[i], Source.GetInteger(_aliasFrom[i])); }
                     else { Target.SetBool(_aliasTo[i], Source.GetBool(_aliasFrom[i])); }
                 }
+                // 기어 바로 내리기: SAV 기어 층이 그 상태에 들어간 때 한 번(상태는 기어를 올릴 때까지 남아 있어 먼 화면의 3프레임 간격으로도 놓치지 않는다).
+                // 내리는 상태의 끝(재생 위치 1)으로 보내면 그 프레임에 내린 자세가 되고 곧 Down으로 넘어간다
+                if (_hasInstant)
+                {
+                    int instant = Source.GetCurrentAnimatorStateInfo(_gearLayer).shortNameHash == _instantHash ? 1 : 0;
+                    if (instant == 1 && _instantLast == 0) { Target.Play(_lowerHash, _gearLayerDst, 1f); }
+                    _instantLast = instant;
+                }
             }
+            if (_hasSweep || _hasPark) { UpdateWings(); }
+            if (_hasProbe) { UpdateProbe(); }
             // 계기판 글자(조종석 화면 숫자 · 비행 수치)는 이 기체에 탄 사람에게만 — 보이지도 않고 갱신도 하지 않는다(2026-11-29 사용자 · 검토: 원격 기체마다 글자 메시를 초당 수십 번 다시 만들었다)
             ShowCockpitTexts(inside);
             if (inside)

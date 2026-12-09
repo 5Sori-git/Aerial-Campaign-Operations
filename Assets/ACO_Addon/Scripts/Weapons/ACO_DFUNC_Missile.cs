@@ -168,6 +168,11 @@ namespace ACO
         [Tooltip("F형 뒷자리(WSO) 전용 모듈: 조종사 다이얼 · 조종사 탑승 이벤트와 무관하고, 뒷자리에 앉은 내 화면에서 ACO_WsoWeapon이 SetWso로 켠다. "
             + "락온 기준 = 이 화면 머리 위치 · 시선 방향(HUD · 기수 대신). 발사 이벤트를 보낸 사람(뒷자리)이 명중을 판정한다")]
         public bool HeadAim = false;
+        [Tooltip("RIO 피닉스(6-415): 이 무장은 스스로 표적을 찾지 않는다 — 락온은 레이더 스코프(PhoenixGuide)가 Designate로 넣는다. "
+            + "락온 거리는 강화와 무관하게 고정. 쏜 미사일은 스코프의 중간유도(기수 45° 원뿔) · 로프트 · ACTIVE 규칙으로 난다")]
+        public bool RadarDesignate = false;
+        [Tooltip("RIO 피닉스 스코프(설치 도구가 넣는다) — RadarDesignate일 때 미사일에 넘긴다")]
+        public ACO_PhoenixScope PhoenixGuide;
         [Tooltip("발사마다 재생하는 포구 섬광(선택 — 모든 클라이언트)")]
         public ParticleSystem LaunchFlash;
         [Tooltip("발사 지점마다 포구 섬광(LaunchPoints와 같은 순서 — 듀얼 레일건처럼 좌우 포구가 다를 때). 비우면 LaunchFlash 하나")]
@@ -314,6 +319,9 @@ namespace ACO
         private const float HIDDEN_SKIP = 0.6f;
         // 한 프레임에 시야를 확인해 보는 후보 수(가려졌으면 다음 후보)
         private const int PICK_TRIES = 4;
+        // 후방석 표적 전환(6-436): 왼쪽 트리거(데스크톱 F)로 손으로 고른 표적이면 자동 가운데 옮기기를 멈춘다 — 그 표적을 놓치면(격추 · 각도 밖 · 가려짐) 풀린다(ClearSlot)
+        private bool _manualPick;
+        private bool _switchLast;
 
         private bool _initialized;
         private bool _pilot;
@@ -595,6 +603,7 @@ namespace ACO
                 _pilot = true;
                 _selected = true;
                 _triggerLastFrame = true;   // 앉는 순간 쥐고 있던 트리거로 바로 쏘지 않는다
+                _switchLast = true;         // 표적 전환(왼쪽 트리거 · F)도 같다
                 RefreshSelectionVisuals();
                 UpdateAmmoVisuals();
                 return;
@@ -675,7 +684,7 @@ namespace ACO
             Damage = _baseDamage * damage;
             TurnRate = _baseTurnRate * turnRate;
             LockTime = _baseLockTime / Mathf.Max(lockSpeed, 0.01f);
-            LockRange = _baseLockRange * lockRange;
+            LockRange = RadarDesignate ? _baseLockRange : _baseLockRange * lockRange;   // 피닉스: 30 km 고정(6-415)
             _seekerFactor = seeker;
             SplashRadius = _baseSplashRadius * blast;
             SlotReloadTime = _baseReloadTime / Mathf.Max(reload, 0.01f);   // 이미 장전 중인 슬롯은 다음 장전부터
@@ -829,14 +838,19 @@ namespace ACO
             // 물에 잠긴 기체는 쏘지 못한다(바다에 떨어져 가라앉는 중·수면 아래 활주)
             grounded |= Submerged();
 
-            _scanTimer -= Time.deltaTime;
-            if (_scanTimer <= 0f)
+            if (RadarDesignate) { }   // 락온은 스코프가 넣는다(Designate) — 지상에서도 지정만은 된다(쏘지는 못한다)
+            else
             {
-                _scanTimer = TARGET_SCAN_INTERVAL;
-                if (grounded) { ClearLock(); }
-                else { ScanTargets(); }
+                _scanTimer -= Time.deltaTime;
+                if (_scanTimer <= 0f)
+                {
+                    _scanTimer = TARGET_SCAN_INTERVAL;
+                    if (grounded) { ClearLock(); }
+                    else { ScanTargets(); }
+                }
+                UpdateLock(Time.deltaTime, grounded);
+                if (HeadAim) { UpdateWsoSwitch(grounded); }
             }
-            UpdateLock(Time.deltaTime, grounded);
 
             float trigger = Input.GetAxisRaw(LeftDial ? "Oculus_CrossPlatform_PrimaryIndexTrigger" : "Oculus_CrossPlatform_SecondaryIndexTrigger");
             bool pressed = trigger > 0.75f || Input.GetKey(FireKey);
@@ -986,7 +1000,7 @@ namespace ACO
             }
 
             // 단일 락온: 탐색 원 가운데에 확실히 더 가까운 표적이 있으면 그쪽으로 옮긴다(락온 시간은 새로 잰다)
-            if (_lockIdx.Length == 1 && _lockIdx[0] >= 0 && CenterSwitchMargin > 0f)
+            if (_lockIdx.Length == 1 && _lockIdx[0] >= 0 && CenterSwitchMargin > 0f && !_manualPick)
             {
                 int cur = _lockIdx[0];
                 float curAngle = Vector3.Angle(fwd, Targets[cur].transform.position - origin);
@@ -1041,6 +1055,48 @@ namespace ACO
                 if (best < 0) { break; }
                 FillSlot(k, best);
             }
+        }
+
+        /// 후방석 표적 전환(6-436 — 사용자 2026-12-07 "왼쪽트리거로 락온 조준점에서 가장가까운 다른타겟으로 전환, 키보드는F"): 누를 때 한 번.
+        private void UpdateWsoSwitch(bool grounded)
+        {
+            bool sw = Input.GetAxisRaw("Oculus_CrossPlatform_PrimaryIndexTrigger") > 0.75f || Input.GetKey(KeyCode.F);
+            if (sw && !_switchLast && !grounded) { ManualSwitch(); }
+            _switchLast = sw;
+        }
+
+        /// 락온 각도 안에서 시선 가운데(조준점)에 가장 가까운, 지금 표적이 아닌 적으로 옮긴다(락온 시간은 처음부터). 다른 적이 없으면 그대로.
+        /// 지금 표적이 있었으면 그 표적을 놓칠 때까지 자동 가운데 옮기기를 멈춘다 — 없었으면 자동으로 잡은 것과 같다.
+        private void ManualSwitch()
+        {
+            EnsureLockSlots();
+            if (_lockIdx.Length != 1) { return; }
+            Vector3 origin = GetEyePosition();
+            Vector3 fwd = LockForward(origin);
+            CollectCandidates(origin, fwd, LockRange * LockRange);
+            int cur = _lockIdx[0];
+            int best = -1;
+            for (int attempt = 0; attempt < PICK_TRIES; attempt++)
+            {
+                best = -1;
+                float bestAngle = LockAngle;
+                for (int c = 0; c < _candCount; c++)
+                {
+                    float angle = _candAng[c];
+                    if (angle > bestAngle) { continue; }
+                    int i = _candIdx[c];
+                    if (i == cur || IsSkipped(i)) { continue; }
+                    bestAngle = angle;
+                    best = i;
+                }
+                if (best < 0 || !IsHidden(best, origin)) { break; }
+                MarkHidden(best);
+                best = -1;
+            }
+            if (best < 0) { return; }
+            _carryShip[0] = null;   // 같은 함선 부위라도 진행도를 잇지 않는다
+            FillSlot(0, best);
+            _manualPick = cur >= 0;
         }
 
         /// 락온 탐색 원의 가운데 방향: CCIP가 보이는 폭탄(LockFromCcip)이면 눈 → CCIP 지점, 아니면 기수(TargetingTransform) 방향.
@@ -1161,6 +1217,7 @@ namespace ACO
             _lockTimer[k] = 0f;
             _lockDone[k] = false;
             _lockObscured[k] = 0f;
+            if (k == 0) { _manualPick = false; }   // 손으로 고른 표적을 놓쳤다 — 다시 자동(6-436)
         }
 
         private void ClearLock()
@@ -1562,6 +1619,8 @@ namespace ACO
 
             m.SetActive(true);
             ordnance.EnableWeapon();
+            // 관전 폭탄 컷(6-405): 추진 없는 탄(UGB · LGB — CCIP와 같은 기준)만. 로켓은 뺀다. 관전이 꺼져 있으면 바로 돌아온다
+            if (Spectator && acceleration <= 0f) { Spectator.NotifyBomb(ordnance); }
         }
 
         /// 지금 투하하면 떨어질 지점. 폭탄과 같은 식(중력 → 공기 저항 → 이동)으로 앞으로 굴려 지형/물에 닿는 곳을 찾는다.
@@ -1727,6 +1786,8 @@ namespace ACO
                 missile.VisualSplashRadius = splash;   // 폭발 범위 표시는 모든 화면(쏜 사람의 강화 반영 반경)
                 missile.MinSplashFraction = MinSplashFraction;
                 missile.FullPartSplash = FullPartSplash;
+                missile.PhoenixGuide = RadarDesignate ? PhoenixGuide : null;   // 풀에서 돌려쓰므로 발사마다(6-415)
+                if (RadarDesignate) { RecordFlight(missile); }
             }
 
             m.SetActive(true);
@@ -1786,10 +1847,26 @@ namespace ACO
         private GameObject InstantiateMissile()
         {
             GameObject m = Object.Instantiate(Missile);
+            m.name = Missile.name;   // 돌아올 때 지금 탄 프리팹 것인지 가른다(SetMissileTemplate — 6-411)
             if (WorldParent) { m.transform.SetParent(WorldParent); }
             else { m.transform.SetParent(null); }
             m.SetActive(false);
             return m;
+        }
+
+        /// 탄 프리팹을 바꾼다(기종별 미사일 모양 — F-14 AIM-54, 6-411. ACO_AirframeVariant가 형식을 적용할 때 모든 화면에서 부른다).
+        /// 풀에 쉬고 있는 옛 탄은 지우고 새 프리팹으로 다시 채운다. 날고 있는 옛 탄은 돌아올 때 지운다(ReturnToPool).
+        public void SetMissileTemplate(GameObject t)
+        {
+            if (!t || t == Missile) { return; }
+            Missile = t;
+            if (!_initialized || EcmMode || LaserMode) { return; }   // 아직 풀을 안 만들었으면 Init이 새 프리팹으로 만든다
+            for (int i = 0; i < _poolCount; i++) { if (_pool[i]) { Object.Destroy(_pool[i]); } _pool[i] = null; }
+            _poolCount = 0;
+            for (int i = 0; i < Mathf.Max(NumPreInstantiated, 1); i++) { ReturnToPool(InstantiateMissile()); }
+            _ordTemplate = _pool[0].GetComponent<ACO_Ordnance>();
+            ACO_Missile seekerTemplate = _pool[0].GetComponent<ACO_Missile>();
+            if (seekerTemplate && SeekerAngle <= 0f) { _baseSeeker = seekerTemplate.MaxTrackingAngle; }
         }
 
         private GameObject TakeFromPool()
@@ -1809,6 +1886,7 @@ namespace ACO
         {
             if (!m) { return; }
             m.SetActive(false);
+            if (Missile && m.name != Missile.name) { Object.Destroy(m); return; }   // 기종이 바뀌기 전 탄 프리팹으로 쏜 것 — 풀에 넣지 않는다(6-411)
             for (int i = 0; i < _poolCount; i++) { if (_pool[i] == m) { return; } }
             if (_poolCount >= _pool.Length)
             {
@@ -1927,6 +2005,73 @@ namespace ACO
             if (_lockDone[k]) { return 1f; }
             return LockTime > 0f ? Mathf.Clamp01(_lockTimer[k] / LockTime) : 0f;
         }
+        // ───────────── RIO 피닉스(6-415 — RadarDesignate) ─────────────
+
+        /// 스코프가 락온 칸 0을 직접 채운다: i = 표적 번호(-1 = 비움), progress = 락온 진행도(0~1), done = 락온 완료.
+        /// 표적 마커(후방석 화면) · 동료 락온 표시(조종사 화면)가 일반 락온처럼 읽는다.
+        public void Designate(int i, float progress, bool done)
+        {
+            Init();
+            EnsureLockSlots();
+            if (i < 0 || Targets == null || i >= Targets.Length) { ClearLock(); return; }
+            _lockIdx[0] = i;
+            _lockDone[0] = done;
+            _lockTimer[0] = Mathf.Clamp01(progress) * LockTime;
+            _lockObscured[0] = 0f;
+            Vector3 eye = GetEyePosition();
+            if (Targets[i]) { _targetDir = Targets[i].transform.position - eye; }
+        }
+
+        /// 지금 락온 칸 0의 표적 번호(-1 = 없음) · 락온 완료인가.
+        public int GetDesignated() { return _lockIdx != null && _lockIdx.Length > 0 ? _lockIdx[0] : -1; }
+        public bool IsDesignatedLocked() { return _lockIdx != null && _lockIdx.Length > 0 && _lockIdx[0] >= 0 && _lockDone[0]; }
+
+        // 날고 있는 피닉스(스코프의 TTI · ACTIVE · LOST 표시와 유도 원 — 모든 화면이 자기 화면의 미사일을 본다)
+        public const int MAX_FLIGHTS = 4;
+        private ACO_Missile[] _flights = new ACO_Missile[MAX_FLIGHTS];
+        private int _flightNext;
+        private void RecordFlight(ACO_Missile m)
+        {
+            for (int k = 0; k < MAX_FLIGHTS; k++) { if (_flights[k] == m) { return; } }   // 풀에서 다시 나온 같은 미사일
+            // 빈 칸(이미 끝난 미사일) 먼저, 다음은 중간유도가 끝난 미사일(ACTIVE · LOST — 날고는 있다), 없으면 가장 오래된 칸
+            for (int k = 0; k < MAX_FLIGHTS; k++)
+            {
+                ACO_Missile f = _flights[k];
+                if (f == null || !f.IsFlying()) { _flights[k] = m; return; }
+            }
+            for (int k = 0; k < MAX_FLIGHTS; k++)
+            {
+                if (_flights[k].GetPhoenixState() != 0) { _flights[k] = m; return; }
+            }
+            _flights[_flightNext] = m;
+            _flightNext = (_flightNext + 1) % MAX_FLIGHTS;
+        }
+        public ACO_Missile GetFlight(int k) { return k >= 0 && k < MAX_FLIGHTS ? _flights[k] : null; }
+
+        /// 장전된 슬롯 비트 · 남은 탄 — 늦게 들어온 화면이 같은 모형(남은 미사일)을 보게(스코프가 동기화한다).
+        public int GetLoadedMask()
+        {
+            if (_slotLoaded == null) { return 0; }
+            int mask = 0;
+            for (int i = 0; i < _slotLoaded.Length && i < 8; i++) { if (_slotLoaded[i]) { mask |= 1 << i; } }
+            return mask;
+        }
+        public void RestoreAmmo(int mask, int ammo)
+        {
+            Init();
+            if (_slotLoaded == null) { return; }
+            int loaded = 0;
+            for (int i = 0; i < _slotLoaded.Length; i++)
+            {
+                bool on = i < 8 && (mask & (1 << i)) != 0;
+                _slotLoaded[i] = on;
+                _slotReadyAt[i] = 0f;
+                if (on) { loaded++; }
+            }
+            _reserve = Mathf.Max(ammo - loaded, 0);
+            UpdateAmmoVisuals();
+        }
+
         /// 슬롯 수(장전 막대 수) — 비행 HUD가 막대를 그린다.
         public int GetSlotCount() { return _slotLoaded != null ? _slotLoaded.Length : Mathf.Max(SlotCount, 1); }
 

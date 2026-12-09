@@ -44,13 +44,16 @@ public static class ACO_F35BMarks
             new Spot("WingBotR", new Vector3(3.9f, 3.4f, -0.9f), Vector3.back, WingUp(1f), 0.9f, ACO_VehicleMarks.M_RND_WBOT_R),
             new Spot("WingTopR", new Vector3(3.9f, 3.4f, 0.6f), Vector3.forward, WingUp(1f), 0.9f, ACO_VehicleMarks.M_RND_WTOP_R),
             new Spot("WingBotL", new Vector3(-3.9f, 3.4f, -0.9f), Vector3.back, WingUp(-1f), 0.9f, ACO_VehicleMarks.M_RND_WBOT_L),
-            new Spot("FinL", new Vector3(-1.97f, 6.42f, 1.36f), FinN(-1f), Vector3.forward, 0.42f, ACO_VehicleMarks.M_RND_FIN),
-            new Spot("FinR", new Vector3(1.97f, 6.42f, 1.36f), FinN(1f), Vector3.forward, 0.42f, ACO_VehicleMarks.M_RND_FIN),
+            // 2026-12-06: 꼬리 헐넘버를 러더 앞 고정부로 당기며(아래 TextSpot "Fin") 라운델과 맞붙어 아래 · 앞으로(z 1.36 → 1.15, y 6.42 → 6.35 — 러더 경첩선 앞)
+            new Spot("FinL", new Vector3(-1.90f, 6.35f, 1.15f), FinN(-1f), Vector3.forward, 0.42f, ACO_VehicleMarks.M_RND_FIN),
+            new Spot("FinR", new Vector3(1.90f, 6.35f, 1.15f), FinN(1f), Vector3.forward, 0.42f, ACO_VehicleMarks.M_RND_FIN),
         };
     }
 
     // 헐넘버 · 킬마크 크기(E 판 대비 — 2026-11-28 사용자 "사진처럼 35의 헐넘버랑 킬마크는 조금 작게")
     private const float HullScale = 0.55f, KillScale = 0.65f;
+    // 6-406: 날개 헐넘버는 플래퍼론(움직이는 면) 안에 다 들어가게 E 판의 80%
+    private const float FlapScale = 0.8f;
 
     // 콜사인 · 킬마크 글자 위쪽: 캐노피 아래 사선 · 기수 옆 각진 선을 따라 기수 쪽으로 9° 내려가게(2026-11-28 사용자) — 양쪽 같은 벡터(읽는 방향이 달라 기울기는 둘 다 기수 쪽 아래)
     private static readonly Vector3 SillUp = new Vector3(0f, -0.156f, 0.988f);
@@ -63,8 +66,12 @@ public static class ACO_F35BMarks
             case "Hull": return new Spot(kind, new Vector3(s * 0.9f, -4.80f, -0.20f), new Vector3(s, 0f, 0f), Vector3.zero, 0f, 0);      // 앞 유리 바로 아래 기수 옆(2026-11-28 사용자 사진 — 작게, 캐노피 앞 아래)
             case "Name": return new Spot(kind, new Vector3(s * 0.9f, -3.5f, 0.06f), new Vector3(s, 0f, 0.2f), SillUp, 0f, 0);    // 캐노피 아래 선(2026-11-28 사용자 지정 — 킬마크 칸 뒤 위)
             case "Kills": return new Spot(kind, new Vector3(s * 0.9f, -4.10f, -0.22f), new Vector3(s, 0f, 0.05f), SillUp, 0f, 0); // 캐노피 앞 아래 패널(헐넘버 뒤 — 사용자 지정, 뒤 끝에서 기수 쪽으로 늘어난다)
-            case "Fin": return new Spot(kind, new Vector3(s * 2.09f, 6.95f, 1.70f), FinN(s), Vector3.zero, 0f, 0);                     // 꼬리 끝 바깥면
-            default: return new Spot(kind, new Vector3(s * 3.0f, 4.4f, 0.6f), Vector3.forward, new Vector3(-s * 0.53f, -3.1f, 0f), 0f, 0); // Flap — 날개 윗면 뒤 안쪽, 글자 줄이 뒷전 기울기를 따른다(2026-11-28 사용자)
+            // Fin — 꼬리 끝 바깥면 고정부. 2026-12-06 사용자 "러더 움직이면 숫자가 뜨던데, 고정된 꼬리날개쪽으로 당겨줘": y 6.95 · z 1.70이면 글자 뒤쪽이
+            // 러더(경첩선 y ≈ 6.44 + (z − 0.6) × 0.5) 위에 걸쳤다 → 앞으로 40cm · 아래로 8cm(앞전 y ≈ 4.97 + (z − 0.6)과 경첩선 사이 가운데)
+            case "Fin": return new Spot(kind, new Vector3(s * 2.06f, 6.55f, 1.62f), FinN(s), Vector3.zero, 0f, 0);
+            // Flap — 날개 윗면 뒤 안쪽, 글자 줄이 뒷전 기울기를 따른다(2026-11-28 사용자). 6-406: 4.4 → 4.5(뒤로 10cm) + FlapScale — 글자(높이 63cm)가
+            // 그 자리 플래퍼론 폭(약 53cm)보다 커서 앞쪽이 경첩 앞 고정 날개에 걸쳐 있었다 → 플랩 뼈를 따라가면 그 부분이 날개에서 뜬다. 플래퍼론 가운데에 맞춘다
+            default: return new Spot(kind, new Vector3(s * 3.0f, 4.5f, 0.6f), Vector3.forward, new Vector3(-s * 0.53f, -3.1f, 0f), 0f, 0);
         }
     }
 
@@ -107,6 +114,7 @@ public static class ACO_F35BMarks
             TextMeshPro[] names = CloneTexts(marks.NameTexts, "Name", f35Root, veh, tris, eToV, baseMat, log);
             TextMeshPro[] fins = CloneTexts(marks.FinTexts, "Fin", f35Root, veh, tris, eToV, baseMat, log);
             TextMeshPro[] flaps = CloneTexts(marks.FlapTexts, "Flap", model, veh, tris, eToV, baseMat, log);
+            flaps = MountFlaps(flaps, model, veh, eToV, log);   // 6-406: 플랩 뼈를 따라가게(플랩을 펴면 떠 보였다)
             var kills = new List<MeshFilter>();
             foreach (MeshFilter k in Own(marks.KillFilters))
             {
@@ -158,7 +166,7 @@ public static class ACO_F35BMarks
             var eR = new List<Renderer>(); var eB = new List<int>();
             for (int i = 0; decal.Roundels != null && i < decal.Roundels.Length; i++)
             {
-                if (decal.Roundels[i] == null || decal.Roundels[i].name.EndsWith(Suffix)) { continue; }
+                if (decal.Roundels[i] == null || decal.Roundels[i].name.EndsWith(Suffix) || decal.Roundels[i].name.EndsWith(ACO_F14Marks.Suffix)) { continue; }   // F-14 판은 F-14 표시 설치가 다시 넣는다(6-413)
                 eR.Add(decal.Roundels[i]);
                 eB.Add(decal.RoundelBits != null && i < decal.RoundelBits.Length ? decal.RoundelBits[i] : 0);
             }
@@ -178,6 +186,8 @@ public static class ACO_F35BMarks
         }
         finally { PrefabUtility.UnloadPrefabContents(root); }
         AssetDatabase.SaveAssets();
+        // F-14 판(.F14)은 위에서 E/F 목록 · 형식 묶음에서 빠졌다 — F-14 표시를 다시 넣는다(6-413)
+        if (ACO_F14Marks.Available()) { ACO_F14Marks.Install(); }
     }
 
     /// 검토 렌더(type 0 E · 2 F-35B): 판을 모두 켜고 예시 글자 · 시험 라운델로 왼쪽 · 오른쪽 · 위 · 아래 · 꼬리 확대를 한 장(PNG)으로.
@@ -289,11 +299,71 @@ public static class ACO_F35BMarks
         }
     }
 
-    /// E/F 판만(.F35B가 아닌 것).
+    // 6-406 날개 헐넘버 받침: F-35B 플래퍼론은 동익 메시가 두 벌이다 — 일반(ウェポンベイ　動翼 — 뼈 フラップ軸 → エルロン軸: 플랩 · 롤)과
+    // STOVL(ウェポンベイ　動翼.STOVL — 뼈 フラッペロン　L/R.STOVL: 호버 처짐). 문 묶음 층(ACO bay swap)이 둘 중 하나만 켠다.
+    // 판을 두 뼈에 하나씩 달고, 같은 층 클립(ACO_bay set normal/stovl)에 받침 켜고 끄기 키를 더해 보이는 메시의 뼈를 따라가게 한다.
+    private const string FlapMountName = "ACO_FlapHullMount";
+    private static string AileronBone(string side) { return "フラッペロン　エルロン軸." + side; }
+    private static string StovlFlapBone(string side) { return "フラッペロン　" + side + ".STOVL"; }
+
+    private static TextMeshPro[] MountFlaps(TextMeshPro[] flaps, Transform model, Transform veh, Matrix4x4 eToV, List<string> log)
+    {
+        Animator an = model.GetComponent<Animator>();
+        AnimationClip normalClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(ACO_F35BInstaller.BayClipPath(false));
+        AnimationClip stovlClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(ACO_F35BInstaller.BayClipPath(true));
+        if (an == null || normalClip == null || stovlClip == null) { log.Add("날개 헐넘버: 모델 애니메이터 · 문 묶음 클립을 못 찾아 모델에 그대로 둠(플랩을 펴면 떠 보인다)"); return flaps; }
+        // 지난 설치의 받침 키 지우기
+        foreach (AnimationClip clip in new[] { normalClip, stovlClip })
+        {
+            foreach (EditorCurveBinding bd in AnimationUtility.GetCurveBindings(clip))
+            {
+                if (bd.path.Contains(FlapMountName)) { AnimationUtility.SetEditorCurve(clip, bd, null); }
+            }
+        }
+        Transform[] all = model.GetComponentsInChildren<Transform>(true);
+        var list = new List<TextMeshPro>();
+        foreach (TextMeshPro t in flaps)
+        {
+            string side = Side(t.transform, veh, eToV) < 0f ? "L" : "R";
+            Transform bone = all.FirstOrDefault(x => x.name == AileronBone(side));
+            Transform sbone = all.FirstOrDefault(x => x.name == StovlFlapBone(side));
+            if (bone == null || sbone == null) { log.Add("날개 헐넘버: 플래퍼론 뼈를 못 찾아 모델에 그대로 둠 — " + side); list.Add(t); continue; }
+            Transform mount = NewMount(bone, FlapMountName + "." + side + Suffix, true);
+            Transform smount = NewMount(sbone, FlapMountName + "." + side + ".STOVL" + Suffix, false);
+            t.transform.SetParent(mount, true);
+            TextMeshPro c = Object.Instantiate(t, smount, true);   // 같은 자리 · 같은 곡면 머티리얼
+            c.name = t.name.Replace(Suffix, ".STOVL" + Suffix);
+            list.Add(t);
+            list.Add(c);
+            SetMountKey(normalClip, an.transform, mount, 1f);
+            SetMountKey(normalClip, an.transform, smount, 0f);
+            SetMountKey(stovlClip, an.transform, mount, 0f);
+            SetMountKey(stovlClip, an.transform, smount, 1f);
+        }
+        EditorUtility.SetDirty(normalClip);
+        EditorUtility.SetDirty(stovlClip);
+        return list.ToArray();
+    }
+
+    private static Transform NewMount(Transform bone, string name, bool active)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(bone, false);
+        go.SetActive(active);
+        return go.transform;
+    }
+
+    private static void SetMountKey(AnimationClip clip, Transform animRoot, Transform mount, float v)
+    {
+        var bd = EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(mount, animRoot), typeof(GameObject), "m_IsActive");
+        AnimationUtility.SetEditorCurve(clip, bd, new AnimationCurve(new Keyframe(0f, v), new Keyframe(1f / 60f, v)));
+    }
+
+    /// E/F 판만(.F35B · .F14가 아닌 것 — F-14 판은 끝에서 F-14 표시 설치가 다시 넣는다, 6-413).
     private static IEnumerable<T> Own<T>(T[] list) where T : Component
     {
         if (list == null) { yield break; }
-        foreach (T x in list) { if (x != null && !x.name.EndsWith(Suffix)) { yield return x; } }
+        foreach (T x in list) { if (x != null && !x.name.EndsWith(Suffix) && !x.name.EndsWith(ACO_F14Marks.Suffix)) { yield return x; } }
     }
 
     /// 판이 기체 왼쪽(−1)인가 오른쪽(+1)인가.
@@ -327,6 +397,7 @@ public static class ACO_F35BMarks
             // 글자 앞면(-Z) = 바깥 — 판 +Z는 표면 안쪽
             c.transform.SetPositionAndRotation(veh.TransformPoint(hit), veh.rotation * Quaternion.LookRotation(-n, upP.normalized));
             if (kind == "Hull") { c.transform.localScale = t.transform.localScale * HullScale; }
+            else if (kind == "Flap") { c.transform.localScale = t.transform.localScale * FlapScale; }
             c.gameObject.SetActive(t.gameObject.activeSelf);
             if (baseMat != null) { ACO_MarkSurfaceFit.FitPlate(veh, tris, "F35B_" + c.name.Replace(Suffix, "").Replace('.', '_') + (kind == "Flap" ? (s < 0 ? "_L" : "_R") : ""), c, baseMat, Dir); }
             list.Add(c);

@@ -539,6 +539,24 @@ namespace ACO
             {
                 if (Weapons[i] != null && Weapons[i].gameObject.activeSelf != weapons) { Weapons[i].gameObject.SetActive(weapons); }
             }
+            // 6-403: 꺼져 있던 동안 온 수리(NetRespawn 네트워크 이벤트)는 버려진다 — 체력은 켜진 뒤 동기화로 오니 그 뒤 표시를 맞춘다
+            if (weapons && !_dead)
+            {
+                SendCustomEventDelayedSeconds(nameof(_WeaponResync), 1f);
+                SendCustomEventDelayedSeconds(nameof(_WeaponResync), 3f);
+            }
+        }
+
+        /// 6-403 (모든 화면 — 받는 쪽이 판단): 체력은 살아 있는데 격파 표시로 남은 무장을 되돌린다(_SyncRevive — 소유자 · 체력 0 · 꺼진 부위는 스스로 무시, 6-249).
+        public void _WeaponResync()
+        {
+            if (_dead || _weaponsOn != 1 || Weapons == null) { return; }
+            Init();
+            for (int i = 0; i < Weapons.Length; i++)
+            {
+                if (Weapons[i] == null || i >= _weaponHealth.Length || _weaponHealth[i] == null || _weaponHealth[i].Health <= 0f) { continue; }
+                Weapons[i].SendCustomEvent("_SyncRevive");
+            }
         }
 
         private void SetExposed(bool on)

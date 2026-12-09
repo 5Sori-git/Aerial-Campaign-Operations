@@ -49,6 +49,10 @@ namespace ACO
         public Vector3 ColdLaunchKick = Vector3.zero;
         [Tooltip("콜드 런치 중 표적을 잃으면(격추 · 사라짐) 기수를 이 방향(월드)으로 돌린다 — 셀 축(아래)을 본 채 점화해 땅에 박히지 않게. 런처가 발사마다 넣는다(쏜 기체 정면). 0이면 없음(2026-12-01 사용자)")]
         public Vector3 ColdFallbackForward = Vector3.zero;
+        [Tooltip("켜면 콜드 런치 동안 후연 · 불꽃(TrailParticles · IgniteObjects)을 끄고 점화할 때 켠다 — 투하 뒤 잠시 뒤 점화(F-14 AIM-54, 6-411). 끄면 예전처럼 발사 순간부터(VLS · MMP)")]
+        public bool IgniteEffectsAfterCold = false;
+        [Tooltip("점화할 때 켤 오브젝트(엔진 불꽃 메시 · 빛 등 — IgniteEffectsAfterCold일 때만). 비워도 된다")]
+        public GameObject[] IgniteObjects;
 
         [Header("탑 어택 (상공 진입 후 내리꽂기 — AGM용)")]
         [Tooltip("켜면 먼저 표적 바로 위 TopAttackAltitude 높이 지점을 향해 올라가며 날아가다가, 표적을 내려다보는 각도가 TopAttackDiveAngle 이상이 되면(또는 수평 거리가 TopAttackMinDistance 안) 표적으로 내리꽂는다. "
@@ -211,6 +215,15 @@ namespace ACO
         [System.NonSerialized] public bool SeaSkim;
         [System.NonSerialized] public float SkimAltitude = 8f;
         [System.NonSerialized] public float SkimTerminalDistance = 500f;
+        // RIO 피닉스(6-415 — 무장이 발사마다 넣는다, null = 보통 미사일): 중간유도 동안은 표적이 쏜 기체 기수 원뿔(45°) 안에 있어야 하고(CarrierOk · InCone — 모든 화면이 같은 규칙, 원뿔 밖은 2초 유예 6-443b),
+        // 벗어나면 그대로 놓친다(다른 표적으로 옮기지 않는다). 표적 쪽으로 높이 솟았다가(로프트) 내리꽂고, 표적 ActiveDistance 안에서 ACTIVE —
+        // 크게 가속 · 빠른 선회 · 넓은 시커(대응책은 무장이 처음부터 무시). ACTIVE 뒤엔 쏜 기체 · RIO와 상관없이 끝까지 쫓는다.
+        [System.NonSerialized] public ACO_PhoenixScope PhoenixGuide;
+        private bool _phxActive;
+        private bool _phxLost;
+        private float _phxCheck;
+        private float _phxOutAt = -1f;   // 표적이 원뿔 밖으로 나간 시각(-1 = 안) — CONE_GRACE 넘게 밖이면 놓친다
+        private const float PHX_CHECK = 0.1f;
 
         // SAV_AAMController와 같은 이름/순서 — MissileType(0 레이더, 1 열추적, 2 기타)으로 인덱싱한다.
         private string[] MissileTypes = { "MissilesIncomingRadar", "MissilesIncomingHeat", "MissilesIncomingOther" };
@@ -377,6 +390,10 @@ namespace ACO
             _icSite = null;
             _intercepted = false;
             _skimTerminal = false;
+            _phxActive = false;
+            _phxLost = false;
+            _phxCheck = 0f;
+            _phxOutAt = -1f;
             _skimFloor = -100000f;
             _skimWater = -100000f;
             _skimProbeTimer = 0f;
@@ -399,7 +416,10 @@ namespace ACO
                 if (DisableOnExplode[i]) { DisableOnExplode[i].SetActive(true); }
             }
             // 지난 발사의 연기가 남아 있으면 발사 지점으로 순간이동해 보이므로 지우고 시작한다.
-            SetTrailEmission(true, true);
+            // 점화 뒤 불꽃(6-411): 콜드 런치 동안은 연기 · 불꽃 없이 떨어지고 점화 때 켠다
+            _ignitePending = cold && IgniteEffectsAfterCold;
+            SetTrailEmission(!_ignitePending, true);
+            SetIgniteObjects(!_ignitePending);
 
             // SAV 미사일과 같이 발사 시점에 경고를 시작한다. NPC 표적은 날아오는 미사일로 등록한다(플레어 판단용).
             StartIncomingWarning();
@@ -543,6 +563,7 @@ namespace ACO
                 Quaternion upright = Quaternion.FromToRotation(transform.forward, Vector3.up) * transform.rotation;
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, upright, 360f * dt);
                 _coldTimer = 0f;
+                if (_ignitePending) { _ignitePending = false; SetTrailEmission(true, false); SetIgniteObjects(true); }
                 _speed = Mathf.Min(_speed + Acceleration * dt, MaxSpeed);
                 _lodVel = transform.forward * _speed;
                 transform.position += _lodVel * moveDt;
@@ -566,7 +587,11 @@ namespace ACO
 
                 // 점화: 지금까지의 속력을 이어받아 기수 방향으로 날기 시작한다.
                 // 모기체 속도를 물려받았으면(HYDRA 후방 VLS) 기수 쪽 성분만 — 뒤로 돈 기수로 모기체 속력을 그대로 가져가지 않게
-                if (_coldTimer <= 0f) { _speed = LaunchInheritVelocity.sqrMagnitude > 0.01f ? Mathf.Max(Vector3.Dot(_coldVelocity, transform.forward), LaunchSpeed) : _coldVelocity.magnitude; }
+                if (_coldTimer <= 0f)
+                {
+                    _speed = LaunchInheritVelocity.sqrMagnitude > 0.01f ? Mathf.Max(Vector3.Dot(_coldVelocity, transform.forward), LaunchSpeed) : _coldVelocity.magnitude;
+                    if (_ignitePending) { _ignitePending = false; SetTrailEmission(true, false); SetIgniteObjects(true); }   // 점화 — 연기 · 불꽃 시작(6-411)
+                }
             }
             else
             {
@@ -727,6 +752,12 @@ namespace ACO
             if (toTarget.sqrMagnitude < 0.000001f) { return; }
             Vector3 dirToTarget = toTarget.normalized;
 
+            // RIO 피닉스(6-415): 중간유도(기수 원뿔 확인 + 로프트) → ACTIVE
+            if (PhoenixGuide != null && !_phxActive)
+            {
+                if (PhoenixMidcourse(toTarget, turnRate, dt)) { return; }
+            }
+
             // 시스키밍: 함선이면 해면 가까이 깔려 가다가 종말 거리에서 아래 유도로 꽂힌다(깔려 가는 동안 시커 각도 제한 없음)
             if (SeaSkim && _targetShip && !_skimTerminal)
             {
@@ -783,6 +814,69 @@ namespace ACO
             Quaternion want = Quaternion.LookRotation(desired, transform.up);
             transform.rotation = Quaternion.RotateTowards(transform.rotation, want, turnRate * dt);
         }
+
+        /// 피닉스 중간유도. true = 이번 프레임 유도를 끝냈다(로프트로 돌렸거나 놓쳤다), false = ACTIVE가 되어 아래 일반 유도로.
+        private bool PhoenixMidcourse(Vector3 toTarget, float turnRate, float dt)
+        {
+            ACO_PhoenixScope g = PhoenixGuide;
+            float dist = toTarget.magnitude;
+            if (dist <= g.ActiveDistance)
+            {
+                _phxActive = true;
+                // 속도는 바꾸지 않는다(6-443 — 종말 급가속 없음, 발사부터 최고 속도까지 서서히). 선회 · 시커만 ACTIVE 값으로
+                TurnRate = Mathf.Max(TurnRate, g.ActiveTurnRate);
+                MaxTrackingAngle = Mathf.Max(MaxTrackingAngle, g.ActiveSeekerAngle);
+                IgnoreCountermeasures = true;
+                _seekerUnlimited = false;
+                _lockHoldTimer = Mathf.Max(_lockHoldTimer, 1f);   // 로프트에서 내려오며 기수가 덜 돌았어도 바로 놓치지 않게
+                _hasPrevLos = false;
+                return false;
+            }
+            _phxCheck -= dt;
+            if (_phxCheck <= 0f)
+            {
+                _phxCheck = PHX_CHECK;
+                // 원뿔 밖은 CONE_GRACE 동안 봐준다(동기화로 기수가 튀어도 — 6-443b). 그 사이에도 로프트 유도는 계속
+                bool lost = !g.CarrierOk();
+                if (!lost)
+                {
+                    if (g.InCone(_target.position)) { _phxOutAt = -1f; }
+                    else if (_phxOutAt < 0f) { _phxOutAt = Time.time; }
+                    else if (Time.time - _phxOutAt >= ACO_PhoenixScope.CONE_GRACE) { lost = true; }
+                }
+                if (lost)
+                {
+                    _phxLost = true;
+                    ReportOutcome(ACO_Chatter.EV_MISSILE_MISS);
+                    LoseTarget();
+                    return true;
+                }
+            }
+            // 로프트: 요격점 위로 남은 거리에 비례한 높이를 겨눈다 — 멀리선 솟고, ACTIVE 거리에 가까워지면 높이가 0으로 줄어 내리꽂는다
+            float t = InterceptTime(toTarget, _targetVel, Mathf.Max(_speed, 1f));
+            Vector3 aim = toTarget + _targetVel * t;
+            float fade = Mathf.Clamp01((dist - g.ActiveDistance) / Mathf.Max(g.LoftFade, 1f));
+            aim.y += Mathf.Min(dist * g.LoftRatio, g.LoftMax) * fade;
+            if (aim.sqrMagnitude > 0.000001f)
+            {
+                Quaternion want = Quaternion.LookRotation(aim.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, want, turnRate * dt);
+            }
+            _unlockTimer = 0f;
+            return true;
+        }
+
+        /// 피닉스 상태(스코프 표시): 0 = 중간유도, 1 = ACTIVE, 2 = LOST(중간유도 중 원뿔 밖 · 표적 놓침), 3 = 끝(터짐 · 피닉스 아님).
+        public int GetPhoenixState()
+        {
+            if (!_flying || _exploded || PhoenixGuide == null) { return 3; }
+            if (_phxLost || (_targetLost && !_phxActive)) { return 2; }
+            if (_targetLost) { return 3; }
+            return _phxActive ? 1 : 0;
+        }
+
+        /// 지금 속력(m/s) — 스코프의 TTI.
+        public float GetSpeed() { return _speed; }
 
         /// 비틀거림(MMP): 유도가 노리는 방향을 노이즈 각도(최대 WanderAngle)만큼 비튼다 — 미사일은 선회 한계로 그 방향을 쫓아 구불구불 난다
         /// (예전엔 유도 뒤에 기수를 조금 더 돌렸는데, 유도 선회(140)가 흔들림보다 빨라 매 프레임 바로잡혀 거의 곧았다). 표적 가까이에선 줄여 곧게 꽂는다.
@@ -1498,6 +1592,15 @@ namespace ACO
             if (!sound) { return; }
             sound.pitch = Random.Range(0.94f, 1.2f);
             sound.Play();
+        }
+
+        private bool _ignitePending;
+
+        /// 점화 불꽃 오브젝트(IgniteEffectsAfterCold일 때만 — 다른 미사일은 비어 있다).
+        private void SetIgniteObjects(bool on)
+        {
+            if (!IgniteEffectsAfterCold || IgniteObjects == null) { return; }
+            for (int i = 0; i < IgniteObjects.Length; i++) { if (IgniteObjects[i] && IgniteObjects[i].activeSelf != on) { IgniteObjects[i].SetActive(on); } }
         }
 
         /// 후연 방출을 켜거나 끈다. 끌 때는 이미 뿌린 파티클을 그대로 둔다(clear는 발사 시에만).

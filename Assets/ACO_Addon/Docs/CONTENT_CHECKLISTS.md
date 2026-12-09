@@ -72,6 +72,8 @@
 - [ ] [에디터] AudioSource 예산: 씬 AudioSource 수 변화와 새 loop 소스 수, BGM · 무전은 `priority == 0` 유지, 새 효과음은 128 이상. (사고: 6-388 교전 중 BGM이 밀려나 꺼짐)
 - [ ] [에디터] 동기화 UdonBehaviour(Manual · Continuous)가 씬에서 꺼진 오브젝트나 코드가 SetActive로 끄는 오브젝트 위에 없다(꺼지면 늦게 들어온 사람의 OnDeserialization을 못 받는다). 서로 다른 도구가 쓰는 값을 한 동기화 오브젝트에 섞지 않는다. (사고: 6-372 §9, 6-278F 웨이포인트와 UAV가 서로 지움)
 - [ ] [에디터] 새 Camera · RenderTexture: 깊이 ≥ 24비트, near/far 비가 과하지 않게. (사고: 6-363 후방석 카메라 지면 깜빡임 — near 1m, far 60km)
+- [ ] [에디터] 함내 메시(재질 묶음)에 겹쳐 놓는 프리팹이 사람 · 픽업과 닿는 물건이면 충돌체를 프리팹에 따로 넣는다(함내 메시에는 충돌체가 없다). 화면 캔버스보다 뒤에 두고 [플레이] 앞에서 쏜 레이캐스트의 첫 충돌이 캔버스인지 본다. (사고: 6-452 놓은 캔이 자판기 몸체를 뚫고 떨어졌다, 사람도 통과)
+- [ ] [정적] 기체 근처에서 쓰는 픽업 · 소품(함내 · 갑판)은 콜라이더 트리거 + Rigidbody 키네마틱(중력 없음)인지 — SAV는 충돌 충격량 / 기체 질량으로 피해를 주고, 기체 충돌체와 함내 바닥이 같은 Default 층이라 층으로는 못 가른다. 떨어뜨리기가 필요하면 물리 대신 스크립트로. (사고 아님 — 6-452 음료 캔, 사용자 "기체랑 충돌 판정 나면 큰일")
 
 ### 0-5. 성능 [플레이]
 - [ ] 매 프레임 비용: 백킹 UdonBehaviour에 `__N_param__param` SetProgramVariable → `__0_<Method>`(또는 `_update`) SendCustomEvent × 200~300 → Stopwatch 평균. 멀리 · 근처 쉬는 중 · 조작 중 세 경우.
@@ -98,6 +100,7 @@
 - [ ] [에디터] 모델 프리팹을 **중립 자세**로 저장(기어 클립 0초 · 문 닫힘 · 캐노피 닫힘 · 노즐 0과 뼈 각도 차 < 0.5°). `writeDefaultValuesOnDisable`은 저장된 자세로 되돌린다.
 - [ ] [에디터] 모든 레이어에서 `motion == null && writeDefaultValues`인 빈 상태를 뽑아, 그 레이어가 움직이는 뼈가 중립 자세 검사에 들어 있는지.
 - [ ] [에디터] 모델 컨트롤러의 **Trigger 조건 전환 0**. 미러(`ACO_AnimatorMirror.Build`)는 트리거를 옮기지 않는다(`instantgeardown` · `explode` · `reappear` · `gearup/geardown` · `launch` …). bool · float 또는 `AliasFrom/AliasTo`로.
+- [ ] [에디터] 기어 바로 내리기: 모델 컨트롤러에 층 `Gear` · 상태 `GearDown`(끝 = 내린 자세)이 있다 — 미러가 SAV `instantgeardown` 상태를 보고 그 상태 끝으로 보낸다(없으면 조용히 건너뜀). 기어 층 처음 상태는 내린 자세(`instantgeardown`). [플레이] SAV `gearup = true` → 다 올라간 뒤 `DFUNC_Gear.SFEXT_G_RespawnButton` → 0.1초 뒤 기어 뼈가 내린 자세. (사고: 6-415 F-14 스폰 때 접힌 채 · 기어 올린 채 LAUNCH 때 천천히 내려옴)
 - [ ] [에디터] SAV · 모델 컨트롤러 `parameters`를 나란히 표로 — 이름이 같아도 타입이 다르면 조용히 빠진다. 별칭 전례: `PROBE → probe`(6-380), `EngineOn → EngineStarting`(6-374).
 - [ ] [에디터] 모델 클립 바인딩 경로 ∩ (설치 도구가 숨긴 대상 ∪ 모든 프로필 `Renderers`) = ∅. (사고: 6-372 HF "stovl on" 레이어가 일반 문 묶음을 숨김)
 - [ ] [에디터] SAV(E) `FA-18F.controller` 바인딩 ∩ 모든 프로필 `Objects` · `Renderers` = ∅. (사고: Respawn 상태가 PassengerSeat를 켬)
@@ -119,6 +122,8 @@
 - [ ] [에디터] 전용 확장은 `SaccEntity.ExtensionUdonBehaviours`에. 동기화하는 컴포넌트는 프로필 `Objects` 밖 늘 켜진 곳(꺼진 오브젝트는 늦게 들어온 사람의 OnDeserialization을 못 받는다, 6-372 §9).
 - [ ] [정적] E 프리팹을 `GetComponentsInChildren`으로 훑는 Setup Check 검사(`ACO_PrefabBuilder.*Missing`, 데칼 샘플 콜라이더)에 `Profile_` · `(preview)` 제외가 있는지. 설치 뒤 MMP · RGP · MSMC · 데칼 경고 0. (사고: 7-452 F-35B 사본을 세어 E에 사본 셀 섞음)
 - [ ] [정적] `.F35B` 접미사 고정: `ACO_RoundelBuilder` · `ACO_HUDBuilder` · `MarkPicker`가 `ACO_F35BMarks.Suffix` 판만 남긴다 → 새 형식 판이 재생성 때 지워진다. 라운델 Ensure 재실행 뒤 새 형식 판 수 그대로.
+- [ ] [정적] 표시 판 목록을 다시 쓰는 생성기(`ACO_HUDBuilder.EnsureFlapMarks` 등)가 **모든** 형식 접미사를 남기는지 — 새 형식 접미사를 조건에 더한다. 설치 뒤 실기체 · 스튜디오 `FlapTexts`에 새 형식 판 수 그대로. (사고: 6-416 `.F14` 판이 빠져 스튜디오 플랩 헐넘버가 안 보임 · 6-448 Bake의 `EnsureFinMarks`가 `.F14` 꼬리 판을 버려 스튜디오 꼬리 헐넘버가 빈 글자 — **설치 직후가 아니라 Bake 뒤**에 목록을 확인한다. `ACO_RoundelBuilder` 재생성 두 곳도 같은 때 고침)
+- [ ] [에디터] 새 형식으로 **옮긴 공용 부품**(계기 · 막대 · 화면)이 다른 형식 프로필 `Objects`에 들어 있지 않은지 — 들어 있으면 형식 적용이 꺼 버린다. 확인 렌더는 손으로 켜지 말고 런타임 순서(다른 형식 끔 → 내 형식 켬 → 앵커)를 흉내 낸 미리보기 씬에서. (사고: 6-449 F-14 RPM 막대 — 6-440 렌더가 손으로 켜고 찍어 놓침)
 - [ ] [정적] 형식 수 · F-35B가 박힌 곳을 N종으로: `ACO_DecalStudio` 미리보기 순환 · `PreviewF35Objects`, `ACO_Loadout.PreviewVisualsF35/PreviewBayOpen/PreviewBayClosed`, `ACO_DebugPanel` "f35b", `ACO_F35BInstaller.TypeF35B = 2`, Setup Check `Installed/WeaponVisCurrent/LaunchPointsOk`(2번만 봄), `ACO_Shop.AircraftCards`(카드 3장).
 
 ### 1-3. 형식 전환 · 물리 [플레이]/[에디터]
@@ -127,12 +132,17 @@
 - [ ] [에디터] `rb.mass == 19000`(E와 같음). `ApplyWheels`는 반지름만 바꾼다 — 서스펜션이 다르면 기록.
 - [ ] [플레이] 강화 적용 → 내림 → X → E: 체력 · 추력 = 맨 값 × 강화 한 번(01_units 업로드 전 검토 ①). `Entity.Initialized == false`에서 형식 적용 → `_RetryPerformance` 뒤 체력 · 연료 0 아님(01_units 업로드 전 검토 ②).
 - [ ] [플레이] `rb.centerOfMass` = CenterOfMass 앵커(높이 1.50m), 롤 축 눈 아래 약 1.6m.
-- [ ] [플레이] LAUNCH 순간이동 직후 `WheelCollider.isGrounded` 3개 true, 바퀴 아랫면 갑판 ±2cm, 동체 콜라이더 비접촉. (사고: 바퀴 12/16cm 묻힘 → ModelLift)
+- [ ] [플레이] LAUNCH 순간이동 직후 `WheelCollider.isGrounded` 3개 true, 바퀴 아랫면 갑판 ±2cm, 동체 콜라이더 비접촉. (사고: 바퀴 12/16cm 묻힘 → ModelLift · 6-417 F-14가 동체로 주저앉음 — 출격 지점은 갑판 위 0.63 m뿐이라 `ACO_StovlControl.LiftOntoWheels`가 올려 준다. 새 형식마다 ClientSim 출격 흉내로 직접 잰다, 격납 구역에서 서 있는 것만 보고 넘기지 않는다)
 - [ ] [플레이] 캐터펄트 · 후크 막기: `HasCatapult/HasHook`은 `ACO_StovlControl` 안에서만, 후크 막기는 Stovl 프로필일 때만 돈다 — STOVL이 아닌 새 형식은 직접 확인(`Catapult.Blocked`).
 - [ ] [플레이] 총구 뒤 5m ~ 앞 12m `Physics.OverlapSphere(r=0.05)` ∩ 새 형식 콜라이더 = 0, 탑승 뒤 새 콜라이더 층 = 31(OnboardVehicleLayer). (사고: 7-448 기총 탄이 자기 콜라이더에 막힘)
 - [ ] [에디터] 모델 파티클 `collision.collidesWith`에 17번 비트 없음, 모양 회전 확인. (사고: 7-444 리프트팬 먼지가 배 밑에)
 - [ ] [에디터] Bake 뒤 `ACO_VehicleUpgrades.BodyColliders`에 새 콜라이더(7-434). Editor.log "Ignore collision failed" 반복 없음.
 - [ ] [플레이] X 전환 뒤 기체 아래 켜진 Renderer · ParticleSystem · Light 중 새 프로필 · 공용 허용 목록 밖 0. (사고: 6-372 AB.L · HazeParticle.L 누락, 6-380 E 날개 AIM-120D 사라짐)
+- [ ] [에디터] 앵커가 없는 공용 효과(`AttachedEffects` 아래 섬광등 · 위치등 등)를 새 형식 자세로 렌더 — 기체 밖 허공에 남으면 앵커를 주거나 프로필 `HideShared`로 끄고 새 형식 것을 따로. (사고: 6-416 F-14 등 위 4 m에 흰 섬광등)
+- [ ] [에디터] 부모에 축척이 있는 모델(SSY F-14 1.2 등)의 정점을 잴 때는 `BakeMesh(useScale: true)` × localToWorld(`ACO_F14Installer.WorldVertsScaled`) — `ACO_F35BInstaller.WorldVerts`는 축척을 두 번 곱한다. 잰 자리는 렌더로 모델 표면과 겹쳐 본다. (사고: 6-416 글러브 포드, 6-418 날개 끝 등이 1.7 m 바깥)
+- [ ] [에디터] 새 기체 모델 컨트롤러의 bool 토글 상태(프로브 · 문 등): 전이에 종료 시간이 걸려 있으면 켜고 끈 뒤 늦게 움직이고, 처음 상태가 거꾸로 재생이면 스폰 때 움직이는 장면이 보인다 — ACO 복사본에서 재생 위치 층 + `ACO_AnimatorMirror`로 바꾼다. (사고: 6-421 F-14 급유 프로브 최대 1초 늦음)
+- [ ] [에디터] E 앵커를 새 형식으로 옮길 때 "새 형식 기준점 + (E 앵커 − E 기준점)"은 두 기체의 생김새가 같을 때만 — 날개 끝 레일 · 꼬리 모양이 다르면 새 형식 표면에 직접 놓는다. (사고: 6-418 E 위치등은 날개 끝 정점보다 1.5 m 앞이라 F-14에서 날개 앞 허공)
+- [ ] [에디터] 움직이는 면(플랩 · 에일러론 · 문) 위 표시 판: 판 아래 표면을 격자로 쏴서 **한 뼈에 묶인 한 면** 위에만 있는지, 움직인 자세(플랩 내림 등)에서도 글자가 표면 위인지 잰다 — 덮개판 · 스포일러처럼 겹친 면에 걸치면 움직일 때 묻힌다. 곡면 맞춤 어긋남이 0.5cm를 넘으면 겹친 면 · 단차를 의심. (사고: 6-417 F-14 플랩 헐넘버 위 절반이 덮개판 밑 3 ~ 9cm)
 
 ### 1-4. 좌석 · HUD · 후방석
 - [ ] [에디터] 좌석은 **눈 기준점**으로 맞춤: `TargetEyePosition` 월드 위치 = 모델 눈 기준점 + SeatBack ±1cm. (사고: 6-374 루트끼리 맞춰 눈이 0.68m 높고 0.18m 뒤)
@@ -145,6 +155,7 @@
 - [ ] [에디터] 새 형식용 발사 지점 검사(지금 `LaunchPointsOk`는 2번만): 모듈마다 `LaunchCount == max(E 지점 수, SlotCount)`, E 지점이 있는 칸 null 0(7-442).
 - [ ] [플레이] 전환 뒤 `LaunchPoints[i].position`이 보이는 무장 모형 가운데, 문 무장 `LaunchVehicleForward`, MSMC `KeepLaunchPointDirection`, E로 돌아오면 원래 지점.
 - [ ] [에디터] `SpecialVisualsSig` == 현재 E 묶음 시그니처, `*_Mount` 받침 존재, 프로필 `FxIndFlat` 길이 = 모듈 `SlotReadyIndicators` 길이. (사고: 6-380)
+- [ ] [에디터] E 포드를 새 형식 파일런에 옮겨 단 묶음마다 아래 · 옆 렌더 — 포드가 파일런 · 옆 레일 미사일 날개를 파고들지 않는지(정점으로 재서 내린다 — `ACO_F14Installer.GloveDrop`). 스킨 메시 정점은 `BakeMesh(useScale: true)` × localToWorld. (사고: 6-416 레일건 · LGR · TLP · SCM)
 - [ ] [플레이] 승객 쪽에서 `NetSelOn`을 흉내 내도 문이 열리지 않음, 여러 모듈 OR 묶음에서 바꿔 골라도 문이 닫히지 않음(01_units 업로드 전 검토 ⑥).
 - [ ] [에디터] 닫힌 무장창: 모든 정점이 외피에서 ≥ 3cm 안, 7방향 렌더 차이 0, 스킨 무장은 `BakeMesh`(GBU-24), 듀얼 런처는 한 발 단위, 어댑터는 메시 이름(`_adpt`, `LAU-`)(6-376).
 - [ ] [플레이] `ACO_DFUNC_Support.ProbeTip/LaserOrigin`이 새 형식 점(드로그 닿는 거리 1.13m, 6-380).
@@ -158,6 +169,8 @@
 - [ ] [플레이] `_decalType` ≠ 현재 형식이면 프로젝터 꺼짐(01_units 업로드 전 검토 ④).
 - [ ] [에디터] 스튜디오 미리보기에 몸체 콜라이더(층 17), 굽는 장면에서는 기체 자체 콜라이더 끔. 렌더 검토 시트는 scratchpad에(Assets에 두면 재임포트).
 - [ ] [에디터] 기본 알베도에 그려진 표식(라운델 등) 지움(6-376).
+- [ ] [에디터] 유료 모델 몸체의 열린 모서리(삼각형 하나만 쓰는 모서리) 줄을 뽑아 뒤 옆 · 아래 3/4 렌더로 틈을 확인 — 틈은 도장 마스크 굽기에서 기존 정점으로 메운다(`ACO_F14Paint.StitchSeams`). 덕트 · 흡입구 안처럼 칠하면 안 되는 안쪽 면은 광선 조건으로 뺀다(`IntakeInside`). 고치면 마스크 판 번호 +1. (사고: 6-416)
+- [ ] [에디터] 좌표를 옮겨 칠하는 무늬 중 **동체 옆 띠**는 새 형식 실제 좌표(UV4)로 자리를 정한다 — 옮긴 좌표로는 띠가 엉뚱한 자리에 간다. (사고: 6-416 띠 도장 25 · 26 · 27)
 
 ### 1-7. 수명 주기 · 동기화
 - [ ] [플레이] `SFEXT_G_Explode` → 새 모델 꺼짐, `ReAppear` → 그 형식 상태 그대로(7-452).
@@ -227,6 +240,8 @@
 - [ ] 발사: 선택 + 락온 → 탄이 `LaunchPoints[slot]` 위치 · 방향, ConsumeSlot, `GetSlotProgress` 0→1(SlotReloadTime), 잔탄 감소.
 - [ ] E → F-35B → F → E 3회: LaunchPoints 형식별 교체, 장착 묶음만, F-35B에서 E 묶음 꺼짐, 예외 0. (사고: 7-452 전환 뒤 AIM-120D 사라짐)
 - [ ] `ACO_FlightHud._sight` 종류, 장전 막대 수 = SlotCount(8 넘으면 2줄).
+- [ ] 락온 사거리가 표적 마커 표시 거리(`ACO_TargetMarkers.MaxDistance` 10 km)보다 긴 무장: 사거리 끝에서 내 락온 표시 · 다른 좌석의 동료 락온 테두리가 보이는가. (사고: 6-415 피닉스 30 km — 조종사 화면에 10 km 밖 표적 테두리가 없었다 · RIO 본인 화면도 같았다)
+- [ ] [정적] 일반 락온 길(`ACO_DFUNC_Missile.IsCandidate` · `UpdateLock`)을 거치지 않고 락온을 넣는 새 길(스코프 지정 `Designate` 등)이 표적의 `ACO_LockGate`(BLOCK · 정면/뒤 원뿔 · 거리)를 같이 묻는가. [플레이] 제한이 켜진 보스(HYDRA 3 km 등)를 그 길로 락온할 수 없다. (사고: 6-415 피닉스 스코프가 HYDRA · BORDERLESS · 잠긴 C.K.W를 30 km에서 락온)
 - [ ] 피해: NPC 전투기 · 지상 · 전차/벙커(6-351) · 함선 본체/부위(부위 0.2배, LASM만 FullPartSplash) · 보스 부위(6-255) = Damage × 배율, 아군 호위 · 플레이어 0(6-272).
 - [ ] 6-383 무적 의심 복구: SAM `dead=true` + 체력 그대로 → 새 무장 명중 → dead false + `[ACO_SYNC] 무적 의심 복구`. 새 피해 경로면 FixStaleDead · HitWatch.Note를 지난다.
 - [ ] CIWS: `InterceptHub.Register` ≥ 0. SeaSkim · 레이저 · Ordnance는 HubNoKill.

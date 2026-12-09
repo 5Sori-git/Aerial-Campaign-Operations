@@ -41,6 +41,7 @@ namespace ACO
         public const int SHOT_MISSILE = 7;
         public const int SHOT_TARGET = 8;
         public const int SHOT_COUNT = 9;
+        public const int SHOT_BOMB = 9;   // 6-405: AUTO 감독만 쓰는 폭탄 컷(직접 고르는 목록 밖 — SHOT_COUNT 뒤)
 
         [Header("연결 (프리팹 빌더·Bake)")]
         public Camera Cam;
@@ -54,6 +55,8 @@ namespace ACO
         public Renderer SkyFogDome;
         [Tooltip("관전 카메라 전용 체적 구름(카메라 자식, 레이어 18). 켜고 끄기와 머티리얼은 ACO_CloudField가 맡는다")]
         public Renderer CloudVolume;
+        [Tooltip("관전 카메라 전용 화이트아웃 구(카메라 자식, 레이어 18 — 내 눈엔 안 보인다). 스칼렛1 등장 연출(ACO_ScarletIntro)이 켜고 알파를 넣는다(2026-12-05)")]
+        public Renderer WhiteoutSphere;
         [Tooltip("해상도(HD/FHD 버튼): 미리 만든 렌더 텍스처 두 장 — Udon은 실행 중에 렌더 텍스처를 만들 수 없다")]
         public RenderTexture TextureHD;
         public RenderTexture TextureFHD;
@@ -175,6 +178,21 @@ namespace ACO
         private Vector3 _impactPos;
         private bool _misDone;
         private float _misDoneTime;
+        private float _misLostTime = -1f;   // 6-404: 미사일이 표적을 잃은(빗나간) 시각 — 표적 없이 쏜 미사일은 컷 시작 시각(-1 = 아직 쫓는 중)
+        private const float NO_TARGET_HOLD = 3f;     // 6-404: 표적 없이 쏜 미사일을 보는 시간(초)
+        private const float MISSILE_CUT_MAX = 15f;   // 6-404: AUTO 미사일 컷 상한(초 — 표적 컷과 같다)
+
+        // 폭탄 컷(6-405): 대상이 떨어뜨린 폭탄 뒤에 붙어 같이 내려가고, 터지면 그 자리에 멈춰 폭발을 본다
+        private ACO_Ordnance _bomb;
+        private bool _bombDone;
+        private float _bombDoneTime;
+        private Vector3 _bombPos;
+        private Vector3 _bombDir = Vector3.down;
+        private Vector3 _bombHeading = Vector3.forward;   // 수평 진행 방향(거의 수직으로 떨어질 때 화면 위쪽)
+        private const float BOMB_BACK = 14f;      // 폭탄 뒤 거리(m)
+        private const float BOMB_UP = 3f;         // 폭탄 위 높이(m)
+        private const float BOMB_HOLD = 2f;       // 터진 뒤 보는 시간(초)
+        private const float BOMB_CUT_MAX = 15f;   // 폭탄 컷 상한(초)
 
         private float _textTimer;
         private bool _fhd;
@@ -303,7 +321,7 @@ namespace ACO
             if (v < 0) { return; }
             _lastMissile[v] = missile;
             _lastMissileTime[v] = Time.time;
-            bool busy = _shot == SHOT_MISSILE || (_shot == SHOT_TARGET && !_misDone);
+            bool busy = _shot == SHOT_MISSILE || (_shot == SHOT_TARGET && !_misDone) || _shot == SHOT_BOMB;   // 6-405: 폭탄 컷 중이면 그대로
             // AUTO 대상: 지금 대상이 미사일 컷 중이 아니면 쏜 조종사로 옮긴다
             if (_targetMode == AUTO && v != _subject && !busy) { SetSubject(v); }
             if (v != _subject) { return; }
@@ -313,6 +331,66 @@ namespace ACO
             if (Time.time - _missileCutEnd < MissileCutCooldown || Random.value > MissileCutChance) { return; }
             _mis = null;
             StartShot(SHOT_MISSILE);
+        }
+
+        /// 6-405 플레이어 무장이 폭탄(추진 없는 탄)을 떨어뜨렸다(모든 클라이언트). AUTO 컷만 — 확률 · 쉬는 시간은 미사일 컷과 같은 값.
+        public void NotifyBomb(ACO_Ordnance bomb)
+        {
+            if (!_on || bomb == null || Vehicles == null || _shotMode != AUTO) { return; }
+            int v = -1;
+            for (int i = 0; i < Vehicles.Length; i++) { if (Vehicles[i] == bomb.EntityControl) { v = i; break; } }
+            if (v < 0) { return; }
+            // 미사일 · 표적 · 폭탄 컷 중이면 그대로(연속 투하는 첫 폭탄만)
+            if (_shot == SHOT_MISSILE || (_shot == SHOT_TARGET && !_misDone) || _shot == SHOT_BOMB) { return; }
+            if (_targetMode == AUTO && v != _subject) { SetSubject(v); }
+            if (v != _subject) { return; }
+            if (Time.time - _missileCutEnd < MissileCutCooldown || Random.value > MissileCutChance) { return; }
+            StartBombCut(bomb);
+        }
+
+        private void StartBombCut(ACO_Ordnance bomb)
+        {
+            _mis = null;
+            _misTarget = null;
+            _bomb = bomb;
+            _bombDone = false;
+            _bombDoneTime = 0f;
+            _bombPos = bomb.transform.position;
+            Vector3 vel = bomb.GetVelocity();
+            _bombDir = vel.sqrMagnitude > 1f ? vel.normalized : bomb.transform.forward;
+            _bombHeading = Flat(_bombDir);
+            _shot = SHOT_BOMB;
+            _shotTimer = 0f;
+            _fov = 60f;
+            _camPos = Clearance(_bombPos - _bombDir * BOMB_BACK + Vector3.up * BOMB_UP);
+            Vector3 d = _bombPos + _bombDir * 80f - _camPos;
+            if (d.sqrMagnitude > 0.01f) { _camRot = Quaternion.LookRotation(d, BombUp()); }
+        }
+
+        /// 폭탄 컷 화면 위쪽: 보통 하늘, 거의 수직으로 떨어지면 진행 방향(화면이 빙글 돌지 않게).
+        private Vector3 BombUp()
+        {
+            return Mathf.Abs(_bombDir.y) > 0.95f ? _bombHeading : Vector3.up;
+        }
+
+        /// 지금 컷의 폭탄: 날고 있는 동안 위치 · 방향을 재고, 터지면 터진 자리를 기억한다.
+        private void TrackBomb()
+        {
+            if (_bomb == null || _bombDone) { return; }
+            if (!_bomb.gameObject.activeInHierarchy || !_bomb.IsFlying())
+            {
+                if (_bomb.gameObject.activeInHierarchy) { _bombPos = _bomb.transform.position; }   // 터진 자리(Explode가 옮겨 둔다)
+                _bombDone = true;
+                _bombDoneTime = Time.time;
+                return;
+            }
+            _bombPos = _bomb.transform.position;
+            Vector3 v = _bomb.GetVelocity();
+            if (v.sqrMagnitude > 1f)
+            {
+                _bombDir = v.normalized;
+                if (Mathf.Abs(_bombDir.y) < 0.95f) { _bombHeading = Flat(_bombDir); }
+            }
         }
 
         // ───────────── 매 프레임 ─────────────
@@ -342,6 +420,7 @@ namespace ACO
 
             TrackSubject(dt);
             TrackMissile(dt);
+            TrackBomb();
             _shotTimer += dt;
             Direct();
             Shoot(dt);
@@ -490,7 +569,8 @@ namespace ACO
                 else { _subject = -1; }
                 return;
             }
-            bool busy = _shot == SHOT_MISSILE || (_shot == SHOT_TARGET && !_misDone);
+            bool busy = _shot == SHOT_MISSILE || (_shot == SHOT_TARGET && !_misDone) || _shot == SHOT_BOMB;
+            if (_shot == SHOT_BOMB && _subject >= 0) { return; }   // 6-405: 투하한 기체가 격추 · 하차해도 폭탄은 끝까지 본다
             if (IsValid(_subject) && (busy || Time.time - _subjectSince < AutoTargetHold)) { return; }
             int n = Vehicles != null ? Vehicles.Length : 0;
             for (int k = 1; k <= n; k++)
@@ -539,6 +619,7 @@ namespace ACO
                 return;
             }
             _impactPos = _mis.transform.position;
+            if (_misLostTime < 0f && !_mis.IsTracking()) { _misLostTime = Time.time; }   // 6-404: 표적을 잃으면 수명이 끝날 때까지 직진한다 — 빗나감으로 본다
             _mis.KeepFullRate();   // 미사일 캠: 내가 멀리 있어도 이 미사일은 매 프레임 계산(먼 화면 LOD)
             if (_misTarget != null && _misTarget.gameObject.activeInHierarchy)
             {
@@ -552,6 +633,14 @@ namespace ACO
 
         private void Direct()
         {
+            if (_shot == SHOT_BOMB)
+            {
+                // 6-405: 터지면 그 자리에서 BOMB_HOLD 동안 폭발을 보고 다음 컷. 아주 높은 곳에서 떨어뜨린 폭탄은 상한에서 끊는다
+                if (_bomb == null || _shotMode != AUTO) { EndMissileCut(); return; }
+                if (_bombDone) { if (Time.time - _bombDoneTime > BOMB_HOLD) { EndMissileCut(); } return; }
+                if (_shotTimer > BOMB_CUT_MAX) { EndMissileCut(); }
+                return;
+            }
             if (_shot == SHOT_MISSILE)
             {
                 // 직접 고른 미사일 캠은 미사일이 없으면 추적으로 대신하며 다음 미사일을 기다린다
@@ -568,6 +657,15 @@ namespace ACO
                     else if (Time.time - _misDoneTime > ImpactHold) { _mis = null; _misTarget = null; }   // 터진 자리를 잠시 보고 다음 미사일을 기다린다
                     return;
                 }
+                // 6-404: 빗나감(표적을 잃음) · 표적 없이 쏨 — 수명 끝까지(20~60초) 허공을 따라가지 않는다
+                if (_misLostTime >= 0f)
+                {
+                    float hold = _misTarget == null ? NO_TARGET_HOLD : MissHold;
+                    if (_shotMode == AUTO) { if (Time.time - _misLostTime > hold) { EndMissileCut(); } }
+                    else if (Time.time - _misLostTime > Mathf.Max(hold, ImpactHold)) { _mis = null; _misTarget = null; }   // 직접 고른 미사일 캠: 다음 미사일을 기다린다
+                    return;
+                }
+                if (_shotMode == AUTO && _shotTimer > MISSILE_CUT_MAX) { EndMissileCut(); return; }
                 // 명중 직전이면 표적 옆으로(AUTO 컷만 — 직접 고른 미사일 캠은 끝까지 따라간다)
                 if (_shotMode == AUTO && _misTarget != null && _shotTimer > 1.2f && TimeToImpact() < ImpactLead) { StartShot(SHOT_TARGET); }
                 return;
@@ -579,6 +677,12 @@ namespace ACO
                 {
                     if (_shotMode == AUTO) { EndMissileCut(); }
                     else { _mis = null; _misTarget = null; }   // 직접 고른 표적 캠: 다음 미사일을 기다린다
+                }
+                else if (!_misDone && _misLostTime >= 0f && Time.time - _misLostTime > ImpactHold)
+                {
+                    // 6-404: 표적 옆을 지나쳐 빗나갔다 — 지나가는 걸 보여 준 뒤 넘어간다
+                    if (_shotMode == AUTO) { EndMissileCut(); }
+                    else { _mis = null; _misTarget = null; }
                 }
                 else if (_shotTimer > 15f && _shotMode == AUTO) { EndMissileCut(); }
                 return;
@@ -663,6 +767,7 @@ namespace ACO
 
         private void StartShot(int shot)
         {
+            _bomb = null;   // 6-405: 다른 컷으로 가면 폭탄 컷은 끝
             if (_subject < 0) { _shot = shot; return; }
             if (!_hasSub) { TrackSubject(0.02f); }
             Transform t = Vehicles[_subject].transform;
@@ -692,6 +797,7 @@ namespace ACO
                     _misTarget = m.GetTargetTransform();
                     _misDone = false;
                     _misDoneTime = 0f;
+                    _misLostTime = _misTarget == null ? Time.time : -1f;   // 6-404: 표적 없이 쏜 미사일은 처음부터 빗나감으로 센다
                     _impactPos = m.transform.position;
                     if (_misTarget != null) { _misTargetPos = _misTarget.position; }
                     _misTargetVel = Vector3.zero;
@@ -849,6 +955,20 @@ namespace ACO
                 }
                 else { lookAt = _impactPos; follow = 6f; }   // 직접 고른 미사일 캠: 터진 자리를 잠시 본다
             }
+            else if (shot == SHOT_BOMB)
+            {
+                // 6-405: 폭탄 뒤 · 조금 위에서 같이 내려가며 폭탄이 가는 앞쪽을 본다. 터지면 그 자리에 멈춰 폭발을 본다(지면 쪽으로 옮기지 않는다)
+                if (!_bombDone)
+                {
+                    Vector3 want = _bombPos - _bombDir * BOMB_BACK + Vector3.up * BOMB_UP;
+                    _camPos = Vector3.Lerp(_camPos, want, 1f - Mathf.Exp(-dt * 20f));
+                    _camPos += (want - _camPos) * 0.5f;   // 빨라지는 폭탄에 처지지 않게 절반은 바로
+                    lookAt = _bombPos + _bombDir * 80f;
+                    up = BombUp();
+                    follow = 8f;
+                }
+                else { lookAt = _bombPos; follow = 4f; }
+            }
             else if (shot == SHOT_TARGET)
             {
                 // 표적과 거의 같이 움직이며(빠른 항공기를 놓치지 않게) 표적 → 터진 뒤엔 터진 자리를 본다
@@ -938,7 +1058,7 @@ namespace ACO
                 if (_targetMode == AUTO) { TargetText.text = T1("spec.auto", "AUTO  {0}", _subject >= 0 ? SlotLabel(_subject) : "-"); }
                 else { TargetText.text = SlotLabel(_targetMode); }
             }
-            string shot = _shot >= 0 && _shot < ShotNames.Length ? T("spec.shot." + _shot, ShotNames[_shot]) : "";
+            string shot = _shot == SHOT_BOMB ? T("spec.shot.bomb", "BOMB") : (_shot >= 0 && _shot < ShotNames.Length ? T("spec.shot." + _shot, ShotNames[_shot]) : "");
             if (ShotText) { ShotText.text = _shotMode == AUTO ? T1("spec.auto", "AUTO  {0}", shot) : shot; }
             if (StatusText)
             {

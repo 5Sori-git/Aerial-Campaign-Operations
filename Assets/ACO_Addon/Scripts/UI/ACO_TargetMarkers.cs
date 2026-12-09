@@ -199,6 +199,10 @@ namespace ACO
         [Tooltip("후방석 화면에서 조종사 락온 글자 / 조종석 화면에서 후방석 락온 글자")]
         public string CrewPilotLabel = "PLT";
         public string CrewWsoLabel = "WSO";
+        [Tooltip("F-14 RIO 피닉스 락온(6-415)일 때 조종사 화면 글자")]
+        public string CrewPhoenixLabel = "PH";
+        [Tooltip("F-14 RIO 화면(6-442): 피닉스가 유도 중인 표적의 이름표 글자 — {0} = 유도 중인 발 수(레이더 용어 — 언어와 무관)")]
+        public string GuidedLabel = "PHX×{0}";
 
         [Header("체력 바 (프리팹 빌더가 채운다)")]
         [Tooltip("시선 정보 아래에 남은 체력을 바로 보여 준다")]
@@ -319,6 +323,20 @@ namespace ACO
         private bool[] _crewOn = new bool[MAX_LOCKS];
         private bool[] _crewShown = new bool[MAX_LOCKS];  // 깜빡임으로 렌더러가 켜져 있는가
         private string _crewText;
+        // RIO 피닉스 중간유도 표적(보내는 쪽 — 락온 칸 뒤쪽 GUIDED_SLOTS칸에 싣는다. 피닉스 무장의 락온 칸은 0번뿐)
+        private const int GUIDED_SLOTS = ACO_DFUNC_Missile.MAX_FLIGHTS;
+        private Transform[] _guidedTarget = new Transform[GUIDED_SLOTS];
+        private int[] _guidedUnit = new int[GUIDED_SLOTS];
+        private bool[] _guidedMid = new bool[GUIDED_SLOTS];   // 중간유도(조종사에게 보내는 것) — ACTIVE는 RIO 화면 수에만 센다
+        private float _guidedScanAt;
+        // RIO 화면 유도 수(6-442): 내가 RIO(피닉스 무장)일 때만. 마커별 그 표적을 쫓는 피닉스 수, 이번 프레임 유도 중 표적 마커(이름표가 없으면 짧은 글자만)
+        private bool _guidedOn;
+        private bool _guidedAny;
+        private int[] _guidedFor;
+        private int[] _infoShownGuided;
+        private int[] _gMarker = new int[GUIDED_SLOTS];
+        private int[] _gUnit = new int[GUIDED_SLOTS];
+        private int _gCount;
 
         // 정보 글자: 이번 프레임에 띄울 마커별 유닛/거리(-1 = 끔)
         private int[] _infoUnitFor;
@@ -339,6 +357,8 @@ namespace ACO
             _infoDistFor = new float[n];
             _infoText = new string[n];
             _infoShownUnit = new int[n];
+            _infoShownGuided = new int[n];
+            _guidedFor = new int[n];
             for (int i = 0; i < n; i++)
             {
                 _infoShownUnit[i] = -1;
@@ -645,6 +665,8 @@ namespace ACO
             }
             _hiddenCount = 0;
             for (int k = 0; k < MAX_LOCKS; k++) { _lockMarker[k] = -1; _lockSize[k] = baseSize; _crewMarker[k] = -1; }
+            UpdateGuided(weapon);
+            _gCount = 0;
             ReadCrew();
 
             int used = 0;
@@ -692,14 +714,18 @@ namespace ACO
                 // 동료(다른 좌석)가 락온을 시도하는 표적(6-393): 내 락온처럼 머리 뒤 · 재밍에도 빠지지 않는다
                 int crewK = -1;
                 if (_crewAny) { for (int k = 0; k < MAX_LOCKS; k++) { if (_crewUnit[k] == u) { crewK = k; break; } } }
-                bool keep = lockK >= 0 || crewK >= 0;
+                // RIO 화면(6-442): 이 표적을 쫓는 피닉스 수 — 유도 중 표적도 락온처럼 거리 · 재밍에 빠지지 않는다(피닉스 30 km)
+                int guided = 0;
+                if (_guidedAny) { for (int j = 0; j < GUIDED_SLOTS; j++) { if (_guidedUnit[j] == u) { guided++; } } }
+                bool keep = lockK >= 0 || crewK >= 0 || guided > 0;
                 Vector3 point = t.position;
                 ACO_Warship anchorShip = _unitWarship[u];
                 if (anchorShip != null && anchorShip.MarkerAnchor != null) { point = anchorShip.MarkerAnchor.position; }
                 if (lockK >= 0 && _lockObj[lockK] != null && _lockObj[lockK].activeInHierarchy) { point = _lockObj[lockK].transform.position; }
                 Vector3 d = point - headPos;
                 float sq = d.sqrMagnitude;
-                if (sq > ((objective || friendly || city != null) ? objectiveMaxSq : maxSq) || sq < 1f) { continue; }
+                // 내 락온 · 동료 락온 표적은 마커 표시 거리 밖에서도 그린다(6-415 피닉스는 30 km — 조종사가 기수 안에 붙잡아 둘 적을, RIO도 자기 락온 표적을 봐야 한다. 예전엔 10 km 밖이면 테두리가 없었다)
+                if ((!keep && sq >((objective || friendly || city != null) ? objectiveMaxSq : maxSq)) || sq < 1f) { continue; }
 
                 float dist = Mathf.Sqrt(sq);
                 Vector3 dir = d / dist;
@@ -747,6 +773,8 @@ namespace ACO
                     _lockSize[lockK] = size;
                     StyleLockMarker(used, lockK);
                 }
+                _guidedFor[used] = guided;
+                if (guided > 0 && _gCount < GUIDED_SLOTS) { _gMarker[_gCount] = used; _gUnit[_gCount] = u; _gCount++; }
                 if (crewK >= 0)
                 {
                     _crewMarker[crewK] = used;
@@ -903,6 +931,12 @@ namespace ACO
                 _infoDistFor[m] = _lockDist[k];
             }
             if (crossMarker >= 0 && crossMarker < _infoUnitFor.Length && _infoUnitFor[crossMarker] < 0) { _infoUnitFor[crossMarker] = crossUnit; _infoDistFor[crossMarker] = crossDist; }
+            // RIO 화면(6-442): 이름표가 없는 유도 중 표적엔 짧은 글자(PHX×N)만 — 거리 -1이 짧은 글자 표시
+            for (int j = 0; j < _gCount; j++)
+            {
+                int gm = _gMarker[j];
+                if (gm < _infoUnitFor.Length && _infoUnitFor[gm] < 0) { _infoUnitFor[gm] = _gUnit[j]; _infoDistFor[gm] = -1f; }
+            }
             UpdateInfo(focusMarker, focusUnit);
             UpdateDiamonds(headPos, headUp);
             UpdateCrew(headPos, headUp);
@@ -979,6 +1013,22 @@ namespace ACO
                 int unit = _lockObj[k] != null ? _lockUnit[k] : -1;
                 _crewOut[k] = unit >= 0 && unit < ACO_VehicleUpgrades.CREW_UNIT_MASK ? (unit + 1) | (_lockLocked[k] ? ACO_VehicleUpgrades.CREW_LOCKED : 0) : 0;
             }
+            // RIO 피닉스(6-415): 중간유도 중인 미사일의 표적도 뒤 칸에 '락온'으로 싣는다 — RIO가 락온을 다른 적으로 옮긴 뒤에도 조종사가 붙잡아 둘 적을 본다.
+            // 같은 적이 이미 앞 칸에 있으면(락온 중 · 다른 미사일) 그 칸을 락온으로 켜고 이 칸은 비운다(테두리 하나)
+            if (_guidedOn)
+            {
+                for (int j = 0; j < GUIDED_SLOTS; j++)
+                {
+                    int gu = _guidedMid[j] ? _guidedUnit[j] : -1;
+                    if (gu < 0 || gu >= ACO_VehicleUpgrades.CREW_UNIT_MASK) { continue; }
+                    bool dup = false;
+                    for (int k = 0; k < MAX_LOCKS; k++)
+                    {
+                        if ((_crewOut[k] & ACO_VehicleUpgrades.CREW_UNIT_MASK) == gu + 1) { _crewOut[k] |= ACO_VehicleUpgrades.CREW_LOCKED; dup = true; break; }
+                    }
+                    if (!dup) { _crewOut[MAX_LOCKS - 1 - j] = (gu + 1) | ACO_VehicleUpgrades.CREW_LOCKED; }
+                }
+            }
             _crewUp.CrewPublish(_crewOut);
             // 받기
             bool any = _crewUp.HasCrewLocks();
@@ -992,7 +1042,7 @@ namespace ACO
                     _crewUnit[k] = unit >= 0 && unit < _unitCount ? unit : -1;
                     _crewLocked[k] = (c & ACO_VehicleUpgrades.CREW_LOCKED) != 0;
                 }
-                string text = _crewUp.CrewFromPilot() ? CrewPilotLabel : CrewWsoLabel;
+                string text = _crewUp.CrewFromPilot() ? CrewPilotLabel : (_crewUp.CrewPhoenix() ? CrewPhoenixLabel : CrewWsoLabel);
                 if (text != _crewText)
                 {
                     _crewText = text;
@@ -1001,6 +1051,40 @@ namespace ACO
             }
             else if (_crewAny) { for (int k = 0; k < MAX_LOCKS; k++) { _crewUnit[k] = -1; } }
             _crewAny = any;
+        }
+
+        /// RIO 피닉스 유도 표적(6-415 동료 락온 · 6-442 RIO 화면 수): 내 활성 무기가 피닉스(RadarDesignate — RIO만 고른 상태)일 때만.
+        /// 막 켜지면 바로, 그 뒤엔 CREW_RESCAN마다 비행 기록을 다시 읽는다.
+        private void UpdateGuided(ACO_DFUNC_Missile w)
+        {
+            if (w == null || !w.RadarDesignate)
+            {
+                _guidedOn = false;
+                _guidedAny = false;
+                return;
+            }
+            if (!_guidedOn || Time.time >= _guidedScanAt) { _guidedScanAt = Time.time + CREW_RESCAN; ScanGuided(w); }
+            _guidedOn = true;
+        }
+
+        /// 피닉스가 쫓는 표적 유닛(표적이 바뀔 때만 유닛을 다시 찾는다). 중간유도 · ACTIVE를 넣고, LOST · 끝난 미사일은 뺀다.
+        /// 조종사에게 보내는 것(ReadCrew)은 중간유도만(_guidedMid) — 예전 그대로.
+        private void ScanGuided(ACO_DFUNC_Missile w)
+        {
+            _guidedAny = false;
+            for (int j = 0; j < GUIDED_SLOTS; j++)
+            {
+                ACO_Missile m = w.GetFlight(j);
+                int st = m != null ? m.GetPhoenixState() : 3;
+                Transform tt = st == 0 || st == 1 ? m.GetTargetTransform() : null;
+                _guidedMid[j] = st == 0;
+                if (tt != _guidedTarget[j])
+                {
+                    _guidedTarget[j] = tt;
+                    _guidedUnit[j] = tt != null ? FindUnitOf(tt.gameObject) : -1;
+                }
+                if (_guidedUnit[j] >= 0) { _guidedAny = true; }
+            }
         }
 
         /// 동료 락온 테두리: 그 표적 마커와 같은 방향 · CrewFrameScale배 크기, 시도 중엔 깜빡이고(렌더러만 껐다 켠다) 락온되면 켜진 채로.
@@ -1434,11 +1518,17 @@ namespace ACO
                     if (i < InfoLabels.Length && InfoLabels[i]) { InfoLabels[i].gameObject.SetActive(on); }
                 }
                 if (!on) { _infoShownUnit[i] = -1; continue; }
-                // 거리는 DIST_TEXT_INTERVAL마다, 유닛이 바뀌면 바로 — 같은 글자면 TMP에 넣지 않는다
-                if (i < InfoLabels.Length && InfoLabels[i] && (_dtTick || _infoShownUnit[i] != u))
+                // 거리는 DIST_TEXT_INTERVAL마다, 유닛 · 유도 수가 바뀌면 바로 — 같은 글자면 TMP에 넣지 않는다
+                int g = _guidedFor[i];
+                // 짧은 글자(거리 -1) ↔ 이름표가 바뀌는 것도 바로(같은 유닛 · 같은 수라도 — 시선이 닿거나 떠날 때 0.2초 늦던 것, 6-442 점검)
+                int gKey = g * 2 + (_infoDistFor[i] < 0f ? 1 : 0);
+                if (i < InfoLabels.Length && InfoLabels[i] && (_dtTick || _infoShownUnit[i] != u || _infoShownGuided[i] != gKey))
                 {
                     _infoShownUnit[i] = u;
-                    string s = UnitLabel(u) + "  " + FormatDistance(_infoDistFor[i]);
+                    _infoShownGuided[i] = gKey;
+                    // RIO 화면(6-442): 유도 중인 피닉스 수 — 이름표 끝에, 이름표가 없던 표적(거리 -1)엔 그 글자만
+                    string gt = g > 0 ? GuidedLabel.Replace("{0}", g.ToString()) : "";
+                    string s = _infoDistFor[i] < 0f ? gt : UnitLabel(u) + "  " + FormatDistance(_infoDistFor[i]) + (g > 0 ? "  " + gt : "");
                     if (s != _infoText[i]) { _infoText[i] = s; InfoLabels[i].text = s; }
                 }
             }

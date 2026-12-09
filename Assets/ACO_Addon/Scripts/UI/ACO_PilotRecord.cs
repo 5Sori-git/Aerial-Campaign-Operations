@@ -58,6 +58,16 @@ namespace ACO
         [Tooltip("등급 색: 0 = 못 얻음, 1~6단계(동 · 은 · 금 · 하늘 · 보라 · 빨강)")]
         public Color[] TierColors = new Color[] { new Color(0.37f, 0.48f, 0.4f, 1f), new Color(0.8f, 0.54f, 0.29f, 1f), new Color(0.78f, 0.82f, 0.86f, 1f),
             new Color(1f, 0.82f, 0.3f, 1f), new Color(0.5f, 0.91f, 1f, 1f), new Color(0.75f, 0.55f, 1f, 1f), new Color(1f, 0.42f, 0.35f, 1f) };
+        [Header("후원 칭호 (6-451)")]
+        [Tooltip("후원 자판기(Bake가 넣는다) — 후원 칭호 판정(상품 보유). 없거나 상품이 아직 없으면 후원 줄을 숨긴다")]
+        public ACO_SupporterBoard Supporter;
+        [Tooltip("후원 칭호 아이콘(프리팹 빌더가 채운다 — aco_icon_rec_supporter)")]
+        public Sprite SupporterIcon;
+        [Tooltip("후원 칭호 색(진주색 — 등급색과 겹치지 않게)")]
+        public Color SupporterColor = new Color(1f, 0.949f, 0.8f, 1f);
+        /// 후원 칭호 ID(저장값 — 바꾸지 않는다)
+        public const string SUPPORTER_TITLE = "supporter";
+
         [Tooltip("보스 칭호 종류별 등급(TierColors 번호): 사냥꾼 동 · 정복자 은 · 단독 정복자 금 · 공략대 하늘")]
         public int[] BossKindTiers = new int[] { 1, 2, 3, 4 };
         public float RefreshInterval = 1f;
@@ -67,6 +77,7 @@ namespace ACO
         private const int CELL_CIC = 5;   // 기록 칸 번호(칸 0~4는 STAT_* 번호와 같다)
         private const int CELL_WSO = 6;
         private const int GROUP_ROLE = 9;   // 전문 분야(강화 분류 모두 최대 · 특수무장 모두 해금)
+        private const int GROUP_SUPPORT = -2;   // 후원(6-451 — 일반 탭 맨 위, 상품 보유)
         private const int GROUP_BOSS = 10;  // 10 + 보스 번호
         private const int ROLE_FIGHTER = 0;
         private const int ROLE_ATTACK = 1;
@@ -112,12 +123,17 @@ namespace ACO
             if (_built) { return; }
             _built = true;
             int bosses = Progress != null ? Progress.GetBossCount() : 0;
-            int n = _defGroup.Length + _roleKeys.Length + bosses * 4;
+            int n = 1 + _defGroup.Length + _roleKeys.Length + bosses * 4;
             _ids = new string[n];
             _group = new int[n];
             _thr = new int[n];
             _tier = new int[n];
             int k = 0;
+            // 후원(6-451): 일반 탭 맨 위
+            _group[k] = GROUP_SUPPORT;
+            _ids[k] = SUPPORTER_TITLE;
+            _tier[k] = 0;
+            k++;
             for (int i = 0; i < _defGroup.Length; i++)
             {
                 int g = _defGroup[i];
@@ -184,6 +200,16 @@ namespace ACO
             Refresh();
         }
 
+        /// 후원 자판기가 부른다(내 구매 확인 · 만료 · 구매 정보 불러옴): 칭호 해금 표시를 다시 그린다.
+        public void ForceRefresh()
+        {
+            _shownVersion = -1;
+            _timer = 0f;
+        }
+
+        /// 후원 줄을 보인다(후원 자판기에 상품 · 리스팅이 연결됨).
+        private bool SupportShown() { return Supporter != null && Supporter.IsReady(); }
+
         // 근처일 때만 다시 그린다(2026-11-30 — 비행 중에도 저장 버전이 오를 때마다(비행 시간 · 지원 쿨다운 · 크레딧) 격납고 패널들이 한 프레임에 한꺼번에
         // 다시 그려 끊겼다). 멀리 있는 동안 바뀐 것은 돌아와 NEAR_DISTANCE 안에 들면(1초 안에) 그린다.
         private const float NEAR_DISTANCE = 40f;
@@ -205,6 +231,7 @@ namespace ACO
         {
             if (Progress == null || i < 0 || i >= _ids.Length) { return false; }
             int g = _group[i];
+            if (g == GROUP_SUPPORT) { return Supporter != null && Supporter.IsSupporter(Networking.LocalPlayer); }
             if (g == GROUP_ROLE) { RoleProgress(_thr[i]); return _roleNeed > 0 && _roleHave >= _roleNeed; }
             if (g >= GROUP_BOSS)
             {
@@ -275,6 +302,7 @@ namespace ACO
             if (Progress == null || !Progress.IsRestored()) { return; }
             string id = Progress.GetTitleId();
             if (id.Length == 0) { return; }
+            if (id == SUPPORTER_TITLE) { return; }   // 후원 칭호는 만료 이벤트 때만 푼다(ACO_SupporterBoard — 구매 정보를 불러오는 중에 잘못 풀리지 않게)
             if (!IsEarned(IndexOf(id))) { Progress.SetTitle(""); Debug.Log("[ACO] 칭호 장착을 풀었습니다(조건이 맞지 않음): " + id); }
         }
 
@@ -362,7 +390,7 @@ namespace ACO
             if (TitleIcon)
             {
                 TitleIcon.enabled = equipped >= 0;
-                if (equipped >= 0) { TitleIcon.sprite = IconOf(equipped); TitleIcon.color = TierColor(_tier[equipped]); }
+                if (equipped >= 0) { TitleIcon.sprite = IconOf(equipped); TitleIcon.color = EntryColor(equipped); }
             }
             if (Rows == null) { return; }
 
@@ -372,13 +400,16 @@ namespace ACO
             {
                 int g = _group[i];
                 if ((g >= GROUP_BOSS) != (_tab == TAB_BOSS)) { continue; }   // 이 탭의 칭호만
+                if (g == GROUP_SUPPORT && !SupportShown()) { continue; }   // 상품이 아직 없으면 못 얻는 칭호를 보이지 않는다
                 bool unseen = IsUnseenBoss(i);
                 if (g != lastGroup)
                 {
                     lastGroup = g;
                     string head = g >= GROUP_BOSS ? (unseen ? "???" : T("title.boss." + Progress.GetBossId(g - GROUP_BOSS), "BOSS"))
-                        : (g == GROUP_ROLE ? T("title.cat.role", "SPECIALTY") : T("title.cat." + _groupKeys[g], _groupKeys[g].ToUpper()));
-                    SetRow(row++, -1, "<color=#FFD15C>" + head + "</color>", "", "", _backHeader, GroupIcon(g), unseen ? TierColor(0) : new Color(1f, 0.82f, 0.36f, 1f));
+                        : (g == GROUP_SUPPORT ? T("title.cat.supporter", "SUPPORTER")
+                        : (g == GROUP_ROLE ? T("title.cat.role", "SPECIALTY") : T("title.cat." + _groupKeys[g], _groupKeys[g].ToUpper())));
+                    SetRow(row++, -1, "<color=#FFD15C>" + head + "</color>", "", "", _backHeader, GroupIcon(g),
+                        unseen ? TierColor(0) : (g == GROUP_SUPPORT ? SupporterColor : new Color(1f, 0.82f, 0.36f, 1f)));
                     if (row >= Rows.Length) { break; }
                 }
                 bool earned = IsEarned(i);
@@ -387,7 +418,7 @@ namespace ACO
                 string cond = unseen ? "???" : CondText(i);
                 SetRow(row++, i, "<color=" + color + ">" + (i == equipped ? "* " : "") + name + "</color>",
                     "<color=" + color + ">" + ProgressText(i, earned) + "</color>", cond, i == equipped ? _backEquipped : _backPlain,
-                    IconOf(i), earned && !unseen ? TierColor(_tier[i]) : TierColor(0));
+                    IconOf(i), earned && !unseen ? EntryColor(i) : TierColor(0));
             }
             for (int r = row; r < Rows.Length; r++)
             {
@@ -423,8 +454,9 @@ namespace ACO
             if (i < 0) { return ""; }
             int g = _group[i];
             string icon = g >= GROUP_BOSS ? _kindIconNames[Mathf.Clamp(_thr[i], 0, _kindIconNames.Length - 1)]
-                : (g == GROUP_ROLE ? _roleIconNames[Mathf.Clamp(_thr[i], 0, _roleIconNames.Length - 1)] : _groupIconNames[g]);
-            return "<color=" + Hex(TierColor(_tier[i])) + "><sprite name=\"" + icon + "\" tint=1></color> ";
+                : (g == GROUP_SUPPORT ? "rec_supporter"
+                : (g == GROUP_ROLE ? _roleIconNames[Mathf.Clamp(_thr[i], 0, _roleIconNames.Length - 1)] : _groupIconNames[g]));
+            return "<color=" + Hex(EntryColor(i)) + "><sprite name=\"" + icon + "\" tint=1></color> ";
         }
 
         /// 색 → "#RRGGBB"(ColorUtility는 Udon에 없다).
@@ -442,10 +474,14 @@ namespace ACO
             return GroupIcon(g);
         }
 
+        /// 칭호 색: 후원 = 진주색, 그 밖에는 등급 색.
+        private Color EntryColor(int i) { return _group[i] == GROUP_SUPPORT ? SupporterColor : TierColor(_tier[i]); }
+
         /// 분류 아이콘(보스는 모두 왕관).
         private Sprite GroupIcon(int g)
         {
             if (g == GROUP_ROLE) { return RoleHeaderIcon; }
+            if (g == GROUP_SUPPORT) { return SupporterIcon; }
             if (GroupIcons == null || GroupIcons.Length == 0) { return null; }
             int k = g >= GROUP_BOSS ? 7 : (g >= ACO_PlayerProgress.STAT_WSO_KILLS ? g + 1 : g);   // GroupIcons[7] = 보스(왕관), 8 · 9 = 뒷자리
             return k < GroupIcons.Length ? GroupIcons[k] : null;
@@ -468,6 +504,7 @@ namespace ACO
             int g = _group[i];
             if (g >= GROUP_BOSS) { return T("title.cond.boss." + _kindKeys[_thr[i]], _kindKeys[_thr[i]].ToUpper()); }
             if (g == GROUP_ROLE) { return T("title.cond.role." + _roleKeys[_thr[i]], _roleKeys[_thr[i]].ToUpper()); }
+            if (g == GROUP_SUPPORT) { return T("title.cond.supporter", "OWN THE SUPPORTER ITEM (ACO SUPPLY)"); }
             return T("title.cond." + _groupKeys[g], "{0}").Replace("{0}", _thr[i].ToString("N0"));
         }
 
@@ -475,7 +512,7 @@ namespace ACO
         {
             int g = _group[i];
             if (earned) { return "OK"; }
-            if (g >= GROUP_BOSS) { return "-"; }
+            if (g >= GROUP_BOSS || g == GROUP_SUPPORT) { return "-"; }
             if (g == GROUP_ROLE) { RoleProgress(_thr[i]); return _roleHave + " / " + _roleNeed; }
             if (g == ACO_PlayerProgress.STAT_FLIGHT) { return FlightText(StatValue(g)) + " / " + _thr[i] + "h"; }
             return StatValue(g).ToString("N0") + " / " + _thr[i].ToString("N0");

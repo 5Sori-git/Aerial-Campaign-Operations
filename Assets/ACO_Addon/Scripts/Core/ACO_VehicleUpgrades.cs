@@ -113,6 +113,8 @@ namespace ACO
         public GameObject LockTarget;
         [Tooltip("안전지대 안인지 보는 간격(초)")]
         public float SafeCheckInterval = 0.5f;
+        [Tooltip("이 높이(m)보다 낮으면 보관 중(바다 밑 보관 자리 -5000m)으로 보고 락온 마커를 끈다 — 적이 빈 기체를 노리고 항모 위를 맴돌았다(2026-12-05)")]
+        public float StorageBelowY = -1000f;
         private bool _inSafe;
         private bool _safeLoop;
 
@@ -162,7 +164,7 @@ namespace ACO
             }
         }
 
-        /// 모든 클라이언트: 기체가 안전지대 콜라이더(보급 트리거) 안이면 락온 마커를 끈다. 위치는 SAV가 동기화하므로 화면마다 같은 답이 나온다.
+        /// 모든 클라이언트: 기체가 안전지대 콜라이더(보급 트리거) 안이거나 보관 자리(StorageBelowY 아래)면 락온 마커를 끈다. 위치는 SAV가 동기화하므로 화면마다 같은 답이 나온다.
         public void _SafeTick()
         {
             SendCustomEventDelayedSeconds(nameof(_SafeTick), Mathf.Max(SafeCheckInterval, 0.1f));
@@ -180,9 +182,10 @@ namespace ACO
                     if ((z.ClosestPoint(p) - p).sqrMagnitude < 0.01f) { inside = true; }
                 }
             }
-            if (inside == _inSafe && LockTarget.activeSelf == !inside) { return; }
+            bool on = !inside && p.y >= StorageBelowY;   // 보관 자리(바다 밑)도 끈다 — 안전지대 판정(_inSafe)과는 따로
+            if (inside == _inSafe && LockTarget.activeSelf == on) { return; }
             _inSafe = inside;
-            LockTarget.SetActive(!inside);
+            LockTarget.SetActive(on);
         }
 
         public void SFEXT_O_PilotEnter()
@@ -430,6 +433,8 @@ namespace ACO
         /// 칸 코드 배열 그대로(읽기만 — 매 프레임 칸마다 부르면 behaviour 사이 호출이 8번이라 한 번에 받는다). 길이 CREW_SLOTS
         public int[] GetCrewCodes() { return _crewIn; }
         public bool CrewFromPilot() { return _crewInPilot; }
+        /// 이 기체의 후방석 무장이 RIO 피닉스인가(F-14 — 6-415): 조종사 화면의 동료 락온 글자를 PH로.
+        public bool CrewPhoenix() { return Airframe != null && Airframe.RearPhoenix(); }
 
         private bool KeepSpec() { return Progress && Progress.FreeFlight && !_exploded; }
 

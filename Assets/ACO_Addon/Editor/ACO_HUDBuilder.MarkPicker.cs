@@ -76,7 +76,8 @@ public partial class ACO_HUDBuilder
             }
             list.Add(tmp);
         }
-        if (marks.FinTexts != null) { foreach (TextMeshPro x in marks.FinTexts) { if (x != null && x.name.EndsWith(ACO_F35BMarks.Suffix)) { list.Add(x); } } }   // F-35B 판은 남긴다(6-376)
+        // 다른 형식 판(F-35B 6-376 · F-14 6-448 — 예전엔 F-14 판을 버려 Bake 뒤 격납고 미리보기 꼬리 헐넘버가 빈 글자로 남았다)은 남긴다
+        if (marks.FinTexts != null) { foreach (TextMeshPro x in marks.FinTexts) { if (x != null && (x.name.EndsWith(ACO_F35BMarks.Suffix) || x.name.EndsWith(ACO_F14Marks.Suffix))) { list.Add(x); } } }
         bool same = marks.FinTexts != null && marks.FinTexts.Length == list.Count;
         for (int i = 0; same && i < list.Count; i++) { same = marks.FinTexts[i] == list[i]; }
         if (!same)

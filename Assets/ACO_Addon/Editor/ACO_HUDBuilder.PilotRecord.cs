@@ -11,7 +11,7 @@ using ACO;
 public partial class ACO_HUDBuilder
 {
     public const string PilotRecordPrefabName = "ACO_PilotRecord";
-    public const int PilotRecordRows = 80;   // 탭 하나의 목록 줄(6-361 — 일반 57(6-365 뒷자리 칭호 9 + 제목 2 포함) · 보스 60(12종 × 제목 1 + 칭호 4 — 6-382 8294SQ) 중 긴 쪽 + 여유)
+    public const int PilotRecordRows = 80;   // 탭 하나의 목록 줄(6-361 — 일반 57(6-365 뒷자리 칭호 9 + 제목 2 포함) · 보스 65(13종 × 제목 1 + 칭호 4 — 6-407 스칼렛1) 중 긴 쪽 + 여유)
     private const float PilotListTop = 390f;   // 목록 창 위(탭 줄 아래) — 아래는 -790
     private const float PilotRowH = 96f;
 
@@ -68,6 +68,7 @@ public partial class ACO_HUDBuilder
         rec.BossKindIcons = new Sprite[] { LoadIcon("rec_boss_kill"), LoadIcon("rec_boss_s"), LoadIcon("rec_boss_solo"), LoadIcon("rec_boss_party") };
         rec.RoleIcons = new Sprite[] { LoadIcon("tab_sp_aam"), LoadIcon("tab_sp_agm"), LoadIcon("tab_sp_bomb"), LoadIcon("tab_airframe"), LoadIcon("tab_missile"), LoadIcon("rec_role_multirole"), LoadIcon("rec_role_arsenal") };
         rec.RoleHeaderIcon = LoadIcon("upgrade");
+        rec.SupporterIcon = LoadIcon("rec_supporter");   // 후원 칭호(6-451)
 
         // 탭(6-361 — 데칼 스튜디오 탭과 같은 230 × 56, 목록 왼쪽 끝부터): [일반 칭호] [보스 칭호]
         var tabs = new Image[2];

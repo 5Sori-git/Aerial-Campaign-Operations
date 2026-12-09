@@ -440,6 +440,25 @@ public partial class ACO_SetupValidator : EditorWindow
                     ACO_SceneBaker.BakeNeighbors();
                 });
             }
+            // 스칼렛1 페이즈(6-407)
+            ACO_NPCFighterAI scarlet = null;
+            if (gen.Fighters != null) { foreach (ACO_NPCFighterAI f in gen.Fighters) { if (f != null && AceOf(f) != null && AceOf(f).GetAceKind() == ACO_AceBase.KIND_SCARLET) { scarlet = f; break; } } }
+            if (scarlet != null) { Add(g, OK, $"붉은 폭풍 에이스 '{AceOf(scarlet).GetAceName()}'", scarlet); }
+            else if (Object.FindObjectOfType<ACO_PhaseScarlet>(true) != null)
+            {
+                ACO_MissionGenerator genRef = gen;
+                Add(g, WARN, "생성기 풀에 스칼렛1이 없어 스칼렛1 페이즈가 나오지 않습니다 — [고치기]는 NPC_Scarlet을 풀 아래에 놓는다.", gen, () =>
+                {
+                    if (!ACO_PrefabBuilder.Exists(ACO_PrefabBuilder.ScarletPrefab)) { ACO_PrefabBuilder.BuildScarlet(); }
+                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_PrefabBuilder.PathOf(ACO_PrefabBuilder.ScarletPrefab));
+                    if (prefab == null) { return; }
+                    Transform parent = genRef.UnitPoolRoot != null ? genRef.UnitPoolRoot : genRef.transform;
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                    Undo.RegisterCreatedObjectUndo(go, "ACO scarlet");
+                    Selection.activeGameObject = go;
+                    ACO_SceneBaker.BakeNeighbors();
+                });
+            }
             // LUNA 모델(Tools/aco_luna_model.py): 프리팹이 아직 상자 모델이면 다시 만든다 — 풀 검사와 따로(예전엔 else로 묶여 모델이 정상이면 풀에 있어도 "없음"이 떴다)
             GameObject lunaAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_PrefabBuilder.PathOf(ACO_PrefabBuilder.LunaPrefab));
             Transform lunaModel = lunaAsset != null ? lunaAsset.transform.Find("Model") : null;
@@ -562,6 +581,48 @@ public partial class ACO_SetupValidator : EditorWindow
             Add(g, WARN, "F-35B 무장 발사 지점(무장 모형 아래)이 비었습니다 — 무장 모형을 다시 만들면 지워집니다(지금은 예전 공용 지점에서 쏜다). [고치기]는 F-35B 설치를 다시 하고 Bake 한다.", null, () =>
             {
                 ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // F-14(6-411): studio symphony 모델이 있을 때만(유료 · 커밋 안 함)
+        if (!ACO_F14Installer.Installed())
+        {
+            Add(g, WARN, "F-14 모델(Assets/studio_symphony)이 있는데 E형 프리팹에 F-14 형식(6-411)이 없습니다 — [고치기]는 F-14 프로필을 넣고 Bake 한다.", null, () =>
+            {
+                ACO_F14Installer.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (!ACO_F14Installer.WeaponVisCurrent() || !ACO_F14Installer.LaunchPointsOk() || !ACO_F14Installer.MissilesOk() || !ACO_F14Installer.PanelOk() || !ACO_PhoenixInstaller.Installed() || !ACO_F14Installer.GearDefaultOk() || !ACO_F14Installer.LightsOk() || !ACO_F14Installer.ProbeLayerOk() || !ACO_F14Installer.GaugesOk())
+        {
+            Add(g, WARN, "F-14 무장 모형 · 발사 지점 · AIM-54 탄 프리팹 · 앞 계기판 메시(왼쪽 MFD) · RIO 피닉스(6-415 — 무장 · 스코프 45° · 유도 원 · 커서 속도, 6-443 속도) · 기어 처음 자세 · 충돌방지등(6-416) · 엔진 RPM · 연료계(6-440) 중 하나가 예전 판이거나 비었습니다(E 무장 모형을 다시 만들었거나 예전 설치) — [고치기]는 F-14 설치를 다시 하고 Bake 한다.", null, () =>
+            {
+                ACO_F14Installer.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 위치등 · 충돌방지 섬광 모양(6-419): 모든 형식 공용 등이 SAV star 재질 · 크기 2/4인가
+        if (!ACO_AirframeInstaller.NavLightsUnified())
+        {
+            Add(g, WARN, "E형 프리팹의 위치등 · 충돌방지 섬광이 예전 모양(Default-Particle)입니다(6-419) — [고치기]는 star 재질 · 크기로 맞추고 F-14 섬광을 다시 만든 뒤 Bake 한다.", null, () =>
+            {
+                GameObject root = PrefabUtility.LoadPrefabContents(ACO_AirframeInstaller.EPath);
+                try
+                {
+                    var ent = root.GetComponentInChildren<SaccFlightAndVehicles.SaccEntity>(true);
+                    if (ent != null) { ACO_AirframeInstaller.UnifyNavLights(ent.transform); PrefabUtility.SaveAsPrefabAsset(root, ACO_AirframeInstaller.EPath); }
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+                if (ACO_F14Installer.ModelAvailable() && ACO_F14Installer.HasProfile()) { ACO_F14Installer.Install(); }
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 대지 카메라 화면(SAV AtGScreen · AtGCam): ACO에는 쓰는 무장이 없다 — 켜진 카메라가 조종석에서 계속 그리기만 한다(2026-12-06 지움)
+        if (ACO_AirframeInstaller.HasAtG())
+        {
+            Add(g, WARN, "E형 프리팹에 쓰지 않는 대지 카메라 화면(AtGScreen · AtGCam)이 남아 있습니다 — [고치기]는 지우고 공용 부품 목록에서 빼고 Bake 한다.", null, () =>
+            {
+                ACO_AirframeInstaller.RemoveAtGFromPrefab();
                 ACO_SceneBaker.BakeNeighbors();
             });
         }
@@ -835,6 +896,11 @@ public partial class ACO_SetupValidator : EditorWindow
             {
                 Add(g, WARN, "HYDRA 페이즈(6-359)의 연결이 비어 있습니다(모항 방어 · 게임 진행 · 생성기의 폭격기 2기 · 미사일 풀) — 유닛 풀에 NPC_Hydra 2기가 있는지 보고 Bake 하세요.", hydraPhase);
             }
+            if (!ACO_PhaseModuleSetup.HydraStartOk(hydraPhase))
+            {
+                ACO_PhaseHydra hs = hydraPhase;
+                Add(g, WARN, "HYDRA 페이즈 시작 대사가 비어 있어 공통 기본 대사가 먼저 나옵니다(6-446) — [고치기]가 AWACS 등장 대사(음성 Hydra_L01)를 시작 대사로 옮기고 대사 표의 같은 줄을 끕니다. 고친 뒤 씬 저장.", hydraPhase, () => ACO_PhaseModuleSetup.ApplyHydraStart(hs));
+            }
         }
         if (map != null && map.MapRoot != null && map.MapRoot.Find(ACO_RadarBuilder.TacticalNorthName) == null)
         {
@@ -921,6 +987,20 @@ public partial class ACO_SetupValidator : EditorWindow
         if (FindOne<ACO_PilotRecord>() == null)
         {
             Add(g, WARN, "조종사 기록판(6-341 — 내 기록 · 칭호 장착 · 칭호 목록)이 없습니다. [고치기] = 선원실 업데이트 노트 보드 옆 사물함에 놓기(뒤에 Bake).", null, PlacePilotRecord);
+        }
+        if (FindOne<ACO_SupporterBoard>() == null)
+        {
+            Add(g, WARN, "후원 자판기 화면(6-451 — 후원자 목록 · 수 · 빨간 버튼 = 스토어)이 없습니다. [고치기] = 복도 자판기 자리에 놓기(뒤에 Bake).", null, ACO_SceneBaker.CreateSupporterBoard);
+        }
+        else if (ACO_SceneBaker.SupporterBoardMisplaced(FindOne<ACO_SupporterBoard>()))
+        {
+            Add(g, WARN, "후원 자판기 화면이 복도 자판기 자리(함내 레이아웃)에서 벗어났습니다. [고치기] = 자판기 화면 자리로 옮기기.", FindOne<ACO_SupporterBoard>(), () =>
+            {
+                ACO_SupporterBoard sb = FindOne<ACO_SupporterBoard>();
+                Transform interior = null;
+                foreach (Transform t in Object.FindObjectsOfType<Transform>(true)) { if (t.name == ACO_InteriorBuilder.PrefabName) { interior = t; break; } }
+                if (sb != null && interior != null) { ACO_SceneBaker.PlaceSupporterBoard(sb.transform, interior); EditorSceneManager.MarkSceneDirty(sb.gameObject.scene); }
+            });
         }
         if (FindOne<ACO_PilotTag>() == null)
         {

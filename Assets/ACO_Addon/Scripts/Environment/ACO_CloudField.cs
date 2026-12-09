@@ -147,6 +147,8 @@ namespace ACO
 
         void Start()
         {
+            _deckB = DeckBottom;
+            _deckT = DeckTop;
             _baseDensity = RenderSettings.fogDensity;
             _baseColor = RenderSettings.fogColor;
             _clearDensity = _baseDensity;
@@ -225,8 +227,8 @@ namespace ACO
             if (SkyFog) { SkyFog.transform.position = head; }
             if (CloudVeil && CloudVeil.gameObject.activeSelf) { CloudVeil.transform.position = head; }
             if (CloudVolume && CloudVolume.gameObject.activeSelf) { CloudVolume.transform.position = head; }
-            FollowPlane(DeckBottomRenderer, head, DeckBottom);
-            FollowPlane(DeckTopRenderer, head, DeckTop);
+            FollowPlane(DeckBottomRenderer, head, _deckB);
+            FollowPlane(DeckTopRenderer, head, _deckT);
             FollowPlane(FogTopRenderer, head, FogLayerTop);
         }
 
@@ -252,7 +254,7 @@ namespace ACO
                 // 층 윗면보다 낮은 뭉게구름을 숨긴다 — 고도가 겹치면 층의 부드러운 경계로 윤곽이 비친다
                 if (_material)
                 {
-                    _material.SetFloat("_HideBelow", DeckTop);
+                    _material.SetFloat("_HideBelow", _deckT);
                     _material.SetFloat("_HideAmount", _deckFade);
                 }
                 ApplyCloudLight();
@@ -276,11 +278,11 @@ namespace ACO
             float edgeSpan = Mathf.Max(edgeOut + Mathf.Max(LayerEdgeInside, 0f), 1f);
             if (_deckFade > 0f)
             {
-                float enter = Smooth01((y - (DeckBottom - edgeOut)) / edgeSpan);
-                float leave = Smooth01(((DeckTop + edgeOut) - y) / edgeSpan);
+                float enter = Smooth01((y - (_deckB - edgeOut)) / edgeSpan);
+                float leave = Smooth01(((_deckT + edgeOut) - y) / edgeSpan);
                 _deckIn = _deckFade * enter * leave;
                 // 체적 층은 층 전체를 지나는 동안 맑은 공기로 넘어간다(판이 있을 때는 윗면 둘레에서)
-                float above = Volumetric() ? Smooth01((y - DeckBottom) / Mathf.Max(DeckTop - DeckBottom, 1f)) : Smooth01((y - (DeckTop + edgeOut - edgeSpan)) / edgeSpan);
+                float above = Volumetric() ? Smooth01((y - _deckB) / Mathf.Max(_deckT - _deckB, 1f)) : Smooth01((y - (_deckT + edgeOut - edgeSpan)) / edgeSpan);
                 _layerAbove = Mathf.Max(_layerAbove, _deckFade * above);
             }
             if (_fogFade > 0f)
@@ -333,14 +335,14 @@ namespace ACO
             {
                 _volumeLayer = layer;
                 bool deck = layer == LAYER_DECK;
-                _volumeMat.SetFloat("_SlabBottom", deck ? DeckBottom : -10f);
-                _volumeMat.SetFloat("_SlabTop", deck ? DeckTop : FogLayerTop);
+                _volumeMat.SetFloat("_SlabBottom", deck ? _deckB : -10f);
+                _volumeMat.SetFloat("_SlabTop", deck ? _deckT : FogLayerTop);
                 _volumeMat.SetFloat("_Density", deck ? DeckVolumeDensity : FogVolumeDensity);
-                VRCShader.SetGlobalFloat(_idFogBottom, deck ? DeckBottom : -10f);
-                VRCShader.SetGlobalFloat(_idFogTop, deck ? DeckTop : FogLayerTop);
+                VRCShader.SetGlobalFloat(_idFogBottom, deck ? _deckB : -10f);
+                VRCShader.SetGlobalFloat(_idFogTop, deck ? _deckT : FogLayerTop);
                 VRCShader.SetGlobalFloat(_idFogDensity, (deck ? DeckVolumeDensity : FogVolumeDensity) * PARTICLE_FOG_BOOST);
-                _volumeMat.SetColor("_TopColor", deck ? DeckTopColor : FogTopColor);
-                _volumeMat.SetColor("_BottomColor", deck ? DeckUnderColor : FogUnderColor);
+                _volumeMat.SetColor("_TopColor", deck ? Red(DeckTopColor, RedDeckTopColor) : FogTopColor);
+                _volumeMat.SetColor("_BottomColor", deck ? Red(DeckUnderColor, RedDeckColor) : FogUnderColor);
             }
             if (fade != _volumeFade)
             {
@@ -425,12 +427,12 @@ namespace ACO
             float density = Mathf.Lerp(_baseDensity, _clearDensity, _layerAbove);
             Color color = Color.Lerp(_baseColor, _clearColor, _layerAbove);
             float layerFog = Volumetric() ? VolumeGlobalFog : 1f;
-            if (_deckIn > 0f) { density = Mathf.Lerp(density, DeckFogDensity, _deckIn * layerFog); color = Color.Lerp(color, DeckFogColor, _deckIn * layerFog); }
+            if (_deckIn > 0f) { density = Mathf.Lerp(density, DeckFogDensity, _deckIn * layerFog); color = Color.Lerp(color, Red(DeckFogColor, RedDeckFogColor), _deckIn * layerFog); }
             if (_fogIn > 0f) { density = Mathf.Lerp(density, FogLayerDensity, _fogIn * layerFog); color = Color.Lerp(color, FogLayerColor, _fogIn * layerFog); }
             float t = _inside * _inside * (3f - 2f * _inside);
-            if (t > 0f) { density = Mathf.Lerp(density, InsideFogDensity, t); color = Color.Lerp(color, InsideFogColor, t); }
+            if (t > 0f) { density = Mathf.Lerp(density, InsideFogDensity, t); color = Color.Lerp(color, Red(InsideFogColor, RedDeckFogColor), t); }
             // 번개 섬광: 안개(먼 곳·하늘 안개 돔)도 잠깐 밝게 — 물속은 받지 않는다
-            if (_flash > 0f) { color = Color.Lerp(color, FlashFogColor, Mathf.Clamp01(_flash) * FlashFogAmount); }
+            if (_flash > 0f) { color = Color.Lerp(color, Red(FlashFogColor, RedFlashColor), Mathf.Clamp01(_flash) * FlashFogAmount); }
             if (_underwater > 0f && !_viewerOn)
             {
                 density = Mathf.Lerp(density, _underwaterDensity, _underwater);
@@ -494,7 +496,7 @@ namespace ACO
         {
             if (!_hasHead || Clouds == null || CloudCoreCenters == null || CloudCoreExtents == null) { return 0f; }
             Vector3 head = _fogPos;
-            if (_deckFade > 0.5f && head.y < DeckTop) { return 0f; }   // 이 높이의 뭉게구름은 숨겨져 있다(층 안은 층 안개가 맡는다)
+            if (_deckFade > 0.5f && head.y < _deckT) { return 0f; }   // 이 높이의 뭉게구름은 숨겨져 있다(층 안은 층 안개가 맡는다)
             float best = 0f;
             int n = Mathf.Min(Clouds.Length, Mathf.Min(CloudCoreCenters.Length, CloudCoreExtents.Length));
             float span = Mathf.Max(FogOuter - FogInner, 0.01f);
@@ -593,5 +595,79 @@ namespace ACO
         }
 
         public int GetLayer() { return _layer; }
+
+        // ───────────── 붉은 폭풍 (6-407 — 날씨가 SetRed로 넣는다) ─────────────
+
+        [Header("붉은 폭풍 (6-407 — ACO_Weather.SetRedStorm)")]
+        [Tooltip("폭풍 뭉게구름 색(셰이더 _StormColor 대신)")]
+        public Color RedStormColor = new Color(0.42f, 0.08f, 0.06f, 1f);
+        [Tooltip("번개 · 섬광 빛 색")]
+        public Color RedFlashColor = new Color(1f, 0.28f, 0.16f, 1f);
+        [Tooltip("비구름층 아래(천장) 색 · 얼룩 색")]
+        public Color RedDeckColor = new Color(0.5f, 0.12f, 0.09f, 1f);
+        public Color RedDeckShade = new Color(0.3f, 0.05f, 0.04f, 1f);
+        [Tooltip("비구름층 윗면(위에서 본 구름바다) 색")]
+        public Color RedDeckTopColor = new Color(0.9f, 0.52f, 0.46f, 1f);
+        [Tooltip("층 속 · 구름 속 안개 색")]
+        public Color RedDeckFogColor = new Color(0.42f, 0.09f, 0.07f, 1f);
+        [Tooltip("붉은 폭풍의 비구름층 높이(m) — 싸우는 공간 전체가 구름 아래, 윗면은 상승으로 못 넘게(추력이 거의 없는 높이). 뭉게구름은 층 윗면 아래라 모두 숨는다")]
+        public float RedDeckBottom = 14000f;
+        public float RedDeckTop = 18000f;
+
+        private float _deckB = 1300f;   // 지금 비구름층 아랫면 · 윗면(붉은 정도로 DeckBottom~RedDeckBottom 사이)
+        private float _deckT = 1800f;
+
+        /// 지금 비구름층 아랫면 · 윗면(붉은 폭풍이면 높다) — 번개가 쓴다.
+        public float GetDeckBottom() { return _deckB; }
+        public float GetDeckTop() { return _deckT; }
+
+        private float _red;
+        private bool _redBaseRead;
+        private Color _bPuffStorm, _bPuffFlash, _bDeckColor, _bDeckShade, _bDeckFlash, _bTopColor, _bTopShade, _bTopFlash, _bVolFlash;
+
+        private Color Red(Color c, Color red) { return _red > 0f ? Color.Lerp(c, red, _red) : c; }
+
+        /// 붉은 정도(0 = 원래, 1 = 붉은 폭풍): 구름 · 구름층 · 체적 층 · 층 속 안개 · 섬광 색. 머티리얼 원래 값은 처음 부를 때 읽어 둔다.
+        public void SetRed(float k)
+        {
+            k = Mathf.Clamp01(k);
+            if (!_redBaseRead)
+            {
+                _redBaseRead = true;
+                if (_material) { _bPuffStorm = _material.GetColor("_StormColor"); _bPuffFlash = _material.GetColor("_FlashColor"); }
+                if (_deckBottomMat) { _bDeckColor = _deckBottomMat.GetColor("_Color"); _bDeckShade = _deckBottomMat.GetColor("_ShadeColor"); _bDeckFlash = _deckBottomMat.GetColor("_FlashColor"); }
+                if (_deckTopMat) { _bTopColor = _deckTopMat.GetColor("_Color"); _bTopShade = _deckTopMat.GetColor("_ShadeColor"); _bTopFlash = _deckTopMat.GetColor("_FlashColor"); }
+                if (_volumeMat) { _bVolFlash = _volumeMat.GetColor("_FlashColor"); }
+            }
+            else if (k == _red) { return; }
+            _red = k;
+            _deckB = Mathf.Lerp(DeckBottom, RedDeckBottom, k);
+            _deckT = Mathf.Lerp(DeckTop, RedDeckTop, k);
+            _appliedDeckFade = -1f;   // 뭉게구름 숨김 높이(_HideBelow)를 다시 쓴다
+            if (_material)
+            {
+                _material.SetColor("_StormColor", Color.Lerp(_bPuffStorm, RedStormColor, k));
+                _material.SetColor("_FlashColor", Color.Lerp(_bPuffFlash, RedFlashColor, k));
+            }
+            if (_deckBottomMat)
+            {
+                _deckBottomMat.SetColor("_Color", Color.Lerp(_bDeckColor, RedDeckColor, k));
+                _deckBottomMat.SetColor("_ShadeColor", Color.Lerp(_bDeckShade, RedDeckShade, k));
+                _deckBottomMat.SetColor("_FlashColor", Color.Lerp(_bDeckFlash, RedFlashColor, k));
+            }
+            if (_deckTopMat)
+            {
+                _deckTopMat.SetColor("_Color", Color.Lerp(_bTopColor, RedDeckTopColor, k));
+                _deckTopMat.SetColor("_ShadeColor", Color.Lerp(_bTopShade, RedDeckTopColor * 0.8f, k));
+                _deckTopMat.SetColor("_FlashColor", Color.Lerp(_bTopFlash, RedFlashColor, k));
+            }
+            if (_volumeMat)
+            {
+                _volumeMat.SetColor("_FlashColor", Color.Lerp(_bVolFlash, RedFlashColor, k));
+                _volumeMat.SetFloat("_FarFill", k);   // 층 아래에서 본 먼 하늘도 층으로 채운다(높은 층이 60km 끝에서 끊겨 띠가 보이지 않게)
+            }
+            _volumeLayer = -1;   // 체적 층 위 · 아래 색을 다시 쓴다
+            _fogDirty = true;
+        }
     }
 }

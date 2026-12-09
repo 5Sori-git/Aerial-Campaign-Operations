@@ -168,6 +168,7 @@ namespace ACO
         public void Explode()
         {
             if (!_active || _dead) { return; }
+            if (AI != null && AI.IsAlive()) { return; }   // 6-401: AI가 스폰 직후 지난 0으로 보고 다시 채웠다(AI가 ExplodeOther 앞이라 먼저 판단)
             _dead = true;
             if (Manager) { Manager.OnWingmanDown(_flight); }
         }

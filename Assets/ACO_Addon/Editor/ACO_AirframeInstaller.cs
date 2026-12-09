@@ -76,6 +76,7 @@ public static class ACO_AirframeInstaller
             v.PassengerSeat = ps != null ? ps.gameObject : null;
             v.PassengerCollider = psCol;
             foreach (ACO_VehicleUpgrades up in root.GetComponentsInChildren<ACO_VehicleUpgrades>(true)) { up.Airframe = v; }
+            UnifyNavLights(eRoot);   // 위치등 · 섬광등 모양을 SSY F-14 원본(SAV star)으로 통일(6-419)
             ACO_WsoInstaller.Ensure(root);   // 후방석 미사일(6-362) — 뒷좌석 화면을 다시 만들었으니 입력도 다시 단다
             PrefabUtility.SaveAsPrefabAsset(root, EPath);
             Debug.Log($"[ACO] 기체 형식 스위치를 E형 프리팹에 넣었습니다: F 부품 {fObjs.Count}개(동체 · 캐노피 · 조종석 · 착륙장치 · 좌석 · 뒷자리 좌석 · 뒷좌석 화면), 승객석 F 위치. Bake 하세요.");
@@ -89,6 +90,54 @@ public static class ACO_AirframeInstaller
         // 도장(6-367)이 설치돼 있었으면 다시 굽는다 — F 몸통 · 캐노피 메시를 방금 새로 넣어 마스크가 빠졌다
         GameObject installed = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
         if (installed != null && installed.GetComponentInChildren<ACO_VehiclePaint>(true) != null) { ACO_PaintInstaller.Install(); }
+        // 뒷좌석 화면을 새로 만들었다 — F-14(6-411) 앵커가 옛 화면을 가리키므로 다시 설치
+        if (ACO_F14Installer.ModelAvailable() && ACO_F14Installer.HasProfile()) { ACO_F14Installer.Install(); }
+    }
+
+    // 위치등 · 충돌방지 섬광 모양 통일(6-419 — 사용자 "위치등 텍스쳐가 저게 아니었던 것 같은데 / 다른 기체 파티클도 통일"): Pit-bool E는 Default-Particle(둥근 번짐) 크기 1 · 2,
+    // SSY F-14 원본은 SAV star(별 빛살) 크기 2 · 4. 모든 형식이 같은 공용 등을 쓰므로 재질 · 크기만 SSY 값으로 맞춘다(자리 · 색 · 시간은 그대로)
+    public const string StarMat = "Assets/SaccFlightAndVehicles/AssetFiles/SF-1/Materials/star.mat";
+    public const float NavLightSize = 2f, NavFlashSize = 4f;
+    private static readonly string[] NavLightPaths = { "NavLightL", "NavLightR", "NavLightL (1)", "NavLightR (1)", "NavLightFlashing" };
+
+    public static void UnifyNavLights(Transform eRoot)
+    {
+        Material star = AssetDatabase.LoadAssetAtPath<Material>(StarMat);
+        if (star == null) { Debug.LogWarning($"[ACO] 위치등 재질이 없습니다: {StarMat}"); return; }
+        Transform fx = eRoot.Find("EffectsController/AttachedEffects");
+        if (fx == null) { Debug.LogWarning("[ACO] EffectsController/AttachedEffects를 찾지 못했습니다"); return; }
+        foreach (string n in NavLightPaths)
+        {
+            Transform t = fx.Find(n);
+            ParticleSystem ps = t != null ? t.GetComponent<ParticleSystem>() : null;
+            if (ps == null) { continue; }
+            ParticleSystem.MainModule m = ps.main;
+            m.startSize = n == "NavLightFlashing" ? NavFlashSize : NavLightSize;
+            ParticleSystemRenderer r = t.GetComponent<ParticleSystemRenderer>();
+            if (r != null) { r.sharedMaterial = star; }
+        }
+    }
+
+    /// Setup Check: 공용 위치등 · 섬광등이 star 재질 · 통일 크기인가(6-419)
+    public static bool NavLightsUnified()
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        Material star = AssetDatabase.LoadAssetAtPath<Material>(StarMat);
+        if (asset == null || star == null) { return true; }
+        var entity = asset.GetComponentInChildren<SaccFlightAndVehicles.SaccEntity>(true);
+        Transform fx = entity != null ? entity.transform.Find("EffectsController/AttachedEffects") : null;
+        if (fx == null) { return true; }
+        foreach (string n in NavLightPaths)
+        {
+            Transform t = fx.Find(n);
+            if (t == null) { continue; }
+            ParticleSystemRenderer r = t.GetComponent<ParticleSystemRenderer>();
+            ParticleSystem ps = t.GetComponent<ParticleSystem>();
+            if (r == null || ps == null) { continue; }
+            float want = n == "NavLightFlashing" ? NavFlashSize : NavLightSize;
+            if (r.sharedMaterial != star || Mathf.Abs(ps.main.startSize.constant - want) > 0.01f) { return false; }
+        }
+        return true;
     }
 
     /// 기체 형식 N종 틀(6-373): 스위치 아래 Profile_E · Profile_F(ACO_AirframeProfile)를 만들거나 다시 맞추고 부품 묶음을 넣는다. 옛 EObjects · FObjects는 비운다.
@@ -131,7 +180,15 @@ public static class ACO_AirframeInstaller
             p.TraitKeys = new[] { "shop.aircraft.trait.rearseat", "shop.aircraft.trait.thickarmor", "shop.aircraft.trait.sluggish" };
             p.TraitFallbacks = new[] { "REAR-SEAT WEAPONS", "THICK ARMOR", "SLUGGISH HANDLING" };
             p.TraitKinds = new[] { 1, 1, 2 };
-            p.TraitHelp = new[] { -1, -1, -1 };
+            p.TraitHelp = new[] { ACO_Shop.HELP_WSO, -1, -1 };   // 후방석 무장 줄 '?' = 후방석 미사일 도움말(6-435)
+        }
+        else if (id == 3)
+        {
+            // F-14(6-411): 후방석 장거리 미사일(피닉스 6-415 — 6-435에서 '2인승' 대신, '?' = 피닉스 도움말), 빠른 가속 · 높은 최고 속도, 둔한 기동
+            p.TraitKeys = new[] { "shop.aircraft.trait.rearlrm", "shop.aircraft.trait.fastaccel", "shop.aircraft.trait.sluggish" };
+            p.TraitFallbacks = new[] { "REAR-SEAT PHOENIX", "FAST ACCELERATION · HIGH TOP SPEED", "SLUGGISH HANDLING" };
+            p.TraitKinds = new[] { 1, 1, 2 };
+            p.TraitHelp = new[] { ACO_Shop.HELP_PHOENIX, -1, -1 };
         }
         else if (id == 2)
         {
@@ -146,6 +203,90 @@ public static class ACO_AirframeInstaller
             p.TraitFallbacks = new[] { "STANDARD AIRFRAME", "BALANCED PERFORMANCE" };
             p.TraitKinds = new[] { 0, 1 };
             p.TraitHelp = new[] { -1, -1 };
+        }
+    }
+
+    // 대지 카메라 화면(SAV AtGScreen · AtGCam): ACO에는 이 카메라를 쓰는 대지 무장이 없다(2026-12-06 사용자 "sav카메라쓰는 대지무기는 안쓰니까 삭제해도돼" — E · F · F-35B · F-14 모두)
+    private static readonly string[] AtGNames = { "AtGScreen", "AtGCam" };
+
+    /// E 프리팹에 대지 카메라 화면이 남았는가(Setup Check).
+    public static bool HasAtG()
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(EPath);
+        return asset != null && asset.GetComponentsInChildren<Transform>(true).Any(t => AtGNames.Contains(t.name));
+    }
+
+    /// 대지 카메라 화면 · 카메라를 지우고 공용 부품 · 앵커 목록에서 뺀다(여러 번 불러도 같은 결과). 지운 개수.
+    public static int RemoveAtG(GameObject root)
+    {
+        int n = 0;
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true).Where(x => AtGNames.Contains(x.name)).ToArray())
+        {
+            if (t == null) { continue; }   // 부모째 지워진 것
+            Object.DestroyImmediate(t.gameObject);
+            n++;
+        }
+        ACO_AirframeVariant v = root.GetComponentInChildren<ACO_AirframeVariant>(true);
+        if (v != null) { PruneSharedParts(v); }
+        return n;
+    }
+
+    /// 사라진 공용 부품을 목록에서 빼고, 모든 형식의 앵커 배열을 같은 순서로 줄인다(빠진 자리의 앵커 오브젝트도 지운다).
+    public static void PruneSharedParts(ACO_AirframeVariant v)
+    {
+        Transform[] sp = v.SharedParts ?? new Transform[0];
+        List<int> keep = Enumerable.Range(0, sp.Length).Where(i => sp[i] != null).ToList();
+        if (keep.Count == sp.Length) { return; }
+        foreach (ACO_AirframeProfile p in v.Profiles ?? new ACO_AirframeProfile[0])
+        {
+            if (p == null || p.Anchors == null || p.Anchors.Length != sp.Length) { continue; }
+            for (int i = 0; i < sp.Length; i++) { if (!keep.Contains(i) && p.Anchors[i] != null) { Object.DestroyImmediate(p.Anchors[i].gameObject); } }
+            p.Anchors = keep.Select(i => p.Anchors[i]).ToArray();
+            UdonSharpEditorUtility.CopyProxyToUdon(p);
+        }
+        v.SharedParts = keep.Select(i => sp[i]).ToArray();
+        UdonSharpEditorUtility.CopyProxyToUdon(v);
+    }
+
+    [MenuItem("ACO/Airframe Variant/Remove AtG Screen")]
+    public static void RemoveAtGFromPrefab()
+    {
+        if (EditorApplication.isPlaying) { Debug.LogError("[ACO] 대지 카메라 화면: 플레이 중에는 고치지 않습니다."); return; }
+        GameObject root = PrefabUtility.LoadPrefabContents(EPath);
+        int n;
+        try
+        {
+            n = RemoveAtG(root);
+            if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, EPath); }
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        Debug.Log($"[ACO] 대지 카메라 화면(AtGScreen · AtGCam) {n}개를 E 프리팹에서 지웠습니다.");
+    }
+
+    /// 형식 p의 공용 부품 · 앵커를 넣는다(6-411): 다른 형식이 앵커를 둔 부품은 목록에 남기고, 모든 형식의 앵커 배열을 새 목록 순서로 다시 맞춘다
+    /// (앵커가 하나도 없던 형식 — E · F — 는 빈 배열 그대로). parts는 p의 부품(부모가 자식보다 앞 — 형식 전환 때 그 순서로 옮긴다).
+    public static void SetProfileAnchors(ACO_AirframeVariant v, ACO_AirframeProfile p, List<Transform> parts, Dictionary<Transform, Transform> anchorFor)
+    {
+        Transform[] old = v.SharedParts ?? new Transform[0];
+        var others = new List<(ACO_AirframeProfile q, Dictionary<Transform, Transform> map)>();
+        foreach (ACO_AirframeProfile q in v.Profiles ?? new ACO_AirframeProfile[0])
+        {
+            if (q == null || q == p) { continue; }
+            var map = new Dictionary<Transform, Transform>();
+            if (q.Anchors != null && q.Anchors.Length == old.Length)
+            {
+                for (int i = 0; i < old.Length; i++) { if (old[i] != null && q.Anchors[i] != null) { map[old[i]] = q.Anchors[i]; } }
+            }
+            others.Add((q, map));
+        }
+        var list = new List<Transform>(parts.Where(t => t != null).Distinct());
+        foreach (Transform t in old) { if (t != null && !list.Contains(t) && others.Any(o => o.map.ContainsKey(t))) { list.Add(t); } }
+        v.SharedParts = list.ToArray();
+        p.Anchors = list.Select(t => anchorFor.TryGetValue(t, out Transform a) ? a : null).ToArray();
+        foreach (var o in others)
+        {
+            o.q.Anchors = o.map.Count == 0 ? new Transform[0] : list.Select(t => o.map.TryGetValue(t, out Transform a) ? a : null).ToArray();
+            UdonSharpEditorUtility.CopyProxyToUdon(o.q);
         }
     }
 
@@ -312,6 +453,8 @@ public static class ACO_AirframeInstaller
         }
         finally { PrefabUtility.UnloadPrefabContents(root); }
         AssetDatabase.SaveAssets();
+        // F-14(6-411)는 뒷좌석 화면 조각을 앵커로 옮긴다 — 화면을 새로 만들었으니 다시 설치(설치돼 있을 때만)
+        if (ACO_F14Installer.ModelAvailable() && ACO_F14Installer.HasProfile()) { ACO_F14Installer.Install(); }
     }
 
     /// 뒷좌석 화면에 전방 카메라(6-363)가 있고 설정(깊이 · 거리 · 레이어)이 지금 것인가(Setup Check). 기체 형식이 없으면 해당 없음(true).

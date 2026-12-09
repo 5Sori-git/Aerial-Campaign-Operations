@@ -278,6 +278,59 @@ public partial class ACO_SceneBaker
         }
     }
 
+    /// 스칼렛1 ↔ 같은 기체의 AI(AI.Ace), 무전 · 내 기체(레이더 접촉 — 궤적 · 화구 피해 판정). 레일건 런처가 쏠 때 에이스를 부르게(ShotListener).
+    private static void BakeScarlet()
+    {
+        ACO_Chatter chatter = Object.FindObjectOfType<ACO_Chatter>(true);
+        ACO_RadarContacts contacts = Object.FindObjectOfType<ACO_RadarContacts>(true);
+        var generators = new List<ACO_MissionGenerator>();
+        var aces = new List<ACO_ScarletAce>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            generators.AddRange(root.GetComponentsInChildren<ACO_MissionGenerator>(true));
+            aces.AddRange(root.GetComponentsInChildren<ACO_ScarletAce>(true));
+        }
+        foreach (ACO_ScarletAce ace in aces)
+        {
+            ACO_NPCFighterAI ai = ace.GetComponentInParent<ACO_NPCFighterAI>(true);
+            if (ai == null) { Debug.LogWarning($"[ACO] 스칼렛1 '{ace.name}'이 NPC 전투기(ACO_NPCFighterAI) 안에 있지 않습니다.", ace); continue; }
+            if (ai.Ace != ace) { ai.Ace = ace; MarkChanged(ai); }
+            if (ai.MissileLauncher != null && ai.MissileLauncher.ShotListener != ace) { ai.MissileLauncher.ShotListener = ace; MarkChanged(ai.MissileLauncher); }
+            if (ace.AI != ai || ace.Chatter != chatter || ace.Contacts != contacts)
+            {
+                ace.AI = ai;
+                ace.Chatter = chatter;
+                ace.Contacts = contacts;
+                MarkChanged(ace);
+            }
+            bool pooled = false;
+            foreach (ACO_MissionGenerator g in generators) { if (g.Fighters != null && System.Array.IndexOf(g.Fighters, ai) >= 0) { pooled = true; } }
+            if (!pooled) { Debug.LogWarning($"[ACO] 스칼렛1 '{ai.name}'이 미션 생성기 풀(Fighters)에 없습니다 — 생성기의 UnitPoolRoot 아래로 옮기세요(스칼렛1 페이즈가 안 나온다).", ai); }
+        }
+        // 페이즈 ↔ 무전 · 등장 연출(6-407 2단계) ↔ 페이즈 · 날씨 · 구름
+        ACO_PhaseScarlet phase = Object.FindObjectOfType<ACO_PhaseScarlet>(true);
+        if (phase == null) { return; }
+        if (phase.Chatter != chatter) { phase.Chatter = chatter; MarkChanged(phase); }
+        ACO_ScarletIntro intro = phase.Intro != null ? phase.Intro : phase.GetComponentInChildren<ACO_ScarletIntro>(true);
+        if (phase.Intro != intro) { phase.Intro = intro; MarkChanged(phase); }
+        if (intro == null) { Debug.LogWarning("[ACO] 스칼렛1 페이즈에 등장 연출(ScarletIntro)이 없습니다 — Setup Check [고치기].", phase); return; }
+        ACO_Weather weather = Object.FindObjectOfType<ACO_Weather>(true);
+        ACO_CloudField clouds = Object.FindObjectOfType<ACO_CloudField>(true);
+        ACO_InteriorZone interior = Object.FindObjectOfType<ACO_InteriorZone>(true);
+        ACO_SpectatorCam spectator = Object.FindObjectOfType<ACO_SpectatorCam>(true);
+        if (intro.Phase != phase || intro.Weather != weather || intro.Clouds != clouds || intro.Interior != interior || intro.Spectator != spectator)
+        {
+            intro.Phase = phase;
+            intro.Weather = weather;
+            intro.Clouds = clouds;
+            intro.Interior = interior;      // 함내면 내 화면 화이트아웃 끔(2026-12-05)
+            intro.Spectator = spectator;    // 관전 카메라 화이트아웃 구
+            MarkChanged(intro);
+        }
+        if (spectator != null && spectator.WhiteoutSphere == null) { Debug.LogWarning("[ACO] 관전 패널에 화이트아웃 구(SpectatorWhiteout)가 없습니다 — 관전 화면에 스칼렛1 화이트아웃이 안 나옵니다. Setup Check에서 관전 패널을 다시 만드세요.", spectator); }
+        if (weather == null) { Debug.LogWarning("[ACO] 날씨(ACO_Weather)가 없어 스칼렛1 붉은 폭풍이 켜지지 않습니다.", phase); }
+    }
+
     /// CIWS 미사일 요격: 요격 CIWS 목록(InterceptProtectLayers가 있는 것)을 모든 무장·NPC 런처에 굽는다. 요격 수치는 ACO_PrefabTuning이 프리팹에 넣는다.
     private static void BakeCiws()
     {
@@ -444,6 +497,8 @@ public partial class ACO_SceneBaker
         if (poolRoot.GetComponentInChildren<ACO_Submarine>(true) == null) { missing.Add(ACO_PrefabBuilder.SubmarinePrefab); }
         int hydras = poolRoot.GetComponentsInChildren<ACO_HydraBomber>(true).Length;
         for (int i = hydras; i < 2; i++) { missing.Add(ACO_PrefabBuilder.HydraPrefab); }
+        // C.K.W(6-408): 모델(HZI SOLG — 유료, 저장소에 없다)이 있을 때만
+        if (poolRoot.GetComponentInChildren<ACO_Ckw>(true) == null && AssetDatabase.LoadAssetAtPath<GameObject>(ACO_PrefabBuilder.CkwFbx) != null) { missing.Add(ACO_PrefabBuilder.CkwPrefab); }
         return missing;
     }
 
@@ -476,6 +531,7 @@ public partial class ACO_SceneBaker
             case ACO_PrefabBuilder.LandShipPrefab: return ACO_PrefabBuilder.BuildLandShip();
             case ACO_PrefabBuilder.SubmarinePrefab: return ACO_PrefabBuilder.BuildSubmarine();
             case ACO_PrefabBuilder.HydraPrefab: return ACO_PrefabBuilder.BuildHydra();
+            case ACO_PrefabBuilder.CkwPrefab: return ACO_PrefabBuilder.BuildCkw();
             case ACO_PrefabBuilder.CityVehiclePrefab: return ACO_PrefabBuilder.BuildCityVehicle();
         }
         return null;
