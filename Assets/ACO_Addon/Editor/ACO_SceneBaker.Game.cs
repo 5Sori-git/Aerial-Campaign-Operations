@@ -23,6 +23,7 @@ public partial class ACO_SceneBaker
             {
                 ACO_PhaseModule[] modules = manager.GetComponentsInChildren<ACO_PhaseModule>(true);
                 manager.Modules = modules;
+                manager.Logs = Object.FindObjectsOfType<ACO_MissionLog>(true);   // 손실 칸(6-297)
                 MarkChanged(manager);
                 foreach (ACO_PhaseModule m in modules)
                 {
@@ -32,6 +33,15 @@ public partial class ACO_SceneBaker
                     MarkChanged(m);
                 }
                 if (modules.Length > 0) { Debug.Log($"[ACO] 미션 관리자 '{manager.name}'에 페이즈 모듈 {modules.Length}개를 연결했습니다.", manager); }
+                // 호위 페이즈 중간 대사(6-265 — 콘보이 웨이포인트 매복, 상륙전 2차 공습)
+                ACO_Chatter radio = Object.FindObjectOfType<ACO_Chatter>(true);
+                foreach (ACO_PhaseConvoy c in manager.GetComponentsInChildren<ACO_PhaseConvoy>(true)) { if (c.Chatter != radio) { c.Chatter = radio; MarkChanged(c); } }
+                foreach (ACO_PhaseAmphibious a in manager.GetComponentsInChildren<ACO_PhaseAmphibious>(true)) { if (a.Chatter != radio) { a.Chatter = radio; MarkChanged(a); } }
+                foreach (ACO_PhasePrecision p in manager.GetComponentsInChildren<ACO_PhasePrecision>(true)) { if (p.Chatter != radio) { p.Chatter = radio; MarkChanged(p); } }
+                foreach (ACO_PhaseTunnel p in manager.GetComponentsInChildren<ACO_PhaseTunnel>(true)) { if (p.Chatter != radio) { p.Chatter = radio; MarkChanged(p); } }
+                // TEL ↔ 지형(터널 은신 — 터널 중심선을 따라 달린다, 6-271)
+                ACO_TerrainFeatures features = Object.FindObjectOfType<ACO_TerrainFeatures>(true);
+                foreach (ACO_TelUnit tel in Object.FindObjectsOfType<ACO_TelUnit>(true)) { if (tel.Features != features) { tel.Features = features; MarkChanged(tel); } }
                 // 상륙전: 해상 상륙함(VIP)이 풀에 없으면 늘 배치 불가로 걸러진다
                 if (manager.GetComponentInChildren<ACO_PhaseAmphibious>(true) != null && manager.Generator != null)
                 {
@@ -179,8 +189,30 @@ public partial class ACO_SceneBaker
         }
         flow.CountdownOverlays = overlays.ToArray();
         flow.CountdownTexts = overlayTexts.ToArray();
+        // 기체 선택 창(6-375): 콘솔마다 하나
+        var pickers = new List<GameObject>();
+        var pickTitles = new List<TMPro.TextMeshProUGUI>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (RectTransform r in root.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (r.name != ACO_HUDBuilder.FlowAirframePickName) { continue; }
+                pickers.Add(r.gameObject);
+                Transform tt = null;
+                foreach (Transform c in r.GetComponentsInChildren<Transform>(true)) { if (c.name == ACO_HUDBuilder.FlowAirframePickTitleName) { tt = c; break; } }
+                pickTitles.Add(tt != null ? tt.GetComponent<TMPro.TextMeshProUGUI>() : null);
+            }
+        }
+        flow.AirframePickers = pickers.ToArray();
+        flow.AirframePickTitles = pickTitles.ToArray();
+        // 기종 탭(2026-11-28): 명단 카드 형식 버튼이 모든 로드아웃 패널의 기종 탭을 연다
+        var shops = new List<ACO_Shop>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects()) { shops.AddRange(root.GetComponentsInChildren<ACO_Shop>(true)); }
+        flow.Shops = shops.ToArray();
         // 격납고·상점: 출격 카운트다운 중 무장 변경·구매를 막는다
         ACO_SupportManager support = Object.FindObjectOfType<ACO_SupportManager>(true);
+        Transform home = HomeBase();
+        LinkTerrainExclude(home);
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_Loadout l in root.GetComponentsInChildren<ACO_Loadout>(true))
@@ -193,11 +225,34 @@ public partial class ACO_SceneBaker
             {
                 if (tm.Flow != flow) { tm.Flow = flow; MarkChanged(tm); }
                 if (tm.Support != support) { tm.Support = support; MarkChanged(tm); }   // 지원 유닛 아군 테두리
+                if (tm.HomeBase != home) { tm.HomeBase = home; MarkChanged(tm); }       // 항모 마커(작전 테이블의 HomeBase)
             }
             foreach (ACO_Shop sh in root.GetComponentsInChildren<ACO_Shop>(true)) { if (sh.Flow != flow) { sh.Flow = flow; MarkChanged(sh); } }
         }
         flow.Buttons = buttons.ToArray();
         flow.PhaseButtons = phaseButtons.ToArray();
+        // 기체 형식 스위치(6-343): 칸마다 그 기체 안의 ACO_AirframeVariant
+        var airframes = new ACO_AirframeVariant[flow.Aircraft.Length];
+        for (int i = 0; i < flow.Aircraft.Length; i++)
+        {
+            if (flow.Aircraft[i] == null) { continue; }
+            airframes[i] = flow.Aircraft[i].GetComponentInChildren<ACO_AirframeVariant>(true);
+            if (airframes[i] != null && (airframes[i].Flow != flow || airframes[i].Entity != flow.Aircraft[i])) { airframes[i].Flow = flow; airframes[i].Entity = flow.Aircraft[i]; MarkChanged(airframes[i]); }
+        }
+        flow.Airframes = airframes;
+        // F형 뒷좌석 화면(6-346): 게임 진행 · RWR · 콜사인
+        ACO_RWR rwrForRear = Object.FindObjectOfType<ACO_RWR>(true);
+        ACO_TacName tacForRear = Object.FindObjectOfType<ACO_TacName>(true);
+        for (int i = 0; i < flow.Aircraft.Length; i++)
+        {
+            if (flow.Aircraft[i] == null) { continue; }
+            foreach (ACO_RearCockpit rc in flow.Aircraft[i].GetComponentsInChildren<ACO_RearCockpit>(true))
+            {
+                if (rc.Flow == flow && rc.Rwr == rwrForRear && rc.TacNames == tacForRear) { continue; }
+                rc.Flow = flow; rc.Rwr = rwrForRear; rc.TacNames = tacForRear;
+                MarkChanged(rc);
+            }
+        }
         MarkChanged(flow);
         Debug.Log($"[ACO] 게임 진행 '{flow.name}'를 연결했습니다(기체 {slots}, 상태 글자 {status.Count}, 카운트다운 판 {overlays.Count}, 진행 버튼 {buttons.Count}, 페이즈 버튼 {phaseButtons.Count}).", flow);
     }
@@ -282,6 +337,9 @@ public partial class ACO_SceneBaker
                     MarkChanged(shop);
                     Debug.Log($"[ACO] 상점 '{shop.name}': 강화 아이콘을 {ACO_PlayerProgress.UPGRADE_COUNT}항목에 맞게 다시 채웠습니다.", shop);
                 }
+                // 기동성 상세 칸의 받음각 · 하중 한계 미리보기(6-179) — 씬의 첫 플레이어 기체 강화 스크립트로 계산한다
+                ACO_VehicleUpgrades preview = Object.FindObjectOfType<ACO_VehicleUpgrades>(true);
+                if (shop.MobilityPreview != preview) { shop.MobilityPreview = preview; MarkChanged(shop); }
                 if (shop.Progress == progress) { continue; }
                 shop.Progress = progress;
                 MarkChanged(shop);
@@ -315,9 +373,16 @@ public partial class ACO_SceneBaker
                     Debug.LogWarning($"[ACO] '{entity.name}/{m.name}': 강화 계열이 SpecialAGM인데 MissileSplash가 꺼져 있어 범위 피해(폭발 반경 강화)가 없습니다.", m);
                 }
             }
-            up.Weapons = weapons.ToArray();
+            up.Weapons = weapons.FindAll(w => !w.HeadAim).ToArray();   // 후방석 모듈(6-362)은 뒷자리 화면이 뒷자리 사람 강화로 따로 맞춘다(ACO_WsoWeapon)
+            foreach (ACO_WsoWeapon wso in entity.GetComponentsInChildren<ACO_WsoWeapon>(true))
+            {
+                if (wso.Progress == progress) { continue; }
+                wso.Progress = progress;
+                MarkChanged(wso);
+            }
             up.Flares = entity.GetComponentsInChildren<SaccFlightAndVehicles.DFUNC_Flares>(true);   // 대응탄 포드 소모품
             up.GunBonuses = CollectGunBonuses(entity);
+            up.Guns = entity.GetComponentsInChildren<SaccFlightAndVehicles.DFUNC_Gun>(true);   // 기총 탄약 강화(6-257)
             MarkChanged(up);
 
             if (ACO_PlayerMissileSetup.RegisterExtension(entity, up))
@@ -370,6 +435,7 @@ public partial class ACO_SceneBaker
             }
             ground.AddRange(poolRoot.GetComponentsInChildren<ACO_MobileUnit>(true));
             ground.AddRange(poolRoot.GetComponentsInChildren<ACO_TelUnit>(true));   // 전용 풀 — 생성기가 일반 배치에서 뺀다
+            ground.AddRange(poolRoot.GetComponentsInChildren<ACO_CityVehicle>(true));   // 도시 차량(6-270) — 전용 풀, 일반 배치에서 뺀다
             // 함선: HighValue(전함)는 고가치 표적 풀, 아니면(구축함) 지상 풀 — 생성기가 둘 다 바다에 놓는다.
             var hvts = new List<UdonSharp.UdonSharpBehaviour>();
             hvts.AddRange(poolRoot.GetComponentsInChildren<ACO_StaticTarget>(true));
@@ -383,7 +449,10 @@ public partial class ACO_SceneBaker
             generator.Fortress = poolRoot.GetComponentInChildren<ACO_FlyingFortress>(true);
             generator.Manager = Object.FindObjectOfType<ACO_MissionManager>(true);
             generator.Railgun = poolRoot.GetComponentInChildren<ACO_Railgun>(true);
+            generator.LaserTower = poolRoot.GetComponentInChildren<ACO_LaserTower>(true);
             generator.LandShip = poolRoot.GetComponentInChildren<ACO_LandShip>(true);
+            generator.Submarine = poolRoot.GetComponentInChildren<ACO_Submarine>(true);
+            generator.Hydras = poolRoot.GetComponentsInChildren<ACO_HydraBomber>(true);   // [0] 편대장 · [1] 윙맨(6-359)
             generator.Carrier = null;
             foreach (ACO_Warship ship in poolRoot.GetComponentsInChildren<ACO_Warship>(true)) { if (ship.ReservedForFleet) { generator.Carrier = ship; } }
             generator.EscortUnits = poolRoot.GetComponentsInChildren<ACO_EscortUnit>(true);

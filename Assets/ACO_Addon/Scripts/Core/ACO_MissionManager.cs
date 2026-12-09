@@ -39,6 +39,10 @@ namespace ACO
         public bool AllowInteract = false;
         [Tooltip("판단 주기(초)")]
         public float PollInterval = 1f;
+        [Tooltip("페이즈 목표 격파 확정(6-338): 체력 0이 이만큼(초) 이어져야 격파로 센다. 기본 0 — 2초로 두니 확정을 기다리는 사이 도착 · 실패 판정이 먼저 났다(막판 요격 실패 등). 늦게 온 0은 풀 복귀 로컬 채우기로 뿌리에서 막는다")]
+        public float DeadConfirmTime = 0f;
+        [Tooltip("배치 뒤 이 시간(초)이 지나야 격파 · 점수를 센다(6-338) — 스폰 직후 직접 채우기 · 1.5 · 4초 다시 보내기가 끝난 뒤. 그 전에 부서진 것도 이 시간이 지나면 센다")]
+        public float SpawnConfirmTime = 6f;
 
         [Header("페이즈")]
         [Tooltip("페이즈 수를 정하지 않고 시작했을 때(생성기 클릭, 이 오브젝트 클릭)의 페이즈 수")]
@@ -100,10 +104,14 @@ namespace ACO
         public int ClearBonus = 1000;
         [Tooltip("클리어 시 남은 시간 1초당 보너스(제한 시간이 있을 때)")]
         public int TimeBonusPerSecond = 5;
-        [Tooltip("랭크 기준(페이즈당). 실제 기준 = 이 값 x 고른 페이즈들의 배율 합. 이상이면 S / A / B, 그 아래 C, 실패 F")]
-        public int RankSPerPhase = 2500;
-        public int RankAPerPhase = 1600;
-        public int RankBPerPhase = 800;
+
+        [Header("랭크 (6-297 — 팀 격추 수: 미션 중 참가 조종사가 격추당한 횟수의 합. 점수는 쓰지 않는다)")]
+        [Tooltip("팀 격추 0 = S, 이 값 이하 = A")]
+        public int RankAMaxDeaths = 2;
+        [Tooltip("이 값 이하 = B, 넘으면 C. 미션 실패 = F")]
+        public int RankBMaxDeaths = 4;
+        [Tooltip("작전 기록판(조종사 손실 칸) — Bake가 넣는다")]
+        public ACO_MissionLog[] Logs;
 
         [Header("웨이브 조건")]
         [Tooltip("2페이즈부터 페이즈가 시작될 때 목표 쪽으로 증원을 보낸다")]
@@ -186,6 +194,7 @@ namespace ACO
         [UdonSynced] private int _timeBonusAwarded;
         [UdonSynced] private int _phaseBonusTotal;
         [UdonSynced] private int _rank = -1;
+        [UdonSynced] private int _teamDeaths;   // 팀 격추 수(6-297) — 오너가 센다
 
         // 페이즈
         [UdonSynced] private int _phaseCount;
@@ -208,6 +217,7 @@ namespace ACO
         [UdonSynced] private int _objectiveEvents;       // 목표 파괴 누적(이벤트용)
         [UdonSynced] private int _phaseScoreStart;
         [UdonSynced] private bool _lastPhaseFailed;      // 마지막으로 끝난 페이즈가 실패(보너스 페이즈 물러남)였는지
+        [UdonSynced] private bool _lastPhaseSkipped;     // 마지막으로 끝난 페이즈를 건너뛰었는지(배치 실패 등 — 보스 칭호에 세지 않는다, 6-341)
         [UdonSynced] private int _phaseBlocked;          // 이번 페이즈에서 배치에 실패해 막은 종류(비트)
         [UdonSynced] private int _phaseAttempt;          // 이번 페이즈에서 종류를 바꾼 횟수(태그 구분용)
         [UdonSynced] private int _timeExtensionMs;       // 호위 이동 시간으로 늘어난 제한 시간(이번 미션 합)
@@ -229,6 +239,17 @@ namespace ACO
         private int[] _countedSerialP = new int[0];
         private int[] _aliveSerialE = new int[0];   // 적 폭격기(호위 대상 풀의 Hostile)
         private int[] _countedSerialE = new int[0];
+        // 격파 확정(6-338): 체력 0을 처음 본 서버 시각(0 = 살아 있음/모름)과 그때의 배치 번호 — 오너 화면에서 UpdateKills가 갱신한다
+        private int[] _deadSinceF = new int[0];
+        private int[] _deadSerialF = new int[0];
+        private int[] _deadSinceG = new int[0];
+        private int[] _deadSerialG = new int[0];
+        private int[] _deadSinceH = new int[0];
+        private int[] _deadSerialH = new int[0];
+        private int[] _deadSinceP = new int[0];
+        private int[] _deadSerialP = new int[0];
+        private int[] _deadSinceE = new int[0];
+        private int[] _deadSerialE = new int[0];
         // CountTagged 결과(U#은 out을 못 쓴다)
         private int _cntTotal;
         private int _cntDone;
@@ -304,12 +325,14 @@ namespace ACO
         {
             if (!Networking.IsOwner(gameObject) || Generator == null) { return; }
 
+            // 격추 집계: PollInterval에 한 바퀴, 매 프레임 조금씩(2026-11-30 — 1초마다 유닛 약 200개를 한 프레임에 훑어 방장 화면이 끊겼다)
+            // (나눠 세기는 되돌림 — 페이즈 판정이 격추를 최대 1초 늦게 알아 제한 시간 경계에서 결과가 바뀔 수 있었다. 2026-11-30 검토)
+
             _pollTimer -= Time.deltaTime;
             if (_pollTimer > 0f) { return; }
             _pollTimer = PollInterval;
 
-            // 새 전체 배치가 생기면 새 미션으로 추적을 시작한다 — 관리자 요청뿐 아니라 생성기 자동 시작(GenerateOnStart)이나
-            // 생성기 클릭으로 시작해도 페이즈/점수/제한 시간이 돈다.
+            // 새 전체 배치가 생기면 새 미션으로 추적을 시작한다 — 미션 시작 번호(전체 배치 번호)가 오른 걸 보고 페이즈/점수/제한 시간을 돌린다.
             int fullDeploy = Generator.GetFullDeployCount();
             if (fullDeploy != _trackedFullDeploy)
             {
@@ -359,6 +382,7 @@ namespace ACO
             _timeBonusAwarded = 0;
             _phaseBonusTotal = 0;
             _rank = -1;
+            _teamDeaths = 0;
             _timeExtensionMs = 0;
             _travelGranted = false;
 
@@ -382,9 +406,13 @@ namespace ACO
             _objectiveTotal = 0;
             _objectiveEvents = 0;
             _lastPhaseFailed = false;
+            _lastPhaseSkipped = false;
             _nextPhaseMs = now + Mathf.RoundToInt(FirstPhaseDelay * 1000f);
 
             ResetKillTracking();
+            _killCat = 0;
+            _killPos = 0;
+            _killChanged = false;
             Publish();
 
             Debug.Log("[ACO] 미션 시작: " + _phaseCount + "페이즈, 적 전력 " + _initialStrength);
@@ -451,6 +479,40 @@ namespace ACO
 
         /// 모듈: 태그 tag인 배치 목표(전투기·지상·고가치 표적)를 센다 — 결과는 GetTagged*. 파괴 = 체력 0이고 살아 있는 걸 봤거나 배치 후 ObjectiveSettleTime이 지남.
         public void CountTaggedObjectives(int tag) { CountTagged(tag, Networking.GetServerTimeInMilliseconds()); }
+
+        /// 유닛이 확실히 부서졌는가(6-338, 관리자 오너 화면 — 페이즈가 직접 읽는 호위 · 함대 · 정밀 타격 판정): 체력 0이 DeadConfirmTime 이어졌고 배치 뒤 SpawnConfirmTime이 지났다.
+        public bool IsUnitGone(int category, int i)
+        {
+            if (Generator == null || !Generator.IsUnitDestroyed(category, i)) { return false; }
+            if (!Networking.IsOwner(gameObject)) { return true; }   // 관리자 오너가 아닌 화면(대사 · 표시용)은 기록이 없다 — 예전처럼 체력 0이면 부서짐
+            int[] since = DeadSinceOf(category);
+            int[] ser = DeadSerialOf(category);
+            if (since == null || i < 0 || i >= since.Length) { return false; }
+            int now = Networking.GetServerTimeInMilliseconds();
+            int serial = Generator.GetUnitSerial(category, i);
+            if (ser[i] != serial || since[i] == 0 || now - since[i] < Mathf.RoundToInt(DeadConfirmTime * 1000f)) { return false; }
+            return now - Generator.GetUnitDeployTimeMs(category, i) >= Mathf.RoundToInt(SpawnConfirmTime * 1000f);
+        }
+
+        private int[] DeadSinceOf(int category)
+        {
+            if (category == ACO_MissionGenerator.CAT_FIGHTER) { return _deadSinceF; }
+            if (category == ACO_MissionGenerator.CAT_GROUND) { return _deadSinceG; }
+            if (category == ACO_MissionGenerator.CAT_HVT) { return _deadSinceH; }
+            if (category == ACO_MissionGenerator.CAT_PART) { return _deadSinceP; }
+            if (category == ACO_MissionGenerator.CAT_ESCORT) { return _deadSinceE; }
+            return null;
+        }
+
+        private int[] DeadSerialOf(int category)
+        {
+            if (category == ACO_MissionGenerator.CAT_FIGHTER) { return _deadSerialF; }
+            if (category == ACO_MissionGenerator.CAT_GROUND) { return _deadSerialG; }
+            if (category == ACO_MissionGenerator.CAT_HVT) { return _deadSerialH; }
+            if (category == ACO_MissionGenerator.CAT_PART) { return _deadSerialP; }
+            if (category == ACO_MissionGenerator.CAT_ESCORT) { return _deadSerialE; }
+            return null;
+        }
         public int GetTaggedTotal() { return _cntTotal; }
         public int GetTaggedDone() { return _cntDone; }
         public bool HasTaggedAlive() { return _cntHasAlive; }
@@ -458,6 +520,9 @@ namespace ACO
 
         /// 모듈: 지금 페이즈의 하위 태그(시한 표적처럼 목표마다 다른 태그) — 기본 페이즈와 같은 규칙((페이즈 번호 + 1) × 100 + sub).
         public int MakePhaseTag(int sub) { return PhaseTag(_phaseIndex, sub); }
+
+        /// 지금 목표 태그(동기화 — 모듈이 자기 동기화 값을 못 받은 새 오너가 읽는다).
+        public int GetActiveTag() { return _activeTag; }
 
         /// 모듈: 지금 목표 태그를 바꾼다(표적 마커·항로 표시가 따라간다). 0 = 지금은 목표 없음.
         public void SetModuleActiveTag(int tag)
@@ -471,6 +536,14 @@ namespace ACO
         public void MarkModuleProgress()
         {
             _lastProgressMs = Networking.GetServerTimeInMilliseconds();
+            _cntChanged = true;
+        }
+
+        /// 모듈: 생성기 유닛이 아닌 표적(잠수함 SLCM 등)을 플레이어가 떨어뜨렸다 — 팀 점수에 더한다(지금 페이즈 배율). 관리자 오너의 Tick에서만 부른다.
+        public void AddModuleScore(int points)
+        {
+            if (points <= 0) { return; }
+            _teamScore += Mathf.RoundToInt(points * GetScoreMultiplier());
             _cntChanged = true;
         }
 
@@ -544,8 +617,15 @@ namespace ACO
             return m != null && m.HoldsResult();
         }
 
+        /// 격추 집계를 지금 한 번에 끝낸다(KillSlice가 아직 못 본 유닛 — 태그를 놓기 · 모듈을 끝내기 전에. 놓으면 IsUnitUsed가 false라 영영 안 센다 — 2026-11-30 검토).
+        private void FlushKills()
+        {
+            if (UpdateKills()) { _killChanged = true; }
+        }
+
         private void EndModulePhase()
         {
+            FlushKills();
             ACO_PhaseModule m = GetModule(GetCurrentPhaseType());
             if (m != null) { m.End(); }
         }
@@ -562,6 +642,7 @@ namespace ACO
             if (bonus && r == ACO_PhaseModule.RESULT_FAIL)
             {
                 Debug.Log("[ACO] 보너스 페이즈 " + m.GetName() + ": 시간 초과 — 물러남");
+                FlushKills();
                 if (_activeTag != 0) { Generator.RequestReleaseTag(_activeTag); }
                 m.End();
                 EndPhase(now, false, true, 0);
@@ -617,7 +698,8 @@ namespace ACO
         private void Tick()
         {
             int now = Networking.GetServerTimeInMilliseconds();
-            bool changed = UpdateKills();
+            bool changed = UpdateKills() || _killChanged;   // 예전처럼 Tick마다 한 번에(FlushKills가 바꾼 것도)
+            _killChanged = false;
 
             // 실패: 제한 시간 초과
             int limitMs = GetTimeLimitMs();
@@ -756,6 +838,7 @@ namespace ACO
             EndModulePhase();
             _phaseBlocked |= TypeBit(failedType);
             _phaseAttempt++;
+            FlushKills();
             if (_activeTag != 0) { Generator.RequestReleaseTag(_activeTag); }
             int prev = _phaseIndex > 0 ? _phaseTypes[_phaseIndex - 1] : PHASE_NONE;
             int type = PickPhaseType(_phaseIndex, prev, _phaseBlocked, _phaseFocus);
@@ -846,6 +929,7 @@ namespace ACO
             float mult = GetPhaseMultiplier(_phaseIndex);
             int bonus = 0;
             _lastPhaseFailed = failed;
+            _lastPhaseSkipped = skipped;
             if (!failed && !skipped)
             {
                 bonus = Mathf.RoundToInt(PhaseClearBonus * mult) + extraBonus;
@@ -899,14 +983,18 @@ namespace ACO
             _cntDone = 0;
             _cntHasAlive = false;
             if (tag == 0) { return; }
-            CountTaggedIn(ACO_MissionGenerator.CAT_FIGHTER, _aliveSerialF, tag, now);
-            CountTaggedIn(ACO_MissionGenerator.CAT_GROUND, _aliveSerialG, tag, now);
-            CountTaggedIn(ACO_MissionGenerator.CAT_HVT, _aliveSerialH, tag, now);
+            CountTaggedIn(ACO_MissionGenerator.CAT_FIGHTER, _aliveSerialF, _deadSinceF, _deadSerialF, tag, now);
+            CountTaggedIn(ACO_MissionGenerator.CAT_GROUND, _aliveSerialG, _deadSinceG, _deadSerialG, tag, now);
+            CountTaggedIn(ACO_MissionGenerator.CAT_HVT, _aliveSerialH, _deadSinceH, _deadSerialH, tag, now);
         }
 
-        private void CountTaggedIn(int category, int[] aliveSerial, int tag, int now)
+        /// 목표 격파(6-338): 체력 0이 DeadConfirmTime 이어졌고, 배치 뒤 SpawnConfirmTime이 지났고, 살아 있는 걸 봤거나 배치 뒤 ObjectiveSettleTime이 지났을 때.
+        /// 예전엔 체력 0 한 번에 확정했다 — 이 화면이 직접 채운 체력을 "살아 있는 걸 봤다"로 믿은 뒤 늦게 온 지난 미션의 0이 바로 격파가 됐다(LUNA 등장 때 격추 대사 · UAV 안 나옴).
+        private void CountTaggedIn(int category, int[] aliveSerial, int[] deadSince, int[] deadSerial, int tag, int now)
         {
             int settleMs = Mathf.RoundToInt(ObjectiveSettleTime * 1000f);
+            int holdMs = Mathf.RoundToInt(DeadConfirmTime * 1000f);
+            int spawnMs = Mathf.RoundToInt(SpawnConfirmTime * 1000f);
             int n = Generator.GetUnitCount(category);
             for (int i = 0; i < n; i++)
             {
@@ -914,8 +1002,11 @@ namespace ACO
                 _cntTotal++;
                 if (Generator.IsUnitDestroyed(category, i))
                 {
-                    bool seen = i < aliveSerial.Length && aliveSerial[i] == Generator.GetUnitSerial(category, i);
-                    if (seen || now - Generator.GetUnitDeployTimeMs(category, i) >= settleMs) { _cntDone++; }
+                    int serial = Generator.GetUnitSerial(category, i);
+                    int age = now - Generator.GetUnitDeployTimeMs(category, i);
+                    bool held = i < deadSince.Length && deadSerial[i] == serial && deadSince[i] != 0 && now - deadSince[i] >= holdMs;
+                    bool seen = i < aliveSerial.Length && aliveSerial[i] == serial;
+                    if (held && age >= spawnMs && (seen || age >= settleMs)) { _cntDone++; }
                 }
                 else if (!_cntHasAlive)
                 {
@@ -970,6 +1061,11 @@ namespace ACO
             _countedSerialG = FilledArray(g);
             _aliveSerialH = FilledArray(h);
             _countedSerialH = FilledArray(h);
+            _deadSinceF = new int[f]; _deadSerialF = FilledArray(f);
+            _deadSinceG = new int[g]; _deadSerialG = FilledArray(g);
+            _deadSinceH = new int[h]; _deadSerialH = FilledArray(h);
+            _deadSinceP = new int[p]; _deadSerialP = FilledArray(p);
+            _deadSinceE = new int[e]; _deadSerialE = FilledArray(e);
         }
 
         private int[] FilledArray(int count)
@@ -994,36 +1090,101 @@ namespace ACO
             }
 
             int before = _teamScore;
-            ScanCategory(ACO_MissionGenerator.CAT_FIGHTER, _aliveSerialF, _countedSerialF);
-            ScanCategory(ACO_MissionGenerator.CAT_GROUND, _aliveSerialG, _countedSerialG);
-            ScanCategory(ACO_MissionGenerator.CAT_HVT, _aliveSerialH, _countedSerialH);
-            ScanCategory(ACO_MissionGenerator.CAT_PART, _aliveSerialP, _countedSerialP);
-            ScanCategory(ACO_MissionGenerator.CAT_ESCORT, _aliveSerialE, _countedSerialE);
+            int now = Networking.GetServerTimeInMilliseconds();
+            ScanCategory(ACO_MissionGenerator.CAT_FIGHTER, _aliveSerialF, _countedSerialF, _deadSinceF, _deadSerialF, now);
+            ScanCategory(ACO_MissionGenerator.CAT_GROUND, _aliveSerialG, _countedSerialG, _deadSinceG, _deadSerialG, now);
+            ScanCategory(ACO_MissionGenerator.CAT_HVT, _aliveSerialH, _countedSerialH, _deadSinceH, _deadSerialH, now);
+            ScanCategory(ACO_MissionGenerator.CAT_PART, _aliveSerialP, _countedSerialP, _deadSinceP, _deadSerialP, now);
+            ScanCategory(ACO_MissionGenerator.CAT_ESCORT, _aliveSerialE, _countedSerialE, _deadSinceE, _deadSerialE, now);
             return _teamScore != before;
         }
 
-        private void ScanCategory(int category, int[] aliveSerial, int[] countedSerial)
+        private int _killCat;
+        private int _killPos;
+        private bool _killChanged;
+
+        /// UpdateKills를 나눠서: 한 프레임에 PollInterval 동안 한 바퀴가 되도록 몇 개씩(분류 5개를 차례로).
+        private void KillSlice()
         {
-            for (int i = 0; i < aliveSerial.Length; i++)
+            if (_killCat == 0 && _killPos == 0)
             {
-                if (!Generator.IsUnitUsed(category, i)) { continue; }
-                // 호위 대상 풀은 적 폭격기만 격추로 센다(아군 수송기·콘보이가 격추되는 건 점수가 아니다).
+                // 한 바퀴 시작 — 풀 크기가 바뀌었거나 오너가 막 넘어왔으면 기록을 새로 만든다(UpdateKills와 같은 검사)
+                if (_aliveSerialF.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_FIGHTER)
+                    || _aliveSerialG.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_GROUND)
+                    || _aliveSerialH.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_HVT)
+                    || _aliveSerialP.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_PART)
+                    || _aliveSerialE.Length != Generator.GetUnitCount(ACO_MissionGenerator.CAT_ESCORT))
+                {
+                    ResetKillTracking();
+                }
+            }
+            int total = _aliveSerialF.Length + _aliveSerialG.Length + _aliveSerialH.Length + _aliveSerialP.Length + _aliveSerialE.Length;
+            if (total <= 0) { return; }
+            int budget = Mathf.Clamp(Mathf.CeilToInt(total * Time.deltaTime / Mathf.Max(PollInterval, 0.1f)), 1, total);
+            int now = Networking.GetServerTimeInMilliseconds();
+            int before = _teamScore;
+            for (int guard = 0; guard < 6 && budget > 0; guard++)
+            {
+                int cat; int[] alive; int[] counted; int[] since; int[] dserial;
+                if (_killCat == 0) { cat = ACO_MissionGenerator.CAT_FIGHTER; alive = _aliveSerialF; counted = _countedSerialF; since = _deadSinceF; dserial = _deadSerialF; }
+                else if (_killCat == 1) { cat = ACO_MissionGenerator.CAT_GROUND; alive = _aliveSerialG; counted = _countedSerialG; since = _deadSinceG; dserial = _deadSerialG; }
+                else if (_killCat == 2) { cat = ACO_MissionGenerator.CAT_HVT; alive = _aliveSerialH; counted = _countedSerialH; since = _deadSinceH; dserial = _deadSerialH; }
+                else if (_killCat == 3) { cat = ACO_MissionGenerator.CAT_PART; alive = _aliveSerialP; counted = _countedSerialP; since = _deadSinceP; dserial = _deadSerialP; }
+                else { cat = ACO_MissionGenerator.CAT_ESCORT; alive = _aliveSerialE; counted = _countedSerialE; since = _deadSinceE; dserial = _deadSerialE; }
+                int len = alive.Length;
+                if (_killPos > len) { _killPos = len; }
+                int end = Mathf.Min(_killPos + budget, len);
+                ScanCategoryRange(cat, alive, counted, since, dserial, now, _killPos, end);
+                budget -= end - _killPos;
+                _killPos = end;
+                if (_killPos >= len)
+                {
+                    _killPos = 0;
+                    _killCat++;
+                    if (_killCat >= 5) { _killCat = 0; break; }
+                }
+            }
+            if (_teamScore != before) { _killChanged = true; }
+        }
+
+        /// 유닛마다: 살아 있으면 "봤다"(배치 번호) · 죽음 기록 지움, 죽었으면 처음 본 시각 기록(격파 확정 — 6-338). 그다음 점수.
+        /// 점수는 기다리지 않는다(살아 있는 걸 본 뒤의 0이면 바로 — 미루면 그 사이 거둬지거나 다시 쓰여 점수가 사라진다. 늦게 온 0은 풀 복귀 로컬 채우기가 막는다).
+        private void ScanCategory(int category, int[] aliveSerial, int[] countedSerial, int[] deadSince, int[] deadSerial, int now)
+        {
+            ScanCategoryRange(category, aliveSerial, countedSerial, deadSince, deadSerial, now, 0, aliveSerial.Length);
+        }
+
+        private void ScanCategoryRange(int category, int[] aliveSerial, int[] countedSerial, int[] deadSince, int[] deadSerial, int now, int from, int to)
+        {
+            for (int i = from; i < to; i++)
+            {
+                if (!Generator.IsUnitUsed(category, i)) { if (i < deadSince.Length) { deadSince[i] = 0; } continue; }
+                int serial = Generator.GetUnitSerial(category, i);
+                bool dead = Generator.IsUnitDestroyed(category, i);
+                if (i < deadSince.Length)
+                {
+                    if (!dead) { deadSince[i] = 0; deadSerial[i] = serial; }
+                    else if (deadSince[i] == 0 || deadSerial[i] != serial) { deadSince[i] = now != 0 ? now : 1; deadSerial[i] = serial; }
+                }
+                if (!dead)
+                {
+                    aliveSerial[i] = serial;
+                    continue;
+                }
+                // 호위 대상 풀은 적 폭격기만 격추로 센다(아군 수송기·콘보이가 격추되는 건 점수가 아니다). 죽음 기록은 위에서 모두 한다(호위 실패 판정 — IsUnitGone).
                 if (category == ACO_MissionGenerator.CAT_ESCORT)
                 {
                     ACO_EscortUnit eu = Generator.GetEscort(i);
                     if (eu == null || !eu.Hostile) { continue; }
                 }
-                int serial = Generator.GetUnitSerial(category, i);
-
-                if (!Generator.IsUnitDestroyed(category, i))
-                {
-                    aliveSerial[i] = serial;
-                    continue;
-                }
                 if (aliveSerial[i] != serial || countedSerial[i] == serial) { continue; }
 
                 countedSerial[i] = serial;
-                _teamScore += GetKillScore(category, i);
+                if (category == ACO_MissionGenerator.CAT_PART && Generator.IsPartScoreless(i)) { continue; }   // 레이저 탑의 놓을 땅 없는 ECM 기지(땅속에서 부순 것)
+                if (category == ACO_MissionGenerator.CAT_PART && Generator.IsPartShipDestroyed(i)) { continue; }   // 함선이 가라앉으며 같이 부서진 부위(Silence — 점수 없음)
+                int points = GetKillScore(category, i);
+                _teamScore += points;
+                if (points < 0) { continue; }   // 민간 차량(감점)은 격파 수에 넣지 않는다(6-270)
                 if (category == ACO_MissionGenerator.CAT_FIGHTER || category == ACO_MissionGenerator.CAT_ESCORT) { _killFighters++; }
                 else if (category != ACO_MissionGenerator.CAT_HVT) { _killGround++; } // 지상 유닛, 함선 부위
             }
@@ -1042,6 +1203,7 @@ namespace ACO
             else if (category == ACO_MissionGenerator.CAT_HVT) { score = Generator.GetUnitScoreValue(category, i, ScoreObjectiveFallback); }
             else if (category == ACO_MissionGenerator.CAT_ESCORT) { score = BomberKillScore; }
             else { score = Generator.GetUnitScoreValue(category, i, ScoreGroundFallback); } // 지상 유닛, 함선 부위
+            if (score < 0) { return score; }   // 감점(민간 차량 — 6-270)은 페이즈 배율 없이 그대로
             return Mathf.RoundToInt(score * GetScoreMultiplier());
         }
 
@@ -1067,11 +1229,10 @@ namespace ACO
                 }
                 _teamScore += _clearBonusAwarded + _timeBonusAwarded;
                 _state = STATE_COMPLETE;
-                float scale = 0f;
-                for (int k = 0; k < _phaseCount; k++) { if (k != _bonusIndex) { scale += GetPhaseMultiplier(k); } }
-                if (_teamScore >= RankSPerPhase * scale) { _rank = RANK_S; }
-                else if (_teamScore >= RankAPerPhase * scale) { _rank = RANK_A; }
-                else if (_teamScore >= RankBPerPhase * scale) { _rank = RANK_B; }
+                // 랭크(6-297): 팀 격추 수만 본다 — 0 S · RankAMaxDeaths 이하 A · RankBMaxDeaths 이하 B · 그 위 C
+                if (_teamDeaths <= 0) { _rank = RANK_S; }
+                else if (_teamDeaths <= RankAMaxDeaths) { _rank = RANK_A; }
+                else if (_teamDeaths <= RankBMaxDeaths) { _rank = RANK_B; }
                 else { _rank = RANK_C; }
             }
             else
@@ -1103,6 +1264,12 @@ namespace ACO
         /// 지금 목표 중 살아 있는 하나의 위치. 없으면(아직 배치 전, 할당량 등) 페이즈 기준점.
         private Vector3 CurrentObjectivePosition(int now)
         {
+            ACO_PhaseModule m = _phaseActive ? GetModule(GetCurrentPhaseType()) : null;
+            if (m != null && m.WaveAroundSite())
+            {
+                // 작전 지역 가운데 — 생성기가 그 둘레(FocusGroundRadius의 30~100%, 장식 칸은 피한다)에 흩어 놓는다
+                return _phaseSite >= 0 ? Generator.GetSitePosition(_phaseSite) : _phaseFocus;
+            }
             CountTagged(_activeTag, now);
             if (_cntHasAlive) { return _cntAlivePos; }
             return _phaseFocus;
@@ -1130,6 +1297,30 @@ namespace ACO
             }
             return Mathf.Min(WaveAceChanceBase + WaveAceChancePerWave * (n - 1), WaveAceChanceMax);
         }
+
+        // ───────────── 팀 격추 수 (6-297) ─────────────
+
+        /// 내가 격추당했다(ACO_PlayerProgress.ReportShotDown — 미션 진행 중만). 모두에게 알린다: 오너는 팀 격추 수를 올리고, 작전 기록판은 손실 칸을 올린다.
+        public void ReportPilotDown()
+        {
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (!Utilities.IsValid(me)) { return; }
+            SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.All, nameof(NetPilotDown), me.playerId);
+        }
+
+        [NetworkCallable]
+        public void NetPilotDown(int playerId)
+        {
+            if (_state != STATE_RUNNING) { return; }
+            if (Networking.IsOwner(gameObject)) { _teamDeaths++; RequestSerialization(); }
+            if (Logs != null)
+            {
+                for (int i = 0; i < Logs.Length; i++) { if (Logs[i]) { Logs[i].AddPilotDeath(playerId); } }
+            }
+        }
+
+        public int GetTeamDeaths() { return _teamDeaths; }
+        public int GetRank() { return _rank; }
 
         // ───────────── 동기화 / 이벤트 (모든 클라이언트) ─────────────
 
@@ -1247,7 +1438,13 @@ namespace ACO
         public int GetCurrentPhaseType() { return GetPhaseType(_phaseIndex); }
         /// 목표 진행 중이면 true, 페이즈 사이(또는 시작 전)면 false.
         public bool IsPhaseActive() { return _phaseActive; }
+        /// 지금 진행 중인 모듈 페이즈(없으면 null — 모든 화면, 동기화 값).
+        public ACO_PhaseModule GetActiveModule() { return _phaseActive ? GetModule(GetCurrentPhaseType()) : null; }
         public int GetPhasesCleared() { return _phasesCleared; }
+        /// 마지막으로 끝난 페이즈가 진짜 클리어였는지(물러남 · 건너뜀이 아님 — 6-341 보스 칭호).
+        public bool WasLastPhaseCleared() { return !_lastPhaseFailed && !_lastPhaseSkipped; }
+        /// 보너스를 뺀 본 페이즈 수(5페이즈 미션 성공 기록 — 6-341).
+        public int GetMainPhaseCount() { return _bonusIndex >= 0 ? _bonusIndex : _phaseCount; }
         public int GetLastPhaseBonus() { return _lastPhaseBonus; }
         public int GetPhaseBonusTotal() { return _phaseBonusTotal; }
         /// 지금 목표 유닛의 태그. 생성기 GetUnitTag와 같으면 목표(0 = 지금은 목표 유닛 없음 — 할당량, 시한 표적 사이 등).

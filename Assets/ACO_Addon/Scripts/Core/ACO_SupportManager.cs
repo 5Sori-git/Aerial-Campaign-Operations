@@ -33,6 +33,8 @@ namespace ACO
         public ACO_DFUNC_Support[] Supports;
         public ACO_PlayerProgress Progress;
         public ACO_Chatter Chatter;
+        [Tooltip("미션 관리자(Bake) — 아군 편대는 작전 중에만 부르고, 작전이 끝나면 돌아간다(6-273)")]
+        public ACO_MissionManager Mission;
 
         [Header("벙커버스터 — 풀(같은 길이, 빌더가 만든다)")]
         public Transform[] Bombers;
@@ -51,7 +53,8 @@ namespace ACO
         [Tooltip("투하 뒤 폭격기가 보이는 시간(초) — 상승하며 이탈")]
         public float BomberExitTime = 14f;
         public float BomberClimb = 6f;
-        public float StrikeDamage = 1500f;
+        [Tooltip("벙커버스터 중심 피해. 함선은 본체 · 부위 범위 피해 배율(ACO_Warship.CoreSplashScale · PartSplashScale — 6-255)을 받으므로 그만큼 크게 둔다(1500 → 4500: 함선 본체 0.4배 = 1800)")]
+        public float StrikeDamage = 4500f;
         public float StrikeRadius = 500f;
         [Range(0f, 1f)] public float StrikeMinFraction = 0.3f;
         public LayerMask DamageLayers = 1 << 17;
@@ -148,6 +151,22 @@ namespace ACO
         [Tooltip("다시 옆 자리로 붙는 속도 = MinSpeedKt × 이것(오락가락하지 않게 조금 높게)")]
         public float GuardianRejoinFactor = 1.1f;
 
+        [Header("아군 편대 (6-273) — 풀(빌더가 만든다, 두 기씩 한 편대)")]
+        public ACO_Wingman[] Wingmen;
+        public float WingmenDuration = 180f;
+        [Tooltip("시간이 다 된 뒤 빠져나가 꺼질 때까지(초)")]
+        public float WingmenLeaveTime = 12f;
+        [Tooltip("나타나는 자리(부른 사람 기체 기준 m — 진행 방향 뒤 · 위). 편대 둘은 좌우로 벌린다")]
+        public Vector3 WingmenStartOffset = new Vector3(0f, 200f, -2500f);
+        public float WingmenStartSpread = 80f;
+
+        [Header("CIC 지역 편대 (6-275) — CIC 콘솔이 부른다. 호출권 없음, 같은 풀")]
+        public float CicWingmenDuration = 60f;
+        [Tooltip("편대가 돌아가기 시작한 뒤 다시 부를 수 있을 때까지(초) — 화면마다 센다, 작전이 바뀌면 처음부터")]
+        public float CicWingmenCooldown = 40f;   // 2026-11-18 20 → 40(6-284 — "생각보다 세다")
+        [Tooltip("표적 구역 반경(m)")]
+        public float CicWingmenRadius = 5000f;   // 2026-11-18 3000 → 5000(6-283 — 편대 탐지 6.5km · 선회 2.5km와 함께)
+
         [Header("무전 (호출한 사람만, LINE_* 순서)")]
         [TextArea] public string[] LineTexts = new string[] {
             "Copy your mark. Bomber inbound.",
@@ -158,9 +177,18 @@ namespace ACO
             "Transfer complete. Clear to break.",
             "Breakaway, breakaway. Tanker is returning.",
             "Guardian drone on station. Missile defense active.",
-            "Guardian drone returning to base." };
-        public AudioClip[] LineClips = new AudioClip[9];
+            "Guardian drone returning to base.",
+            "Wingmen inbound. Forming up on you.",
+            "Wingman down!",
+            "Wingmen are bingo fuel. RTB." };
+        public AudioClip[] LineClips = new AudioClip[12];
         public float LineMaxDelay = 4f;
+        [Header("CIC 편대 무전 (6-282 — 모두에게, 잡담 급: 0 호출 · 1 격추 · 2 복귀)")]
+        [TextArea] public string[] CicLineTexts = new string[] {
+            "Wingmen inbound to the marked area. Holding CAP.",
+            "Wingman down!",
+            "Wingmen bingo fuel. Leaving the area." };
+        public AudioClip[] CicLineClips = new AudioClip[3];
 
         public const int LINE_STRIKE_CALL = 0;
         public const int LINE_STRIKE_RELEASE = 1;
@@ -171,6 +199,19 @@ namespace ACO
         public const int LINE_TANKER_BREAK = 6;
         public const int LINE_GUARDIAN_CALL = 7;
         public const int LINE_GUARDIAN_END = 8;
+        public const int LINE_WINGMEN_CALL = 9;
+        public const int LINE_WINGMEN_DOWN = 10;
+        public const int LINE_WINGMEN_END = 11;
+
+        private const int W_IDLE = 0;
+        private const int W_ACTIVE = 1;
+        private const int W_LEAVE = 2;
+        // 편대(두 기)마다 — 모든 화면이 시작 이벤트로 같은 값을 가진다
+        private int[] _wState;
+        private int[] _wSupport;
+        private int[] _wCaller;
+        private float[] _wEnd;
+        private float[] _wStart;
 
         private const int G_IDLE = 0;
         private const int G_ACTIVE = 1;
@@ -258,6 +299,17 @@ namespace ACO
             _sImpacted = new bool[s];
             _sSaidImpact = new bool[s];
             for (int i = 0; i < s; i++) { HideStrike(i); }
+            int wf = Wingmen != null ? Wingmen.Length / 2 : 0;
+            _wState = new int[wf];
+            _wSupport = new int[wf];
+            _wCaller = new int[wf];
+            _wEnd = new float[wf];
+            _wStart = new float[wf];
+            _wArea = new bool[wf];
+            _wCenter = new Vector3[wf];
+            _wPhase = new bool[wf];
+            for (int i = 0; i < wf; i++) { _wSupport[i] = -1; _wCaller[i] = -1; }
+            if (Wingmen != null) { for (int i = 0; i < Wingmen.Length; i++) { if (Wingmen[i]) { Wingmen[i].gameObject.SetActive(false); } } }
             int d = Drones != null ? Drones.Length : 0;
             _dSupport = new int[d];
             _dState = new int[d];
@@ -345,6 +397,485 @@ namespace ACO
             Say(LINE_GUARDIAN_CALL);
             SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetGuardianStart), support, Networking.LocalPlayer.playerId, side, GuardianDuration);
             return true;
+        }
+
+        // ───────────── 아군 편대 (6-273) ─────────────
+
+        /// 작전(미션)이 진행 중인가 — 아군 편대는 작전 중에만 부른다.
+        public bool IsMissionRunning() { return Mission != null && Mission.GetState() == ACO_MissionManager.STATE_RUNNING; }
+
+        public ACO_DFUNC_Support GetSupport(int support) { return SupportAt(support); }
+
+        /// 아군 편대를 부른다(호출한 사람 화면). 나타날 자리는 여기서 정해 모든 화면에 보낸다. 빈 편대가 없으면 false.
+        public bool CallWingmen(int support)
+        {
+            Init();
+            ACO_DFUNC_Support sup = SupportAt(support);
+            if (support < 0 || sup == null || sup.EntityControl == null || WingmenOf(support) >= 0) { return false; }
+            int f = FreeFlight();
+            if (f < 0) { return false; }
+            Say(LINE_WINGMEN_CALL);
+            SendWingmenStart(f, support, WingmenDuration);
+            return true;
+        }
+
+        /// 편대 f로 시작을 보낸다(부른 사람 화면). 두 기의 소유권을 이벤트보다 먼저 가져온다 — 다른 화면의 스폰 체력 채우기가 소유권을 되가져가지 않게.
+        private void SendWingmenStart(int f, int support, float seconds)
+        {
+            ACO_DFUNC_Support sup = SupportAt(support);
+            if (sup == null || sup.EntityControl == null) { return; }
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[f * 2 + k];
+                if (w != null && !Networking.IsOwner(w.gameObject)) { Networking.SetOwner(Networking.LocalPlayer, w.gameObject); }
+            }
+            Transform vt = sup.EntityControl.transform;
+            Vector3 fwd = vt.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.0001f) { fwd = Vector3.forward; }
+            fwd = fwd.normalized;
+            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+            Vector3 pos = vt.position + right * WingmenStartOffset.x + Vector3.up * WingmenStartOffset.y + fwd * WingmenStartOffset.z;
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetWingmenStart), f, support, Networking.LocalPlayer.playerId, seconds, pos, fwd, true);
+        }
+
+        /// 동시 호출 경합에서 진 부른 사람 화면: 다른 빈 편대로 다시 부른다. 없으면 호출권을 돌려준다.
+        private void RetryWingmen(int support, int exclude, float seconds)
+        {
+            int f = FreeFlightExcept(exclude);
+            if (f >= 0) { SendWingmenStart(f, support, seconds); return; }
+            if (Progress) { Progress.RefundCall(ACO_PlayerProgress.CALL_WINGMEN); }
+            ACO_DFUNC_Support sup = SupportAt(support);
+            if (sup != null) { sup.Warn("BUSY", "WINGMEN\nNO FLIGHT AVAILABLE"); }
+        }
+
+        private int FreeFlightExcept(int exclude)
+        {
+            for (int i = 0; i < _wState.Length; i++)
+            {
+                if (i == exclude || _wState[i] != W_IDLE || IsPhaseFlight(i)) { continue; }
+                ACO_Wingman a = Wingmen[i * 2];
+                ACO_Wingman b = Wingmen[i * 2 + 1];
+                if (a != null && b != null && !a.IsActive() && !b.IsActive()) { return i; }
+            }
+            return -1;
+        }
+
+        // ───────────── CIC 지역 편대 (6-275) ─────────────
+
+        private bool[] _wArea;          // CIC 지역 편대인가(따라갈 기체 없음 — 구역 중심 기준)
+        private Vector3[] _wCenter;     // 구역 중심(높이 = 선회 고도)
+        private bool[] _wPhase;         // 페이즈 전용 편대(6-333 브레이킹 포인트 — 구역 편대처럼 싸우고, 개인 점수 · 쿨타임 · 지원 무전 없음)
+        private float _cicReadyAt;      // 이 화면 Time.time: CIC 편대가 돌아가기 시작한 뒤 쿨타임이 끝나는 시각
+        private int _cicMission;        // 그 쿨타임이 속한 작전(시작 시각) — 작전이 바뀌면 쿨타임 없음
+
+        /// CIC 콘솔(누른 사람 화면): 구역 center(높이 = 선회 고도)로 지역 편대를 부른다. pos · fwd = 나타나는 자리 · 방향. 부르면 true.
+        /// 페이즈 전용 편대인가: 풀이 7편대(14기) 이상이면 맨 끝 두 편대(6편대면 맨 끝 하나) — 지원 호출 · CIC는 쓰지 않는다.
+        private bool IsPhaseFlight(int i)
+        {
+            if (_wState == null) { return false; }
+            int n = _wState.Length;
+            int reserved = n >= 7 ? 2 : (n >= 6 ? 1 : 0);
+            return i >= n - reserved;
+        }
+
+        /// 비어 있는 페이즈 전용 편대(없으면 -1).
+        private int FreePhaseFlight()
+        {
+            if (_wState == null) { return -1; }
+            for (int i = _wState.Length - 1; i >= 0 && IsPhaseFlight(i); i--)
+            {
+                if (_wState[i] != W_IDLE) { continue; }
+                ACO_Wingman a = Wingmen[i * 2];
+                ACO_Wingman b = Wingmen[i * 2 + 1];
+                if (a != null && b != null && !a.IsActive() && !b.IsActive()) { return i; }
+            }
+            return -1;
+        }
+
+        /// 페이즈(6-333 브레이킹 포인트, 관리자 오너)가 아군 2기를 부른다: center 둘레 radius 구역에서 싸우고, 부른 사람(이 화면)이 계산한다. 개인 점수 없음.
+        /// 전용 편대가 바쁘거나 없으면 빈 편대로. 다 차 있으면 false(아군 없이 진행).
+        public bool CallPhaseWingmen(Vector3 center, Vector3 pos, Vector3 fwd, float seconds, float radius)
+        {
+            Init();
+            if (!IsMissionRunning() || Networking.LocalPlayer == null || _wState == null) { return false; }
+            int f = FreePhaseFlight();
+            if (f < 0) { f = FreeFlight(); }   // 전용 편대가 둘 다 바쁘면(드묾) 빈 일반 편대
+            if (f < 0) { return false; }
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[f * 2 + k];
+                if (w != null && !Networking.IsOwner(w.gameObject)) { Networking.SetOwner(Networking.LocalPlayer, w.gameObject); }
+            }
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetWingmenPhaseStart), f, Networking.LocalPlayer.playerId, seconds, pos, fwd, center, radius, true);
+            return true;
+        }
+
+        [NetworkCallable]
+        public void NetWingmenPhaseStart(int flight, int callerId, float seconds, Vector3 pos, Vector3 fwd, Vector3 center, float radius, bool fresh)
+        {
+            Init();
+            if (flight < 0 || flight >= _wState.Length) { return; }
+            if (fresh && _wState[flight] != W_IDLE && _wCaller[flight] != callerId) { return; }   // 드문 경합: 먼저 뜬 쪽을 둔다
+            if (fwd.sqrMagnitude < 0.0001f) { fwd = Vector3.forward; }
+            BeginFlight(flight, -1, callerId, seconds, pos, fwd, fresh);
+            _wPhase[flight] = true;
+            _wCenter[flight] = center;
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w == null || !w.IsActive()) { continue; }
+                w.SetArea(center, radius);
+                w.SetCredit(false);
+            }
+        }
+
+        /// 페이즈 전용 편대를 돌려보낸다(관리자 오너 → 모든 화면).
+        public void EndPhaseWingmen()
+        {
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetEndPhaseWingmen));
+        }
+
+        [NetworkCallable]
+        public void NetEndPhaseWingmen()
+        {
+            Init();
+            for (int i = 0; i < _wState.Length; i++) { if (_wPhase[i] && _wState[i] == W_ACTIVE) { EndFlight(i, false); } }
+        }
+
+        /// 페이즈 전용 편대 중 격추된 기체 수(모든 화면 — 대사). 돌아가는 중인 편대도 센다(돌려보낼 때 줄어 보이지 않게).
+        public int CountPhaseWingmenDown()
+        {
+            Init();
+            if (_wPhase == null) { return 0; }
+            int n = 0;
+            for (int i = 0; i < _wState.Length; i++)
+            {
+                if (!_wPhase[i] || _wState[i] == W_IDLE) { continue; }
+                for (int k = 0; k < 2; k++)
+                {
+                    ACO_Wingman w = Wingmen[i * 2 + k];
+                    if (w != null && w.IsActive() && w.IsDead()) { n++; }
+                }
+            }
+            return n;
+        }
+
+        /// 페이즈 전용 편대 중 살아 있는 기체 수(모든 화면 — 대사).
+        public int CountPhaseWingmenAlive()
+        {
+            Init();
+            if (_wPhase == null) { return 0; }
+            int n = 0;
+            for (int i = 0; i < _wState.Length; i++)
+            {
+                if (!_wPhase[i] || _wState[i] != W_ACTIVE) { continue; }
+                for (int k = 0; k < 2; k++)
+                {
+                    ACO_Wingman w = Wingmen[i * 2 + k];
+                    if (w != null && w.IsActive() && !w.IsDead()) { n++; }
+                }
+            }
+            return n;
+        }
+
+        public bool CallWingmenArea(Vector3 center, Vector3 pos, Vector3 fwd)
+        {
+            Init();
+            if (!IsMissionRunning() || GetCicFlight() >= 0 || GetCicWingmenCooldown() > 0f || Networking.LocalPlayer == null) { return false; }
+            int f = FreeFlight();
+            if (f < 0) { return false; }
+            SendAreaStart(f, CicWingmenDuration, pos, fwd, center);   // 호출 무전은 받는 모든 화면이(NetWingmenAreaStart, 6-282)
+            return true;
+        }
+
+        private void SendAreaStart(int f, float seconds, Vector3 pos, Vector3 fwd, Vector3 center)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[f * 2 + k];
+                if (w != null && !Networking.IsOwner(w.gameObject)) { Networking.SetOwner(Networking.LocalPlayer, w.gameObject); }
+            }
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetWingmenAreaStart), f, Networking.LocalPlayer.playerId, seconds, pos, fwd, center, true);
+        }
+
+        [NetworkCallable]
+        public void NetWingmenAreaStart(int flight, int callerId, float seconds, Vector3 pos, Vector3 fwd, Vector3 center, bool fresh)
+        {
+            Init();
+            if (flight < 0 || flight >= _wState.Length) { return; }
+            int local = Networking.LocalPlayer != null ? Networking.LocalPlayer.playerId : -1;
+            if (fresh)
+            {
+                // CIC 편대는 한 번에 하나: 다른 편대로 이미 떠 있으면(시작 3초 안 경합이면 번호가 작은 사람이 이긴다) 새 쪽을 버린다
+                int other = GetCicFlight();
+                if (other >= 0 && other != flight)
+                {
+                    bool recent = Time.time - _wStart[other] < 3f;
+                    if (!recent || callerId > _wCaller[other]) { return; }
+                    CancelFlight(other);
+                }
+                if (_wState[flight] != W_IDLE && _wCaller[flight] != callerId)
+                {
+                    bool contested = _wState[flight] == W_ACTIVE && Time.time - _wStart[flight] < 3f;
+                    if (!contested || callerId > _wCaller[flight])
+                    {
+                        if (local == callerId)
+                        {
+                            int g = FreeFlightExcept(flight);
+                            if (g >= 0) { SendAreaStart(g, seconds, pos, fwd, center); }
+                        }
+                        return;
+                    }
+                    if (local == _wCaller[flight]) { RetryDisplaced(flight); }
+                }
+            }
+            if (fwd.sqrMagnitude < 0.0001f) { fwd = Vector3.forward; }
+            BeginFlight(flight, -1, callerId, seconds, pos, fwd, fresh);
+            _wArea[flight] = true;
+            _wCenter[flight] = center;
+            if (fresh) { SayCic(0); }   // 새 호출만 — 늦게 들어온 사람에게 다시 보내는 것(fresh false)은 말하지 않는다
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w != null && w.IsActive()) { w.SetArea(center, CicWingmenRadius); }
+            }
+        }
+
+        /// 경합에서 자리를 뺏긴 내 편대를 다른 빈 편대로 다시 부른다(CIC 편대면 지역 편대로).
+        private void RetryDisplaced(int flight)
+        {
+            float left = Mathf.Max(_wEnd[flight] - Time.time, 0f);
+            // 페이즈 전용 편대(6-333)가 밀렸다(전용 편대가 바빠 빈 일반 편대를 썼을 때만): 다른 페이즈 · 빈 편대로 페이즈 편대를 다시 — 일반 지원 편대로 뜨지 않게
+            if (_wPhase[flight])
+            {
+                int pg = FreePhaseFlight();
+                if (pg < 0 || pg == flight) { pg = FreeFlightExcept(flight); }
+                if (pg < 0) { return; }
+                ACO_Wingman pw = Wingmen[flight * 2];
+                Vector3 pp = pw != null ? pw.transform.position : _wCenter[flight];
+                Vector3 pf = pw != null ? pw.transform.forward : Vector3.forward;
+                float pr = PhaseWingmenRadius(flight);
+                for (int k = 0; k < 2; k++)
+                {
+                    ACO_Wingman w2 = Wingmen[pg * 2 + k];
+                    if (w2 != null && !Networking.IsOwner(w2.gameObject)) { Networking.SetOwner(Networking.LocalPlayer, w2.gameObject); }
+                }
+                SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetWingmenPhaseStart), pg, Networking.LocalPlayer.playerId, left, pp, pf, _wCenter[flight], pr, true);
+                return;
+            }
+            if (_wArea[flight])
+            {
+                int g = FreeFlightExcept(flight);
+                if (g < 0) { return; }
+                ACO_Wingman w = Wingmen[flight * 2];
+                Vector3 p = w != null ? w.transform.position : _wCenter[flight];
+                Vector3 f = w != null ? w.transform.forward : Vector3.forward;
+                SendAreaStart(g, left, p, f, _wCenter[flight]);
+                return;
+            }
+            RetryWingmen(_wSupport[flight], flight, left);
+        }
+
+        /// 시작 직후 경합에서 진 CIC 편대를 조용히 지운다(모든 화면이 같은 답을 낸다).
+        private void CancelFlight(int flight)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w != null) { w.Finish(); }
+            }
+            _wState[flight] = W_IDLE;
+            _wSupport[flight] = -1;
+            _wArea[flight] = false;
+        }
+
+        /// 떠 있는(돌아가는 중 아닌) CIC 지역 편대 번호, 없으면 -1.
+        public int GetCicFlight()
+        {
+            Init();
+            if (_wArea == null) { return -1; }
+            for (int i = 0; i < _wState.Length; i++) { if (_wArea[i] && _wState[i] == W_ACTIVE) { return i; } }
+            return -1;
+        }
+
+        /// CIC 편대 구역 중심(떠 있을 때만 의미 있음).
+        public Vector3 GetCicCenter()
+        {
+            int f = GetCicFlight();
+            return f >= 0 ? _wCenter[f] : Vector3.zero;
+        }
+
+        /// CIC 편대 남은 시간(초), 없으면 0.
+        public float GetCicLeft()
+        {
+            int f = GetCicFlight();
+            return f >= 0 ? Mathf.Max(_wEnd[f] - Time.time, 0.01f) : 0f;
+        }
+
+        /// CIC 편대 쿨타임 남은 초(이 화면 기준). 작전이 바뀌었으면 0.
+        public float GetCicWingmenCooldown()
+        {
+            if (Mission == null || _cicMission != Mission.GetMissionStartMs()) { return 0f; }
+            return Mathf.Max(_cicReadyAt - Time.time, 0f);
+        }
+
+        /// 이 기체가 부른 편대가 떠 있으면 남은 시간(초), 아니면 0.
+        public float GetWingmenLeft(int support)
+        {
+            Init();
+            int f = WingmenOf(support);
+            return f >= 0 && _wState[f] == W_ACTIVE ? Mathf.Max(_wEnd[f] - Time.time, 0.01f) : 0f;
+        }
+
+        /// 모든 화면: 편대 시작(fresh = 새로 부름, 아니면 늦게 들어온 사람에게 다시 알림 — 위치 · 생사는 동기화가 맞춘다).
+        [NetworkCallable]
+        public void NetWingmenStart(int flight, int support, int callerId, float seconds, Vector3 pos, Vector3 fwd, bool fresh)
+        {
+            Init();
+            if (flight < 0 || flight >= _wState.Length) { return; }
+            int local = Networking.LocalPlayer != null ? Networking.LocalPlayer.playerId : -1;
+            if (fresh && _wState[flight] != W_IDLE && _wCaller[flight] != callerId)
+            {
+                // 같은 편대를 두 사람이 거의 동시에 불렀다(시작 3초 안): 화면마다 받는 순서가 달라도 같은 답이 나오게 번호가 작은 사람이 이긴다.
+                // 진 사람 화면은 다른 빈 편대로 다시 부른다(없으면 호출권을 돌려준다). 이미 오래 떠 있는 편대면 새 쪽이 진다.
+                bool contested = _wState[flight] == W_ACTIVE && Time.time - _wStart[flight] < 3f;
+                if (!contested || callerId > _wCaller[flight])
+                {
+                    if (local == callerId) { RetryWingmen(support, flight, seconds); }
+                    return;
+                }
+                if (local == _wCaller[flight]) { RetryDisplaced(flight); }
+            }
+            if (fwd.sqrMagnitude < 0.0001f) { fwd = Vector3.forward; }
+            BeginFlight(flight, support, callerId, seconds, pos, fwd, fresh);
+        }
+
+        /// 편대 상태를 켜고 두 기를 시작한다(모든 화면).
+        private void BeginFlight(int flight, int support, int callerId, float seconds, Vector3 pos, Vector3 fwd, bool fresh)
+        {
+            _wState[flight] = W_ACTIVE;
+            _wStart[flight] = Time.time;
+            _wSupport[flight] = support;
+            _wCaller[flight] = callerId;
+            _wEnd[flight] = Time.time + Mathf.Max(seconds, 0f);
+            _wArea[flight] = false;
+            _wPhase[flight] = false;
+            Quaternion rot = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+            Vector3 right = rot * Vector3.right;
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w == null) { continue; }
+                if (!fresh && w.IsActive()) { continue; }   // 이미 보이는 화면은 그대로
+                Vector3 p = pos + right * (k == 0 ? WingmenStartSpread : -WingmenStartSpread);
+                w.Begin(flight, k, support, callerId, fresh, p, rot, seconds, WingmenLeaveTime);
+            }
+        }
+
+        /// 아군 편대 한 기가 격추됐다(모든 화면 — ACO_Wingman.Explode).
+        public void OnWingmanDown(int flight)
+        {
+            Init();
+            if (flight < 0 || flight >= _wState.Length || _wState[flight] == W_IDLE) { return; }
+            if (_wPhase[flight]) { }   // 페이즈 전용 편대(6-333): 페이즈 대사가 말한다
+            else if (_wArea[flight]) { SayCic(1); }   // CIC 편대는 모두에게(6-282)
+            else if (IsLocalCaller(flight)) { Say(LINE_WINGMEN_DOWN); }
+            if (FlightAllDown(flight)) { EndFlight(flight, false); }
+        }
+
+        /// 아군 편대 한 기가 빠져나가 꺼졌다(모든 화면).
+        public void OnWingmanGone(int flight)
+        {
+            Init();
+            if (flight < 0 || flight >= _wState.Length) { return; }
+            bool any = false;
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w != null && w.IsActive()) { any = true; }
+            }
+            if (!any) { _wState[flight] = W_IDLE; _wSupport[flight] = -1; _wArea[flight] = false; _wPhase[flight] = false; }
+        }
+
+        private bool FlightAllDown(int flight)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w != null && w.IsActive() && !w.IsDead()) { return false; }
+            }
+            return true;
+        }
+
+        /// 편대를 돌려보낸다(시간 끝 · 작전 끝 · 모두 격추). 쿨타임 · 무전은 부른 사람만.
+        private void EndFlight(int flight, bool sayEnd)
+        {
+            if (_wState[flight] != W_ACTIVE) { return; }
+            _wState[flight] = W_LEAVE;
+            for (int k = 0; k < 2; k++)
+            {
+                ACO_Wingman w = Wingmen[flight * 2 + k];
+                if (w != null) { w.StartLeave(); }
+            }
+            if (_wPhase[flight]) { return; }   // 페이즈 전용 편대: 쿨타임 · 무전 없음
+            if (_wArea[flight])
+            {
+                // CIC 편대: 개인 쿨타임은 없고, 모두가 같이 쓰는 CIC 쿨타임이 이 화면에서 시작한다
+                _cicReadyAt = Time.time + CicWingmenCooldown;
+                _cicMission = Mission != null ? Mission.GetMissionStartMs() : 0;
+                if (sayEnd) { SayCic(2); }   // 모두에게(6-282)
+                return;
+            }
+            if (IsLocalCaller(flight))
+            {
+                if (sayEnd) { Say(LINE_WINGMEN_END); }
+                if (Progress) { Progress.StartCallCooldown(ACO_PlayerProgress.CALL_WINGMEN); }
+            }
+        }
+
+        /// 페이즈 전용 편대의 구역 반경(늦게 들어온 사람에게 다시 알릴 때 — 편대 AI에 넣은 값).
+        private float PhaseWingmenRadius(int flight)
+        {
+            ACO_Wingman w = Wingmen[flight * 2];
+            return w != null && w.AI != null ? w.AI.AreaRadius : CicWingmenRadius;
+        }
+
+        private bool IsLocalCaller(int flight)
+        {
+            return Networking.LocalPlayer != null && _wCaller[flight] == Networking.LocalPlayer.playerId;
+        }
+
+        private int WingmenOf(int support)
+        {
+            if (_wState == null || support < 0) { return -1; }
+            for (int i = 0; i < _wState.Length; i++) { if (_wState[i] == W_ACTIVE && _wSupport[i] == support) { return i; } }
+            return -1;
+        }
+
+        private int FreeFlight()
+        {
+            if (_wState == null) { return -1; }
+            for (int i = 0; i < _wState.Length; i++)
+            {
+                if (_wState[i] != W_IDLE || IsPhaseFlight(i)) { continue; }
+                ACO_Wingman a = Wingmen[i * 2];
+                ACO_Wingman b = Wingmen[i * 2 + 1];
+                if (a != null && b != null && !a.IsActive() && !b.IsActive()) { return i; }
+            }
+            return -1;
+        }
+
+        /// 매 프레임(모든 화면): 시간이 다 됐거나 작전이 끝난 편대를 돌려보낸다.
+        private void UpdateWingmen()
+        {
+            bool running = IsMissionRunning();
+            for (int i = 0; i < _wState.Length; i++)
+            {
+                if (_wState[i] != W_ACTIVE) { continue; }
+                if (Time.time >= _wEnd[i]) { EndFlight(i, true); }
+                else if (!running && Time.time - _wStart[i] > 2f) { EndFlight(i, false); }   // 시작 직후 2초는 화면마다 작전 상태가 잠깐 다를 수 있어 보지 않는다
+            }
         }
 
         /// 가디언이 떠 있으면 남은 시간(초), 아니면 0.
@@ -497,6 +1028,17 @@ namespace ACO
                 if (_gState[i] != G_ACTIVE || !_gLocal[i]) { continue; }
                 SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetGuardianStart), _gSupport[i], Networking.LocalPlayer.playerId, (int)_gSide[i], Mathf.Max(_gEnd[i] - Time.time, 0f));
             }
+            // 아군 편대(6-273): 내가 부른 편대가 떠 있으면 남은 시간으로 다시 알린다(이미 보이는 화면은 그대로 — fresh false)
+            for (int i = 0; i < _wState.Length; i++)
+            {
+                if (_wState[i] != W_ACTIVE || !IsLocalCaller(i)) { continue; }
+                ACO_Wingman w = Wingmen[i * 2];
+                Vector3 p = w != null ? w.transform.position : Vector3.zero;
+                Vector3 f = w != null ? w.transform.forward : Vector3.forward;
+                if (_wPhase[i]) { SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetWingmenPhaseStart), i, _wCaller[i], Mathf.Max(_wEnd[i] - Time.time, 0f), p, f, _wCenter[i], PhaseWingmenRadius(i), false); continue; }
+                if (_wArea[i]) { SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetWingmenAreaStart), i, _wCaller[i], Mathf.Max(_wEnd[i] - Time.time, 0f), p, f, _wCenter[i], false); continue; }
+                SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetWingmenStart), i, _wSupport[i], _wCaller[i], Mathf.Max(_wEnd[i] - Time.time, 0f), p, f, false);
+            }
         }
 
         // ───────────── 매 프레임 ─────────────
@@ -505,6 +1047,7 @@ namespace ACO
         {
             if (!_init) { return; }
             for (int i = 0; i < _sActive.Length; i++) { if (_sActive[i]) { UpdateStrike(i); } }
+            UpdateWingmen();
         }
 
         /// 기체를 따라붙는 급유 드론·가디언 드론은 그 프레임 기체 자세가 다 정해진 뒤에 놓는다(Update에선 기체가 그 뒤에 움직여
@@ -789,9 +1332,11 @@ namespace ACO
                 if (EntityControl != null && c.transform.IsChildOf(EntityControl.transform)) { continue; }
                 ACO_EscortUnit escort = c.GetComponentInParent<ACO_EscortUnit>();
                 if (escort != null && !escort.Hostile) { continue; }
+                if (c.GetComponentInParent<ACO_Wingman>() != null) { continue; }   // 아군 편대(6-273)
                 bool done = false;
                 for (int k = 0; k < damagedCount; k++) { if (_damaged[k] == target) { done = true; break; } }
                 if (done) { continue; }
+                if (ACO_TerrainFeatures.SplashBlockedByTunnel(center, c.bounds.center)) { continue; }   // 터널 바위 너머(6-271)
                 float best = float.MaxValue;
                 for (int j = i; j < n; j++)
                 {
@@ -800,7 +1345,7 @@ namespace ACO
                     float d = Vector3.Distance(center, cj.bounds.ClosestPoint(center));
                     if (d < best) { best = d; }
                 }
-                float dmg = StrikeDamage * Mathf.Lerp(1f, StrikeMinFraction, Mathf.Clamp01(best / StrikeRadius));
+                float dmg = StrikeDamage * Mathf.Lerp(1f, StrikeMinFraction, Mathf.Clamp01(best / StrikeRadius)) * ArmorSplash(target, best);   // 전차 · 벙커(6-351)
                 ACO_Warship ship = target.GetComponentInParent<ACO_Warship>();
                 if (ship != null)
                 {
@@ -1115,6 +1660,16 @@ namespace ACO
             return x * x * (3f - 2f * x);
         }
 
+        /// CIC 편대 무전(모든 화면, 잡담 급 — 6-282).
+        private void SayCic(int line)
+        {
+            if (!Chatter) { return; }
+            string text = CicLineTexts != null && line < CicLineTexts.Length ? CicLineTexts[line] : "";
+            AudioClip clip = CicLineClips != null && line < CicLineClips.Length ? CicLineClips[line] : null;
+            if (text == "" && clip == null) { return; }
+            Chatter.SayControlLow(text, clip, LineMaxDelay);
+        }
+
         private void Say(int line)
         {
             if (!Chatter) { return; }
@@ -1122,6 +1677,15 @@ namespace ACO
             AudioClip clip = LineClips != null && line < LineClips.Length ? LineClips[line] : null;
             if (text == "" && clip == null) { return; }
             Chatter.SayControl(text, clip, LineMaxDelay);
+        }
+
+        /// 장갑 표적(전차 · 벙커 — 6-351)의 범위 피해 배율. 장갑이 없으면 1.
+        private float ArmorSplash(SaccTarget target, float distance)
+        {
+            ACO_MobileUnit mu = target.GetComponentInParent<ACO_MobileUnit>();
+            if (mu != null) { return mu.GetSplashScale(distance); }
+            ACO_StaticTarget st = target.GetComponentInParent<ACO_StaticTarget>();
+            return st != null ? st.GetSplashScale(distance) : 1f;
         }
     }
 }

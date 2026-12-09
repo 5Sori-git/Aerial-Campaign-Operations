@@ -27,7 +27,7 @@ public static partial class ACO_PrefabBuilder
         health.Health = 6000f;
         ai.BaseHealth = 6000f;   // 숙련도 배율을 받지 않는다
         ai.Flares.FlareSalvos = 8;
-        ai.AceFlareChance = 0.6f;
+        ai.AceFlareChance = 0.84f;   // 2026-12-01 사용자: 동시에 여러 발 = 한 번 굴림으로 바꾸며 1-(1-p)^2로 올림(0.6 → 0.84)
         ai.DetectRange = 6000f;
         ai.LoseTargetRange = 8000f;
         if (ai.Flight != null) { ai.Flight.MaxBoost = 2.8f; }   // 태양 이탈 급가속(ACO_MrS.SunBoost) 상한 — 동기화 예측도 이 값까지 본다

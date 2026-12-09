@@ -24,10 +24,14 @@ namespace ACO
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 무전 자막을 넣는다(나를 노린 미사일 경보)")]
         [UnityEngine.Serialization.FormerlySerializedAs("Radio")]
         public ACO_Chatter Chatter;
+        [Tooltip("아군 편대(6-273): 켜면 미사일 명중을 쏜 기체의 오너(부른 사람)가 판정하고 플레이어 무기로 넣는다 — 격추 점수가 부른 사람에게. 미사일 무전은 내지 않는다")]
+        public bool CreditOwner = false;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 RWR을 넣는다(락온 방향·날아오는 미사일 방향/거리 표시)")]
         public ACO_RWR Rwr;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 미사일 요격 CIWS를 넣는다 — 아군을 노린 이 런처의 미사일은 아군 CIWS(호위함 등)에 요격될 수 있다")]
         public ACO_AAGunSite[] InterceptSites;
+        [Tooltip("CIWS 요격 관리자(6-379) — Bake가 넣는다. 미사일에 넘긴다")]
+        public ACO_InterceptHub InterceptHub;
         [Tooltip("빌드 시 ACO_SceneBaker가 씬의 레이더 접촉 목록을 넣는다(HUD 레이더에 날아가는 미사일 표시)")]
         public ACO_RadarContacts Radar;
 
@@ -75,6 +79,8 @@ namespace ACO
         public float LockWarningInterval = 1f;
         [Tooltip("모기체 속도를 미사일 초기 속도로 물려줄 비행 컨트롤러. SAM(정지 발사)은 비워둔다")]
         public ACO_NPCFlightController InheritVelocityFrom;
+        [Tooltip("모기체가 서버 시각으로 움직이는 보스(HYDRA, 6-359 ③)면 여기에 — 발사 순간 그 속도 벡터를 미사일에 물려준다(콜드 런치 사출 속도 · 발사 속력)")]
+        public ACO_HydraBomber InheritPlatform;
 
         // SAV_AAMController가 GetProgramVariable로 읽는 값들 — 이름을 바꾸면 안 된다.
         [System.NonSerialized] public UdonSharpBehaviour SAVControl = null;
@@ -156,6 +162,14 @@ namespace ACO
                 _ammo = NumMissiles;
             }
             return Time.time >= _nextFireTime;
+        }
+
+        /// 탄을 가득 채운다(아군 편대가 새로 출격할 때 — 6-273).
+        public void ResetAmmo()
+        {
+            _ammo = NumMissiles;
+            _reloadDoneTime = 0f;
+            _nextFireTime = 0f;
         }
 
         public int GetAmmo()
@@ -337,25 +351,33 @@ namespace ACO
                 // 모든 클라이언트가 같은 비행 상태를 재생하므로 여기서 계산해도 값이 일치한다.
                 rb.velocity = InheritVelocityFrom != null
                     ? InheritVelocityFrom.transform.forward * InheritVelocityFrom.Speed
-                    : Vector3.zero;
+                    : (InheritPlatform != null ? InheritPlatform.GetVelocity() : Vector3.zero);
                 rb.angularVelocity = Vector3.zero;
             }
 
             // 자체 미사일(ACO_Missile)은 발사 정보를 직접 주입한다.
             // SAV 미사일은 GetProgramVariable로 이 스크립트를 읽으므로 주입이 필요 없다.
             ACO_Missile acoMissile = missile.GetComponent<ACO_Missile>();
-            if (acoMissile) { acoMissile.Chatter = Chatter; acoMissile.Rwr = Rwr; }
+            if (acoMissile) { acoMissile.Chatter = CreditOwner ? null : Chatter; acoMissile.Rwr = Rwr; }
             if (acoMissile != null)
             {
                 acoMissile.EntityControl = EntityControl;
                 acoMissile.LaunchTarget = AAMTargets[targetIndex];
                 acoMissile.LaunchMissileType = MissileType;
                 acoMissile.LaunchInheritSpeed = InheritVelocityFrom != null ? InheritVelocityFrom.Speed : 0f;
+                acoMissile.LaunchInheritVelocity = Vector3.zero;
+                if (InheritPlatform != null)
+                {
+                    Vector3 pv = InheritPlatform.GetVelocity();
+                    acoMissile.LaunchInheritVelocity = pv;
+                    acoMissile.LaunchInheritSpeed = Mathf.Max(Vector3.Dot(pv, launchPoint.forward), 0f);
+                }
                 acoMissile.PoolParent = transform;
-                acoMissile.FromNpc = true;            // 작전판: 아군 유닛 격추로 표시(개인 점수 없음)
-                acoMissile.ShooterJudgesHit = false; // NPC 미사일은 피격자가 판정한다
-                acoMissile.IsShooter = false;
+                acoMissile.FromNpc = !CreditOwner;            // 작전판: 아군 유닛 격추로 표시(개인 점수 없음) — 아군 편대는 부른 사람 격추
+                acoMissile.ShooterJudgesHit = CreditOwner;   // NPC 미사일은 피격자가, 아군 편대는 쏜 기체의 오너가 판정한다
+                acoMissile.IsShooter = CreditOwner && EntityControl != null && Networking.IsOwner(EntityControl.gameObject);
                 acoMissile.InterceptSites = InterceptSites;
+                acoMissile.InterceptHub = InterceptHub;
                 acoMissile.EcmHub = EcmHub;
                 // 플레이어 무장이 넣는 특수 동작은 NPC 미사일에선 늘 끈다(풀은 이 런처 것)
                 acoMissile.SeaSkim = false;

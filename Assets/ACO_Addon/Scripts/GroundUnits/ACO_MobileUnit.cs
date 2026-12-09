@@ -60,6 +60,15 @@ namespace ACO
         [Tooltip("표적 마커에 표시할 약어(3~4글자)")]
         public string MarkerLabel = "TNK";
 
+        [Header("범위 피해 저항 (6-351 — 장갑 표적: 전차 · 벙커)")]
+        [Tooltip("탄이 직접 닿지 않았고 폭발 지점이 ArmorFullRadius보다 멀면 범위 피해에 이 배율을 곱한다. 1 = 저항 없음(기본). 전차 · 벙커 0.5")]
+        [Range(0f, 1f)] public float ArmorSplashScale = 1f;
+        [Tooltip("폭발 지점이 이 거리(m — 몸체 콜라이더에서 가장 가까운 점) 안이면 범위 피해를 그대로 받는다")]
+        public float ArmorFullRadius = 20f;
+
+        /// 범위 피해 배율(폭발 지점에서 이 유닛 콜라이더까지 거리). 범위 피해를 주는 모든 곳(폭탄 · 로켓 · 미사일 · 지원 폭격 · CIC 타격)이 부른다.
+        public float GetSplashScale(float distance) { return distance <= ArmorFullRadius ? 1f : ArmorSplashScale; }
+
         [Header("이동")]
         [Tooltip("이동 속도(m/s)")]
         public float Speed = 10f;
@@ -99,6 +108,7 @@ namespace ACO
         private float _lodTimer;
         private bool _far;
         private float _farCheckTimer;
+        private const float GROUND_LOD_CAP = 5000f;
 
         private bool _falling;
         private float _fallSpeed;
@@ -129,7 +139,9 @@ namespace ACO
             {
                 _farCheckTimer = 1f;
                 VRCPlayerApi local = Networking.LocalPlayer;
-                _far = local != null && (local.GetPosition() - transform.position).sqrMagnitude > LodDistance * LodDistance;
+                // 지상 차량은 GROUND_LOD_CAP보다 멀면(2026-11-30 — LodDistance 12 km라 거의 늘 매 프레임이었다), 헬기는 LodDistance 그대로(빨라서 1초 갱신이 튄다)
+                float lod = LodDistance;   // 상한(5 km)은 되돌림(2026-11-30 검토 — 락온 거리 6 km 안의 지상 표적이 1초마다 튀었다)
+                _far = local != null && (local.GetPosition() - transform.position).sqrMagnitude > lod * lod;
             }
             if (_far)
             {
@@ -330,7 +342,8 @@ namespace ACO
             _dead = false;
             _falling = false;
             _far = false;
-            _farCheckTimer = 0f;
+            _farCheckTimer = Random.Range(0f, 1f);   // 주기 시작을 대마다 흩뿌린다(2026-11-30 — 같은 프레임에 켜진 유닛들의 주기 작업이 한 프레임에 몰려 끊겼다)
+            _lodTimer = Random.Range(0f, LodInterval);
             _groundTimer = 0f;
             if (_routeCount < 2)
             {
@@ -399,6 +412,18 @@ namespace ACO
             _groundTimer = 0f;
             if (Turret != null) { Turret.NetRespawn(); }
             if (Artillery != null) { Artillery.NetRespawn(); }
+        }
+
+        /// 소유자가 아닌 화면(6-249): SaccTarget은 살아 있는데(체력 > 0) 이 스크립트만 격파 상태면 표시를 되돌린다. 미리 보기 격추를 껐으므로(6-248) 늘 어긋남이다
+        /// (예: 꺼져 있던 동안의 지난 미션 격파가 켜진 뒤 늦게 적용). 스폰 채우기와 1.5 · 4초 다시 보내기(ACO_MissionGenerator) 때 부른다.
+        public void _SyncRevive()
+        {
+            if (!TargetHealth || TargetHealth.Health <= 0f || !gameObject.activeInHierarchy || Networking.IsOwner(TargetHealth.gameObject)) { return; }
+            if (!_dead) { return; }
+            _dead = false;
+            _falling = false;
+            ApplyPose(true);
+            Debug.Log("[ACO_SYNC] 표시 복구(격파 상태였음): " + gameObject.name + " 체력 " + TargetHealth.Health.ToString("F0") + "/" + TargetHealth.FullHealth.ToString("F0"));
         }
     }
 }

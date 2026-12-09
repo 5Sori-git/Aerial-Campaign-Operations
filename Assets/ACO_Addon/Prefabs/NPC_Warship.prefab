@@ -270,6 +270,7 @@ MonoBehaviour:
   MinDamageInterval: 0.5
   MaxDamageInterval: 1.2
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -938,8 +939,8 @@ MonoBehaviour:
   - {fileID: 6281090268150148718}
   DisableBulletHitEvent: 0
   ArmorStrength: 4
-  NoDamageBelow: 3
-  PredictExplosion: 1
+  NoDamageBelow: 0
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -1011,7 +1012,8 @@ MonoBehaviour:
   PoseOwner: {fileID: 0}
   PartHullDamage: 0.05
   PartCheckInterval: 0.25
-  PartSplashScale: 0.2
+  PartSplashScale: 0.1
+  CoreSplashScale: 0.4
   CoreSplashImmune: 0
   CruiseSpeed: 12
   CruiseRadius: 2500
@@ -6039,6 +6041,7 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
   Radar: {fileID: 0}
@@ -6054,6 +6057,13 @@ MonoBehaviour:
   FireInterval: 0.5
   ReloadTime: 20
   LaunchSound: {fileID: 0}
+  BurstCount: 1
+  BurstGap: 0.3
+  RailFlyby: 0
+  Flyby: {fileID: 0}
+  RailFlybySpeed: 4000
+  RailFlybyRange: 6000
+  RailFlybyHitRadius: 10
   Hatches: []
   HatchAngle: 110
   HatchHoldTime: 4
@@ -6411,7 +6421,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1.5
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -6881,6 +6891,7 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
   Radar: {fileID: 0}
@@ -6896,6 +6907,13 @@ MonoBehaviour:
   FireInterval: 3
   ReloadTime: 40
   LaunchSound: {fileID: 0}
+  BurstCount: 1
+  BurstGap: 0.3
+  RailFlyby: 0
+  Flyby: {fileID: 0}
+  RailFlybySpeed: 4000
+  RailFlybyRange: 6000
+  RailFlybyHitRadius: 10
   Hatches: []
   HatchAngle: 110
   HatchHoldTime: 4
@@ -12192,7 +12210,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -12544,6 +12562,7 @@ MonoBehaviour:
   MinDamageInterval: 0.1
   MaxDamageInterval: 0.4
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -13202,7 +13221,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -13809,7 +13828,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -13897,15 +13916,15 @@ MonoBehaviour:
     m_Bits: 1610612736
   InterceptRange: 900
   DefenseRadius: 600
-  InterceptReactionTime: 0.5
-  InterceptKillTime: 1
+  InterceptReactionTime: 0.3
+  InterceptKillTime: 0.6
   OtherDefenseFactor: 2
   EcmHub: {fileID: 0}
   EcmAimFactor: 3
   EcmInterceptFactor: 1.5
-  InterceptCooldown: 1.5
+  InterceptCooldown: 12
   SilentIntercept: 0
-  InterceptTuneVersion: 1
+  InterceptTuneVersion: 3
   InterceptDefaultsApplied: 1
   SleepMargin: 3000
   SleepCheckInterval: 1
@@ -14006,6 +14025,7 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
   Radar: {fileID: 0}
@@ -14021,6 +14041,13 @@ MonoBehaviour:
   FireInterval: 3
   ReloadTime: 40
   LaunchSound: {fileID: 0}
+  BurstCount: 1
+  BurstGap: 0.3
+  RailFlyby: 0
+  Flyby: {fileID: 0}
+  RailFlybySpeed: 4000
+  RailFlybyRange: 6000
+  RailFlybyHitRadius: 10
   Hatches: []
   HatchAngle: 110
   HatchHoldTime: 4
@@ -14457,6 +14484,7 @@ MonoBehaviour:
   MinDamageInterval: 0.1
   MaxDamageInterval: 0.4
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -14779,7 +14807,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -14867,15 +14895,15 @@ MonoBehaviour:
     m_Bits: 1610612736
   InterceptRange: 900
   DefenseRadius: 600
-  InterceptReactionTime: 0.5
-  InterceptKillTime: 1
+  InterceptReactionTime: 0.3
+  InterceptKillTime: 0.6
   OtherDefenseFactor: 2
   EcmHub: {fileID: 0}
   EcmAimFactor: 3
   EcmInterceptFactor: 1.5
-  InterceptCooldown: 1.5
+  InterceptCooldown: 12
   SilentIntercept: 0
-  InterceptTuneVersion: 1
+  InterceptTuneVersion: 3
   InterceptDefaultsApplied: 1
   SleepMargin: 3000
   SleepCheckInterval: 1
@@ -20504,7 +20532,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -30485,6 +30513,7 @@ MonoBehaviour:
   AAMMaxTargetDistance: 9000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
   Radar: {fileID: 0}
@@ -30500,6 +30529,13 @@ MonoBehaviour:
   FireInterval: 0.5
   ReloadTime: 20
   LaunchSound: {fileID: 0}
+  BurstCount: 1
+  BurstGap: 0.3
+  RailFlyby: 0
+  Flyby: {fileID: 0}
+  RailFlybySpeed: 4000
+  RailFlybyRange: 6000
+  RailFlybyHitRadius: 10
   Hatches: []
   HatchAngle: 110
   HatchHoldTime: 4
@@ -30775,7 +30811,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:

@@ -49,9 +49,10 @@ MonoBehaviour:
   DisplayName: LGB
   Description: 'LASER-GUIDED BOMB
 
-    LOCK A GROUND TARGET AND RELEASE. THE BOMB
-    STEERS ITSELF ONTO IT WITH A WIDE BLAST.'
+    LOCK A GROUND TARGET AND RELEASE - THE BOMB
+    STEERS ONTO IT. NARROW BLAST, BUT THE HARDEST-HITTING SINGLE BOMB.'
   Price: 11000
+  PrestigeRequired: 0
   Icon: {fileID: 21300000, guid: 9ba15ac5b85e3f042aea979c60f25f5e, type: 3}
   SortOrder: 110
   Category: 0
@@ -294,7 +295,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 16
   AllowFiringWhenGrounded: 0
-  LockRange: 5000
+  LockRange: 4000
   LockAngle: 45
   LockFromCcip: 1
   LockTime: 1
@@ -302,17 +303,17 @@ MonoBehaviour:
   CenterSwitchMargin: 1.5
   OneMissilePerTarget: 1
   SlotCount: 2
-  MaxAmmo: 24
+  MaxAmmo: 12
   SlotReloadTime: 10
   LaunchPoints: []
-  Damage: 150
+  Damage: 500
   MaxSpeed: 600
   Acceleration: 0
   TurnRate: 10
   GuidanceMode: 2
   NavigationConstant: 3
   ProximityRadius: 5
-  SplashRadius: 60
+  SplashRadius: 50
   MinSplashFraction: 0.25
   MissileSplash: 0
   FullPartSplash: 0
@@ -331,7 +332,10 @@ MonoBehaviour:
   SalvoInterval: 0
   SnapAimAtLaunch: 0
   MuzzleSpeed: 0
+  SeekerFreeTime: 0
+  HeadAim: 0
   LaunchFlash: {fileID: 0}
+  LaunchFlashes: []
   SeekerAngle: 0
   LockHoldTime: 0
   MissileLifetime: 0
@@ -341,6 +345,18 @@ MonoBehaviour:
   EcmMode: 0
   EcmDuration: 10
   EcmHub: {fileID: 0}
+  LaserMode: 0
+  LaserDuration: 5
+  LaserDps: 150
+  LaserTick: 0.1
+  LaserRange: 6000
+  LaserRadius: 4
+  LaserHitLayers:
+    serializedVersion: 2
+    m_Bits: 1610743808
+  LaserBeam: {fileID: 0}
+  LaserSound: {fileID: 0}
+  LaserGlow: {fileID: 0}
   UpgradeFamily: 3
   TakesExtraAmmo: 0
   LaunchCall: 7
@@ -357,7 +373,7 @@ MonoBehaviour:
   LockingSound: {fileID: 0}
   LockedSound: {fileID: 0}
   CcipReticle: {fileID: 6830513444271702145}
-  CcipAngle: 3
+  CcipAngle: 2
   CcipDisplayDistance: 30
   CcipInterval: 0.05
   CcipMaxTime: 40

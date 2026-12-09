@@ -1,9 +1,20 @@
 # 애드온만 올린다: 나머지(Unity 프로젝트·SAV·서드파티 에셋·Library 등)는 모두 무시
 /*
 !/.gitignore
+!/README.md
+!/.github/
 !/Assets/
 /Assets/*
 !/Assets/ACO_Addon/
 !/Assets/ACO_Addon.meta
 !/Tools/
 Tools/__pycache__/
+
+# 유료 에셋(Pit-bool FA-18) 텍스처로 만든 합성 텍스처 — 올리지 않는다(ACO_FTextureComposite로 다시 만든다)
+/Assets/ACO_Addon/Generated/FTex/
+/Assets/ACO_Addon/Generated/FTex.meta
+/Assets/ACO_Addon/Generated/Cockpit/cockpit_Base_color_ACO.png*
+/Assets/ACO_Addon/Generated/Cockpit/cockpit_Emissive_ACO.png*
+# 기종 탭 실루엣(유료 모델 Pit-bool FA-18을 위에서 찍은 것 — ACO_AircraftSilhouette로 다시 만든다, 2026-11-28)
+/Assets/ACO_Addon/Generated/Silhouettes/
+/Assets/ACO_Addon/Generated/Silhouettes.meta

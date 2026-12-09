@@ -309,6 +309,33 @@ public partial class ACO_SetupValidator : EditorWindow
                     ACO_SceneBaker.BakeNeighbors();
                 });
             }
+            // 잠수함 사출 무인기(6-217 — 풀에 SubDronePoolSize기)
+            if (Object.FindObjectOfType<ACO_PhaseSubmarine>(true) != null)
+            {
+                int drones = 0;
+                if (gen.Fighters != null) { foreach (ACO_NPCFighterAI f in gen.Fighters) { if (f != null && f.Drone) { drones++; } } }
+                if (drones >= ACO_PrefabBuilder.SubDronePoolSize) { Add(g, OK, $"잠수함 무인기 {drones}기", gen); }
+                else
+                {
+                    ACO_MissionGenerator genRef3 = gen;
+                    int needDrones = ACO_PrefabBuilder.SubDronePoolSize - drones;
+                    Add(g, WARN, $"생성기 풀의 잠수함 무인기가 {drones}기입니다 — 잠수함이 부상할 때 무인기를 {(drones > 0 ? "적게" : "")} 사출{(drones > 0 ? "한다" : "하지 못한다")}. [고치기]는 NPC_SubDrone {needDrones}기를 풀 아래에 놓는다(없으면 NPC_Fighter 변형으로 만든다).", gen, () =>
+                    {
+                        Transform parent = genRef3.UnitPoolRoot != null ? genRef3.UnitPoolRoot : genRef3.transform;
+                        if (!ACO_PrefabBuilder.Exists(ACO_PrefabBuilder.SubDronePrefab)) { ACO_PrefabBuilder.BuildSubDrone(); }
+                        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ACO_PrefabBuilder.PathOf(ACO_PrefabBuilder.SubDronePrefab));
+                        if (prefab == null) { return; }
+                        for (int k = 0; k < needDrones; k++)
+                        {
+                            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                            go.SetActive(false);
+                            Undo.RegisterCreatedObjectUndo(go, "ACO sub drone");
+                        }
+                        Debug.Log($"[ACO] NPC_SubDrone {needDrones}기를 생성기 풀에 넣었습니다.");
+                        ACO_SceneBaker.BakeNeighbors();
+                    });
+                }
+            }
 
             if (hasHeads && hasTails) { Add(g, OK, $"분신 에이스 형제: {names}", gen); }
             else
@@ -401,6 +428,16 @@ public partial class ACO_SetupValidator : EditorWindow
             }
         }
         Single<ACO_CombatDirector>(g, "전투 디렉터(공격 정원)", INFO, ACO_SceneBaker.CreateCombatDirector);
+        // 숨은 빌드 고아(6-360): 하이어라키에 안 보이고 빌드에서 빠지는데 표적 목록에 들어가 VRChat에서 빈 칸이 된다(기총 멈춤)
+        int orphanCount = ACO_HiddenOrphanCleaner.FindOrphans().Count;
+        if (orphanCount > 0)
+        {
+            Add(g, ERROR, $"숨은 빌드 고아 {orphanCount}개가 씬 맨 위에 있습니다(프리팹 빌드 중 남은 부품 — 하이어라키에 안 보임). 표적 목록의 빈 칸이 되어 VRChat에서 기총 등이 멈춥니다. [고치기] = 지우고 Bake(빌드 때도 자동으로 지운다).", null, () =>
+            {
+                ACO_HiddenOrphanCleaner.Clean();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
         // 루프 경계 격자 벽(6-170)
         int wall = ACO_BoundaryBuilder.Status();
         if (wall == 0) { Add(g, OK, "루프 경계 격자 벽(" + ACO_BoundaryBuilder.ObjectName + ")", ACO_BoundaryBuilder.Find()); }
@@ -412,6 +449,14 @@ public partial class ACO_SetupValidator : EditorWindow
         Single<ACO_VoiceWarning>(g, "조종석 음성 경고(PULL UP·ALTITUDE·STALL·RAILGUN·LASER·DAMAGE·FLARES·BINGO·AMMO)", WARN, ACO_SceneBaker.CreateVoiceWarning);
         Single<ACO_Bgm>(g, "상황별 BGM(영상 플레이어 스트리밍 — URL은 직접 넣는다)", INFO, ACO_SceneBaker.CreateBgm);
         if (FindOne<ACO_Bgm>() != null && FindOne<ACO_BgmPanel>() == null) { Add(g, INFO, "BGM 패널(볼륨·켜기)이 없습니다(선택).", null, ACO_SceneBaker.CreateBgmPanel); }
+        // 6-220: BGM 패널을 브리핑실 모니터 화면 크기로 · 선원실 영상 플레이어 소리 토글
+        ACO_BgmPanel bgmPanel = FindOne<ACO_BgmPanel>();
+        if (bgmPanel != null && !ACO_SceneBaker.BgmPanelFitsMonitor(bgmPanel)) { Add(g, WARN, "BGM 패널이 브리핑실 모니터 화면(0.57 × 0.33m)과 크기 · 자리가 다릅니다 — [고치기]는 화면 크기 · 자리에 맞춰 놓는다(판 4 패널 기준).", bgmPanel, () => ACO_SceneBaker.FitBgmPanelToMonitor(bgmPanel)); }
+        if (ACO_SceneBaker.FindYamaAudio() != null && FindOne<ACO_VideoAudioToggle>() == null) { Add(g, WARN, "선원실 영상 플레이어(YamaPlayer) 소리 범위 토글이 없습니다 — [고치기]는 TV 아래 셋톱박스 앞면에 놓고 YamaPlayer 소리를 근처(NEAR) 3D로 맞춘다.", null, ACO_SceneBaker.CreateVideoAudioToggle); }
+        if (FindOne<ACO_Bgm>() != null && !ACO_SceneBaker.BgmGainsFit())
+        {
+            Add(g, INFO, "BGM 곡별 배율(6-176) 칸 수가 곡 수와 다릅니다(빈 칸은 1로 친다). [고치기] = 빈 칸을 1.0으로 채워 맞추기(넣은 값은 그대로).", FindOne<ACO_Bgm>(), ACO_SceneBaker.FitBgmGains);
+        }
 
         ACO_PlayerProgress progress = Single<ACO_PlayerProgress>(g, "진행도(재화·강화·해금)", ERROR, ACO_SceneBaker.CreatePlayerProgress);
         if (progress != null)
@@ -425,6 +470,8 @@ public partial class ACO_SetupValidator : EditorWindow
         Single<ACO_ScreenFader>(g, "화면 암전", WARN, ACO_SceneBaker.CreateScreenFader);
         Single<ACO_UrlStore>(g, "URL 저장소(데칼 이미지 URL 영구 저장 — Player Object)", WARN, ACO_SceneBaker.CreateUrlStore);
         Single<ACO_Chatter>(g, "무전 채터", INFO, ACO_SceneBaker.CreateChatter);
+        ACO_Chatter subtitleChatter = FindOne<ACO_Chatter>();
+        if (subtitleChatter != null && !ACO_SceneBaker.SubtitleWidthOk(subtitleChatter)) { Add(g, WARN, "무전 자막 폭이 넓어 긴 대사가 한 줄로 길게 나옵니다 — [고치기]는 줄바꿈 폭으로 맞춘다(6-236).", subtitleChatter, () => ACO_SceneBaker.FitSubtitleWidth(subtitleChatter)); }
     }
 
     private void CheckFlow()
@@ -441,6 +488,113 @@ public partial class ACO_SetupValidator : EditorWindow
         if (flow.DeckPoints != null) { foreach (Transform t in flow.DeckPoints) { if (t != null) { decks++; } } }
         if (decks < slots) { Add(g, ERROR, $"갑판 출격 위치(DeckPoints) {decks}개 < 기체 {slots}대 — 위치가 없는 칸은 출격할 수 없습니다.", flow, () => AddPoints(flow, slots)); }
 
+        // 기체 형식 스위치(6-343): 게임 진행 연결이 없으면 승객 강제 하차가 브리핑실로 보내지 못한다
+        if (flow.Airframes != null)
+        {
+            foreach (ACO_AirframeVariant v in flow.Airframes)
+            {
+                if (v != null && (v.Flow != flow || v.Entity == null)) { Add(g, ERROR, $"기체 형식 스위치 '{v.transform.parent.name}'에 게임 진행 · 기체 연결이 없습니다 — Bake 하세요.", v, ACO_SceneBaker.BakeNeighbors); }
+            }
+        }
+        // 기체 형식 N종 틀(6-373): E/F 두 묶음 → 형식 프로필. 옮겨도 겉으로 바뀌는 것 없음
+        if (!ACO_AirframeInstaller.ProfilesInstalled())
+        {
+            Add(g, WARN, "기체 형식 스위치가 옛 방식(E/F 두 묶음)입니다 — [고치기]는 E형 프리팹의 형식을 프로필(Profile_E · Profile_F)로 옮기고 Bake 한다(겉으로 바뀌는 것 없음).", null, () =>
+            {
+                ACO_AirframeInstaller.MigrateToProfiles();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        foreach (string pr in ACO_AirframeInstaller.ProfileProblems()) { Add(g, ERROR, "기체 형식 프로필: " + pr, null); }
+        if (ACO_AirframeInstaller.InheritingProfiles() > 0)
+        {
+            Add(g, WARN, "E · F 프로필이 아직 SAV 값을 물려받습니다 — [고치기]는 지금 SAV 값을 E · F 프로필에 옮기고(F는 추력 × " + ACO_AirframeInstaller.FThrustMul + " · 기동 × " + ACO_AirframeInstaller.FManeuverMul + ") Bake 한다.", null, () =>
+            {
+                ACO_AirframeInstaller.MigrateToProfiles();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        foreach (string dw in ACO_AirframeInstaller.PerfDriftWarnings()) { Add(g, WARN, "기체 형식 프로필: " + dw + " — SAV를 직접 고쳤다면 형식을 바꿀 때 프로필 값으로 덮입니다. E 성능은 Profile_E에서 고치세요.", null); }
+        if (!ACO_F35BInstaller.Installed())
+        {
+            Add(g, WARN, "F-35B 모델(Assets/HHI)이 있는데 E형 프리팹에 F-35B 형식(6-374)이 없습니다 — [고치기]는 F-35B 프로필을 넣고 Bake 한다.", null, () =>
+            {
+                ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (!ACO_F35BInstaller.WeaponVisCurrent())
+        {
+            Add(g, WARN, "F-35B 전용 무장 모형(WeaponVis_F35B — E 특수무장 모형 복사본, 6-380)이 지금 E 무장 모형과 다릅니다(무장 모형을 다시 만들었거나 예전 판 설치) — [고치기]는 F-35B 설치를 다시 하고 Bake 한다.", null, () =>
+            {
+                ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (!ACO_F35BInstaller.LaunchPointsOk())
+        {
+            Add(g, WARN, "F-35B 무장 발사 지점(무장 모형 아래)이 비었습니다 — 무장 모형을 다시 만들면 지워집니다(지금은 예전 공용 지점에서 쏜다). [고치기]는 F-35B 설치를 다시 하고 Bake 한다.", null, () =>
+            {
+                ACO_F35BInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 뒷좌석 전방 카메라(6-363): 위 작은 화면 = 기수 위 카메라(예전 비행 정보 글자는 뒷자리 시선 HUD로)
+        if (!ACO_AirframeInstaller.RearCockpitCurrent())
+        {
+            Add(g, WARN, "F형 뒷좌석 화면이 예전 판입니다(위 작은 화면이 비행 정보 글자) — [고치기]는 E형 프리팹의 뒷좌석 화면을 다시 만들고(전방 카메라) Bake 한다.", null, () =>
+            {
+                ACO_AirframeInstaller.RebuildRearCockpit();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 기체 도장(6-367): 몸통 · 캐노피 마스크 메시 + ACO_Paint
+        if (!ACO_PaintInstaller.IsCurrent())
+        {
+            Add(g, WARN, "기체 도장(마스크 메시 · ACO_Paint)이 E형 프리팹에 없거나 예전 판입니다 — [고치기]는 마스크를 굽고(1분쯤) 프리팹에 넣은 뒤 Bake 한다.", null, () =>
+            {
+                ACO_PaintInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // Optimize Mesh Data가 켜져 있으면 빌드에서 마스크 메시의 정점 색(마스크 · 기체 좌표 법선)이 지워진다 — 기본 머티리얼(Standard)이 안 써서.
+        // 도장 머티리얼은 실행 중에 바꿔 끼우므로 빌드가 모른다 → 인게임에서만 법선을 쓰는 무늬(별 띠 · 투톤 등)가 사라졌다(2026-11-26).
+        // 도장 설치가 메시마다 도장 머티리얼 렌더러(지킴이 ACO_PaintMeshKeep — 시작할 때 꺼진다)를 둬서 그 메시만 데이터를 남긴다. 설정을 끈 프로젝트면 지킴이 없이도 된다
+        if (PlayerSettings.stripUnusedMeshComponents && !ACO_PaintInstaller.MeshKeepCurrent())
+        {
+            Add(g, ERROR, "Optimize Mesh Data가 켜져 있는데 기체 도장 메시 지킴이(ACO_PaintMeshKeep)가 없거나 모자랍니다 — 업로드한 월드에서 일부 무늬(별 띠 · 투톤 등)가 안 보입니다(에디터 · ClientSim에선 멀쩡). [고치기] = 도장 설치(1분쯤) + Bake.", null, () =>
+            {
+                ACO_PaintInstaller.Install();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 보급 상자(6-367 — 도장 가챠): 씬에 놓기 · 미니 기체(도장 마스크가 있어야 한다)
+        if (ACO_SupplyCrateInstaller.Find() == null)
+        {
+            Add(g, WARN, "격납고 보급 상자(도장 가챠)가 씬에 없습니다 — [고치기]는 데칼 스튜디오 옆에 놓고 미니 기체를 넣은 뒤 Bake 한다(자리는 옮겨도 된다).", null, () =>
+            {
+                ACO_SupplyCrateInstaller.Place();
+                if (ACO_PaintInstaller.IsCurrent()) { ACO_SupplyCrateInstaller.InstallModel(); }
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        else if (ACO_PaintInstaller.IsCurrent() && !ACO_SupplyCrateInstaller.ModelCurrent())
+        {
+            Add(g, WARN, "보급 상자의 미니 기체(연출용 — 도장 마스크 메시를 구운 것)가 없거나 예전 판입니다 — [고치기]는 다시 굽는다.", ACO_SupplyCrateInstaller.Find(), () =>
+            {
+                ACO_SupplyCrateInstaller.InstallModel();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        // 후방석 미사일(6-362): F형 뒷자리 전용 일반 미사일
+        if (!ACO_WsoInstaller.IsInstalled())
+        {
+            Add(g, WARN, "F형 후방석 미사일(WSO_MSL · 시선 락온)이 기체 프리팹에 없거나 설정이 다릅니다 — [고치기]는 E형 프리팹에 일반 미사일 사본과 뒷자리 입력을 넣고 Bake 한다.", null, () =>
+            {
+                ACO_WsoInstaller.InstallInEPrefab();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
         PointCheck(g, flow, flow.BriefingPoint, "BriefingPoint(미션 뒤 귀환할 브리핑실)", "BriefingPoint");
         if (flow.HangarPoint != null) { Add(g, OK, "HangarPoint(격추·탈출 뒤 돌아올 곳 — 따로 둔 격납고)", flow.HangarPoint); }
         else { Add(g, OK, "HangarPoint 없음 — 격추·탈출하면 BriefingPoint(대기실)로 돌아온다", flow); }
@@ -566,6 +720,37 @@ public partial class ACO_SetupValidator : EditorWindow
         {
             Add(g, WARN, $"RGP 모듈 {rgpMissing}개의 포구 발사 지점이나 포드 재질이 비어 있습니다 — [고치기]로 레일건 포드 포구에 발사 지점(발사음·섬광)을 만들고 재질을 넣습니다.", null, ACO_PrefabBuilder.InstallRgpLaunchPoints);
         }
+        int msmcMissing = ACO_PrefabBuilder.MsmcCanistersMissing();
+        if (msmcMissing > 0)
+        {
+            Add(g, WARN, $"MSMC(다용도 포화 미사일 캐니스터 — 프레스티지 ★2) 모듈 {msmcMissing}개에 캐니스터 외형 · 셀 발사 지점이 없습니다 — [고치기]로 MMP 자리 파일런 양쪽에 캐니스터와 셀 발사 지점 16개를 기체 프리팹에 넣고 격납고 미리보기 기체에도 묶음을 만듭니다(그 뒤 기체 도장 [고치기] · F-35B 다시 설치 · Bake).", null, ACO_PrefabBuilder.InstallMsmcCanisters);
+        }
+        int rgpdMissing = ACO_PrefabBuilder.RgpdPodsMissing();
+        if (rgpdMissing > 0)
+        {
+            Add(g, WARN, $"RGP-D(듀얼 레일건 — 프레스티지 ★1) 모듈 {rgpdMissing}개에 포드 외형 · 포구가 없습니다 — [고치기]로 가운데 파일런 양쪽 레일건 · 바깥 작은 파일런 양쪽 축전기 포드와 포구 둘을 기체 프리팹에 넣습니다(그 뒤 기체 도장 [고치기]로 새 파일런도 칠하게).", null, ACO_PrefabBuilder.InstallRgpdPods);
+        }
+        // 프레스티지 무장(가격 0)은 격납고 SpecialPrestige 칸이 없으면 모두에게 공짜로 열린다 — Bake가 채운다
+        int prestigeShort = 0;
+        foreach (ACO_Loadout lo in FindAll<ACO_Loadout>())
+        {
+            if (lo.SpecialIds != null && (lo.SpecialPrestige == null || lo.SpecialPrestige.Length != lo.SpecialIds.Length)) { prestigeShort++; }
+        }
+        if (prestigeShort > 0)
+        {
+            Add(g, ERROR, $"격납고 패널 {prestigeShort}개의 프레스티지 칸(SpecialPrestige)이 무장 목록과 길이가 다릅니다 — 이대로면 프레스티지 무장(RGP-D)이 모두에게 열립니다. [고치기] = Bake.", null, ACO_SceneBaker.BakeNeighbors);
+        }
+        int labelsMissing = ACO_SpecialWeaponCatalog.CountMissingLabels();
+        if (labelsMissing > 0)
+        {
+            Add(g, WARN, $"특수무장 모듈 {labelsMissing}개에 HUD · MFD 탄종 글자가 없거나 빈 슬롯 표시 \"N/A\"가 남아 있습니다(고르면 HUD · MFD 무장 이름이 안 바뀌거나 MFD에 N/A가 보인다) — [고치기]로 기체 프리팹에 글자를 다시 만듭니다.", null, ACO_SpecialWeaponCatalog.BuildMissingLabels);
+        }
+        int tlpMissing = ACO_PrefabBuilder.TlpPodsMissing();
+        if (tlpMissing > 0)
+        {
+            Add(g, WARN, $"TLP(전술 레이저 포드) 모듈 {tlpMissing}개에 포드 외형 · 렌즈 발사 지점 · 발광판이 없습니다(6-358) — 빔이 날개 파일런에서 나갑니다. "
+                + "[고치기]로 RGP와 같은 바깥 파일런에 발사 포드(오른쪽) · 전원 · 냉각 포드(왼쪽)를 기체 프리팹에 넣습니다.", null, ACO_PrefabBuilder.InstallTlpPods);
+        }
         string rgpNoPods = ACO_PrefabBuilder.RgpVehiclesWithoutPods();
         if (rgpNoPods.Length > 0)
         {
@@ -582,12 +767,67 @@ public partial class ACO_SetupValidator : EditorWindow
         if (map == null) { Add(g, INFO, "작전 테이블(3D 미니맵)이 없습니다(선택).", null, ACO_SceneBaker.CreateTacticalMap); }
         else if (map.HomeBase == null) { Add(g, WARN, "작전 테이블의 HomeBase(항모)가 비어 있습니다.", map); }
         else { Add(g, OK, "작전 테이블", map); }
+        foreach (ACO_HexTerrain terrain in Object.FindObjectsOfType<ACO_HexTerrain>(true))
+        {
+            int missing = 0;
+            if (terrain.ExcludeZones != null) { foreach (Collider c in terrain.ExcludeZones) { if (c == null) { missing++; } } }
+            if (terrain.ExcludeZones == null || terrain.ExcludeZones.Length == 0 || missing > 0)
+            {
+                Add(g, WARN, $"지형 '{terrain.name}'의 제외 구역(ExcludeZones — 스폰 지점)이 " + (missing > 0 ? $"{missing}칸 끊겨" : "비어") + " 있습니다 — 항모 둘레가 바다로 비지 않고 바닷길도 안 생겨 스폰 지점이 땅에 묻힐 수 있습니다. Bake가 작전 테이블의 HomeBase 콜라이더로 채웁니다.", terrain);
+            }
+        }
+        ACO_FlightHud flightHud = FindOne<ACO_FlightHud>();
+        if (flightHud != null && flightHud.IlsAim == null)
+        {
+            Add(g, WARN, "비행 HUD의 ILS 목표점(착함 와이어)이 비어 있어 착함 유도(ICLS)가 나오지 않습니다 — Bake가 이름이 ArrestingCable로 시작하는 와이어로 채웁니다.", flightHud);
+        }
+        ACO_CarrierDefense carrierDefense = FindOne<ACO_CarrierDefense>();
+        if (carrierDefense == null || carrierDefense.CarrierFire == null || carrierDefense.CarrierFire.Length == 0)
+        {
+            Add(g, WARN, "모항 방어 공용 부품(CarrierDefense — 항모 화재 · 순양함 CIWS의 SLCM 붙잡기, 6-359)이 없습니다. [고치기] 뒤 Bake.", null, ACO_PrefabBuilder.EnsureCarrierDefense);
+        }
+        else if (carrierDefense.HomeBase == null || carrierDefense.InterceptSites == null || carrierDefense.InterceptSites.Length == 0 || carrierDefense.Slcms == null || carrierDefense.Slcms.Length == 0)
+        {
+            Add(g, WARN, "모항 방어 공용 부품(CarrierDefense)의 연결(모항 · 순양함 CIWS · SLCM)이 비어 있습니다 — Bake 하세요.", carrierDefense);
+        }
+        ACO_PhaseSubmarine subPhase = FindOne<ACO_PhaseSubmarine>();
+        if (subPhase != null && (subPhase.HomeBase == null || subPhase.Generator == null || subPhase.Generator.Submarine == null || subPhase.Generator.Submarine.Phase != subPhase || subPhase.Generator.Submarine.Defense == null))
+        {
+            Add(g, WARN, "잠수함 페이즈(6-202)의 연결이 비어 있습니다(모항 · 생성기의 잠수함 · 잠수함 ↔ 모듈) — 유닛 풀에 NPC_Submarine이 있는지 보고 Bake 하세요.", subPhase);
+        }
+        ACO_PhaseHydra hydraPhase = FindOne<ACO_PhaseHydra>();
+        if (hydraPhase != null)
+        {
+            ACO_MissionGenerator hg = hydraPhase.Generator;
+            if (hydraPhase.Slcms == null || hydraPhase.Slcms.Length < ACO_PrefabBuilder.HydraSlcmCount || hydraPhase.FxBlasts == null || hydraPhase.FxBlasts.Length == 0
+                || hydraPhase.Sync == null)
+            {
+                ACO_PhaseHydra hp = hydraPhase;
+                Add(g, WARN, "HYDRA 페이즈(6-359)에 대함 미사일 풀 · 폭발 · 동기화 보관함(ACO_HydraSync)이 없습니다 — 보관함이 없으면 다른 화면에 폭격기가 안 나온다. [고치기]가 모듈 아래 · 옆에 만듭니다. 고친 뒤 Bake.", hydraPhase, () => ACO_PrefabBuilder.EnsureHydraModuleParts(hp));
+            }
+            else if (hydraPhase.Defense == null || hydraPhase.Flow == null || hg == null || hg.Hydras == null || hg.Hydras.Length < 2 || hg.HydraSlcms == null || hg.HydraSlcms.Length == 0)
+            {
+                Add(g, WARN, "HYDRA 페이즈(6-359)의 연결이 비어 있습니다(모항 방어 · 게임 진행 · 생성기의 폭격기 2기 · 미사일 풀) — 유닛 풀에 NPC_Hydra 2기가 있는지 보고 Bake 하세요.", hydraPhase);
+            }
+        }
         if (map != null && map.MapRoot != null && map.MapRoot.Find(ACO_RadarBuilder.TacticalNorthName) == null)
         {
             Add(g, WARN, "작전 테이블에 북쪽 표시가 없습니다.", map, () => ACO_RadarBuilder.EnsureTacticalNorthMark(map));
         }
+        if (map != null && map.MapRoot != null && (map.GridFilter == null || map.GridLabels == null || map.GridLabels.Length == 0))
+        {
+            Add(g, WARN, "작전 테이블에 좌표 격자가 없습니다(6-301 — 작전 기록판 좌표와 같은 격자). [고치기] 뒤 Bake.", map, () => ACO_RadarBuilder.EnsureTacticalGrid(map));
+        }
 
-        if (FindOne<ACO_CreditBoard>() == null) { Add(g, INFO, "크레딧 보드가 없습니다(선택) — 사용한 에셋 출처 표기(CC-BY 에셋을 쓰면 필수).", null, () => PlacePrefab("ACO_CreditBoard", ACO_HUDBuilder.CreateCreditBoardPrefab)); }
+        // 크레딧 · 업데이트 노트는 같은 스크립트라 언어별 파일 유무로 가른다(6-251)
+        bool hasCredits = false;
+        bool hasUpdates = false;
+        foreach (ACO_CreditBoard cb in Object.FindObjectsOfType<ACO_CreditBoard>(true))
+        {
+            if (cb.LanguageSources != null && cb.LanguageSources.Length > 0) { hasUpdates = true; } else { hasCredits = true; }
+        }
+        if (!hasCredits) { Add(g, WARN, "크레딧 보드가 없습니다 — 사용한 에셋 출처 표기. [고치기]는 선원실 가운데 사물함 앞에 기대 세운다(6-228).", null, ACO_SceneBaker.CreateCreditBoard); }
+        if (!hasUpdates) { Add(g, WARN, "업데이트 노트 보드가 없습니다. [고치기]는 선원실 크레딧 보드 옆 사물함 앞에 기대 세운다(6-251) — 그 뒤 Bake.", null, ACO_SceneBaker.CreateUpdateBoard); }
 
         // 튜토리얼(6-160): 브리핑실 책장 위 표식 + 팝업, 함내 사진
         if (!ACO_HUDBuilder.PanelFontsReady())
@@ -612,6 +852,12 @@ public partial class ACO_SetupValidator : EditorWindow
         {
             Add(g, WARN, "번역 표(Localization/ACO_Strings.tsv)가 바뀌었는데 씬에 아직 안 들어갔습니다. [고치기] = 표 넣기 → 그 뒤 Bake(새 라벨 연결).", locManager, ACO_LocalizationSetup.ApplyTable);
         }
+        // 무전 자막(6-175): 인스펙터 영어 대사가 표의 영어 칸과 다르면 그 줄만 영어로 나온다
+        int radioMissing = ACO_LocalizationSetup.MissingRadioLines().Count;
+        if (radioMissing > 0)
+        {
+            Add(g, INFO, $"번역 없는 무전 대사가 {radioMissing}줄 있습니다(새 대사이거나 인스펙터에서 영어를 고친 줄) — 한국어 · 일본어 자막에서 그 줄만 영어로 나옵니다. [고치기] = 콘솔에 목록 적기(번역 표에 radio.* 줄로 더하세요).", null, ACO_LocalizationSetup.LogMissingRadioLines);
+        }
 
         ACO_TutorialPopup tutorial = FindOne<ACO_TutorialPopup>();
         if (tutorial == null)
@@ -622,6 +868,37 @@ public partial class ACO_SetupValidator : EditorWindow
             && ((tutorial.transform.position - tutPos).sqrMagnitude > 0.0004f || Quaternion.Angle(tutorial.transform.rotation, tutRot) > 1f))
         {
             Add(g, WARN, "튜토리얼이 브리핑 판(작전 콘솔) 자리에 있지 않습니다 — 6-164에서 책장에서 판으로 옮겼습니다. [고치기] = 판 자리로 옮기기.", tutorial, MoveTutorialToBoard);
+        }
+
+        ACO_VersionGuard versionGuard = FindOne<ACO_VersionGuard>();
+        if (versionGuard == null)
+        {
+            Add(g, WARN, "버전 확인(6-296 — 이전 버전 인스턴스에 들어오면 작전판 위에 알림)이 없습니다. [고치기] = 작전판 자리에 놓기.", null, PlaceVersionGuard);
+        }
+        else if (TutorialBoardAnchor(out Vector3 verPos, out Quaternion verRot)
+            && ((versionGuard.transform.position - verPos).sqrMagnitude > 0.0004f || Quaternion.Angle(versionGuard.transform.rotation, verRot) > 1f))
+        {
+            Add(g, WARN, "버전 확인 알림이 작전판 자리에 있지 않습니다. [고치기] = 판 자리로 옮기기.", versionGuard, PlaceVersionGuard);
+        }
+
+        List<TMPro.TMP_FontAsset> brokenFonts = ACO_FontAtlasGuard.FindBroken();
+        if (brokenFonts.Count > 0)
+        {
+            Add(g, ERROR, $"동적 폰트 아틀라스가 깨져 있습니다({brokenFonts.Count}개, 예: {brokenFonts[0].name} — 지금 쓰는 장이 비어 있음, 6-356). 이대로 올리면 새 글자(예: 일본어 이름)가 나오는 순간 "
+                + "모든 TMP 글자 갱신이 멈춥니다(HUD 글자 섞임 · 점수 멈춤). 업로드할 때 자동으로도 고칩니다. [고치기] = 동적 글자 데이터 비우기(게임 중에 다시 만들어짐).", brokenFonts[0], ACO_FontAtlasGuard.RepairMenu);
+        }
+
+        if (FindOne<ACO_MirrorToggle>() == null)
+        {
+            Add(g, WARN, "선원실 거울(6-352 — 끄기 · 사람만 · 전체, 로컬)이 없습니다. [고치기] = 선원실 북쪽(문쪽) 벽 TV 앞에 대략 놓기(자리는 씬에서 맞추고 Bake).", null, ACO_SceneBaker.CreateCrewMirror);
+        }
+        if (FindOne<ACO_PilotRecord>() == null)
+        {
+            Add(g, WARN, "조종사 기록판(6-341 — 내 기록 · 칭호 장착 · 칭호 목록)이 없습니다. [고치기] = 선원실 업데이트 노트 보드 옆 사물함에 놓기(뒤에 Bake).", null, PlacePilotRecord);
+        }
+        if (FindOne<ACO_PilotTag>() == null)
+        {
+            Add(g, WARN, "조종사 이름표(6-340 — 다른 플레이어 머리 위 칭호 · 레벨)가 없습니다. [고치기] = 씬에 놓기(뒤에 Bake).", null, PlacePilotTags);
         }
 
         ACO_HudSettings hudSettings = FindOne<ACO_HudSettings>();
@@ -646,6 +923,12 @@ public partial class ACO_SetupValidator : EditorWindow
         }
         if (entities.Count == 0) { Add(g, WARN, "플레이어 기체(SAV)가 없습니다."); return; }
 
+        // CIC 도구(6-275): 콘솔(CIC 테이블 옆) + 정찰 드론
+        if (ACO_CicSetup.Missing())
+        {
+            Add(g, WARN, "CIC 도구(6-275 — 웨이포인트 · 지역 편대 · 정찰 드론 · 1인칭 고글)가 씬에 없거나 자리가 다릅니다 — [고치기]가 도구 패널을 전술 테이블 동쪽 테두리에, 고글 자리를 남쪽 동쪽 책상 모니터 위에, 정찰 드론을 씬 루트에 놓습니다(프리팹이 없으면 만든다). 뒤에 Bake.", null, ACO_CicSetup.Install);
+        }
+
         // 지원 호출(6-142): 씬에 관리자 하나(폭격기·벙커버스터·레이저·대폭발 풀 + 급유 드론 풀)
         ACO_SupportManager supportManager = FindOne<ACO_SupportManager>();
         if (supportManager == null)
@@ -657,6 +940,10 @@ public partial class ACO_SetupValidator : EditorWindow
             || System.Array.IndexOf(supportManager.Bombers, null) >= 0 || System.Array.IndexOf(supportManager.Drones, null) >= 0 || System.Array.IndexOf(supportManager.Guardians, null) >= 0)
         {
             Add(g, WARN, "지원 관리자의 풀(폭격기·급유 드론·가디언 드론)이 비었습니다 — [고치기]가 채웁니다.", supportManager, ACO_PrefabBuilder.EnsureSupportManager);
+        }
+        else if (supportManager.Wingmen == null || supportManager.Wingmen.Length < ACO_PrefabBuilder.WingmanPool || System.Array.IndexOf(supportManager.Wingmen, null) >= 0)
+        {
+            Add(g, WARN, $"지원 관리자에 아군 편대(6-273 — 지원 호출 WINGMEN) 풀이 없습니다 — [고치기]가 NPC_Wingman 프리팹(없으면 NPC_Fighter를 복사해 만든다)으로 {ACO_PrefabBuilder.WingmanPool}기를 만듭니다. 뒤에 Bake.", supportManager, () => ACO_PrefabBuilder.EnsureWingmenPool(supportManager));
         }
         else if (ACO_PrefabBuilder.SupportPoolsNotPrefab(supportManager) > 0)
         {
@@ -759,6 +1046,15 @@ public partial class ACO_SetupValidator : EditorWindow
                 if (m.EcmMode)
                 {
                     if (m.EcmHub == null) { Add(g, WARN, $"'{n}/{m.name}': ECM이 레이더에 연결되지 않았습니다 — Bake하세요.", m); }
+                    continue;
+                }
+                // 레이저 포드(6-357)도 탄체가 없다 — 빔 연출(LaserBeam)이 있어야 한다
+                if (m.LaserMode)
+                {
+                    if (m.LaserBeam == null || !m.LaserBeam.transform.IsChildOf(m.transform))
+                    {
+                        Add(g, ERROR, $"'{n}/{m.name}': 레이저 포드에 빔 연출(LaserBeam)이 없거나 다른 모듈 것입니다 — 이대로면 빔이 안 보입니다. 무장 정의를 다시 설치하세요.", m);
+                    }
                     continue;
                 }
                 bool ordnance = m.Missile != null && m.Missile.GetComponent<ACO_Ordnance>() != null;
@@ -879,6 +1175,51 @@ public partial class ACO_SetupValidator : EditorWindow
             }
         }
         return false;
+    }
+
+    /// 조종사 기록판(6-341)을 선원실 크레딧 보드 옆 사물함에 놓는다(ACO_SceneBaker.CreatePilotRecordBoard).
+    private static void PlacePilotRecord()
+    {
+        if (FindOne<ACO_PilotRecord>() != null) { return; }
+        ACO_SceneBaker.CreatePilotRecordBoard();
+    }
+
+    /// 조종사 이름표(6-340)를 씬 루트에 놓는다(없으면 프리팹을 만든다). 위치는 스크립트가 정한다.
+    private static void PlacePilotTags()
+    {
+        if (FindOne<ACO_PilotTag>() != null) { return; }
+        string path = $"{PrefabDir}/{ACO_HUDBuilder.PilotTagsPrefabName}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreatePilotTagsPrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab == null) { Debug.LogError($"[ACO] 프리팹을 만들지 못했습니다: {path}"); return; }
+        GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        Undo.RegisterCreatedObjectUndo(go, "ACO place pilot tags");
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Selection.activeGameObject = go;
+        Debug.Log("[ACO] 조종사 이름표를 씬에 놓았습니다. Bake 하세요.", go);
+    }
+
+    /// 버전 확인(6-296)을 작전판 자리에 놓는다(없으면 프리팹을 만든다). 이미 있으면 그 자리로 옮긴다.
+    private static void PlaceVersionGuard()
+    {
+        ACO_VersionGuard existing = FindOne<ACO_VersionGuard>();
+        GameObject go;
+        if (existing != null) { go = existing.gameObject; Undo.RecordObject(go.transform, "ACO move version guard"); }
+        else
+        {
+            string path = $"{PrefabDir}/{ACO_HUDBuilder.VersionGuardPrefabName}.prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreateVersionGuardPrefab(); }
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) { Debug.LogError($"[ACO] 프리팹을 만들지 못했습니다: {path}"); return; }
+            GameObject board = GameObject.Find("BOARD==============");
+            go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, board != null ? board.transform : null);
+            Undo.RegisterCreatedObjectUndo(go, "ACO place version guard");
+        }
+        bool found = TutorialBoardAnchor(out Vector3 pos, out Quaternion rot);
+        if (found) { go.transform.SetPositionAndRotation(pos, rot); }
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Selection.activeGameObject = go;
+        Debug.Log(found ? "[ACO] 버전 확인 알림을 작전판(작전 콘솔) 자리에 놓았습니다. Bake 하세요." : "[ACO] 작전 콘솔(ACO_MissionConsole)을 찾지 못해 버전 확인 알림을 원점에 놓았습니다 — 판 화면 가운데로 옮기세요(+Z = 방 쪽).", go);
     }
 
     /// 튜토리얼을 브리핑 판 자리에 놓는다(없으면 프리팹을 만든다).

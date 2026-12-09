@@ -36,6 +36,139 @@ public partial class ACO_SceneBaker
         }
     }
 
+    /// 기체 도장(6-367): 진행도 오브젝트에 도장 목록(ACO_PaintCatalog — 값은 코드)을 두고 진행도 · 기체 도장(ACO_Paint — 설치 도구가 단다)에 잇는다.
+    private static void BakePaints()
+    {
+        ACO_PlayerProgress progress = Object.FindObjectOfType<ACO_PlayerProgress>(true);
+        if (progress == null) { return; }
+        ACO_PaintCatalog catalog = progress.GetComponent<ACO_PaintCatalog>();
+        if (catalog == null)
+        {
+            catalog = progress.gameObject.AddUdonSharpComponent<ACO_PaintCatalog>();
+            Debug.Log("[ACO] 기체 도장: 진행도 오브젝트에 도장 목록(ACO_PaintCatalog)을 달았습니다.", progress);
+            MarkChanged(progress.gameObject);
+        }
+        // AddUdonSharpComponent는 Continuous로 붙는다 — 진행도(동기화 없음)와 같게(한 오브젝트는 한 방식으로 직렬화된다)
+        VRC.Udon.UdonBehaviour cub = UdonSharpEditorUtility.GetBackingUdonBehaviour(catalog);
+        VRC.Udon.UdonBehaviour pub = UdonSharpEditorUtility.GetBackingUdonBehaviour(progress);
+        if (cub != null && pub != null && cub.SyncMethod != pub.SyncMethod) { cub.SyncMethod = pub.SyncMethod; MarkChanged(cub); }
+        if (progress.PaintCatalog != catalog) { progress.PaintCatalog = catalog; MarkChanged(progress); }
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_VehicleUpgrades up in root.GetComponentsInChildren<ACO_VehicleUpgrades>(true))
+            {
+                SaccFlightAndVehicles.SaccEntity e = up.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+                if (e == null) { continue; }
+                Transform holder = e.transform.Find("ACO_Paint");
+                ACO_VehiclePaint vp = holder != null ? holder.GetComponent<ACO_VehiclePaint>() : null;
+                if (vp == null) { continue; }   // 설치는 ACO_PaintInstaller(Setup Check)
+                if (vp.Catalog != catalog || vp.Progress != progress || vp.Entity != e) { vp.Catalog = catalog; vp.Progress = progress; vp.Entity = e; MarkChanged(vp); }
+                if (up.Paint != vp) { up.Paint = vp; MarkChanged(up); }
+            }
+        }
+        // 도장 고르기(데칼 스튜디오 [도장] 탭): 목록 · 진행도 + 격납고 샘플 기체의 몸통 · 캐노피(E · F)와 도장 머티리얼
+        // 보급 상자(도장 가챠): 진행도 · 목록 · UI 소리(번역 장치는 번역 Bake가 Loc 필드로 잇는다). 씬 설치 · 미니 기체는 Setup Check
+        ACO_UiSound crateSound = Object.FindObjectOfType<ACO_UiSound>(true);
+        ACO_PaintPicker cratePicker = Object.FindObjectOfType<ACO_PaintPicker>(true);
+        foreach (ACO_SupplyCrate sc in Object.FindObjectsOfType<ACO_SupplyCrate>(true))
+        {
+            if (sc.Progress != progress || sc.Catalog != catalog || sc.Sound != crateSound || sc.Picker != cratePicker)
+            {
+                sc.Picker = cratePicker;
+                sc.Progress = progress;
+                sc.Catalog = catalog;
+                sc.Sound = crateSound;
+                MarkChanged(sc);
+            }
+        }
+        // 프레스티지(격납고 패널 — 2026-11-26): 진행도 · 게임 진행 · UI 소리(번역은 번역 Bake가)
+        ACO_GameFlow prestigeFlow = Object.FindObjectOfType<ACO_GameFlow>(true);
+        foreach (ACO_Prestige pz in Object.FindObjectsOfType<ACO_Prestige>(true))
+        {
+            if (pz.Progress != progress || pz.Flow != prestigeFlow || pz.Sound != crateSound)
+            {
+                pz.Progress = progress;
+                pz.Flow = prestigeFlow;
+                pz.Sound = crateSound;
+                MarkChanged(pz);
+            }
+        }
+        foreach (ACO_PaintPicker pk in Object.FindObjectsOfType<ACO_PaintPicker>(true))
+        {
+            bool ch = false;
+            if (pk.Catalog != catalog) { pk.Catalog = catalog; ch = true; }
+            if (pk.Progress != progress) { pk.Progress = progress; ch = true; }
+            ACO_DecalStudio studio = pk.GetComponentInParent<ACO_DecalStudio>(true);
+            if (studio == null) { studio = Object.FindObjectOfType<ACO_DecalStudio>(true); }
+            Material eBody = AssetDatabase.LoadAssetAtPath<Material>("Assets/Pit-bool/FA-18/material/E/FA-18E.mat");
+            Material fBody = AssetDatabase.LoadAssetAtPath<Material>("Assets/ACO_Addon/Generated/ACO_FA-18F.mat");
+            Material pe = AssetDatabase.LoadAssetAtPath<Material>(ACO_PaintInstaller.PaintMatE);
+            Material pf = AssetDatabase.LoadAssetAtPath<Material>(ACO_PaintInstaller.PaintMatF);
+            var rs = new List<Renderer>();
+            var sl = new List<int>();
+            var pm = new List<Material>();
+            if (studio != null && studio.SampleRoot != null)
+            {
+                foreach (SkinnedMeshRenderer s in studio.SampleRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    bool e = s.name == "Main.E" || s.name == "Canopy.E";
+                    bool f = s.name == "Main.F" || s.name == "Canopy.F";
+                    if (!e && !f) { continue; }
+                    int slot = System.Array.IndexOf(s.sharedMaterials, e ? eBody : fBody);
+                    if (slot < 0) { continue; }
+                    rs.Add(s);
+                    sl.Add(slot);
+                    pm.Add(e ? pe : pf);
+                }
+                // 파일런 · 장갑판(도장 설치가 칠하는 사본을 넣어 둔 것만)
+                foreach (MeshFilter mf in studio.SampleRoot.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (!ACO_PaintInstaller.IsPaintPart(mf.sharedMesh) || ACO_PaintInstaller.InMeshKeep(mf.transform)) { continue; }
+                    MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+                    if (mr == null) { continue; }
+                    Material[] ms = mr.sharedMaterials;
+                    int slot = System.Array.FindIndex(ms, x => x != null);
+                    Material ppm = slot >= 0 ? ACO_PaintInstaller.PartPaintMaterialFor(ms[slot]) : null;
+                    if (ppm == null) { continue; }
+                    rs.Add(mr);
+                    sl.Add(slot);
+                    pm.Add(ppm);
+                }
+                ACO_F35BStudio.SampleTargets(studio.SampleRoot, rs, sl, pm);   // 스튜디오 F-35B 미리보기(6-376 4c)
+            }
+            // 빌드 메시 데이터 지킴이(도장 설치가 샘플 아래 만든다 — 고르기 화면이 시작할 때 끈다)
+            Transform keepT = studio != null && studio.SampleRoot != null ? studio.SampleRoot.Find(ACO_PaintInstaller.MeshKeepName) : null;
+            GameObject keepGo = keepT != null ? keepT.gameObject : null;
+            if (pk.SampleMeshKeep != keepGo) { pk.SampleMeshKeep = keepGo; ch = true; }
+            if (!SameList(pk.SampleRenderers, rs) || !SameInts(pk.SampleSlots, sl) || !SameList(pk.SamplePaintMaterials, pm))
+            {
+                pk.SampleRenderers = rs.ToArray();
+                pk.SampleSlots = sl.ToArray();
+                pk.SamplePaintMaterials = pm.ToArray();
+                ch = true;
+            }
+            if (ch) { MarkChanged(pk); }
+        }
+        // 표시 설정 탭(6-368): 스튜디오 · 샘플 기체 표시
+        foreach (ACO_MarkPicker mp in Object.FindObjectsOfType<ACO_MarkPicker>(true))
+        {
+            ACO_DecalStudio studio = mp.GetComponentInParent<ACO_DecalStudio>(true);
+            if (studio == null) { studio = Object.FindObjectOfType<ACO_DecalStudio>(true); }
+            Transform sm = studio != null && studio.SampleRoot != null ? studio.SampleRoot.Find("ACO_Marks") : null;
+            ACO_VehicleMarks marks = sm != null ? sm.GetComponent<ACO_VehicleMarks>() : null;
+            ACO_TacName tac = Object.FindObjectOfType<ACO_TacName>(true);
+            if (mp.Studio != studio || mp.SampleMarks != marks || mp.Tac != tac) { mp.Studio = studio; mp.SampleMarks = marks; mp.Tac = tac; MarkChanged(mp); }
+            if (studio != null && studio.PreviewMarks != marks) { studio.PreviewMarks = marks; MarkChanged(studio); }   // 미리보기 형식을 샘플 표시에(6-376 4d)
+        }
+    }
+
+    private static bool SameInts(int[] a, List<int> b)
+    {
+        if (a == null || a.Length != b.Count) { return false; }
+        for (int i = 0; i < a.Length; i++) { if (a[i] != b[i]) { return false; } }
+        return true;
+    }
+
     private static void BakeDecals()
     {
         ACO_DecalStudio studio = Object.FindObjectOfType<ACO_DecalStudio>(true);
@@ -61,6 +194,7 @@ public partial class ACO_SceneBaker
                 decals.Add(vd);
             }
         }
+        BakePaints();
         if (studio == null) { return; }
         studio.VehicleDecals = decals.ToArray();
         MarkChanged(studio);
@@ -143,8 +277,10 @@ public partial class ACO_SceneBaker
         var guns = new SaccFlightAndVehicles.DFUNC_Gun[n];
         var flares = new SaccFlightAndVehicles.DFUNC_Flares[n];
         var missiles = new ACO_DFUNC_Missile[n];
+        var wsoMissiles = new ACO_DFUNC_Missile[n];   // 6-363: F형 후방석 미사일(뒷자리 HUD)
         var specials = new ACO_DFUNC_Special[n];
         var supports = new ACO_DFUNC_Support[n];
+        var stovls = new ACO_StovlControl[n];   // F-35B 저속 모드(6-372) — 없으면 빈칸
         var gunSpeed = new float[n];
         var gunGravity = new float[n];
         var gunInherit = new float[n];
@@ -166,9 +302,11 @@ public partial class ACO_SceneBaker
             flares[i] = e.GetComponentInChildren<SaccFlightAndVehicles.DFUNC_Flares>(true);
             specials[i] = e.GetComponentInChildren<ACO_DFUNC_Special>(true);
             supports[i] = e.GetComponentInChildren<ACO_DFUNC_Support>(true);
+            stovls[i] = e.GetComponentInChildren<ACO_StovlControl>(true);
             foreach (ACO_DFUNC_Missile m in e.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
             {
-                if (m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { missiles[i] = m; break; }
+                if (m.HeadAim) { if (wsoMissiles[i] == null) { wsoMissiles[i] = m; } continue; }   // 후방석 모듈은 조종사 기본 미사일이 아니다
+                if (missiles[i] == null && m.GetComponentInParent<ACO_DFUNC_Special>(true) == null) { missiles[i] = m; }
             }
             // 기총 탄도: 데미지 파티클의 시작 속도·중력·속도 물려받기·초당 방출
             gunSpeed[i] = 900f;
@@ -212,15 +350,63 @@ public partial class ACO_SceneBaker
         }
         if (!SameRefs(hud.Vehicles, vehicles.ToArray())) { hud.Vehicles = vehicles.ToArray(); changed = true; }
         hud.Air = air; hud.Gears = gears; hud.FlapFuncs = flaps; hud.Hooks = hooks; hud.Brakes = brakes;
-        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.Specials = specials; hud.Supports = supports;
+        hud.Guns = guns; hud.FlareFuncs = flares; hud.Missiles = missiles; hud.WsoMissiles = wsoMissiles; hud.Specials = specials; hud.Supports = supports; hud.Stovls = stovls;
         hud.GunSpeed = gunSpeed; hud.GunGravity = gunGravity; hud.GunInherit = gunInherit; hud.GunRate = gunRate;
         if (!hud.HideSavHud) { hiddenParts.Clear(); }
         hud.HiddenSavHudParts = hiddenParts.ToArray();
+        LinkIls(hud);
         MarkChanged(hud);
         // 바뀐 게 없어도 매번 상태를 알린다(이미 숨겨 둔 SAV HUD는 "숨긴 상태")
         string savState = hud.HideSavHud ? "숨김" : "보임";
         Debug.Log($"[ACO] 비행 HUD: 플레이어 기체 {n}대 연결, SAV HUD(SAV_HUDController) {savHuds}개 {savState} 상태"
             + (hidden > 0 ? $" — 이번에 {hidden}개를 " + (hud.HideSavHud ? "숨겼습니다" : "다시 보이게 했습니다") : " — 바꾼 것 없음") + ".", hud);
+    }
+
+    /// ILS(6-201): 착함 와이어(이름이 ArrestingCable로 시작)를 착함 방향으로 줄 세워 가운데 것(4개면 선미에서 셋째)을 목표점으로,
+    /// 가장 먼 두 와이어를 이은 수평 방향(함수 쪽 — HomeBase 앞과 같은 쪽)을 착함 방향으로 넣는다. 와이어가 없으면 비운다(ILS 꺼짐).
+    private static void LinkIls(ACO_FlightHud hud)
+    {
+        var cables = new List<Transform>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(false)) { if (t.name.StartsWith("ArrestingCable")) { cables.Add(t); } }
+        }
+        Transform home = HomeBase();
+        Transform aim = null;
+        Vector3 dir = hud.IlsDir;
+        if (cables.Count >= 2)
+        {
+            Vector3 a = cables[0].position, b = cables[1].position;
+            float best = -1f;
+            foreach (Transform x in cables)
+            {
+                foreach (Transform y in cables)
+                {
+                    Vector3 d = y.position - x.position;
+                    d.y = 0f;
+                    if (d.sqrMagnitude > best) { best = d.sqrMagnitude; a = x.position; b = y.position; }
+                }
+            }
+            dir = b - a;
+            dir.y = 0f;
+            dir.Normalize();
+            if (home != null && Vector3.Dot(dir, home.forward) < 0f) { dir = -dir; }
+            Vector3 along = dir;
+            cables.Sort((p, q) => Vector3.Dot(p.position, along).CompareTo(Vector3.Dot(q.position, along)));
+            aim = cables[cables.Count / 2];
+        }
+        else if (cables.Count == 1 && home != null)
+        {
+            aim = cables[0];
+            dir = home.forward;
+            dir.y = 0f;
+            dir.Normalize();
+        }
+        if (hud.IlsAim != aim || (hud.IlsDir - dir).sqrMagnitude > 1e-6f) { hud.IlsAim = aim; hud.IlsDir = dir; }
+        if (aim == null) { Debug.LogWarning("[ACO] 비행 HUD ILS: 착함 와이어(이름이 ArrestingCable로 시작하는 오브젝트)를 찾지 못해 ILS가 나오지 않습니다.", hud); return; }
+        float heading = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+        if (heading < 0f) { heading += 360f; }
+        Debug.Log($"[ACO] 비행 HUD ILS: 와이어 {cables.Count}개 — 목표점 '{aim.name}', 착함 방위 {heading:0}°.", hud);
     }
 
     /// 좌석 재조정 ↔ 점수 HUD(안내 문구).
@@ -265,6 +451,28 @@ public partial class ACO_SceneBaker
         {
             if (a.Progress != progress) { a.Progress = progress; MarkChanged(a); }
         }
+        BakePilotOnly();
+    }
+
+    /// 탑승자 전용 충돌(6-259) ↔ 기체 자동화, 플레이어 기체 목록.
+    private static void BakePilotOnly()
+    {
+        ACO_PilotOnlyColliders po = Object.FindObjectOfType<ACO_PilotOnlyColliders>(true);
+        var autos = Object.FindObjectsOfType<ACO_VehicleAutomation>(true);
+        foreach (ACO_VehicleAutomation a in autos)
+        {
+            if (a.PilotOnly != po) { a.PilotOnly = po; MarkChanged(a); }
+        }
+        if (po == null) { return; }
+        var list = new List<SaccFlightAndVehicles.SaccEntity>();
+        foreach (ACO_VehicleAutomation a in autos)
+        {
+            SaccFlightAndVehicles.SaccEntity e = a.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>();
+            if (e != null && !list.Contains(e)) { list.Add(e); }
+        }
+        bool same = po.Aircraft != null && po.Aircraft.Length == list.Count;
+        for (int i = 0; same && i < list.Count; i++) { if (po.Aircraft[i] != list[i]) { same = false; } }
+        if (!same) { po.Aircraft = list.ToArray(); MarkChanged(po); }
     }
 
     /// 항모 프리팹 안의 이름으로 찾는다(인스턴스 값이 Transform에 있어 비활성도 찾는다).
@@ -330,6 +538,9 @@ public partial class ACO_SceneBaker
             Debug.Log($"[ACO] 갑판 요원을 놓았습니다: {go.name}");
         }
         foreach (ACO_CatapultCrew crew in crews) { BakeJbd(crew); }
+        RemoveLaunchBubbleLid();   // 6-259
+        FillLaunchBubblePit();
+        MakeLaunchBubbleFloorPilotOnly();
         InstallLaunchOperator(crews);
     }
 
@@ -414,6 +625,308 @@ public partial class ACO_SceneBaker
             GameObjectUtility.SetStaticEditorFlags(jbd.gameObject, flags & ~StaticEditorFlags.BatchingStatic);
             MarkChanged(jbd.gameObject);
         }
+        FixJbdCollision(crew);
+    }
+
+    // ───────────── JBD 충돌 없애기 · 자리 바닥 (6-253) ─────────────
+    // 항모 갑판 충돌(모델 메시)은 JBD 자리가 약 1m 파여 있고, 그 위를 JBD 판의 충돌이 덮고 있었다. JBD 충돌을 지우면 바퀴 · 발이 빠지므로
+    // 갑판 높이에 맞춘 납작한 상자 충돌을 JBD 옆(같은 부모 — 항모와 함께 움직인다)에 둔다. JBD는 모양만 움직인다(올라가 있어도 지나간다).
+    private const string JbdFloorSuffix = " Floor";
+    private const float JbdFloorThickness = 0.3f;
+    private const float JbdFloorMargin = 0.1f;   // 구덩이 가장자리 갑판에 걸치게(이음매 없게)
+    private const float JbdScanStep = 0.1f;
+    private const int JbdDeckMask = 2049;        // 기체 접지와 같은 마스크
+
+    /// JBD 자리 바닥(JBD와 같은 부모의 "<JBD 이름> Floor" + BoxCollider). 없으면 null.
+    public static BoxCollider FindJbdFloor(Transform jbd)
+    {
+        if (jbd == null || jbd.parent == null) { return null; }
+        Transform f = jbd.parent.Find(jbd.name + JbdFloorSuffix);
+        return f != null ? f.GetComponent<BoxCollider>() : null;
+    }
+
+    /// 바닥이 없으면 구덩이를 재서 만들고(JBD 충돌을 잠깐 끄고 잰다), JBD와 그 자식의 충돌을 지운다. 여러 번 불러도 같다.
+    private static void FixJbdCollision(ACO_CatapultCrew crew)
+    {
+        Transform jbd = crew.Jbd;
+        if (jbd == null || jbd.parent == null) { return; }
+        Collider[] cols = jbd.GetComponentsInChildren<Collider>(true);
+        if (FindJbdFloor(jbd) == null)
+        {
+            var wasEnabled = new bool[cols.Length];
+            for (int i = 0; i < cols.Length; i++) { wasEnabled[i] = cols[i].enabled; cols[i].enabled = false; }
+            Physics.SyncTransforms();
+            try { CreateJbdFloor(jbd); }
+            finally
+            {
+                for (int i = 0; i < cols.Length; i++) { cols[i].enabled = wasEnabled[i]; }
+                Physics.SyncTransforms();
+            }
+        }
+        if (FindJbdFloor(jbd) == null) { return; }   // 바닥을 못 만들었으면 충돌을 남겨 둔다(빠지는 것보다 낫다)
+        foreach (Collider c in cols)
+        {
+            if (c == null) { continue; }
+            Debug.Log($"[ACO] {jbd.name}: 충돌({c.GetType().Name})을 지웠습니다(6-253).");
+            Undo.DestroyObjectImmediate(c);
+        }
+        if (cols.Length > 0) { MarkChanged(jbd.gameObject); }
+    }
+
+    // ───────────── 발함 지휘소 뚜껑 충돌 없애기 (6-259) ─────────────
+    // 두 캐터펄트 사이 지휘소(항모 모델 '発艦指揮所')는 갑판 위로 돔 · 테두리가 약 0.95m 솟아 기체 바퀴가 걸리면 떠서(SAV Taxiing 아님) 갑판 택싱 제한이 풀렸다.
+    // 충돌 메시를 갑판 높이에서 잘라 위(뚜껑 · 턱)만 없앤 메시로 바꾼다 — 갑판 아래 구덩이 벽은 그대로. 원본 FBX는 건드리지 않는다.
+    public const string LaunchBubbleName = "発艦指揮所";
+    private const string LaunchBubbleMeshPath = "Assets/ACO_Addon/Generated/ACO_LaunchBubbleCollider.asset";
+
+    /// 항모의 발함 지휘소 충돌(없으면 null).
+    public static MeshCollider FindLaunchBubble()
+    {
+        foreach (MeshCollider c in Object.FindObjectsOfType<MeshCollider>(true)) { if (c.name == LaunchBubbleName) { return c; } }
+        return null;
+    }
+
+    /// 지휘소 충돌이 아직 뚜껑까지 있는 원본 메시인가.
+    public static bool LaunchBubbleLidRemains()
+    {
+        MeshCollider c = FindLaunchBubble();
+        return c != null && c.sharedMesh != null && AssetDatabase.GetAssetPath(c.sharedMesh) != LaunchBubbleMeshPath;
+    }
+
+    /// 지휘소 충돌 메시를 둘레 갑판 높이에서 잘라 아래만 남긴 메시로 바꾼다(여러 번 불러도 같다).
+    public static void RemoveLaunchBubbleLid()
+    {
+        MeshCollider c = FindLaunchBubble();
+        if (c == null || c.sharedMesh == null || !LaunchBubbleLidRemains()) { return; }
+        // 둘레 갑판 높이: 충돌 바깥 앞 · 뒤 · 좌 · 우 2m에서 잰 높이 중 가장 높은 값(지휘소 충돌은 잠깐 끄고 잰다)
+        Bounds b = c.bounds;
+        bool was = c.enabled;
+        c.enabled = false;
+        Physics.SyncTransforms();
+        float deckY = float.MinValue;
+        foreach (Vector3 d in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
+        {
+            Vector3 p = b.center + Vector3.Scale(d, b.extents + Vector3.one * 2f);
+            if (Physics.Raycast(new Vector3(p.x, b.max.y + 10f, p.z), Vector3.down, out RaycastHit h, 30f, 2049, QueryTriggerInteraction.Ignore)) { deckY = Mathf.Max(deckY, h.point.y); }
+        }
+        c.enabled = was;
+        Physics.SyncTransforms();
+        if (deckY == float.MinValue) { Debug.LogWarning("[ACO] 발함 지휘소: 둘레 갑판을 찾지 못해 뚜껑 충돌을 그대로 둡니다."); return; }
+
+        Mesh clipped = ClipMeshBelow(c.sharedMesh, c.transform, deckY);
+        clipped.name = "ACO_LaunchBubbleCollider";
+        if (!AssetDatabase.IsValidFolder("Assets/ACO_Addon/Generated")) { AssetDatabase.CreateFolder("Assets/ACO_Addon", "Generated"); }
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(LaunchBubbleMeshPath);
+        if (existing != null) { EditorUtility.CopySerialized(clipped, existing); clipped = existing; }
+        else { AssetDatabase.CreateAsset(clipped, LaunchBubbleMeshPath); }
+        AssetDatabase.SaveAssets();
+        Undo.RecordObject(c, "ACO launch bubble lid");
+        c.sharedMesh = clipped;
+        MarkChanged(c);
+        Debug.Log($"[ACO] 발함 지휘소: 갑판 높이 {deckY:0.00}에서 뚜껑 · 턱 충돌을 잘라냈습니다(삼각형 {clipped.triangles.Length / 3}개 남음, 6-259).");
+    }
+
+    /// 지휘소 구덩이 바닥(지휘소와 같은 부모의 "発艦指揮所 Floor" + BoxCollider). 없으면 null.
+    public static BoxCollider FindLaunchBubbleFloor()
+    {
+        MeshCollider c = FindLaunchBubble();
+        if (c == null || c.transform.parent == null) { return null; }
+        Transform f = c.transform.parent.Find(LaunchBubbleName + JbdFloorSuffix);
+        return f != null ? f.GetComponent<BoxCollider>() : null;
+    }
+
+    /// 지휘소 구덩이(약 2 × 4.5m · 깊이 3m — 뚜껑 충돌을 지워 열렸다)를 갑판 높이의 기본(Default) 레이어 바닥으로 덮는다(6-259).
+    /// 워크스루 레이어는 SAV 땅 감지 레이(Default · Environment)에 안 잡혀 그 위에선 공중으로 판정되므로 쓰지 않는다. 여러 번 불러도 같다.
+    public static void FillLaunchBubblePit()
+    {
+        MeshCollider c = FindLaunchBubble();
+        if (c == null || c.transform.parent == null || FindLaunchBubbleFloor() != null) { return; }
+        Transform parent = c.transform.parent;
+        Vector3 right = Vector3.ProjectOnPlane(parent.right, Vector3.up).normalized;
+        Vector3 fwd = Vector3.ProjectOnPlane(parent.forward, Vector3.up).normalized;
+        Bounds b = c.bounds;
+        Vector3 c0 = new Vector3(b.center.x, 0f, b.center.z);
+        float reachA = Mathf.Abs(right.x) * b.extents.x + Mathf.Abs(right.z) * b.extents.z + 1.5f;
+        float reachB = Mathf.Abs(fwd.x) * b.extents.x + Mathf.Abs(fwd.z) * b.extents.z + 1.5f;
+        float top = b.max.y + 10f;
+
+        bool was = c.enabled;
+        c.enabled = false;   // 남은 구덩이 벽은 빼고 잰다
+        Physics.SyncTransforms();
+        try
+        {
+            float deckY = float.MinValue;
+            GameObject deckObj = null;
+            foreach (Vector3 d in new[] { fwd * (reachB + 1.5f), -fwd * (reachB + 1.5f), right * (reachA + 1.5f), -right * (reachA + 1.5f) })
+            {
+                Vector3 p = c0 + d;
+                if (Physics.Raycast(new Vector3(p.x, top, p.z), Vector3.down, out RaycastHit h, 40f, JbdDeckMask, QueryTriggerInteraction.Ignore) && h.point.y > deckY)
+                {
+                    deckY = h.point.y;
+                    deckObj = h.collider.gameObject;
+                }
+            }
+            if (deckObj == null) { Debug.LogWarning("[ACO] 발함 지휘소: 둘레 갑판을 찾지 못해 구덩이 바닥을 만들지 않았습니다."); return; }
+
+            float minA = float.MaxValue, maxA = float.MinValue, minB = float.MaxValue, maxB = float.MinValue;
+            int n = 0;
+            for (float a = -reachA; a <= reachA; a += JbdScanStep)
+            {
+                for (float bb = -reachB; bb <= reachB; bb += JbdScanStep)
+                {
+                    Vector3 p = c0 + right * a + fwd * bb;
+                    bool hit = Physics.Raycast(new Vector3(p.x, top, p.z), Vector3.down, out RaycastHit h, 40f, JbdDeckMask, QueryTriggerInteraction.Ignore);
+                    if (hit && h.point.y > deckY - 0.3f) { continue; }   // 갑판(또는 그 위) — 구덩이 아님
+                    n++;
+                    minA = Mathf.Min(minA, a); maxA = Mathf.Max(maxA, a);
+                    minB = Mathf.Min(minB, bb); maxB = Mathf.Max(maxB, bb);
+                }
+            }
+            if (n == 0) { Debug.Log("[ACO] 발함 지휘소: 갑판에 파인 자리가 없어 바닥을 만들지 않았습니다."); return; }
+
+            float sizeA = maxA - minA + JbdScanStep + JbdFloorMargin * 2f;
+            float sizeB = maxB - minB + JbdScanStep + JbdFloorMargin * 2f;
+            Vector3 center = c0 + right * ((minA + maxA) * 0.5f) + fwd * ((minB + maxB) * 0.5f);
+            center.y = deckY - JbdFloorThickness * 0.5f;
+
+            var go = new GameObject(LaunchBubbleName + JbdFloorSuffix);
+            Undo.RegisterCreatedObjectUndo(go, "ACO launch bubble floor");
+            go.layer = deckObj.layer;   // 갑판과 같은 레이어(Default) — SAV 땅 감지에 잡힌다
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(center, Quaternion.LookRotation(fwd, Vector3.up));
+            go.transform.localScale = Vector3.one;
+            Vector3 s = go.transform.lossyScale;
+            var box = go.AddComponent<BoxCollider>();
+            box.size = new Vector3(sizeA / Mathf.Abs(s.x), JbdFloorThickness / Mathf.Abs(s.y), sizeB / Mathf.Abs(s.z));
+            MarkChanged(go);
+            Debug.Log($"[ACO] 발함 지휘소: 구덩이 바닥을 만들었습니다 — {sizeA:0.00} × {sizeB:0.00}m, 윗면 {deckY:0.00}, 레이어 {LayerMask.LayerToName(go.layer)}(6-259).");
+        }
+        finally
+        {
+            c.enabled = was;
+            Physics.SyncTransforms();
+        }
+    }
+
+    /// 지휘소 구덩이 바닥이 탑승자 전용(ACO_PilotOnlyColliders)인가 — 걸어 다니는 사람은 구덩이로 내려간다.
+    public static bool LaunchBubbleFloorPilotOnly()
+    {
+        BoxCollider f = FindLaunchBubbleFloor();
+        return f == null || f.GetComponent<ACO_PilotOnlyColliders>() != null;
+    }
+
+    /// 지휘소 구덩이 바닥에 탑승자 전용 스크립트를 붙인다(6-259). 기체 자동화 · 기체 목록 연결은 Bake(BakePilotOnly).
+    public static void MakeLaunchBubbleFloorPilotOnly()
+    {
+        BoxCollider f = FindLaunchBubbleFloor();
+        if (f == null || f.GetComponent<ACO_PilotOnlyColliders>() != null) { return; }
+        ACO_PilotOnlyColliders po = f.gameObject.AddUdonSharpComponent<ACO_PilotOnlyColliders>();
+        po.Colliders = new Collider[] { f };
+        MarkChanged(po);
+        Debug.Log("[ACO] 발함 지휘소: 구덩이 바닥을 탑승자 전용으로 했습니다 — 기체를 탄 사람 화면에만 바닥, 걸어 다니면 구덩이로 내려간다(6-259).");
+    }
+
+    /// 메시를 월드 높이 cutY 아래만 남긴다 — 걸치는 삼각형은 그 높이에서 자른다(Sutherland–Hodgman, 한 평면).
+    private static Mesh ClipMeshBelow(Mesh src, Transform t, float cutY)
+    {
+        Vector3[] v = src.vertices;
+        int[] tri = src.triangles;
+        var outV = new List<Vector3>();
+        var outT = new List<int>();
+        var poly = new List<Vector3>(6);
+        var next = new List<Vector3>(6);
+        for (int i = 0; i < tri.Length; i += 3)
+        {
+            poly.Clear();
+            poly.Add(t.TransformPoint(v[tri[i]])); poly.Add(t.TransformPoint(v[tri[i + 1]])); poly.Add(t.TransformPoint(v[tri[i + 2]]));
+            next.Clear();
+            for (int k = 0; k < poly.Count; k++)
+            {
+                Vector3 a = poly[k], bb = poly[(k + 1) % poly.Count];
+                bool ain = a.y <= cutY, bin = bb.y <= cutY;
+                if (ain) { next.Add(a); }
+                if (ain != bin)
+                {
+                    float f = (cutY - a.y) / (bb.y - a.y);
+                    next.Add(Vector3.Lerp(a, bb, f));
+                }
+            }
+            if (next.Count < 3) { continue; }
+            int start = outV.Count;
+            for (int k = 0; k < next.Count; k++) { outV.Add(t.InverseTransformPoint(next[k])); }
+            for (int k = 1; k + 1 < next.Count; k++) { outT.Add(start); outT.Add(start + k); outT.Add(start + k + 1); }
+        }
+        var m = new Mesh();
+        if (outV.Count > 65000) { m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; }
+        m.SetVertices(outV);
+        m.SetTriangles(outT, 0);
+        m.RecalculateBounds();
+        m.RecalculateNormals();
+        return m;
+    }
+
+    /// JBD 둘레를 항모 축(부모의 앞 · 오른쪽)으로 훑어, 둘레 갑판보다 0.3m 넘게 낮은 칸(구덩이)을 감싸는 상자를 갑판 높이에 만든다.
+    private static void CreateJbdFloor(Transform jbd)
+    {
+        Renderer r = jbd.GetComponent<Renderer>();
+        if (r == null) { return; }
+        Transform parent = jbd.parent;
+        Vector3 right = Vector3.ProjectOnPlane(parent.right, Vector3.up).normalized;
+        Vector3 fwd = Vector3.ProjectOnPlane(parent.forward, Vector3.up).normalized;
+        Bounds b = r.bounds;
+        Vector3 c0 = new Vector3(b.center.x, 0f, b.center.z);
+        float top = b.max.y + 5f;
+        // 훑는 범위: 판 크기(항모 축으로) + 1.5m — 더 넓으면 캐터펄트 홈 같은 다른 파인 자리까지 잡는다
+        float reachA = Mathf.Abs(right.x) * b.extents.x + Mathf.Abs(right.z) * b.extents.z + 1.5f;
+        float reachB = Mathf.Abs(fwd.x) * b.extents.x + Mathf.Abs(fwd.z) * b.extents.z + 1.5f;
+
+        // 둘레 갑판 높이: 판 바깥 앞 · 뒤 · 좌 · 우에서 잰 높이 중 가장 높은 값
+        float deckY = float.MinValue;
+        GameObject deckObj = null;
+        foreach (Vector3 d in new[] { fwd * reachB, -fwd * reachB, right * reachA, -right * reachA })
+        {
+            Vector3 p = c0 + d + d.normalized * 1.5f;
+            if (Physics.Raycast(new Vector3(p.x, top, p.z), Vector3.down, out RaycastHit h, 20f, JbdDeckMask, QueryTriggerInteraction.Ignore) && h.point.y > deckY)
+            {
+                deckY = h.point.y;
+                deckObj = h.collider.gameObject;
+            }
+        }
+        if (deckObj == null) { Debug.LogWarning($"[ACO] {jbd.name}: 둘레 갑판을 찾지 못해 바닥을 만들지 않았습니다."); return; }
+
+        float minA = float.MaxValue, maxA = float.MinValue, minB = float.MaxValue, maxB = float.MinValue;
+        int n = 0;
+        for (float a = -reachA; a <= reachA; a += JbdScanStep)
+        {
+            for (float bb = -reachB; bb <= reachB; bb += JbdScanStep)
+            {
+                Vector3 p = c0 + right * a + fwd * bb;
+                if (!Physics.Raycast(new Vector3(p.x, top, p.z), Vector3.down, out RaycastHit h, 20f, JbdDeckMask, QueryTriggerInteraction.Ignore)) { continue; }
+                if (h.point.y > deckY - 0.3f) { continue; }
+                n++;
+                minA = Mathf.Min(minA, a); maxA = Mathf.Max(maxA, a);
+                minB = Mathf.Min(minB, bb); maxB = Mathf.Max(maxB, bb);
+            }
+        }
+        if (n == 0) { Debug.LogWarning($"[ACO] {jbd.name}: 갑판에 파인 자리가 없어 바닥을 만들지 않았습니다."); return; }
+
+        float sizeA = maxA - minA + JbdScanStep + JbdFloorMargin * 2f;
+        float sizeB = maxB - minB + JbdScanStep + JbdFloorMargin * 2f;
+        Vector3 center = c0 + right * ((minA + maxA) * 0.5f) + fwd * ((minB + maxB) * 0.5f);
+        center.y = deckY - JbdFloorThickness * 0.5f;
+
+        var go = new GameObject(jbd.name + JbdFloorSuffix);
+        Undo.RegisterCreatedObjectUndo(go, "ACO JBD floor");
+        go.layer = deckObj.layer;
+        go.transform.SetParent(parent, false);
+        go.transform.SetPositionAndRotation(center, Quaternion.LookRotation(fwd, Vector3.up));
+        go.transform.localScale = Vector3.one;
+        Vector3 s = go.transform.lossyScale;
+        var box = go.AddComponent<BoxCollider>();
+        box.center = Vector3.zero;
+        box.size = new Vector3(sizeA / Mathf.Abs(s.x), JbdFloorThickness / Mathf.Abs(s.y), sizeB / Mathf.Abs(s.z));
+        MarkChanged(go);
+        Debug.Log($"[ACO] {jbd.name}: 자리 바닥을 만들었습니다 — {sizeA:0.00} × {sizeB:0.00}m, 윗면 {deckY:0.00}(둘레 갑판), 파인 칸 {n}개(6-253).");
     }
 
     private static void BakeEcm()
@@ -423,9 +936,9 @@ public partial class ACO_SceneBaker
         var pods = new List<ACO_DFUNC_Missile>();
         foreach (ACO_DFUNC_Missile m in Object.FindObjectsOfType<ACO_DFUNC_Missile>(true))
         {
-            if (!m.EcmMode) { continue; }
-            pods.Add(m);
+            // 모든 플레이어 무장이 허브를 안다 — 적 재머 구역 안 락온 속도(6-332). ECM 모듈은 구역 원 · 판정에도 쓴다
             if (m.EcmHub != contacts) { m.EcmHub = contacts; MarkChanged(m); }
+            if (m.EcmMode) { pods.Add(m); }
         }
         if (contacts.EcmPods == null || !new HashSet<ACO_DFUNC_Missile>(contacts.EcmPods).SetEquals(pods))
         {
@@ -436,6 +949,26 @@ public partial class ACO_SceneBaker
         Transform soundObj = contacts.transform.Find("EcmSound");
         AudioSource sound = soundObj != null ? soundObj.GetComponent<AudioSource>() : null;
         if (contacts.EcmSound != sound) { contacts.EcmSound = sound; MarkChanged(contacts); }
+        // 적 재머(6-332): 씬의 재머를 모으고 체력을 잇는다, 구역 소리를 잇는다
+        var jammers = new List<ACO_EnemyJammer>();
+        foreach (ACO_EnemyJammer j in Object.FindObjectsOfType<ACO_EnemyJammer>(true))
+        {
+            if (EditorUtility.IsPersistent(j)) { continue; }
+            jammers.Add(j);
+            if (j.Health == null)
+            {
+                SaccFlightAndVehicles.SaccTarget t = j.GetComponentInParent<SaccFlightAndVehicles.SaccTarget>(true);
+                if (t != null) { j.Health = t; MarkChanged(j); }
+            }
+        }
+        if (contacts.EnemyJammers == null || !new HashSet<ACO_EnemyJammer>(contacts.EnemyJammers).SetEquals(jammers))
+        {
+            contacts.EnemyJammers = jammers.ToArray();
+            MarkChanged(contacts);
+        }
+        Transform jamSoundObj = contacts.transform.Find("EnemyJamSound");
+        AudioSource jamSound = jamSoundObj != null ? jamSoundObj.GetComponent<AudioSource>() : null;
+        if (contacts.EnemyJamSound != jamSound) { contacts.EnemyJamSound = jamSound; MarkChanged(contacts); }
         foreach (ACO_MissileLauncher l in Object.FindObjectsOfType<ACO_MissileLauncher>(true))
         {
             ACO_RadarContacts want = IsFriendlyUnit(l) ? null : contacts;
@@ -446,7 +979,7 @@ public partial class ACO_SceneBaker
             ACO_RadarContacts want = IsFriendlyUnit(aa) ? null : contacts;
             if (aa.EcmHub != want) { aa.EcmHub = want; MarkChanged(aa); }
         }
-        Debug.Log($"[ACO] 전자전: ECM 모듈 {pods.Count}개를 이었습니다.");
+        Debug.Log($"[ACO] 전자전: ECM 모듈 {pods.Count}개, 적 재머 {jammers.Count}개를 이었습니다.");
     }
 
     private static bool IsFriendlyUnit(Component c)
@@ -456,7 +989,7 @@ public partial class ACO_SceneBaker
         return escort != null && !escort.Hostile;
     }
 
-    /// 음성 경고 ↔ 비행 HUD(내 기체·기어)·레이더 연락(내 기체)·진행도(안전지대), 그리고 경고를 부르는 쪽(랜스 포대·소형 레일건·레이저 에이스) → 음성 경고.
+    /// 음성 경고 ↔ 비행 HUD(내 기체·기어)·레이더 연락(내 기체)·진행도(안전지대), 그리고 경고를 부르는 쪽(랜스 포대·소형 레일건·레이저 에이스·레이저 탑) → 음성 경고.
     public static void BakeVoiceWarning()
     {
         ACO_VoiceWarning voice = null;
@@ -484,6 +1017,7 @@ public partial class ACO_SceneBaker
             foreach (ACO_Borderless c in root.GetComponentsInChildren<ACO_Borderless>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
             foreach (ACO_LunaAce c in root.GetComponentsInChildren<ACO_LunaAce>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
             foreach (ACO_MrS c in root.GetComponentsInChildren<ACO_MrS>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
+            foreach (ACO_LaserTower c in root.GetComponentsInChildren<ACO_LaserTower>(true)) { if (c.Voice != voice) { c.Voice = voice; MarkChanged(c); } }
         }
     }
 
@@ -544,6 +1078,7 @@ public partial class ACO_SceneBaker
         if (hud != null && hud.Contacts != contacts) { hud.Contacts = contacts; MarkChanged(hud); }
         int launchers = 0;
         int maps = 0;
+        Transform home = HomeBase();
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_MissileLauncher c in root.GetComponentsInChildren<ACO_MissileLauncher>(true)) { if (c.Radar != contacts) { c.Radar = contacts; MarkChanged(c); launchers++; } }
@@ -552,6 +1087,9 @@ public partial class ACO_SceneBaker
             {
                 bool changed = false;
                 if (m.Contacts != contacts) { m.Contacts = contacts; changed = true; }
+                if (m.HomeBase != home) { m.HomeBase = home; changed = true; }   // 항모 표시(작전 테이블의 HomeBase)
+                ACO_MissionLog gridLog = m.GridFilter != null ? Object.FindObjectOfType<ACO_MissionLog>(true) : null;
+                if (m.GridLog != gridLog) { m.GridLog = gridLog; changed = true; }   // 좌표 격자(6-301 — 벽걸이 지도)
                 if (!m.WallMode && m.EntityControl == null) { m.EntityControl = m.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true); changed = true; }
                 if (changed) { MarkChanged(m); }
                 maps++;
@@ -617,11 +1155,35 @@ public partial class ACO_SceneBaker
         }
 
         // 표적 마커가 락온 상태(깜빡임·이름표·마름모)를 그릴 수 있게 무기 목록과 락온 표시를 연결한다.
+        // 기체별로 묶어 넣는다(WeaponVehicles · WeaponStart · WeaponCount) — 표적 마커가 내가 탄 기체의 무기만 찾게(2026-12-01). 기체가 없는 무기는 맨 끝 묶음(기체 null — 찾지 않는다)
+        var grouped = new List<ACO_DFUNC_Missile>();
+        var groupVehicles = new List<SaccFlightAndVehicles.SaccEntity>();
+        var groupStart = new List<int>();
+        var groupCount = new List<int>();
+        var byVehicle = new Dictionary<SaccFlightAndVehicles.SaccEntity, List<ACO_DFUNC_Missile>>();
+        var vehicleOrder = new List<SaccFlightAndVehicles.SaccEntity>();
+        var loose = new List<ACO_DFUNC_Missile>();
+        foreach (ACO_DFUNC_Missile w in weapons)
+        {
+            SaccFlightAndVehicles.SaccEntity own = w.GetComponentInParent<SaccFlightAndVehicles.SaccEntity>(true);
+            if (own == null) { loose.Add(w); continue; }
+            if (!byVehicle.TryGetValue(own, out var list)) { list = new List<ACO_DFUNC_Missile>(); byVehicle[own] = list; vehicleOrder.Add(own); }
+            list.Add(w);
+        }
+        foreach (SaccFlightAndVehicles.SaccEntity v in vehicleOrder)
+        {
+            groupVehicles.Add(v); groupStart.Add(grouped.Count); groupCount.Add(byVehicle[v].Count);
+            grouped.AddRange(byVehicle[v]);
+        }
+        if (loose.Count > 0) { groupVehicles.Add(null); groupStart.Add(grouped.Count); groupCount.Add(loose.Count); grouped.AddRange(loose); }
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             foreach (ACO_TargetMarkers markers in root.GetComponentsInChildren<ACO_TargetMarkers>(true))
             {
-                markers.Weapons = weapons.ToArray();
+                markers.Weapons = grouped.ToArray();
+                markers.WeaponVehicles = groupVehicles.ToArray();
+                markers.WeaponStart = groupStart.ToArray();
+                markers.WeaponCount = groupCount.ToArray();
                 PrefabUtility.RecordPrefabInstancePropertyModifications(markers);
                 EditorUtility.SetDirty(markers);
             }
@@ -667,6 +1229,11 @@ public partial class ACO_SceneBaker
         foreach (ACO_Railgun gun in Object.FindObjectsOfType<ACO_Railgun>(true))
         {
             if (gun.Flyby != flyby) { gun.Flyby = flyby; MarkChanged(gun); }
+        }
+        // 칼리번(레이저 탑, 6-331): 굵은 빔 · 그물이 스치면 레이저 전자음
+        foreach (ACO_LaserTower tower in Object.FindObjectsOfType<ACO_LaserTower>(true))
+        {
+            if (tower.Flyby != flyby) { tower.Flyby = flyby; MarkChanged(tower); }
         }
         foreach (ACO_MissileLauncher launcher in Object.FindObjectsOfType<ACO_MissileLauncher>(true))
         {
@@ -794,7 +1361,7 @@ public partial class ACO_SceneBaker
         return true;
     }
 
-    /// 기체에 데칼(기준점 ACO_Decals + 프로젝터 2개)을 단다. 머티리얼 번호는 씬의 데칼 수로 정한다.
+    /// 기체에 데칼(기준점 ACO_Decals + 프로젝터 4개 — 0 · 1 데칼, 2 · 3 미러 사본)을 단다. 머티리얼 번호는 씬의 데칼 수로 정한다.
     private static void InstallDecal(SaccFlightAndVehicles.SaccEntity entity, ACO_DecalStudio studio)
     {
         int index = Object.FindObjectsOfType<ACO_VehicleDecal>(true).Length;
@@ -802,20 +1369,101 @@ public partial class ACO_SceneBaker
         Undo.RegisterCreatedObjectUndo(go, "ACO decals");
         go.transform.SetParent(entity.transform, false);
         ACO_VehicleDecal vd = go.AddUdonSharpComponent<ACO_VehicleDecal>();
-        var pr = new Transform[2];
-        var mats = new Material[2];
-        for (int i = 0; i < 2; i++)
+        var pr = new Transform[DecalProjectorCount];
+        var mats = new Material[DecalProjectorCount];
+        for (int i = 0; i < DecalProjectorCount; i++)
         {
             Material m;
             // 기체 기준점 자식(ACO_Decals는 원점) — 저장된 자리가 곧 기준점 기준 상대값
             pr[i] = ACO_HUDBuilder.CreateDecalProjector(go.transform, "Decal_" + (i + 1), "ACO_Decal_V" + index + "_" + i, out m);
+            if (i >= 2) { pr[i].gameObject.SetActive(false); }
             mats[i] = m;
         }
         vd.Projectors = pr;
         vd.Materials = mats;
         if (studio != null) { vd.DecalKey = studio.DecalKey; }
+        ACO_RoundelBuilder.Ensure(vd);   // 라운델 판(6-191)
+        ACO_HUDBuilder.LinkMarksDecal(entity.transform);   // 자유 비행 빈 기체 표시(6-194)
         MarkChanged(vd);
-        Debug.Log($"[ACO] 데칼: '{entity.name}'에 데칼(프로젝터 2개)을 달았습니다.", go);
+        Debug.Log($"[ACO] 데칼: '{entity.name}'에 데칼(프로젝터 {DecalProjectorCount}개)을 달았습니다.", go);
+    }
+
+    /// 기체 데칼 프로젝터 수: 0 · 1 데칼, 2 · 3 그 미러 사본(2026-11-27).
+    public const int DecalProjectorCount = 4;
+
+    /// Setup Check: 미러 사본 프로젝터(3 · 4번)가 없는 기체 데칼 수.
+    public static int DecalMirrorProjectorsMissing()
+    {
+        int n = 0;
+        foreach (ACO_VehicleDecal vd in SceneDecals()) { if (vd.Projectors == null || vd.Projectors.Length < DecalProjectorCount) { n++; } }
+        return n;
+    }
+
+    /// [고치기]: 기체 데칼에 미러 사본 프로젝터(Decal_3 · Decal_4)를 더한다 — 데칼이 기체 프리팹 안이면 프리팹 파일에(기체 편집은 E 프리팹), 아니면 씬에.
+    /// 그 뒤 기체마다 따로 머티리얼(SplitDecalMaterials — 프리팹에서 더한 칸은 모든 기체가 같은 머티리얼이다).
+    public static void InstallDecalMirrorProjectors()
+    {
+        var prefabs = new List<string>();
+        foreach (ACO_VehicleDecal vd in SceneDecals())
+        {
+            if (vd.Projectors != null && vd.Projectors.Length >= DecalProjectorCount) { continue; }
+            if (PrefabUtility.IsPartOfPrefabInstance(vd))
+            {
+                string path = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(vd.gameObject);
+                if (!string.IsNullOrEmpty(path) && !prefabs.Contains(path)) { prefabs.Add(path); }
+                continue;
+            }
+            Undo.RecordObject(vd, "ACO decal mirror projectors");
+            if (AddDecalMirrorProjectors(vd, true)) { MarkChanged(vd); }
+        }
+        foreach (string path in prefabs)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                int changed = 0;
+                foreach (ACO_VehicleDecal vd in root.GetComponentsInChildren<ACO_VehicleDecal>(true)) { if (AddDecalMirrorProjectors(vd, false)) { changed++; } }
+                if (changed > 0)
+                {
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                    Debug.Log($"[ACO] 데칼 미러 프로젝터: 기체 프리팹 '{path}'에 Decal_3 · Decal_4를 더했습니다.");
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        SplitDecalMaterials();
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+    }
+
+    private static bool AddDecalMirrorProjectors(ACO_VehicleDecal vd, bool undo)
+    {
+        int have = vd.Projectors != null ? vd.Projectors.Length : 0;
+        if (have >= DecalProjectorCount) { return false; }
+        var pr = new Transform[DecalProjectorCount];
+        var mats = new Material[DecalProjectorCount];
+        for (int i = 0; i < DecalProjectorCount; i++)
+        {
+            if (i < have) { pr[i] = vd.Projectors[i]; }
+            if (vd.Materials != null && i < vd.Materials.Length) { mats[i] = vd.Materials[i]; }
+        }
+        for (int i = have; i < DecalProjectorCount; i++)
+        {
+            Transform existing = vd.transform.Find("Decal_" + (i + 1));
+            if (existing != null && existing.GetComponent<Projector>() != null)
+            {
+                pr[i] = existing;
+                if (mats[i] == null) { mats[i] = existing.GetComponent<Projector>().material; }
+                continue;
+            }
+            Material m;
+            pr[i] = ACO_HUDBuilder.CreateDecalProjector(vd.transform, "Decal_" + (i + 1), "ACO_Decal_V0_" + i, out m);
+            pr[i].gameObject.SetActive(false);   // 미러를 켠 조종사가 탈 때만 켠다(ACO_VehicleDecal.Apply)
+            if (undo) { Undo.RegisterCreatedObjectUndo(pr[i].gameObject, "ACO decal mirror projectors"); }
+            mats[i] = m;
+        }
+        vd.Projectors = pr;
+        vd.Materials = mats;
+        return true;
     }
 
     /// 다른 기체와 데칼 머티리얼을 같이 쓰는 기체 데칼. 머티리얼에 이미지·크기·켜짐을 넣으므로, 같이 쓰면 한 기체의 데칼이 다른 기체에도 보인다
@@ -827,7 +1475,7 @@ public partial class ACO_SceneBaker
         foreach (ACO_VehicleDecal vd in SceneDecals())
         {
             bool dup = false;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < DecalSlots(vd); i++)
             {
                 Material m = DecalMaterialOf(vd, i);
                 if (m == null) { continue; }
@@ -844,7 +1492,8 @@ public partial class ACO_SceneBaker
         var used = new HashSet<Material>();
         foreach (ACO_VehicleDecal vd in SceneDecals())
         {
-            for (int i = 0; i < 2; i++)
+            int slots = DecalSlots(vd);
+            for (int i = 0; i < slots; i++)
             {
                 Material m = DecalMaterialOf(vd, i);
                 if (m != null && !used.Contains(m)) { used.Add(m); continue; }
@@ -865,10 +1514,10 @@ public partial class ACO_SceneBaker
                     PrefabUtility.RecordPrefabInstancePropertyModifications(p);
                 }
                 Undo.RecordObject(vd, "ACO decal material");
-                if (vd.Materials == null || vd.Materials.Length < 2)
+                if (vd.Materials == null || vd.Materials.Length < slots)
                 {
-                    var arr = new Material[2];
-                    if (vd.Materials != null) { for (int k = 0; k < vd.Materials.Length && k < 2; k++) { arr[k] = vd.Materials[k]; } }
+                    var arr = new Material[slots];
+                    if (vd.Materials != null) { for (int k = 0; k < vd.Materials.Length && k < slots; k++) { arr[k] = vd.Materials[k]; } }
                     vd.Materials = arr;
                 }
                 vd.Materials[i] = fresh;
@@ -877,6 +1526,9 @@ public partial class ACO_SceneBaker
             }
         }
     }
+
+    /// 데칼 칸 수(프로젝터 수 — 예전 기체는 2, 미러를 더하면 4).
+    private static int DecalSlots(ACO_VehicleDecal vd) { return Mathf.Max(2, vd.Projectors != null ? vd.Projectors.Length : 0); }
 
     private static List<ACO_VehicleDecal> SceneDecals()
     {
@@ -915,9 +1567,14 @@ public partial class ACO_SceneBaker
     private static bool DecalSampleNeedsCollider(MeshFilter mf, Transform root)
     {
         if (mf.sharedMesh == null || mf.GetComponent<Collider>() != null) { return false; }
+        // 표시 판(라운델 판 · 헐넘버 TMP 글자 — 6-368)도 뺀다: 기체 표면 위 얇은 판이라 콜라이더를 달면 데칼 건이 기체 대신 판을 맞힌다.
+        if (mf.GetComponent<TMPro.TMP_Text>() != null || mf.name.StartsWith("Roundel_")) { return false; }
         for (Transform t = mf.transform; t != null && t != root; t = t.parent)
         {
-            if (t.name == "WeaponVis") { return false; }
+            // ACO_PaintMeshKeep = 빌드 메시 데이터 지킴이(도장 설치 — 시작할 때 꺼지는 아주 작은 렌더러, 콜라이더 달면 안 된다)
+            if (t.name == "WeaponVis" || t.name == "ACO_Roundels" || t.name == "ACO_Marks" || t.name == ACO_PaintInstaller.MeshKeepName) { return false; }
+            // F-35B 미리보기는 스튜디오 설치가 조준용 겉면에만 콜라이더를 단다(무장 · 실내 · 등화는 일부러 없음 — 달면 데칼 건이 그걸 맞힌다, 2026-11-30 디버깅)
+            if (t.name == ACO_F35BStudio.HolderName) { return false; }
         }
         return true;
     }

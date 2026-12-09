@@ -56,6 +56,14 @@ public partial class ACO_SceneBaker
             if (!same) { s.Vehicles = arr; changed = true; }
             if (s.Flow != flow) { s.Flow = flow; changed = true; }
             if (s.Rain != rain) { s.Rain = rain; changed = true; }
+            // 6-238: 씬 오버라이드로 비어 버린 관전 비(카메라 자식 SpectatorRain)를 다시 잇는다 — 비면 관전 화면에 비가 안 온다
+            if (s.RainRenderer == null && s.Cam != null)
+            {
+                Transform sr = s.Cam.transform.Find("SpectatorRain");
+                Renderer rr = sr != null ? sr.GetComponent<Renderer>() : null;
+                if (rr != null) { s.RainRenderer = rr; changed = true; Debug.Log($"[ACO] 관전 패널 '{s.name}': 비어 있던 관전 비(SpectatorRain)를 다시 연결했습니다.", s); }
+                else { Debug.LogWarning($"[ACO] 관전 패널 '{s.name}': 관전 비(SpectatorRain)가 없습니다 — 관전 화면에 비가 안 옵니다. 프리팹 생성 창에서 관전 패널을 다시 만드세요.", s); }
+            }
             if (gen != null && (s.SeaLevel != gen.SeaLevel || s.GroundLayers != gen.GroundLayers)) { s.SeaLevel = gen.SeaLevel; s.GroundLayers = gen.GroundLayers; changed = true; }
             if (s.SkyFogDome != null && clouds != null && clouds.SkyFog != null && s.SkyFogDome.sharedMaterial != clouds.SkyFog.sharedMaterial)
             {
@@ -89,6 +97,268 @@ public partial class ACO_SceneBaker
         if (first != null && linked > 0) { Debug.Log($"[ACO] 관전 패널: 플레이어 기체 {vehicles.Count}대, 미사일 무장 {linked}개를 연결했습니다.", first); }
     }
 
+    // ───────────── 6-220: 선원실 영상 플레이어 소리 토글 · BGM 패널 크기 ─────────────
+    // 브리핑실 모니터 화면(메시 Briefing/screen에서 잰 값): 가운데 · 크기(m). 패널은 화면보다 4mm 앞(뷰어 쪽 -z)
+    private static readonly Vector3 BgmMonitorCenter = new Vector3(0.95f, -249.03f, 3.074f);
+    private const float BgmMonitorW = 0.57f;
+    // 선원실 셋톱박스 앞면 가운데(박스 x 19.06~19.54, y −249.815~−249.745, 앞면 z 0.265) — 토글은 3mm 앞
+    private static readonly Vector3 SetTopFront = new Vector3(19.30f, -249.78f, 0.261f);
+
+    /// YamaPlayer 소리(첫 오디오 소스 — 컨트롤러의 _audioSources). 씬에 없으면 null.
+    public static AudioSource FindYamaAudio()
+    {
+        foreach (MonoBehaviour b in Object.FindObjectsOfType<MonoBehaviour>(true))
+        {
+            if (b == null || b.GetType().Name != "Controller" || b.GetType().Namespace == null || !b.GetType().Namespace.Contains("YamaStream")) { continue; }
+            var so = new SerializedObject(b);
+            SerializedProperty arr = so.FindProperty("_audioSources");
+            if (arr == null) { continue; }
+            for (int i = 0; i < arr.arraySize; i++) { var a = arr.GetArrayElementAtIndex(i).objectReferenceValue as AudioSource; if (a != null) { return a; } }
+        }
+        return null;
+    }
+
+    private static AudioSource[] FindYamaAudios()
+    {
+        var list = new List<AudioSource>();
+        foreach (MonoBehaviour b in Object.FindObjectsOfType<MonoBehaviour>(true))
+        {
+            if (b == null || b.GetType().Name != "Controller" || b.GetType().Namespace == null || !b.GetType().Namespace.Contains("YamaStream")) { continue; }
+            var so = new SerializedObject(b);
+            SerializedProperty arr = so.FindProperty("_audioSources");
+            if (arr == null) { continue; }
+            for (int i = 0; i < arr.arraySize; i++) { var a = arr.GetArrayElementAtIndex(i).objectReferenceValue as AudioSource; if (a != null && !list.Contains(a)) { list.Add(a); } }
+        }
+        return list.ToArray();
+    }
+
+    /// 토글 ↔ YamaPlayer 소리(Bake).
+    private static void BakeVideoAudioToggle()
+    {
+        AudioSource[] audios = FindYamaAudios();
+        foreach (ACO_VideoAudioToggle t in Object.FindObjectsOfType<ACO_VideoAudioToggle>(true))
+        {
+            bool same = t.Targets != null && t.Targets.Length == audios.Length;
+            for (int i = 0; same && i < audios.Length; i++) { same = t.Targets[i] == audios[i]; }
+            if (same) { continue; }
+            t.Targets = audios;
+            MarkChanged(t);
+            Debug.Log($"[ACO] 영상 소리 토글: YamaPlayer 소리 {audios.Length}개를 연결했습니다.", t);
+        }
+    }
+
+    /// Setup Check [고치기]: 셋톱박스 앞면에 토글을 놓고, YamaPlayer 소리를 NEAR 3D로(VRC 공간 음향은 오디오 소스 거리 곡선을 쓰게 — 2D/3D 전환이 그대로 먹게).
+    // 크레딧 보드 자리(6-228): 선원실 서쪽 벽 사물함 5개 중 가운데(레이아웃 y −1.17) 앞면(x 14.90)에 뒤로 기대 세운다. 함내 레이아웃 (x, y, 높이) → 함내 프리팹 로컬 (x, 높이, y).
+    private const float CreditLockerFrontX = 14.90f;
+    private const float CreditLockerY = -1.17f;
+    private const float CreditTilt = 8f;
+
+    /// Setup Check [고치기]: 크레딧 보드(없으면 프리팹을 만든다)를 선원실 가운데 사물함 앞 바닥에 놓고 뒤로 8도 기대 세운다. 함내(ACO_Interior)가 없으면 아무것도 하지 않는다.
+    public static void CreateCreditBoard()
+    {
+        string path = "Assets/ACO_Addon/Prefabs/ACO_CreditBoard.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreateCreditBoardPrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        Transform interior = null;
+        foreach (GameObject r in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (Transform t in r.GetComponentsInChildren<Transform>(true)) { if (t.name == ACO_InteriorBuilder.PrefabName) { interior = t; break; } }
+            if (interior != null) { break; }
+        }
+        if (prefab == null || interior == null) { Debug.LogWarning("[ACO] 크레딧 보드: 프리팹이나 함내(ACO_Interior)가 없습니다."); return; }
+        Transform parent = interior.parent;
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        Undo.RegisterCreatedObjectUndo(go, "ACO credit board");
+        float h = ACO_HUDBuilder.CreditH * ACO_HUDBuilder.CreditUnit;
+        // 앞(캔버스 앞면 = 루트 +Z)이 방 쪽(+x), 윗변을 사물함 쪽으로 기울인다
+        Quaternion rot = interior.rotation * Quaternion.LookRotation(Vector3.right, Vector3.up) * Quaternion.Euler(CreditTilt, 0f, 0f);
+        float baseX = CreditLockerFrontX + Mathf.Sin(CreditTilt * Mathf.Deg2Rad) * h + 0.02f;
+        Vector3 bottom = interior.TransformPoint(new Vector3(baseX, 0.02f, CreditLockerY));
+        go.transform.SetPositionAndRotation(bottom + rot * Vector3.up * (h * 0.5f), rot);
+        BakeUiSound();
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 크레딧 보드를 선원실 가운데 사물함 앞에 기대 세웠습니다. 씬을 저장하세요.", go);
+    }
+
+    // 선원실 거울 자리(6-352): 북쪽(문쪽) 벽 전체 폭, TV(화면 앞 y ≈ 0.19) 앞 y 0.12에 대략 — 바닥 위 0.3 ~ 2.3m. 자리는 씬에서 옮겨 맞춘다.
+    private static readonly Vector3 CrewMirrorLayout = new Vector3(17.3f, 0.12f, 1.3f);   // 함내 레이아웃 (x, y, 높이)
+
+    /// Setup Check [고치기]: 선원실 거울(없으면 프리팹을 만든다)을 북쪽 벽 TV 앞에 방 쪽을 보게 놓는다. 함내(ACO_Interior)가 없으면 아무것도 하지 않는다.
+    public static void CreateCrewMirror()
+    {
+        string path = $"Assets/ACO_Addon/Prefabs/{ACO_HUDBuilder.CrewMirrorPrefabName}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreateCrewMirrorPrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        Transform interior = null;
+        foreach (GameObject r in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (Transform t in r.GetComponentsInChildren<Transform>(true)) { if (t.name == ACO_InteriorBuilder.PrefabName) { interior = t; break; } }
+            if (interior != null) { break; }
+        }
+        if (prefab == null || interior == null) { Debug.LogWarning("[ACO] 선원실 거울: 프리팹이나 함내(ACO_Interior)가 없습니다."); return; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, interior.parent);
+        Undo.RegisterCreatedObjectUndo(go, "ACO crew mirror");
+        // 레이아웃 (x, y, 높이) → 함내 프리팹 로컬 (x, 높이, y). 앞(루트 +Z)이 방 쪽(레이아웃 −y)
+        Vector3 local = new Vector3(CrewMirrorLayout.x, CrewMirrorLayout.z, CrewMirrorLayout.y);
+        Quaternion rot = interior.rotation * Quaternion.LookRotation(Vector3.back, Vector3.up);
+        go.transform.SetPositionAndRotation(interior.TransformPoint(local), rot);
+        BakeUiSound();
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 선원실 거울을 북쪽 벽 TV 앞에 대략 놓았습니다 — 자리를 맞추고 Bake 한 뒤 씬을 저장하세요.", go);
+    }
+
+    // 조종사 기록판 자리(6-341): 업데이트 노트 보드 바깥쪽 사물함(레이아웃 y +0.15) — 판 셋이 한 줄(기록 · 업데이트 · 크레딧). 크레딧 보드 반대쪽은 사물함이 없다(벽 · 틈).
+    private const float RecordLockerY = 0.15f;
+
+    /// Setup Check [고치기]: 조종사 기록판(없으면 프리팹을 만든다)을 선원실 크레딧 보드 옆 사물함 앞에 기대 세운다. 크레딧 보드를 옮겨 두었으면 그 자리 · 각도 · 크기를 따라 한 칸(0.66m) 옆.
+    public static void CreatePilotRecordBoard()
+    {
+        string path = $"Assets/ACO_Addon/Prefabs/{ACO_HUDBuilder.PilotRecordPrefabName}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreatePilotRecordPrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        Transform interior = null;
+        foreach (GameObject r in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (Transform t in r.GetComponentsInChildren<Transform>(true)) { if (t.name == ACO_InteriorBuilder.PrefabName) { interior = t; break; } }
+            if (interior != null) { break; }
+        }
+        if (prefab == null || interior == null) { Debug.LogWarning("[ACO] 조종사 기록판: 프리팹이나 함내(ACO_Interior)가 없습니다."); return; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, interior.parent);
+        Undo.RegisterCreatedObjectUndo(go, "ACO pilot record");
+        float h = ACO_HUDBuilder.CreditH * ACO_HUDBuilder.CreditUnit;
+        Quaternion rot = interior.rotation * Quaternion.LookRotation(Vector3.right, Vector3.up) * Quaternion.Euler(CreditTilt, 0f, 0f);
+        float baseX = CreditLockerFrontX + Mathf.Sin(CreditTilt * Mathf.Deg2Rad) * h + 0.02f;
+        Vector3 bottom = interior.TransformPoint(new Vector3(baseX, 0.02f, RecordLockerY));
+        go.transform.SetPositionAndRotation(bottom + rot * Vector3.up * (h * 0.5f), rot);
+        // 판이 있으면 그 자리 · 각도 · 크기를 따라: 업데이트 노트 보드 한 칸 바깥(-0.66), 없으면 크레딧 보드 두 칸
+        foreach (ACO_CreditBoard cb in Object.FindObjectsOfType<ACO_CreditBoard>(true))
+        {
+            bool update = cb.LanguageSources != null && cb.LanguageSources.Length > 0;
+            go.transform.SetPositionAndRotation(cb.transform.position + interior.rotation * new Vector3(0f, 0f, update ? -0.66f : -1.32f), cb.transform.rotation);
+            go.transform.localScale = cb.transform.localScale;
+            if (update) { break; }
+        }
+        BakeUiSound();
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 조종사 기록판을 선원실 크레딧 보드 옆 사물함 앞에 놓았습니다. Bake 하고 씬을 저장하세요.", go);
+    }
+
+    // 업데이트 노트 보드 자리(6-251): 크레딧 보드 바로 옆 사물함(레이아웃 y −0.51, 간격 0.66) 앞면에 같은 각도로 기대 세운다.
+    private const float UpdateLockerY = -0.51f;
+
+    /// Setup Check [고치기]: 업데이트 노트 보드(없으면 프리팹을 만든다)를 선원실 크레딧 보드 옆 사물함 앞에 놓는다. 함내(ACO_Interior)가 없으면 아무것도 하지 않는다.
+    public static void CreateUpdateBoard()
+    {
+        string path = $"Assets/ACO_Addon/Prefabs/{ACO_HUDBuilder.UpdateBoardPrefabName}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreateUpdateBoardPrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        Transform interior = null;
+        foreach (GameObject r in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (Transform t in r.GetComponentsInChildren<Transform>(true)) { if (t.name == ACO_InteriorBuilder.PrefabName) { interior = t; break; } }
+            if (interior != null) { break; }
+        }
+        if (prefab == null || interior == null) { Debug.LogWarning("[ACO] 업데이트 노트 보드: 프리팹이나 함내(ACO_Interior)가 없습니다."); return; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, interior.parent);
+        Undo.RegisterCreatedObjectUndo(go, "ACO update board");
+        float h = ACO_HUDBuilder.CreditH * ACO_HUDBuilder.CreditUnit;
+        Quaternion rot = interior.rotation * Quaternion.LookRotation(Vector3.right, Vector3.up) * Quaternion.Euler(CreditTilt, 0f, 0f);
+        float baseX = CreditLockerFrontX + Mathf.Sin(CreditTilt * Mathf.Deg2Rad) * h + 0.02f;
+        Vector3 bottom = interior.TransformPoint(new Vector3(baseX, 0.02f, UpdateLockerY));
+        go.transform.SetPositionAndRotation(bottom + rot * Vector3.up * (h * 0.5f), rot);
+        // 크레딧 보드가 있으면 그 자리 · 각도 · 크기를 따라 사물함 한 칸(0.66m) 옆에 — 씬에서 크레딧 보드를 옮겨 둔 경우(사물함에 세워 붙임)
+        foreach (ACO_CreditBoard cb in Object.FindObjectsOfType<ACO_CreditBoard>(true))
+        {
+            if (cb.gameObject == go || (cb.LanguageSources != null && cb.LanguageSources.Length > 0)) { continue; }
+            go.transform.SetPositionAndRotation(cb.transform.position + interior.rotation * new Vector3(0f, 0f, -0.66f), cb.transform.rotation);
+            go.transform.localScale = cb.transform.localScale;
+            break;
+        }
+        BakeUiSound();
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 업데이트 노트 보드를 선원실 크레딧 보드 옆 사물함 앞에 기대 세웠습니다. Bake 후 씬을 저장하세요.", go);
+    }
+
+    public static void CreateVideoAudioToggle()
+    {
+        string path = $"Assets/ACO_Addon/Prefabs/{ACO_HUDBuilder.VideoAudioTogglePrefab}.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { ACO_HUDBuilder.CreateVideoAudioTogglePrefab(); }
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        AudioSource yama = FindYamaAudio();
+        if (prefab == null || yama == null) { return; }
+        Transform parent = yama.transform.parent != null ? yama.transform.parent.parent : null;   // YamaPlayer와 같은 부모(BOARD)
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        Undo.RegisterCreatedObjectUndo(go, "ACO video audio toggle");
+        go.transform.SetPositionAndRotation(SetTopFront, Quaternion.Euler(0f, 180f, 0f));
+        foreach (AudioSource a in FindYamaAudios())
+        {
+            Undo.RecordObject(a, "ACO video audio");
+            a.spatialBlend = 1f;
+            a.rolloffMode = AudioRolloffMode.Linear;
+            a.minDistance = 5f;
+            a.maxDistance = 10f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(a);
+            foreach (Component c in a.GetComponents<Component>())
+            {
+                if (c == null || c.GetType().Name != "VRCSpatialAudioSource") { continue; }
+                var so = new SerializedObject(c);
+                SerializedProperty curve = so.FindProperty("UseAudioSourceVolumeCurve");
+                SerializedProperty spat = so.FindProperty("EnableSpatialization");
+                if (curve != null) { curve.boolValue = true; }
+                if (spat != null) { spat.boolValue = false; }
+                so.ApplyModifiedProperties();
+            }
+        }
+        BakeVideoAudioToggle();
+        BakeUiSound();
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 영상 소리 토글을 선원실 셋톱박스 앞에 놓고 YamaPlayer 소리를 NEAR(3D, 5~10m)로 맞췄습니다. 씬을 저장하세요.", go);
+    }
+
+    /// BGM 패널 캔버스가 모니터 화면 크기 · 자리인가(1cm · 1mm 안).
+    /// 무전 자막 글자 상자 폭이 줄바꿈 폭(ACO_HUDBuilder.SubtitleWrapWidth)인가 — 6-236.
+    public static bool SubtitleWidthOk(ACO_Chatter chatter)
+    {
+        if (chatter == null || chatter.SubtitleText == null) { return true; }
+        return Mathf.Abs(chatter.SubtitleText.rectTransform.sizeDelta.x - ACO_HUDBuilder.SubtitleWrapWidth) < 0.01f;
+    }
+
+    /// Setup Check [고치기]: 씬 무전 자막의 글자 상자 폭을 줄바꿈 폭으로(높이 · 위치는 그대로, 아래 정렬이라 줄이 늘면 위로 쌓인다).
+    public static void FitSubtitleWidth(ACO_Chatter chatter)
+    {
+        if (chatter == null || chatter.SubtitleText == null) { return; }
+        RectTransform rt = chatter.SubtitleText.rectTransform;
+        Undo.RecordObject(rt, "ACO subtitle width");
+        rt.sizeDelta = new Vector2(ACO_HUDBuilder.SubtitleWrapWidth, rt.sizeDelta.y);
+        Undo.RecordObject(chatter.SubtitleText, "ACO subtitle width");
+        chatter.SubtitleText.enableWordWrapping = true;
+        EditorUtility.SetDirty(rt);
+        EditorUtility.SetDirty(chatter.SubtitleText);
+        EditorSceneManager.MarkSceneDirty(chatter.gameObject.scene);
+        Debug.Log("[ACO] 무전 자막 폭을 " + ACO_HUDBuilder.SubtitleWrapWidth + "단위로 맞췄습니다(긴 대사가 줄바꿈된다). 씬을 저장하세요.", chatter);
+    }
+
+    public static bool BgmPanelFitsMonitor(ACO_BgmPanel panel)
+    {
+        RectTransform canvas = panel.GetComponentInChildren<Canvas>(true) != null ? panel.GetComponentInChildren<Canvas>(true).GetComponent<RectTransform>() : null;
+        if (canvas == null) { return true; }
+        float w = canvas.sizeDelta.x * canvas.lossyScale.x;
+        return Mathf.Abs(w - BgmMonitorW) < 0.01f && (panel.transform.position - BgmMonitorCenter).sqrMagnitude < 0.000001f;
+    }
+
+    /// Setup Check [고치기]: 패널 루트 배율을 캔버스 폭이 모니터 화면 폭이 되게, 자리를 화면 가운데(4mm 앞)로.
+    public static void FitBgmPanelToMonitor(ACO_BgmPanel panel)
+    {
+        RectTransform canvas = panel.GetComponentInChildren<Canvas>(true).GetComponent<RectTransform>();
+        Undo.RecordObject(panel.transform, "ACO bgm panel fit");
+        float k = BgmMonitorW / Mathf.Max(canvas.sizeDelta.x * canvas.localScale.x, 1e-6f);
+        panel.transform.localScale = Vector3.one * k;
+        panel.transform.position = BgmMonitorCenter;
+        PrefabUtility.RecordPrefabInstancePropertyModifications(panel.transform);
+        EditorSceneManager.MarkSceneDirty(panel.gameObject.scene);
+        Debug.Log($"[ACO] BGM 패널을 모니터 화면에 맞췄습니다(배율 {k:0.000}, 폭 {BgmMonitorW}m). 씬을 저장하세요.", panel);
+    }
+
     /// 패널 버튼 효과음: 씬에 하나 만들고(없으면) 모든 패널 버튼에 연결한다.
     private static void BakeUiSound()
     {
@@ -101,11 +371,17 @@ public partial class ACO_SceneBaker
             foreach (ACO_MissionStartButton c in root.GetComponentsInChildren<ACO_MissionStartButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_HangarButton c in root.GetComponentsInChildren<ACO_HangarButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_HudSettingButton c in root.GetComponentsInChildren<ACO_HudSettingButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_PilotRecordRow c in root.GetComponentsInChildren<ACO_PilotRecordRow>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_DebugButton c in root.GetComponentsInChildren<ACO_DebugButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_SpectatorButton c in root.GetComponentsInChildren<ACO_SpectatorButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_LogScrollButton c in root.GetComponentsInChildren<ACO_LogScrollButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_CreditScrollButton c in root.GetComponentsInChildren<ACO_CreditScrollButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_TacName c in root.GetComponentsInChildren<ACO_TacName>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_BgmPanel c in root.GetComponentsInChildren<ACO_BgmPanel>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_PaintPicker c in root.GetComponentsInChildren<ACO_PaintPicker>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_MarkPicker c in root.GetComponentsInChildren<ACO_MarkPicker>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_VideoAudioToggle c in root.GetComponentsInChildren<ACO_VideoAudioToggle>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
+            foreach (ACO_MirrorToggle c in root.GetComponentsInChildren<ACO_MirrorToggle>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_DecalButton c in root.GetComponentsInChildren<ACO_DecalButton>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
             foreach (ACO_Teleporter c in root.GetComponentsInChildren<ACO_Teleporter>(true)) { if (c.Sound != sound) { c.Sound = sound; MarkChanged(c); linked++; } }
         }
@@ -272,6 +548,68 @@ public partial class ACO_SceneBaker
         if (panels.Count > 1) { Debug.LogWarning($"[ACO] HUD 설정 패널이 {panels.Count}개 있습니다 — 같은 저장 값을 쓰므로 하나만 두는 걸 권합니다."); }
     }
 
+    /// 조종사 이름표(6-340): 진행도(레벨 · 칭호) · TAC 네임 · 플레이어 기체(좌석에 앉으면 숨김)를 잇고, HUD 설정의 PILOT TAGS에 잇는다.
+    private static void BakePilotTags()
+    {
+        ACO_PilotTag tags = Object.FindObjectOfType<ACO_PilotTag>(true);
+        foreach (ACO_HudSettings settings in Object.FindObjectsOfType<ACO_HudSettings>(true))
+        {
+            if (settings.PilotTags != tags) { settings.PilotTags = tags; MarkChanged(settings); }
+        }
+        ACO_PlayerProgress progress = Object.FindObjectOfType<ACO_PlayerProgress>(true);
+        // CIC 테이블 지도 · 고글 관전 버튼에 콜사인(TAC 네임)
+        ACO_TacName tacForCic = Object.FindObjectOfType<ACO_TacName>(true);
+        foreach (ACO_TacticalMap m in Object.FindObjectsOfType<ACO_TacticalMap>(true)) { if (m.TacNames != tacForCic) { m.TacNames = tacForCic; MarkChanged(m); } }
+        foreach (ACO_CicGogglesPanel gp in Object.FindObjectsOfType<ACO_CicGogglesPanel>(true)) { if (gp.TacNames != tacForCic) { gp.TacNames = tacForCic; MarkChanged(gp); } }
+        foreach (ACO_GameFlow gf in Object.FindObjectsOfType<ACO_GameFlow>(true)) { if (gf.TacNames != tacForCic) { gf.TacNames = tacForCic; MarkChanged(gf); } }   // 명단 칸 카드 · 출격 명단 콜사인
+        // 조종사 기록판(6-341)
+        ACO_PilotRecord firstRec = null;
+        foreach (ACO_PilotRecord rec in Object.FindObjectsOfType<ACO_PilotRecord>(true))
+        {
+            if (rec.Progress != progress) { rec.Progress = progress; MarkChanged(rec); }
+            ACO_Loadout loadout = Object.FindObjectOfType<ACO_Loadout>(true);
+            if (rec.Loadout != loadout) { rec.Loadout = loadout; MarkChanged(rec); }
+            if (firstRec == null) { firstRec = rec; }
+        }
+        if (progress != null && progress.Record != firstRec) { progress.Record = firstRec; MarkChanged(progress); }
+        // 로스터(작전 콘솔 상태 글자) 칭호 앞 아이콘 — TMP 스프라이트 묶음
+        TMPro.TMP_SpriteAsset recIcons = AssetDatabase.LoadAssetAtPath<TMPro.TMP_SpriteAsset>(ACO_HUDBuilder.RecIconSpriteAssetPath);
+        if (recIcons != null)
+        {
+            foreach (ACO_GameFlow flow in Object.FindObjectsOfType<ACO_GameFlow>(true))
+            {
+                if (flow.StatusTexts == null) { continue; }
+                foreach (TMPro.TextMeshProUGUI t in flow.StatusTexts) { if (t != null && t.spriteAsset != recIcons) { t.spriteAsset = recIcons; MarkChanged(t); } }
+            }
+        }
+        ACO_TacName tac = Object.FindObjectOfType<ACO_TacName>(true);
+        var vehicles = new List<SaccEntity>();
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_VehicleUpgrades up in root.GetComponentsInChildren<ACO_VehicleUpgrades>(true))
+            {
+                SaccEntity e = up.GetComponentInParent<SaccEntity>(true);
+                if (e != null && !vehicles.Contains(e)) { vehicles.Add(e); }
+            }
+        }
+        // 진행도: 출격 인원(보스 칭호 솔로 · 4인, 6-341)
+        if (progress != null && (progress.Vehicles == null || !new HashSet<SaccEntity>(progress.Vehicles).SetEquals(vehicles)))
+        {
+            progress.Vehicles = vehicles.ToArray();
+            MarkChanged(progress);
+        }
+        if (tags == null) { return; }
+        bool same = tags.Vehicles != null && new HashSet<SaccEntity>(tags.Vehicles).SetEquals(vehicles);
+        if (tags.Progress != progress || tags.TacNames != tac || !same)
+        {
+            tags.Progress = progress;
+            tags.TacNames = tac;
+            tags.Vehicles = vehicles.ToArray();
+            MarkChanged(tags);
+            Debug.Log($"[ACO] 조종사 이름표: 진행도 · TAC 네임 · 기체 {vehicles.Count}대를 이었습니다.");
+        }
+    }
+
     /// 하이스코어판의 글자를 작전판에 잇는다. 순위를 계산하는 쪽은 작전판(ACO_MissionLog)이다.
     private static void BakeHiScoreBoard()
     {
@@ -295,11 +633,13 @@ public partial class ACO_SceneBaker
     {
         ACO_MissionGenerator generator = null;
         ACO_GameFlow flow = null;
+        ACO_SupportManager support = null;
         var maps = new List<ACO_TacticalMap>();
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
         {
             if (generator == null) { generator = root.GetComponentInChildren<ACO_MissionGenerator>(true); }
             if (flow == null) { flow = root.GetComponentInChildren<ACO_GameFlow>(true); }
+            if (support == null) { support = root.GetComponentInChildren<ACO_SupportManager>(true); }
             maps.AddRange(root.GetComponentsInChildren<ACO_TacticalMap>(true));
         }
         foreach (ACO_TacticalMap map in maps)
@@ -307,8 +647,44 @@ public partial class ACO_SceneBaker
             bool changed = false;
             if (map.Generator == null && generator != null) { map.Generator = generator; changed = true; }
             if (map.Flow == null && flow != null) { map.Flow = flow; changed = true; }
+            if (map.Support != support) { map.Support = support; changed = true; }   // 아군 편대 표시(6-285)
+            ACO_MissionLog gridLog = map.GridFilter != null ? Object.FindObjectOfType<ACO_MissionLog>(true) : null;
+            if (map.GridLog != gridLog) { map.GridLog = gridLog; changed = true; }   // 좌표 격자(6-301)
             if (changed) { MarkChanged(map); }
             if (map.HomeBase == null) { Debug.LogWarning($"[ACO] 작전 테이블 '{map.name}': HomeBase(항모)가 비어 있어 기지 표시가 없습니다.", map); }
+        }
+    }
+
+    /// 아군 기지(항모) — 작전 테이블의 HomeBase 하나로 정한다(HUD 마커 · 조종석/벽걸이 지도가 같이 쓴다). 없으면 null.
+    private static Transform HomeBase()
+    {
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_TacticalMap map in root.GetComponentsInChildren<ACO_TacticalMap>(true)) { if (map.HomeBase != null) { return map.HomeBase; } }
+        }
+        return null;
+    }
+
+    /// 지형 제외 구역(스폰 지점 — 둘레 바다 + 작전 지역 밖까지 바닷길)이 비었거나 끊긴 칸이 있으면 기지(HomeBase)의 콜라이더로 채운다.
+    /// (6-198: 예전엔 미션 생성기의 1m 상자였는데 생성기 콜라이더를 지우면서 끊겨 섬이 항모 자리까지 솟고 바닷길이 사라졌다)
+    private static void LinkTerrainExclude(Transform home)
+    {
+        Collider zone = home != null ? home.GetComponent<Collider>() : null;
+        if (zone == null) { return; }
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            foreach (ACO_HexTerrain t in root.GetComponentsInChildren<ACO_HexTerrain>(true))
+            {
+                bool broken = t.ExcludeZones == null || t.ExcludeZones.Length == 0;
+                if (!broken) { foreach (Collider c in t.ExcludeZones) { if (c == null) { broken = true; } } }
+                if (!broken) { continue; }
+                var list = new List<Collider>();
+                if (t.ExcludeZones != null) { foreach (Collider c in t.ExcludeZones) { if (c != null && c != zone) { list.Add(c); } } }
+                list.Insert(0, zone);
+                t.ExcludeZones = list.ToArray();
+                MarkChanged(t);
+                Debug.Log($"[ACO] 지형 '{t.name}': 제외 구역(스폰 지점)에 기지 '{zone.name}'를 넣었습니다 — 둘레 바다 · 바닷길이 다시 생깁니다.", t);
+            }
         }
     }
 
@@ -390,9 +766,13 @@ public partial class ACO_SceneBaker
         }
         foreach (ACO_DebugPanel p in panels)
         {
-            if (p.AllowedPlayers == null || p.AllowedPlayers.Length == 0)
+            if (p.AllowEveryone)
             {
-                Debug.LogWarning($"[ACO] 디버그 패널 '{p.name}'은 누구나 누를 수 있습니다(AllowedPlayers 비어 있음) — 공개 월드에 올릴 땐 이름을 넣거나 패널을 끄세요.", p);
+                Debug.LogWarning($"[ACO] 디버그 패널 '{p.name}'의 AllowEveryone이 켜져 있어 모든 플레이어가 미션 설정 · 지형 · 날씨를 바꿀 수 있습니다 — 공개 업로드 전에는 끄세요.", p);
+            }
+            else if (p.AllowedPlayers == null || p.AllowedPlayers.Length == 0)
+            {
+                Debug.LogWarning($"[ACO] 디버그 패널 '{p.name}'의 AllowedPlayers가 비어 있어 아무에게도 보이지 않습니다 — 쓸 사람의 VRChat 표시 이름을 넣으세요(6-223).", p);
             }
         }
     }

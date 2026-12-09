@@ -78,8 +78,14 @@ public static class ACO_InteriorBuilder
     private static readonly string[] SolidParts =
     {
         "Int_Chair_", "Int_Desk", "Int_Lectern", "Int_Bookcase", "Int_CicDesk", "Int_Rack", "Int_RadioDesk",
-        "Int_SpectatorDesk", "Int_Locker", "Int_TrophyCase", "Int_Bunk", "Int_TvDesk",
+        "Int_SpectatorDesk", "Int_Locker", "Int_TrophyCase", "Int_Bunk",
     };
+    // TV 책상(6-237): 통 상자 하나면 아래 선반의 셋톱박스 앞 영상 소리 버튼을 누르는 레이저를 막는다 — 위판 · 아래 선반 · 양옆 다리로 나누고
+    // 셋톱박스 앞(선반 위 ~ 위판 아래)은 비워 둔다
+    private const string TvDesk = "Int_TvDesk";
+    private const float TvDeskShelfTop = 0.185f;   // 아래 선반 윗면(셋톱박스가 놓인 면)
+    private const float TvDeskTopThickness = 0.035f;
+    private const float TvDeskLegWidth = 0.06f;
 
     // 라이트맵은 큰 면만 받는다. 벽 띠, 늑골처럼 좁고 조각이 많은 것을 넣으면 UV가 겹쳐 얼룩이 생긴다
     private static readonly string[] LightmapMaterials = { "wall" };
@@ -184,6 +190,7 @@ public static class ACO_InteriorBuilder
     private const string TacticalMap = "ACO_TacticalMap";
     private const float TableTop = 0.652f;      // Int_PlotTable 유리판 윗면
     private const float TableMapRadius = 1.1f;
+    private const float TableExaggeration = 1.5f;   // 6-275: CIC 도구가 지도 바닥을 찍는다 — 산이 낮을수록 덜 어긋난다
     private const float TableMapLift = 0.003f;
     private const float TableActiveRadius = 6f;
     private const string HangarCopy = "ACO_Hangar_Briefing";    // 브리핑실의 격납고 복제 패널. 원본은 격납고에 그대로 있다
@@ -230,6 +237,33 @@ public static class ACO_InteriorBuilder
     }
 
     /// CIC 전술 테이블 지도. 씬에 없으면 받침 없이 만들어 유리판 위에 놓는다.
+    /// CIC 테이블 지도의 북쪽(MapRoot 로컬 +Z)이 가리키는 쪽(6-316, 사용자 "테이블 북쪽을 브리핑실 방향으로 돌려 줘"): 브리핑실은 CIC의 서쪽(내부 모델 −X) —
+    /// MapRoot를 테이블 기준 요 −90°(270°)로 돌린다. 도구 패널(테이블 동쪽)에 선 사람이 브리핑실 쪽을 보면 지도 북쪽이 위다.
+    /// 지도 · 마커 · 격자 · 북쪽 표시 · CIC 찍기는 모두 MapRoot 기준이라 같이 돈다. 테이블 루트(도구 패널 자리 기준)는 돌리지 않는다.
+    public const float CicMapYaw = 270f;
+
+    public static void FaceCicMapNorth(ACO_TacticalMap map)
+    {
+        if (map == null || map.MapRoot == null || map.MapRoot == map.transform) { return; }
+        Undo.RecordObject(map.MapRoot, "ACO map north");
+        map.MapRoot.localRotation = Quaternion.Euler(0f, CicMapYaw, 0f);
+        EditorUtility.SetDirty(map.MapRoot);
+    }
+
+    /// 프리팹 수치 cic-map-north-briefing-1: 씬의 CIC 테이블(함내 구역 안의 작전 테이블) 지도를 브리핑실 쪽 북쪽으로 — 아직 돌리지 않은(요 0) 것만.
+    public static void TuneCicMapNorth()
+    {
+        ACO_InteriorZone zone = UnityEngine.Object.FindObjectOfType<ACO_InteriorZone>(true);
+        foreach (ACO_TacticalMap m in UnityEngine.Object.FindObjectsOfType<ACO_TacticalMap>(true))
+        {
+            if (zone == null || zone.Boxes == null || !zone.Contains(m.transform.position)) { continue; }
+            if (m.MapRoot == null || Mathf.Abs(Mathf.DeltaAngle(m.MapRoot.localEulerAngles.y, 0f)) > 0.5f) { continue; }
+            FaceCicMapNorth(m);
+            Debug.Log("[ACO] CIC 테이블 지도의 북쪽을 브리핑실 쪽으로 돌렸습니다(6-316).", m);
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+    }
+
     private static string FitTacticalMap(Transform interior, List<Placement> tables)
     {
         if (tables.Count == 0) { return $"{TacticalMap}: 테이블이 레이아웃에 없어 건너뜀"; }
@@ -247,8 +281,11 @@ public static class ACO_InteriorBuilder
         ACO_TacticalMap component = map.GetComponent<ACO_TacticalMap>();
         Undo.RecordObject(component, "ACO fit panels");
         component.MapRadius = TableMapRadius;
+        component.VerticalExaggeration = TableExaggeration;
         component.ActiveRadius = TableActiveRadius;
         ACO_RadarBuilder.EnsureTacticalNorthMark(component);
+        ACO_RadarBuilder.EnsureTacticalGrid(component);   // 좌표 격자(6-301)
+        FaceCicMapNorth(component);                        // 지도 북쪽 = 브리핑실 쪽(6-316)
         // 받침이 있던 예전 지도: 받침을 끄고 지도를 루트 높이로 내린다. 윗면은 모델 테이블이다
         Transform table = map.Find("Table");
         if (table != null)
@@ -480,6 +517,102 @@ public static class ACO_InteriorBuilder
         }
         // AddUdonSharpComponent의 뒷정리가 끝난 뒤에 내린다
         finally { EditorApplication.delayCall += () => PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    private const string PhotoModule = "Int_Photo_";
+
+    /// 격실마다 합친 사진 렌더러(photo00 ...)만 레이아웃대로 다시 만든다(6-222 — 복도 사진 교체).
+    /// 사진은 라이트 프로브를 받고 벽 라이트맵 메시는 건드리지 않으므로 빛을 다시 굽지 않아도 된다.
+    public static void UpdatePhotos()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null || !File.Exists(MeshAsset))
+        {
+            Build();
+            return;
+        }
+        Dictionary<string, List<Piece>> modules = ReadModules(AssetDatabase.LoadAssetAtPath<GameObject>(ModelFbx));
+        List<KeyValuePair<string, List<Placement>>> rooms = ReadLayout(modules);
+        GameObject contents = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            foreach (KeyValuePair<string, List<Placement>> room in rooms)
+            {
+                Transform roomObject = contents.transform.Find(room.Key);
+                if (roomObject == null) { continue; }
+                for (int i = roomObject.childCount - 1; i >= 0; i--)
+                {
+                    Transform child = roomObject.GetChild(i);
+                    if (!IsPhotoObject(child.name)) { continue; }
+                    MeshFilter filter = child.GetComponent<MeshFilter>();
+                    if (filter != null && filter.sharedMesh != null && AssetDatabase.GetAssetPath(filter.sharedMesh) == MeshAsset)
+                    {
+                        UnityEngine.Object.DestroyImmediate(filter.sharedMesh, true);
+                    }
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+                }
+                List<Placement> photos = room.Value.FindAll(p => p.Module.StartsWith(PhotoModule, StringComparison.Ordinal));
+                bool created = true;    // 메시 파일이 이미 있다 — 새 사진 메시는 거기에 더한다
+                BuildRenderers(roomObject, room.Key, photos, modules, ref created);
+            }
+            AssetDatabase.SaveAssets();
+            PrefabUtility.SaveAsPrefabAsset(contents, PrefabPath);
+            ACO_PrefabVersions.Stamp(PrefabName);
+            Debug.Log("[ACO] 함내 격실의 액자 사진을 레이아웃대로 다시 만들었습니다(빛은 다시 굽지 않아도 됩니다).");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    /// 6-237: 함내 FBX를 다시 만든 뒤 라이트맵을 받지 않는 재질 묶음(materials)만 레이아웃대로 다시 만든다 — 벽 라이트맵 메시는 그대로라 빛을 다시 굽지 않아도 된다.
+    /// 가구 콜라이더 · 기능부도 함께 다시 만든다(UpdateSystems).
+    public static void UpdateTvAndDesk()
+    {
+        RebuildMaterialGroups(new[] { "steel", "rubber", "led" });
+        UpdateSystems();
+    }
+
+    public static void RebuildMaterialGroups(string[] materials)
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null || !File.Exists(MeshAsset)) { Build(); return; }
+        Dictionary<string, List<Piece>> modules = ReadModules(AssetDatabase.LoadAssetAtPath<GameObject>(ModelFbx));
+        List<KeyValuePair<string, List<Placement>>> rooms = ReadLayout(modules);
+        var wanted = new HashSet<string>(materials);
+        GameObject contents = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            foreach (KeyValuePair<string, List<Placement>> room in rooms)
+            {
+                Transform roomObject = contents.transform.Find(room.Key);
+                if (roomObject == null) { continue; }
+                for (int i = roomObject.childCount - 1; i >= 0; i--)
+                {
+                    Transform child = roomObject.GetChild(i);
+                    if (!wanted.Contains(child.name)) { continue; }   // "steel" 같은 이름만 — "_Lightmap" · "Surface_" · "Fixture_" 묶음은 건드리지 않는다
+                    MeshFilter filter = child.GetComponent<MeshFilter>();
+                    if (filter != null && filter.sharedMesh != null && AssetDatabase.GetAssetPath(filter.sharedMesh) == MeshAsset) { UnityEngine.Object.DestroyImmediate(filter.sharedMesh, true); }
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+                }
+                // 그 재질 조각만 남긴 모듈 표로 같은 묶기를 한다
+                var only = new Dictionary<string, List<Piece>>();
+                foreach (var kv in modules)
+                {
+                    var keep = new List<Piece>();
+                    foreach (Piece pc in kv.Value) { if (wanted.Contains(pc.Material) && !IsLightmapped(pc.Material) && !IsSurface(kv.Key, pc.Material) && kv.Key != Fixture) { keep.Add(pc); } }
+                    only[kv.Key] = keep;
+                }
+                bool created = true;
+                BuildRenderers(roomObject, room.Key, room.Value, only, ref created);
+            }
+            AssetDatabase.SaveAssets();
+            PrefabUtility.SaveAsPrefabAsset(contents, PrefabPath);
+            ACO_PrefabVersions.Stamp(PrefabName);
+            Debug.Log("[ACO] 함내 격실의 재질 묶음(" + string.Join(", ", materials) + ")을 다시 만들었습니다(빛은 다시 굽지 않아도 됩니다).");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(contents); }
+    }
+
+    private static bool IsPhotoObject(string name)
+    {
+        return name.Length == 7 && name.StartsWith("photo", StringComparison.Ordinal) && char.IsDigit(name[5]) && char.IsDigit(name[6]);
     }
 
     // ───────────── 기능부 ─────────────
@@ -902,6 +1035,18 @@ public static class ACO_InteriorBuilder
                 Bounds b = BoundsOf(pieces);
                 if (place.Module == SpectatorDesk) { b.SetMinMax(b.min, new Vector3(b.max.x, b.max.y, SpectatorDeskDepth)); }
                 AddBox(parent, ref index, place, b.center, b.size, 0f);
+            }
+            else if (place.Module == TvDesk)
+            {
+                Bounds b = BoundsOf(pieces);
+                float top = b.max.y;
+                AddBox(parent, ref index, place, new Vector3(b.center.x, top - TvDeskTopThickness * 0.5f, b.center.z), new Vector3(b.size.x, TvDeskTopThickness, b.size.z), 0f);
+                AddBox(parent, ref index, place, new Vector3(b.center.x, (b.min.y + TvDeskShelfTop) * 0.5f, b.center.z), new Vector3(b.size.x, TvDeskShelfTop - b.min.y, b.size.z), 0f);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    float x = b.center.x + side * (b.extents.x - TvDeskLegWidth * 0.5f);
+                    AddBox(parent, ref index, place, new Vector3(x, b.center.y, b.center.z), new Vector3(TvDeskLegWidth, b.size.y, b.size.z), 0f);
+                }
             }
             else if (place.Module == "Int_PlotTable")
             {

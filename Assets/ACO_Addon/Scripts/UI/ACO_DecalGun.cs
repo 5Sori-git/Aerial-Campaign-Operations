@@ -25,6 +25,10 @@ namespace ACO
         [Tooltip("방아쇠마다 노즐에서 뿜는 도료 안개(선택 — 월드 공간 파티클, Emit으로 MistCount개)")]
         public ParticleSystem Mist;
         public int MistCount = 10;
+        [Tooltip("미니 패널(2026-11-27 — 크기 · 회전 · 좌우 · 상하 슬라이더, 데칼 1/2, 미러). 한 번 집으면 켜지고 놓아도 남는다 — RESET GUN이면 꺼진다(사용자 \"한번이라도 들면 뜨게, 리셋시키면 사라지고\")")]
+        public GameObject Panel;
+        [Tooltip("패널(큰 패널 · 미니 패널)을 누른 뒤 이 시간(초) 안의 방아쇠는 무시한다 — 데스크톱은 든 물건이 있으면 클릭이 발사로도 들어간다")]
+        public float PanelClickGuard = 0.35f;
 
         [Header("홀로그램 화살표 (들고 있지 않을 때 건 위 — 튜토리얼 화살표와 같은 모양, 생성 코드가 넣는다)")]
         [Tooltip("화살표 루트(건의 자식이 아니다 — 건이 어떻게 놓여도 위에 곧게 선다)")]
@@ -53,14 +57,22 @@ namespace ACO
             _homeRot = transform.rotation;
             if (!Muzzle) { Muzzle = transform; }
             if (Beam) { Beam.enabled = false; }
+            if (Panel) { Panel.SetActive(false); }
         }
 
-        public override void OnPickup() { _held = true; if (Beam) { Beam.enabled = true; } }
+        public override void OnPickup()
+        {
+            _held = true;
+            if (Beam) { Beam.enabled = true; }
+            if (Panel) { Panel.SetActive(true); }
+            if (Studio) { Studio.SyncPanel(); }
+        }
 
         public override void OnDrop()
         {
             _held = false;
             if (Beam) { Beam.enabled = false; }
+            // 미니 패널은 남긴다(놓은 자리에서 계속 쓸 수 있게) — RESET GUN이 끈다
         }
 
         /// 받침대로 돌려놓는다(패널 RESET GUN) — 들고 있으면 먼저 놓는다.
@@ -68,11 +80,21 @@ namespace ACO
         {
             if (_held && Pickup) { Pickup.Drop(); }
             transform.SetPositionAndRotation(_homePos, _homeRot);
+            if (Panel) { Panel.SetActive(false); }
         }
 
         /// 누르는 순간: 안개·분사 소리(늘), 샘플에 맞았으면 그 자리에 찍는다.
         public override void OnPickupUseDown()
         {
+            if (Studio != null && !Studio.IsDecalTab()) { return; }   // 라운델 탭(6-193): 아무 일도 없다 — 분사 · 소리 · 찍기 모두
+            // 2프레임 뒤에 쏜다: 같은 클릭이 패널(UI)도 눌렀으면(데스크톱) 그 사이 스튜디오가 알아 무시한다 — UI 이벤트가 먼저 오든 나중에 오든
+            SendCustomEventDelayedFrames(nameof(_Fire), 2);
+        }
+
+        public void _Fire()
+        {
+            if (!_held) { return; }
+            if (Studio != null && Studio.PanelTouchedRecently(PanelClickGuard)) { return; }
             if (Mist) { Mist.Emit(MistCount); }
             if (StampSound && StampSound.clip) { StampSound.PlayOneShot(StampSound.clip); }
             if (Studio == null || Studio.SampleRoot == null) { return; }

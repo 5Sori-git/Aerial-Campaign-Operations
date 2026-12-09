@@ -87,7 +87,7 @@ public static class ACO_PhaseModuleSetup
             ACO_PhaseDestroy m = Create<ACO_PhaseDestroy>(mgr, "Phase_AceSquadron");
             m.Kind = ACO_PhaseDestroy.KIND_BOSS;
             m.Count = 4;
-            Setup(m, "ACE SQUADRON", "", 3, false, "Caution - an enemy ace squadron has been sighted. Stay sharp.", "The ace squadron has been shot down. Incredible.", "");
+            Setup(m, "ACE SQUADRON - {BOSS}", "", 3, false, "Caution - an enemy ace squadron has been sighted. Stay sharp.", "The ace squadron has been shot down. Incredible.", "");
             made++; log.Append("\n  보스 편대");
         }
         if (!HasChild(mgr, "Phase_Escort"))
@@ -136,14 +136,14 @@ public static class ACO_PhaseModuleSetup
             bool oldBonus = existing.BonusOnly && existing.PhaseName == "BONUS - FLYING FORTRESS";
             bool oldNormal = !existing.BonusOnly && existing.MinPhase == 3 && (existing.PhaseWeights == null || existing.PhaseWeights.Length == 0);
             if (!oldBonus && !oldNormal) { return; }
-            existing.PhaseName = "FLYING FORTRESS";
+            existing.PhaseName = ACO_PrefabTuning.FortressPhaseName;
             FortressDefaults(existing);
             EditorUtility.SetDirty(existing);
             Debug.Log("[ACO] 공중 요새 페이즈를 5번째 페이즈 기본값으로 옮겼습니다.", existing);
             return;
         }
         ACO_PhaseFortress m = Create<ACO_PhaseFortress>(manager, "Phase_Fortress");
-        Setup(m, "FLYING FORTRESS", "CITY DESTROYED", 1, false,
+        Setup(m, ACO_PrefabTuning.FortressPhaseName, "CITY DESTROYED", 1, false,
             "A massive contact is circling the city. It's a flying fortress! Take out its air defenses first!",
             "The core is gone! The fortress is going down! Outstanding work!",
             "The fortress has hit the city... We've lost it. All units, withdraw.");
@@ -191,6 +191,43 @@ public static class ACO_PhaseModuleSetup
         Debug.Log("[ACO] 랜스 포대 페이즈 모듈 Phase_Railgun을 미션 관리자 아래에 만들었습니다.", m);
     }
 
+    /// 레이저 탑 페이즈(6-331, 없으면 만든다 — Bake가 부른다). 5번째 페이즈의 보스 — 요새 · 랜스와 같은 가중치. 실패 조건 없음.
+    public static void EnsureLaserTower(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_PhaseLaserTower>(true) != null) { return; }
+        ACO_PhaseLaserTower m = Create<ACO_PhaseLaserTower>(manager, "Phase_LaserTower");
+        Setup(m, "CALIBURN", "", 1, false,
+            "Optical weapon tower detected. Its jammers are shielding the power grid. Take out the ECM vehicles first!",
+            "The tower is down. All aircraft, outstanding work.",
+            "We could not bring down the tower. All units, withdraw.");
+        m.PhaseWeights = new[] { 0f, 0f, 0f, 0f, 3f };
+        m.ClearBonus = 8000;
+        m.EnemyName = "CALIBURN CONTROL";
+        m.AllyName = "WINGMAN";
+        m.SystemName = "TOWER FCS";
+        ACO_VoiceLines.ApplyPhase(m);   // 음성(Caliburn/*) — 있는 것만
+        Debug.Log("[ACO] 레이저 탑 페이즈 모듈 Phase_LaserTower를 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    /// 브레이킹 포인트 페이즈 가중치(1~5번째) — 사용자 "0, 0, 1, 3, 0.01".
+    public static readonly float[] BreakingPointWeights = { 0f, 0f, 1f, 3f, 0.01f };
+
+    /// 브레이킹 포인트(6-333 — 대규모 공중전, 일반 페이즈). 없으면 만든다(Setup Check · Bake).
+    public static void EnsureBreakingPoint(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_PhaseBreakingPoint>(true) != null) { return; }
+        ACO_PhaseBreakingPoint m = Create<ACO_PhaseBreakingPoint>(manager, "Phase_BreakingPoint");
+        Setup(m, "BREAKING POINT", "", 2, false,   // 이동 시간 없음(호위 대상이 없어 더해지지 않았다)
+            "Enemy is committing its entire air wing to this sector. Bleed them until they break.",
+            "Airspace is ours. Their air wing is broken. Outstanding work.",
+            "");
+        m.PhaseWeights = BreakingPointWeights;
+        m.EnemyName = "ENEMY AIR WING";
+        m.AllyName = "WINGMAN";
+        ACO_VoiceLines.ApplyPhase(m);   // 음성(BreakingPoint/*) — 있는 것만
+        Debug.Log("[ACO] 브레이킹 포인트 페이즈 모듈 Phase_BreakingPoint를 미션 관리자 아래에 만들었습니다.", m);
+    }
+
     /// 육상전함 페이즈(없으면 만든다 — Bake가 부른다). 5번째 페이즈의 보스 — 요새·랜스 포대와 같은 가중치. 도시가 있어야 나온다.
     public static void EnsureLandShip(ACO_MissionManager manager)
     {
@@ -204,6 +241,234 @@ public static class ACO_PhaseModuleSetup
         ApplyLandShipTexts(m);   // 이름·배너·성공/실패 글자·상황별 대사
         ACO_VoiceLines.ApplyPhase(m);
         Debug.Log("[ACO] 육상전함 페이즈 모듈 Phase_LandShip을 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    /// HYDRA 보스 페이즈(6-359 — 없으면 만든다, Setup Check · Bake). 4 · 5번째 페이즈 — 초음속 폭격기 2기의 항모 공격. 대함 미사일 풀 · 폭발은 모듈 아래.
+    public static void EnsureHydra(ACO_MissionManager manager)
+    {
+        ACO_PhaseHydra m = manager.GetComponentInChildren<ACO_PhaseHydra>(true);
+        if (m == null)
+        {
+            m = Create<ACO_PhaseHydra>(manager, "Phase_Hydra");
+            Setup(m, "HYDRA", "CARRIER LOST", 1, false, "",   // 시작은 대사 표(SIT_START)가 말한다
+                "The carrier is safe. Outstanding work, all aircraft.",
+                "The carrier is lost... All units, withdraw.");
+            m.PhaseWeights = new[] { 0f, 0f, 0f, 2f, 2f };
+            m.ClearBonus = 10000;
+            m.EnemyName = "HYDRA LEAD";
+            m.AllyName = "CARRIER";
+            ACO_VoiceLines.ApplyPhase(m);   // 음성(Hydra/*) — 있는 것만
+            Debug.Log("[ACO] HYDRA 페이즈 모듈 Phase_Hydra를 미션 관리자 아래에 만들었습니다.", m);
+        }
+        ACO_PrefabBuilder.EnsureHydraModuleParts(m);
+    }
+
+    /// 잠수함 보스 페이즈(없으면 만든다 — Setup Check · Bake가 부른다, 6-202). 4·5번째 페이즈 — 모항 방어(SLCM) → 간헐 부상 → 완전 부상.
+    public static void EnsureSubmarine(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_PhaseSubmarine>(true) != null) { return; }
+        ACO_PrefabBuilder.EnsureSubmarinePrograms();
+        ACO_PhaseSubmarine m = Create<ACO_PhaseSubmarine>(manager, "Phase_Submarine");
+        Setup(m, "SUBMARINE - LEVIATHAN", "CARRIER LOST", 1, false, "", "", "");
+        m.PhaseWeights = new[] { 0f, 0f, 0f, 2f, 2f };
+        m.ClearBonus = 10000;
+        ApplySubmarineTexts(m);
+        Debug.Log("[ACO] 잠수함 페이즈 모듈 Phase_Submarine을 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    // 잠수함 대사 표(6-202, 2판 6-205, 3판 6-209 — 페이즈가 넘어갈 때 항모 함장의 명령 + 승무원의 "Aye aye", 4판 6-211 — 시작은 소나 접촉 · CAP 지시, 발사 경보는 첫 발사 때, 5판 6-217 — 무인기 사출, 6판 6-219 — 사출 대사는 AWACS만) — 영어 원문. 번역은 Localization/ACO_Strings.tsv(radio.phasesubmarine.*), 음성은 Audio/AWACSVoiceLines/Submarine/Submarine_L01~26.
+    // 적 함장은 충각 단계부터 "항모 하나로 전쟁을 끝내 천만 명을 구한다"는 광기, 항모는 승조원 모두가 조종사를 믿고 버티는 목소리.
+    private static readonly int[] SubmarineLineEvent =
+    {
+        ACO_PhaseSubmarine.SIT_START,
+        ACO_PhaseSubmarine.SIT_FIRST_SALVO, ACO_PhaseSubmarine.SIT_FIRST_SALVO,
+        ACO_PhaseSubmarine.SIT_SALVO,
+        ACO_PhaseSubmarine.SIT_SPRINT,
+        ACO_PhaseSubmarine.SIT_CARRIER_HIT,
+        ACO_PhaseSubmarine.SIT_CARRIER_LOW,
+        ACO_PhaseSubmarine.SIT_SLCM_OUT, ACO_PhaseSubmarine.SIT_SLCM_OUT, ACO_PhaseSubmarine.SIT_SLCM_OUT, ACO_PhaseSubmarine.SIT_SLCM_OUT,
+        ACO_PhaseSubmarine.SIT_SONAR,
+        ACO_PhaseSubmarine.SIT_SURFACE,
+        ACO_PhaseSubmarine.SIT_REPAIR, ACO_PhaseSubmarine.SIT_REPAIR,
+        ACO_PhaseSubmarine.SIT_DIVE,
+        ACO_PhaseSubmarine.SIT_FINAL, ACO_PhaseSubmarine.SIT_FINAL, ACO_PhaseSubmarine.SIT_FINAL, ACO_PhaseSubmarine.SIT_FINAL,
+        ACO_PhaseSubmarine.SIT_TORPEDO,
+        ACO_PhaseSubmarine.SIT_SUNK, ACO_PhaseSubmarine.SIT_SUNK, ACO_PhaseSubmarine.SIT_SUNK,
+        ACO_PhaseSubmarine.SIT_CARRIER_LOST,
+        ACO_PhaseSubmarine.SIT_RAM_NEAR, ACO_PhaseSubmarine.SIT_RAM_NEAR, ACO_PhaseSubmarine.SIT_RAM_NEAR,
+        ACO_PhaseSubmarine.SIT_RAM_HIT, ACO_PhaseSubmarine.SIT_RAM_HIT,
+        ACO_PhaseSubmarine.SIT_RAM_REPAIR,
+        ACO_PhaseSubmarine.SIT_DRONE_FIRST,
+        ACO_PhaseSubmarine.SIT_DRONE,
+    };
+    private static readonly int[] SubmarineLineSpeaker =
+    {
+        ACO_PhaseBoss.SPEAKER_ENEMY,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_ALLY,
+        ACO_PhaseBoss.SPEAKER_ALLY,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_AWACS, ACO_PhaseBoss.SPEAKER_ALLY, ACO_PhaseBoss.SPEAKER_ALLY_CREW,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_AWACS, ACO_PhaseBoss.SPEAKER_ALLY, ACO_PhaseBoss.SPEAKER_ALLY_CREW,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_AWACS, ACO_PhaseBoss.SPEAKER_ALLY,
+        ACO_PhaseBoss.SPEAKER_ALLY,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_AWACS, ACO_PhaseBoss.SPEAKER_ALLY,
+        ACO_PhaseBoss.SPEAKER_ENEMY, ACO_PhaseBoss.SPEAKER_ALLY,
+        ACO_PhaseBoss.SPEAKER_ENEMY,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+        ACO_PhaseBoss.SPEAKER_AWACS,
+    };
+    // 페이즈 시작 대사(StartText — 6-236). 음성은 Submarine_N05(ACO_VoiceLines가 StartClip에 넣는다).
+    public const string SubmarineStartLine = "Sonar has a large submerged contact closing on the fleet! All aircraft, return to the carrier and fly CAP!";
+
+    private static readonly string[] SubmarineLineText =
+    {
+        "Periscope depth. There she is... the carrier. Flood all tubes.",
+        "All tubes, fire! Bury that carrier!",
+        "Vampire, vampire! Cruise missiles launched from the sub, bearing {left}! Splash them before they reach the carrier!",
+        "Vampire, vampire! Missiles inbound, bearing {left}!",
+        "Missiles are pulling up for a terminal dive! Splash them before they come down on the carrier!",
+        "We're hit! Damage control's on it. We'll hold. You just stop the next one!",
+        "Hull integrity critical... but nobody's left their post. Every one of us is counting on you!",
+        "Launch tubes are empty. Surface the boat. We finish this ourselves.",
+        "Its missiles are spent. It has to come up to fight. Watch for the sonar marks!",
+        "Missiles are done. Deck crew, clear the flight deck! Hangar, load ordnance for our pilots! We'll have a deck waiting for you. Go hunt that sub!",
+        "Aye aye, sir! Clearing the deck, ordnance coming up!",
+        "Sonar contact! It's surfacing inside the marked circle!",
+        "The sub has surfaced! Hit it before it dives!",
+        "Damaged mounts back online. Engage!",   // 6-209: 부상 때 3문만 수리 — "all mounts"를 뺐다
+        "It repaired its guns while it was under. Watch yourselves!",
+        "It's diving! Torpedo in the water, headed for the carrier!",
+        "Blow all ballast! Ramming speed! One carrier, and this war ends tomorrow. Ten million lives saved, and all it costs is ours! This isn't suicide. It's salvation!",
+        "It's going to ram the carrier! That captain's lost his mind. Sink it before it hits!",
+        "It's coming straight for us. Damage control teams, stand by! Our pilots will stop it. Helm, hold course!",
+        "Aye aye, sir! Holding course!",
+        "Torpedoes in the water! Sink it before it fires again!",
+        "No... so close... ten million people... they'll die because of you...!",
+        "Leviathan is sinking! Splash the sub!",
+        "It's down! The whole crew's cheering on the flight deck. Thank you, all of you!",
+        "We're going under! Abandon ship!",
+        "Do you see it? Peace, floating right there! History will remember us as saviors!",
+        "Two kilometers to the carrier! Stop that sub!",
+        "Nobody's running. We trust you!",
+        "For the ten million—!",
+        "Collision! It rammed us... we're going down!",
+        "Fix those guns! Weld the hatches shut if you have to! Today we save ten million!",
+        "The sub is launching drones! Watch your six!",   // 6-217: 부상 때 사출 무인기 — AWACS만(6-219: 적 "Drones away…"는 뺐다)
+        "More drones from the sub!",
+    };
+
+    /// 잠수함 페이즈 이름 · 배너 · 성공/실패 글자 · 화자 이름과 상황별 대사 표를 넣는다(음성은 비운다 — 자막만).
+    public static void ApplySubmarineTexts(ACO_PhaseSubmarine m)
+    {
+        m.PhaseName = "SUBMARINE - LEVIATHAN";
+        m.Description = "DEFEND THE CARRIER FROM THE SUBMARINE";
+        m.FailText = "CARRIER LOST";
+        // 6-236: 등장 대사(소나 접촉 · 항모로 돌아와 CAP)를 페이즈 시작 대사로 — 예전엔 비워 두어 공통 기본 시작 대사가 먼저 나오고 표의 같은 뜻 대사가 이어졌다
+        m.StartText = SubmarineStartLine;
+        m.StartSpeaker = 0;   // AWACS
+        m.SuccessText = "Leviathan confirmed destroyed. The carrier is safe. Outstanding work, all aircraft!";
+        m.FailChatterText = "The carrier is lost... All aircraft, divert to the nearest airfield.";
+        m.EnemyName = "LEVIATHAN";
+        m.AllyName = "CARRIER";
+        m.AllyCrewName = "CARRIER CREW";
+        m.LineEvent = (int[])SubmarineLineEvent.Clone();
+        m.LineSpeaker = (int[])SubmarineLineSpeaker.Clone();
+        m.LineText = (string[])SubmarineLineText.Clone();
+        m.LineClip = new AudioClip[SubmarineLineText.Length];
+        m.StartClip = null;
+        m.SuccessClip = null;
+        m.FailClip = null;
+        ACO_VoiceLines.ApplyPhase(m);   // 음성(Submarine/*) — 있는 것만
+        EditorUtility.SetDirty(m);
+    }
+
+    /// Setup Check submarine-ram-20-1: 씬 잠수함 모듈의 완전 부상(충각 돌격) 시작을 선체 50% → 20%로(체력 6000 → 12000과 함께 — 6-205).
+    public static void TuneSubmarineRam()
+    {
+        int n = 0;
+        foreach (ACO_PhaseSubmarine m in Object.FindObjectsOfType<ACO_PhaseSubmarine>(true))
+        {
+            Undo.RecordObject(m, "ACO submarine ram ratio");
+            m.FinalRatio = 0.2f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            EditorUtility.SetDirty(m);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
+            n++;
+        }
+        Debug.Log($"[ACO] 잠수함 모듈 {n}개: 충각 돌격을 선체 20%에서 시작합니다. 씬을 저장하세요.");
+    }
+
+    /// Setup Check submarine-ram-30-1(6-208): 씬 잠수함 모듈의 충각 돌격 시작을 선체 20 → 30%로.
+    public static void TuneSubmarineRam30()
+    {
+        int n = 0;
+        foreach (ACO_PhaseSubmarine m in Object.FindObjectsOfType<ACO_PhaseSubmarine>(true))
+        {
+            Undo.RecordObject(m, "ACO submarine ram ratio 30");
+            m.FinalRatio = 0.3f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            EditorUtility.SetDirty(m);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
+            n++;
+        }
+        Debug.Log($"[ACO] 잠수함 모듈 {n}개: 충각 돌격을 선체 30%에서 시작합니다. 씬을 저장하세요.");
+    }
+
+    /// Setup Check submarine-cycle-2(6-207): 씬 잠수함 모듈 — 잠항 25 → 15초, 격침 뒤 다 가라앉은 다음 2초(최대 35초)에 성공.
+    public static void TuneSubmarineCycle()
+    {
+        int n = 0;
+        foreach (ACO_PhaseSubmarine m in Object.FindObjectsOfType<ACO_PhaseSubmarine>(true))
+        {
+            Undo.RecordObject(m, "ACO submarine cycle");
+            m.SubmergedTime = 15f;
+            m.SurfaceRepairCount = 3;
+            m.ClearDelay = 2f;
+            m.ClearMaxWait = 35f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            EditorUtility.SetDirty(m);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
+            n++;
+        }
+        Debug.Log($"[ACO] 잠수함 모듈 {n}개: 잠항 15초, 부상 수리 3문, 다 가라앉은 뒤 성공. 씬을 저장하세요.");
+    }
+
+    /// Setup Check submarine-torpedo-500-1(6-212): 씬 잠수함 모듈의 어뢰 속도 150 → 500m/s(초공동 어뢰 — 명중이 늦어 피해가 늦게 들어갔다).
+    public static void TuneSubmarineTorpedo()
+    {
+        int n = 0;
+        foreach (ACO_PhaseSubmarine m in Object.FindObjectsOfType<ACO_PhaseSubmarine>(true))
+        {
+            Undo.RecordObject(m, "ACO submarine torpedo speed");
+            m.TorpedoSpeed = ACO_FxBuilder.TorpedoWakeSpeed;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            EditorUtility.SetDirty(m);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
+            n++;
+        }
+        Debug.Log($"[ACO] 잠수함 모듈 {n}개: 어뢰 속도 {ACO_FxBuilder.TorpedoWakeSpeed}m/s. 씬을 저장하세요.");
+    }
+
+    /// Setup Check submarine-lines-2 · 3 · 4: 씬 잠수함 모듈의 대사 표를 지금 판(4판 6-211)으로 바꾸고 음성을 넣는다(손으로 고친 대사는 덮어쓴다).
+    public static void TuneSubmarineTexts()
+    {
+        int n = 0;
+        foreach (ACO_PhaseSubmarine m in Object.FindObjectsOfType<ACO_PhaseSubmarine>(true))
+        {
+            Undo.RecordObject(m, "ACO submarine lines");
+            ApplySubmarineTexts(m);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
+            n++;
+        }
+        Debug.Log($"[ACO] 잠수함 대사 표({SubmarineLineText.Length}줄)와 음성을 모듈 {n}개에 넣었습니다. 씬을 저장하세요.");
     }
 
     /// 분신 에이스 형제 페이즈(없으면 만든다). 3~5번째 페이즈의 공중 보스 — 슈퍼에이스 HEADS·TAILS 2기 편대, 실패 조건 없음.
@@ -231,7 +496,7 @@ public static class ACO_PhaseModuleSetup
         }
         if (normal != null) { return; }
         ACO_PhaseTwins m = Create<ACO_PhaseTwins>(manager, "Phase_Twins");
-        Setup(m, "ACES - {ACE}", "", 1, false,
+        Setup(m, ACO_PrefabTuning.TwinsPhaseName, "", 1, false,
             "Two bogeys in tight formation... They're aces, and they fly like brothers. Expect decoys. Make sure you're locking the real one!",
             "Both aces are down! Heads or tails, it doesn't matter now. Good work!",
             "");
@@ -249,7 +514,7 @@ public static class ACO_PhaseModuleSetup
     {
         if (manager.GetComponentInChildren<ACO_PhaseShade>(true) != null) { return; }
         ACO_PhaseShade m = Create<ACO_PhaseShade>(manager, "Phase_Shade");
-        Setup(m, "SHADE SQUADRON", "", 1, false,
+        Setup(m, "ACE SQUADRON - SHADE", "", 1, false,
             "Four bandits, tight diamond. Shade squadron... They'll stall right in front of you. Don't sit on their tails, and they can fire in any direction!",
             "Shade squadron is wiped out! Outstanding flying, all aircraft!",
             "");
@@ -339,6 +604,34 @@ public static class ACO_PhaseModuleSetup
         m.ClearBonus = 12000;
         ACO_VoiceLines.ApplyPhase(m);
         Debug.Log("[ACO] MR. S 페이즈 모듈 Phase_MrS를 미션 관리자 아래에 만들었습니다.", m);
+    }
+
+    /// 시가지 정밀 타격 페이즈(6-270, 없으면 만든다): 도시 차량 사이에 숨은 적 지휘 차량 — 2페이즈부터.
+    public static void EnsurePrecision(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_PhasePrecision>(true) != null) { return; }
+        ACO_PhasePrecision m = Create<ACO_PhasePrecision>(manager, "Phase_Precision");
+        Setup(m, "URBAN STRIKE", "TOO MANY CIVILIAN CASUALTIES", 2, false,
+            "Enemy command vehicles are hiding in the city among civilian traffic. Fly low and get eyes on before you shoot.",
+            "All hostile vehicles are down. Clean work, all aircraft.",
+            "Too many civilian casualties. We're calling off the operation. All aircraft, return to base.");
+        m.ClearBonus = 1500;
+        ACO_VoiceLines.ApplyPhase(m);   // 음성(Precision/*)
+        Debug.Log("[ACO] 시가지 정밀 타격 페이즈 모듈 Phase_Precision을 미션 관리자 아래에 만들었습니다. 유닛 풀에 NPC_CityVehicle 20대가 필요합니다(Setup Check).", m);
+    }
+
+    /// 터널 은신 발사대 페이즈(6-271, 없으면 만든다): 터널 랜드마크가 있는 지형 — 2페이즈부터. 성공 · 실패 대사는 시한 표적과 같다.
+    public static void EnsureTunnelPhase(ACO_MissionManager manager)
+    {
+        if (manager.GetComponentInChildren<ACO_PhaseTunnel>(true) != null) { return; }
+        ACO_PhaseTunnel m = Create<ACO_PhaseTunnel>(manager, "Phase_Tunnel");
+        Setup(m, "TUNNEL HIDEOUT", "MISSILE LAUNCHED", 2, false,
+            "Enemy TELs are hiding inside the tunnel. They'll roll out one at a time. Don't let them launch!",
+            "All launchers destroyed. Threat eliminated. Outstanding work, pilots!",
+            "Intercept failed. The warhead is on its way. God help them.");
+        m.ClearBonus = 1500;
+        ACO_VoiceLines.ApplyPhase(m);
+        Debug.Log("[ACO] 터널 은신 발사대 페이즈 모듈 Phase_Tunnel을 미션 관리자 아래에 만들었습니다. 지형에 터널이 있고 유닛 풀에 TEL 3대가 있어야 나옵니다.", m);
     }
 
     /// 궤도 폭격 연출이 온전한가(빛줄기·대폭발이 있다).
@@ -435,6 +728,8 @@ public static class ACO_PhaseModuleSetup
         if (manager.GetComponentInChildren<ACO_PhaseFortress>(true) == null) { missing.Add("Phase_Fortress"); }
         if (manager.GetComponentInChildren<ACO_PhaseFleet>(true) == null) { missing.Add("Phase_Fleet"); }
         if (manager.GetComponentInChildren<ACO_PhaseRailgun>(true) == null) { missing.Add("Phase_Railgun"); }
+        if (manager.GetComponentInChildren<ACO_PhaseLaserTower>(true) == null) { missing.Add("Phase_LaserTower"); }
+        if (manager.GetComponentInChildren<ACO_PhaseBreakingPoint>(true) == null) { missing.Add("Phase_BreakingPoint"); }
         if (manager.GetComponentInChildren<ACO_PhaseLandShip>(true) == null) { missing.Add("Phase_LandShip"); }
         ACO_PhaseBorderless laser = manager.GetComponentInChildren<ACO_PhaseBorderless>(true);
         if (laser == null || !SiteComplete(laser)) { missing.Add("Phase_Borderless"); }
@@ -449,6 +744,9 @@ public static class ACO_PhaseModuleSetup
         ACO_PhaseLuna luna = manager.GetComponentInChildren<ACO_PhaseLuna>(true);
         if (luna == null || !StrikeComplete(luna)) { missing.Add("Phase_Luna"); }
         if (manager.GetComponentInChildren<ACO_PhaseMrS>(true) == null) { missing.Add("Phase_MrS"); }
+        if (manager.GetComponentInChildren<ACO_PhaseSubmarine>(true) == null) { missing.Add("Phase_Submarine"); }
+        if (manager.GetComponentInChildren<ACO_PhasePrecision>(true) == null) { missing.Add("Phase_Precision"); }
+        if (manager.GetComponentInChildren<ACO_PhaseTunnel>(true) == null) { missing.Add("Phase_Tunnel"); }
         return missing;
     }
 
@@ -469,12 +767,18 @@ public static class ACO_PhaseModuleSetup
         EnsureFortress(manager);
         EnsureFleet(manager);
         EnsureRailgun(manager);
+        EnsureLaserTower(manager);
+        EnsureBreakingPoint(manager);
         EnsureLandShip(manager);
         EnsureBorderless(manager);
         EnsureTwins(manager);
         EnsureShade(manager);
         EnsureLuna(manager);
         EnsureMrS(manager);
+        EnsureSubmarine(manager);
+        EnsureHydra(manager);
+        EnsurePrecision(manager);
+        EnsureTunnelPhase(manager);
         ApplyDefaultWeights(manager);
     }
 

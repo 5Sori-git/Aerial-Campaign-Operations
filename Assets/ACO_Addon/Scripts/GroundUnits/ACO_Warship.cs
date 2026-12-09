@@ -51,11 +51,16 @@ namespace ACO
         [Header("부위 파괴")]
         [Tooltip("부위 하나가 파괴될 때 본체가 잃는 체력(최대 체력 비율)")]
         [Range(0f, 1f)] public float PartHullDamage = 0.12f;
+        [Tooltip("부위별 본체 피해(Parts와 같은 순서, 최대 체력 비율). 비거나 칸 값이 0보다 작으면 PartHullDamage — HYDRA: 엔진 묶음 0.5, 포탑 · 디코이 0(6-359)")]
+        public float[] PartHullDamages;
         [Tooltip("부위 상태를 확인하는 주기(초)")]
         public float PartCheckInterval = 0.25f;
         [Tooltip("부위(본체 말고 같은 계층의 SaccTarget)가 범위 피해를 받는 배율. 탄이 직접 닿은 부위와 FullPartSplash 무기(LASM)는 그대로 받는다. "
             + "해상 유닛(함선·육상전함) 0.2, 공중 요새·랜스 포대 1")]
         [Range(0f, 1f)] public float PartSplashScale = 1f;
+        [Tooltip("본체(코어, TargetHealth)가 범위 피해를 받는 배율(6-255). 탄이 본체에 직접 닿거나 락온 명중이면 그대로 받고, 옆에 떨어진 폭탄 · 빗나간 미사일 폭발은 이만큼만 받는다 — "
+            + "빗나가면 탄을 약 2배 써야 하게(함선 0.4, 잠수함 0.5). 1 = 예전과 같다. CoreSplashImmune이면 범위 피해를 아예 받지 않으므로 쓰지 않는다")]
+        [Range(0f, 1f)] public float CoreSplashScale = 1f;
         [Tooltip("켜면 본체(코어, TargetHealth)는 범위 피해를 받지 않는다 — 직접 맞혀야만(코어를 락온해 명중, 폭탄이 코어에 닿음) 깎인다. 예외 무기(FullPartSplash)도 막는다. 보스(공중 요새·랜스 포대·육상전함) 코어")]
         public bool CoreSplashImmune = false;
 
@@ -116,6 +121,12 @@ namespace ACO
         private float _partTimer;
 
         private bool _dead;
+        // 출현 직후 격침(6-268): 풀에서 다시 쓴 함선에 지난 미션의 체력 0이 먼저 들어오면 스폰 직후 격침 이벤트가 온다(그 화면만 격침 상태로 남았다).
+        // 켜지거나 스폰된 지 SPAWN_DOWN_GRACE초 안의 격침은 보류하고, 체력이 살아 있는 걸로 오면 취소 · DOWN_CONFIRM초 넘게 0이면 그때 격침 상태로.
+        private const float SPAWN_DOWN_GRACE = 1f;
+        private const float DOWN_CONFIRM = 5f;
+        private float _liveAt = -100f;
+        private float _pendingExplodeAt = -1f;
         private float _advance;
         private float _advanceSpeed;
         private int _advanceMs;
@@ -162,6 +173,21 @@ namespace ACO
         {
             if (!_spawned) { return; }
             float dt = Time.deltaTime;
+
+            if (_pendingExplodeAt >= 0f)
+            {
+                // 보류한 출현 직후 격침(6-268): 체력이 살아 있으면 지난 미션 값이었다 — 취소. 오래 0이면 진짜.
+                if (TargetHealth == null || TargetHealth.Health > 0f)
+                {
+                    _pendingExplodeAt = -1f;
+                    Debug.Log("[ACO_SHIP] " + gameObject.name + ": 출현 직후 격침 보류 취소(체력 " + HealthText() + ")");
+                }
+                else if (Time.time - _pendingExplodeAt >= DOWN_CONFIRM)
+                {
+                    Debug.Log("[ACO_SHIP] " + gameObject.name + ": 출현 직후 격침 확정 — 체력 0이 " + DOWN_CONFIRM + "초 이어짐" + HitText());
+                    ApplyExplode();
+                }
+            }
 
             // 격침되면 그 자리에 멈춘다(가라앉는 연출은 애니메이션 몫).
             if (!_dead && !ExternalPose) { ApplyCruisePose(); }
@@ -246,25 +272,39 @@ namespace ACO
                 if (!dead) { _partDead[i] = false; continue; }
                 if (_partDead[i]) { continue; }
                 _partDead[i] = true;
-                if (!_dead) { OnPartDestroyed(h); }
+                if (!_dead) { OnPartDestroyed(h, i); }
             }
         }
 
-        private void OnPartDestroyed(SaccTarget part)
+        /// 부위 i가 본체에 주는 피해 비율 — PartHullDamages 칸(0 이상)이 있으면 그 값, 아니면 PartHullDamage.
+        private float HullDamageOf(int i)
+        {
+            if (PartHullDamages != null && i >= 0 && i < PartHullDamages.Length && PartHullDamages[i] >= 0f) { return PartHullDamages[i]; }
+            return PartHullDamage;
+        }
+
+        private void OnPartDestroyed(SaccTarget part, int index)
         {
             if (TargetHealth == null) { return; }
+            float dmg = HullDamageOf(index);
             if (Utilities.IsValid(part.LastHitByPlayer)) { TargetHealth.LastHitByPlayer = part.LastHitByPlayer; }
-            if (!Networking.IsOwner(gameObject) || TargetHealth.Health <= 0f || PartHullDamage <= 0f) { return; }
+            if (!Networking.IsOwner(gameObject) || TargetHealth.Health <= 0f || dmg <= 0f) { return; }
 
-            TargetHealth.Health = Mathf.Max(TargetHealth.Health - PartHullDamage * TargetHealth.FullHealth, 0f);
+            TargetHealth.Health = Mathf.Max(TargetHealth.Health - dmg * TargetHealth.FullHealth, 0f);
             // SAV의 동기화 경로를 그대로 탄다(체력 0이면 모든 클라이언트에서 Explode).
             TargetHealth.SendNetworkUpdate();
         }
 
-        /// 범위 피해 배율: 본체는 1, 부위는 PartSplashScale. 무기(ACO_Missile·ACO_Ordnance)가 범위 피해를 넣을 때 묻는다.
+        /// 범위 피해 배율: 본체는 CoreSplashScale(6-255), 부위는 PartSplashScale × 그 부위의 저항(ACO_FortressPart.SplashScale — 6-182, 랜스 냉각탑).
+        /// 무기(ACO_Missile·ACO_Ordnance·지원 폭격)가 범위 피해를 넣을 때 묻는다. 직접 맞은 부위 · 본체는 무기가 따로 거른다(묻지 않는다).
         public float GetSplashScale(SaccTarget target)
         {
-            return target == null || target == TargetHealth ? 1f : PartSplashScale;
+            if (target == null) { return 1f; }
+            if (target == TargetHealth) { return Mathf.Clamp01(CoreSplashScale); }
+            float scale = PartSplashScale;
+            ACO_FortressPart part = target.GetComponent<ACO_FortressPart>();
+            if (part != null) { scale *= Mathf.Clamp01(part.SplashScale); }
+            return scale;
         }
 
         /// 이 표적(본체)은 범위 피해를 받지 않는가 — CoreSplashImmune이고 본체일 때. 직접 맞은 표적은 무기가 따로 거른다.
@@ -284,10 +324,49 @@ namespace ACO
         public void Explode()
         {
             if (_dead) { return; }
+            if (!_spawned || Time.time - _liveAt < SPAWN_DOWN_GRACE)
+            {
+                if (_pendingExplodeAt < 0f) { _pendingExplodeAt = Time.time; }
+                Debug.Log("[ACO_SHIP] " + gameObject.name + ": 격침 이벤트 보류(" + (_spawned ? "스폰 뒤 " + (Time.time - _liveAt).ToString("F1") + "초" : "스폰 전") + ", 오너 " + OwnerText() + ")" + HitText());
+                return;
+            }
+            Debug.Log("[ACO_SHIP] " + gameObject.name + ": 격침(스폰 뒤 " + (Time.time - _liveAt).ToString("F1") + "초, 오너 " + OwnerText() + ")" + HitText());
+            ApplyExplode();
+        }
+
+        // ── 진단 로그(이벤트 때만 — 매 프레임 아님). 보스가 출현하자마자 격침된 일(2026-11-24 리바이어던)을 방장 로그로 가리려고
+        private string HealthText()
+        {
+            if (TargetHealth == null) { return "없음"; }
+            return TargetHealth.Health.ToString("F0") + "/" + TargetHealth.FullHealth.ToString("F0");
+        }
+
+        private string OwnerText()
+        {
+            VRCPlayerApi o = Networking.GetOwner(TargetHealth != null ? TargetHealth.gameObject : gameObject);
+            return Utilities.IsValid(o) ? (o.isLocal ? "나" : o.displayName) : "?";
+        }
+
+        /// 마지막으로 맞힌 것(SaccTarget 기록 — 이 화면에서 맞은 것만).
+        private string HitText()
+        {
+            if (TargetHealth == null) { return ""; }
+            string s = "";
+            if (TargetHealth.LastAttacker != null) { s += ", 마지막 공격 " + TargetHealth.LastAttacker.gameObject.name; }
+            if (TargetHealth.LastHitParticle != null) { s += ", 마지막 탄 " + TargetHealth.LastHitParticle.name; }
+            return s;
+        }
+
+        private void ApplyExplode()
+        {
+            _pendingExplodeAt = -1f;
+            if (_dead) { return; }
             _dead = true;
             SetDeathVisuals(true);
             SilenceParts();
         }
+
+        void OnEnable() { _liveAt = Time.time; }
 
         private void SilenceParts()
         {
@@ -353,6 +432,8 @@ namespace ACO
             }
             _spawned = true;
             _dead = false;
+            _liveAt = Time.time;
+            if (_pendingExplodeAt >= 0f) { _pendingExplodeAt = Time.time; }   // 켜질 때 먼저 온 격침이면 스폰부터 다시 센다
             if (!ExternalPose) { ApplyCruisePose(); }
 
             // 부위는 각자 부활/상태 복원한다(위치는 이 오브젝트를 따라간다).
@@ -371,7 +452,8 @@ namespace ACO
             else { SetDeathVisuals(false); }
             if (PoseOwner != null) { PoseOwner.SendCustomEvent("ShipSpawned"); }
             // 늦게 들어왔는데 이미 격침됐다: 보스가 단계를 적용한 뒤에 끈다(히트박스까지 꺼진다)
-            if (!MissionRevive && TargetHealth != null && TargetHealth.Health <= 0f) { Explode(); }
+            if (!MissionRevive && TargetHealth != null && TargetHealth.Health <= 0f) { ApplyExplode(); }
+            Debug.Log("[ACO_SHIP] 스폰 " + gameObject.name + ": 체력 " + HealthText() + ", 오너 " + OwnerText() + ", 부활 " + MissionRevive + (_dead ? ", 격침 상태로 둠(늦게 들어옴)" : ""));
         }
 
         /// 이번 미션에 쓰지 않는다. 생성기가 곧 오브젝트를 끈다.
@@ -379,6 +461,7 @@ namespace ACO
         {
             Init();
             _spawned = false;
+            _pendingExplodeAt = -1f;
             if (PoseOwner != null) { PoseOwner.SendCustomEvent("ShipDespawned"); }
             if (Parts == null) { return; }
             for (int i = 0; i < Parts.Length; i++)
@@ -414,8 +497,13 @@ namespace ACO
         private void ReviveHull()
         {
             // 체력 복구는 한 클라이언트만 해야 한다(RespawnTarget이 내부에서 소유권을 가져가고 동기화한다).
-            if (Networking.IsOwner(gameObject) && TargetHealth) { SendCustomEventDelayedFrames(nameof(_RespawnTargetHealth), 2); }
+            if (TargetHealth)
+            {
+                if (Networking.IsOwner(gameObject)) { SendCustomEventDelayedFrames(nameof(_RespawnTargetHealth), 2); }
+                else { SendCustomEventDelayedFrames(nameof(_LocalRefillHealth), 3); }   // 소유자가 아닌 화면은 같은 값으로 직접 채운다(6-247)
+            }
             _dead = false;
+            _pendingExplodeAt = -1f;
             SetDeathVisuals(false);
         }
 
@@ -423,7 +511,27 @@ namespace ACO
         /// 바로 부르면 예외로 SaccTarget이 멈춘다(그 뒤로 피해·격추가 안 된다). 그래서 2프레임 뒤에 부른다.
         public void _RespawnTargetHealth()
         {
-            if (TargetHealth) { TargetHealth.RespawnTarget(); }
+            if (!TargetHealth) { return; }
+            string before = HealthText();
+            if (TargetHealth.FullHealth <= 0f) { Debug.LogWarning("[ACO_SHIP] " + gameObject.name + ": 체력 복구(오너) — 최대 체력이 0(SaccTarget 시작 전?), 체력 " + before); }
+            TargetHealth.RespawnTarget();
+            Debug.Log("[ACO_SHIP] " + gameObject.name + ": 체력 복구(오너) " + before + " → " + HealthText());
+        }
+
+        /// 소유자가 아닌 화면(6-247): 유닛을 켜기 전에 지나간 소유자의 스폰 채우기(RespawnTarget)를 놓쳤을 수 있다 — 그러면 지난 미션 체력 · 격파 상태가 남아
+        /// 쏜 사람 화면의 격추 미리 보기가 틀리거나(투명 · 무적) 피해가 안 들어간다. 소유자와 같은 값(최대 체력)으로 직접 채운다.
+        /// 숙련도 최대 체력(2프레임 뒤) 다음인 3프레임 뒤에, SaccTarget.Start가 끝난 것만(Start 전에 부르면 SaccTarget이 멈춘다).
+        public void _LocalRefillHealth()
+        {
+            if (!TargetHealth || !TargetHealth.gameObject.activeInHierarchy || Networking.IsOwner(TargetHealth.gameObject)) { return; }
+            if (TargetHealth.GetProgramVariable("TargetAnimator") == null || TargetHealth.FullHealth <= 0f)
+            {
+                Debug.LogWarning("[ACO_SHIP] " + gameObject.name + ": 직접 채우기 건너뜀(SaccTarget 시작 전), 체력 " + HealthText());
+                return;
+            }
+            if (TargetHealth.Health < TargetHealth.FullHealth * 0.99f) { Debug.Log("[ACO_SHIP] " + gameObject.name + ": 직접 채우기 " + HealthText() + " → 최대(오너 " + OwnerText() + "의 복구를 기다리지 않음)"); }
+            TargetHealth.Health = TargetHealth.FullHealth;
+            TargetHealth.SendCustomEvent("_onDeserialization");   // 격파 상태 · 체력 바를 새 값으로(이 화면에서만)
         }
     }
 }

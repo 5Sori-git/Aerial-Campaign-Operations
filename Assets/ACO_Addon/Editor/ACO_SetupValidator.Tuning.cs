@@ -38,6 +38,11 @@ public partial class ACO_SetupValidator
         int noCrew = triggers.FindAll(t => !crews.Exists(c => c.Trigger == t)).Count;
         if (noCrew > 0) { problems.Add($"요원 없는 캐터펄트 {noCrew}곳"); }
         if (crews.Exists(c => c.Jbd == null)) { problems.Add("JBD 미연결"); }
+        if (crews.Exists(c => c.Jbd != null && c.Jbd.GetComponentsInChildren<Collider>(true).Length > 0)) { problems.Add("JBD 충돌 남음(6-253)"); }
+        if (crews.Exists(c => c.Jbd != null && ACO_SceneBaker.FindJbdFloor(c.Jbd) == null)) { problems.Add("JBD 자리 바닥 없음(6-253)"); }
+        if (ACO_SceneBaker.LaunchBubbleLidRemains()) { problems.Add("발함 지휘소 뚜껑 충돌 남음(6-259)"); }
+        if (ACO_SceneBaker.FindLaunchBubble() != null && ACO_SceneBaker.FindLaunchBubbleFloor() == null) { problems.Add("발함 지휘소 구덩이 바닥 없음(6-259)"); }
+        if (!ACO_SceneBaker.LaunchBubbleFloorPilotOnly()) { problems.Add("발함 지휘소 바닥이 탑승자 전용이 아님(6-259)"); }
         if (FindOne<ACO_LaunchOperator>() == null) { problems.Add("지휘소 요원 없음"); }
         if (!ACO_PrefabBuilder.CrewClipsCurrent()) { problems.Add("애니메이션이 옛 판"); }
         if (problems.Count == 0) { Add(g, OK, $"갑판 요원 {crews.Count}조가 설치되어 있습니다."); return; }
@@ -102,6 +107,12 @@ public partial class ACO_SetupValidator
                 Add(g, WARN, $"NPC 프리팹 {noDeath}개에 파괴 효과가 없습니다(NPC 프리팹을 다시 만들면 빠집니다).", null, ACO_FxBuilder.ApplyToDeath);
             }
         }
+        int predictOn = ACO_PrefabTuning.CountPredictOn();
+        if (predictOn > 0)
+        {
+            Add(g, WARN, $"NPC · 표적 {predictOn}곳에 미리 보기 격추(PredictExplosion)가 켜져 있습니다. 틀리면 쏜 사람 화면에서만 투명 · 무적이 됩니다 — 파괴는 소유자 기준으로 끕니다(6-248, 프리팹을 다시 만들면 켜진다).",
+                null, ACO_PrefabTuning.DisablePrediction);
+        }
         if (ACO_SceneBaker.BulletFlybyMissing())
         {
             Add(g, WARN, "총탄이 스치는 소리(BulletFlyby)가 없습니다.", null, ACO_SceneBaker.InstallBulletFlyby);
@@ -114,6 +125,12 @@ public partial class ACO_SetupValidator
                 foreach (GameObject go in noIgnore) { go.AddUdonSharpComponent<ACO_AirCollisionIgnore>(); }
             });
         }
+        int noMirror = ACO_SceneBaker.DecalMirrorProjectorsMissing();
+        if (noMirror > 0)
+        {
+            Add(g, WARN, $"기체 {noMirror}대의 데칼에 미러 사본 프로젝터(Decal_3 · Decal_4)가 없습니다 — 미러를 켠 데칼이 그 기체에선 반대쪽에 안 보입니다(2026-11-27). [고치기] = 기체 프리팹에 넣고 기체마다 머티리얼을 나눕니다. 그 뒤 Bake.",
+                null, ACO_SceneBaker.InstallDecalMirrorProjectors);
+        }
         List<ACO_VehicleDecal> sharedDecals = ACO_SceneBaker.DecalsSharingMaterials();
         if (sharedDecals.Count > 0)
         {
@@ -124,6 +141,28 @@ public partial class ACO_SetupValidator
         if (noColliders > 0)
         {
             Add(g, WARN, $"데칼 샘플 기체 메시 {noColliders}개에 데칼 건용 콜라이더가 없습니다.", null, ACO_SceneBaker.AddDecalSampleColliders);
+        }
+        if (ACO_MarkSurfaceFit.Unfitted())
+        {
+            Add(g, WARN, "기체 헐넘버 · 플랩 헐넘버 판이 표면 곡면에 맞춰지지 않았습니다(평판 — 둥근 기수 · 기운 플랩에서 뜨거나 묻힌다, 6-192). 판을 옮겼으면 다시 맞추세요.", null, ACO_MarkSurfaceFit.FitAll);
+        }
+        if (ACO_RoundelBuilder.Missing())
+        {
+            Add(g, WARN, "플레이어 기체 · 격납고 샘플에 라운델 판(6-191 · 6-368 날개 양면 · 수직 꼬리)이 없거나 자리 비트가 연결되지 않았습니다.", null, ACO_RoundelBuilder.Install);
+        }
+        if (ACO_HUDBuilder.FinMarksMissing())
+        {
+            Add(g, WARN, "플레이어 기체 · 격납고 샘플에 수직 꼬리 끝 헐넘버 판(6-368)이 없거나 예전 크기입니다 — [고치기]는 꼬리 표면을 재서 판을 넣거나 크기 · 자리를 다시 맞추고(새 판은 기본 꺼짐) 샘플에 자리를 복사한다.", null, () =>
+            {
+                ACO_HUDBuilder.InstallFlapMarks();
+                ACO_SceneBaker.BakeNeighbors();
+            });
+        }
+        int nonConvex = ACO_PrefabTuning.PlayerAircraftNonConvexColliders();
+        if (nonConvex > 0)
+        {
+            Add(g, WARN, $"플레이어 기체 프리팹에 non-convex MeshCollider {nonConvex}개(무장 외형 · 표시 — 미리보기 외형을 복사하면 따라 들어온다). 내 기체에선 무시되고 오류만, 남의 기체에선 충돌체가 된다(6-189).",
+                null, ACO_PrefabTuning.RemovePlayerAircraftNonConvexColliders);
         }
         List<ACO_RWR> rwrs = FindAll<ACO_RWR>();
         if (rwrs.Count > 1)

@@ -93,6 +93,9 @@ namespace ACO
         [System.NonSerialized] public float LastFloorAngle;
 
         private float _probeTimer;
+
+        /// 지형 탐지 주기의 시작을 흩뿌린다(부활 때 AI가 부른다 — 같은 프레임에 켜진 NPC들의 Raycast가 한 프레임에 몰리지 않게).
+        public void JitterProbe() { _probeTimer = Random.Range(0f, ProbeInterval); }
         private float _groundY;
         private bool _hasGround;
         private float _obstacleUrgency; // 0 = 장애물 없음, 1 = 바로 앞 (캐스트 원값)

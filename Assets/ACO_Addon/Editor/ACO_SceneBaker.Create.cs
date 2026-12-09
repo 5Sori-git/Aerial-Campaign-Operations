@@ -57,6 +57,37 @@ public partial class ACO_SceneBaker
     }
 
     /// 지형 장식 ↔ 육각 지형 연결 + 빈 프리팹 칸 채우기(빌더 프리팹이 있으면).
+    /// 블록 프리팹마다 메시가 가장 높이 올라간 곳(원점 = 칸 윗면 기준, m).
+    private static float[] CityBlockTops(GameObject[] blocks)
+    {
+        int n = blocks != null ? blocks.Length : 0;
+        var tops = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            if (blocks[i] == null) { continue; }
+            float top = 0f;
+            foreach (MeshFilter mf in blocks[i].GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) { continue; }
+                Bounds b = mf.sharedMesh.bounds;
+                Matrix4x4 m = blocks[i].transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 corner = new Vector3((c & 1) == 0 ? b.min.x : b.max.x, (c & 2) == 0 ? b.min.y : b.max.y, (c & 4) == 0 ? b.min.z : b.max.z);
+                    top = Mathf.Max(top, m.MultiplyPoint3x4(corner).y);
+                }
+            }
+            tops[i] = Mathf.Round(top);
+        }
+        return tops;
+    }
+
+    private static bool SameFloats(float[] a, float[] b)
+    {
+        for (int i = 0; i < a.Length; i++) { if (!Mathf.Approximately(a[i], b[i])) { return false; } }
+        return true;
+    }
+
     private static void LinkFeatures(ACO_TerrainFeatures features, ACO_HexTerrain hex)
     {
         if (features.Terrain == null && hex != null) { features.Terrain = hex; }
@@ -68,6 +99,14 @@ public partial class ACO_SceneBaker
         }
         // 비었거나 지워진 프리팹(Missing)이 섞여 있으면 기본(상자판) 장식으로 다시 채운다.
         if (HasMissing(features.CityBlockPrefabs)) { features.CityBlockPrefabs = LoadAll(ACO_DecoBuilder.CityNames); }
+        // 블록별 가장 높은 건물(시가지 정밀 타격 식별 고도 — 6-270): 연결한 프리팹의 메시 높이
+        float[] tops = CityBlockTops(features.CityBlockPrefabs);
+        if (features.CityBlockTopHeights == null || features.CityBlockTopHeights.Length != tops.Length || !SameFloats(features.CityBlockTopHeights, tops))
+        {
+            features.CityBlockTopHeights = tops;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(features);
+            EditorUtility.SetDirty(features);
+        }
         if (HasMissing(features.VillagePrefabs)) { features.VillagePrefabs = LoadAll(ACO_DecoBuilder.VillageNames); }
         if (features.PortPrefab == null) { features.PortPrefab = ACO_DecoBuilder.Load(ACO_DecoBuilder.PortName); }
         if (features.AirfieldPrefab == null) { features.AirfieldPrefab = ACO_DecoBuilder.Load(ACO_DecoBuilder.AirfieldName); }
@@ -75,6 +114,12 @@ public partial class ACO_SceneBaker
         if (features.RadarPrefab == null) { features.RadarPrefab = ACO_DecoBuilder.Load(ACO_DecoBuilder.RadarName); }
         if (features.CommTowerPrefab == null) { features.CommTowerPrefab = ACO_DecoBuilder.Load(ACO_DecoBuilder.TowerName); }
         if (features.RuinsPrefab == null) { features.RuinsPrefab = ACO_DecoBuilder.Load(ACO_DecoBuilder.RuinsName); }
+        // 터널 랜드마크(6-266) — 1 · 2 · 3칸
+        if (features.TunnelPrefab == null) { features.TunnelPrefab = ACO_TunnelBuilder.Load(1); }
+        if (features.TunnelPrefab2 == null) { features.TunnelPrefab2 = ACO_TunnelBuilder.Load(2); }
+        if (features.TunnelPrefab3 == null) { features.TunnelPrefab3 = ACO_TunnelBuilder.Load(3); }
+        if (features.TunnelPrefab2C == null) { features.TunnelPrefab2C = ACO_TunnelBuilder.Load(2, true); }
+        if (features.TunnelPrefab3C == null) { features.TunnelPrefab3C = ACO_TunnelBuilder.Load(3, true); }
         PrefabUtility.RecordPrefabInstancePropertyModifications(features);
         EditorUtility.SetDirty(features);
         if (features.Terrain == null) { Debug.LogWarning("[ACO] 지형 장식에 연결할 육각 지형(ACO_HexTerrain)이 없습니다 — 장식이 놓이지 않습니다.", features); }
@@ -344,6 +389,53 @@ public partial class ACO_SceneBaker
         EditorSceneManager.MarkSceneDirty(go.scene);
     }
 
+    /// BGM 곡별 배율(6-176) 칸 수가 모든 곡 풀(ACO_Bgm 셋 + 페이즈 모듈 전용 곡)의 URL 수와 같은가.
+    public static bool BgmGainsFit()
+    {
+        foreach (ACO_Bgm b in Object.FindObjectsOfType<ACO_Bgm>(true))
+        {
+            if (Len(b.LobbyGains) != Len(b.LobbyUrls) || Len(b.BossGains) != Len(b.BossUrls) || Len(b.PhaseGains) != Len(b.PhaseUrls)) { return false; }
+        }
+        foreach (ACO_PhaseModule m in Object.FindObjectsOfType<ACO_PhaseModule>(true))
+        {
+            if (Len(m.BgmGains) != Len(m.BgmUrls)) { return false; }
+        }
+        return true;
+    }
+
+    private static int Len(System.Array a) { return a != null ? a.Length : 0; }
+
+    /// 배율 칸을 곡 수에 맞춘다 — 늘어난 칸은 1.0, 넣은 값은 그대로(넘치는 칸은 버린다).
+    public static void FitBgmGains()
+    {
+        foreach (ACO_Bgm b in Object.FindObjectsOfType<ACO_Bgm>(true))
+        {
+            Undo.RecordObject(b, "ACO BGM gains");
+            b.LobbyGains = Fit(b.LobbyGains, Len(b.LobbyUrls));
+            b.BossGains = Fit(b.BossGains, Len(b.BossUrls));
+            b.PhaseGains = Fit(b.PhaseGains, Len(b.PhaseUrls));
+            PrefabUtility.RecordPrefabInstancePropertyModifications(b);
+            EditorUtility.SetDirty(b);
+        }
+        foreach (ACO_PhaseModule m in Object.FindObjectsOfType<ACO_PhaseModule>(true))
+        {
+            if (Len(m.BgmGains) == Len(m.BgmUrls)) { continue; }
+            Undo.RecordObject(m, "ACO BGM gains");
+            m.BgmGains = Fit(m.BgmGains, Len(m.BgmUrls));
+            PrefabUtility.RecordPrefabInstancePropertyModifications(m);
+            EditorUtility.SetDirty(m);
+        }
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log("[ACO] BGM 곡별 배율 칸을 곡 수에 맞췄습니다(새 칸 1.0).");
+    }
+
+    private static float[] Fit(float[] a, int n)
+    {
+        var r = new float[n];
+        for (int i = 0; i < n; i++) { r[i] = a != null && i < a.Length ? a[i] : 1f; }
+        return r;
+    }
+
     /// 상황별 BGM(로컬 전용 — 씬에 하나): VRC Unity Video Player(작은 렌더 텍스처, 자동 재생·반복 끔) + 2D AudioSource + ACO_Bgm(같은 오브젝트 — 영상 이벤트).
     /// URL은 ACO_Bgm(대기실·보스 기본)과 각 페이즈 모듈 BgmUrls에 직접 넣는다.
     public static void CreateBgm()
@@ -392,6 +484,29 @@ public partial class ACO_SceneBaker
         Selection.activeGameObject = go;
         BakeBgm();
         EditorSceneManager.MarkSceneDirty(go.scene);
+    }
+
+    /// CIWS 미사일 요격 관리자(6-379) — 씬에 하나. Bake가 CIWS 목록과 무장 · 런처 연결을 넣는다.
+    [MenuItem("ACO/Create Intercept Hub")]
+    public static void CreateInterceptHub()
+    {
+        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            ACO_InterceptHub existing = root.GetComponentInChildren<ACO_InterceptHub>(true);
+            if (existing != null)
+            {
+                Selection.activeGameObject = existing.gameObject;
+                Debug.Log("[ACO] 씬에 이미 요격 관리자가 있어 그것을 선택했습니다.", existing);
+                return;
+            }
+        }
+        ACO_UdonPrograms.CreateMissing();   // 새 U# 스크립트 — 프로그램 에셋이 없으면 만든다
+        var go = new GameObject("ACO_InterceptHub");
+        Undo.RegisterCreatedObjectUndo(go, "Create Intercept Hub");
+        go.AddUdonSharpComponent<ACO_InterceptHub>();
+        Selection.activeGameObject = go;
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        Debug.Log("[ACO] 요격 관리자를 만들었습니다. Bake 하세요.", go);
     }
 
     [MenuItem("ACO/Create Combat Director")]

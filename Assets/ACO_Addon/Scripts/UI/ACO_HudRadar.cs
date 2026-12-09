@@ -29,7 +29,7 @@ namespace ACO
         [Header("표시 (HUD 설정 패널이 바꾼다)")]
         public bool ShowRadar = true;
         [Tooltip("머리 기준 위치(m): 오른쪽(+X), 위(+Y), 앞(+Z)")]
-        public Vector3 HeadOffset = new Vector3(-0.32f, -0.2f, 0.9f);
+        public Vector3 HeadOffset = new Vector3(-0.28f, -0.16f, 0.9f);   // 6-239 기본값
         [Tooltip("스코프 지름(m)")]
         public float Size = 0.2f;
         [Tooltip("불투명도(0~1) — 배경·고리·점 모두에 곱한다")]
@@ -37,7 +37,7 @@ namespace ACO
 
         [Header("동작")]
         [Tooltip("표시 거리(m) — 스코프 가장자리 거리. HUD 설정 패널이 2~10km로 바꾼다(MaxRange 이하)")]
-        public float Range = 10000f;
+        public float Range = 5000f;   // 6-239 기본 5km
         [Tooltip("표시 거리 최대(m)")]
         public float MaxRange = 10000f;
         [Tooltip("불투명도를 적용할 렌더러(배경·고리·점). 비우면 Root 아래 전부")]
@@ -48,13 +48,13 @@ namespace ACO
         [Tooltip("점 메시를 다시 채우는 간격(초). 회전은 매 프레임")]
         public float UpdateInterval = 0.1f;
         [Tooltip("머리 회전을 따라가는 빠르기(1/s, 클수록 바로 따라온다). HUD 설정 패널의 FOLLOW DELAY가 바꾼다")]
-        public float FollowSharpness = 12f;
+        public float FollowSharpness = 1000f;
         [Tooltip("점 크기(스코프 지름 대비)")]
         public float BlipSize = 0.045f;
         [Tooltip("미사일 막대 길이(스코프 지름 대비 — 폭은 이것의 30%)")]
         public float MissileSize = 0.035f;
         [Tooltip("점 크기 배율 — HUD 설정 패널이 바꾼다")]
-        public float BlipScale = 1f;
+        public float BlipScale = 1.6f;
 
         [Header("색")]
         public Color EnemyColor = new Color(1f, 0.82f, 0.2f, 1f);
@@ -67,11 +67,16 @@ namespace ACO
         public Color EcmColor = new Color(0.3f, 1f, 0.4f, 1f);
         [Tooltip("ECM 재밍 구역 원의 굵기(스코프 지름 대비)")]
         public float EcmRingWidth = 0.008f;
+        [Tooltip("적 재머 구역 원의 색(6-332 — 노랑)")]
+        public Color EnemyJamColor = new Color(1f, 0.85f, 0.15f, 1f);
+        [Tooltip("교전 공역 원(6-333 브레이킹 포인트)")]
+        public Color ZoneColor = new Color(0.9f, 0.95f, 1f, 0.8f);
 
         private Mesh _mesh;
         private Vector3[] _v;
         private Color[] _c;
         private int _n;
+        private int _prevN = 100000;   // 지난 재구성에서 쓴 칸 수(처음엔 전부 접는다)
         private float _timer;
         private float _previewUntil;
         private bool _shown;
@@ -259,11 +264,16 @@ namespace ACO
                 Bar(new Vector3(0.1f, 0.12f, 0f), 215f, MissileSize * 0.5f * scale, MissileColor);
             }
             EcmRings(center, k);
+            EnemyJamRings(center, k);
+            ZoneRing(center, k);
             // 나: 가운데, 기수 방향
             Chevron(Vector3.zero, Mathf.Atan2(selfFwd.x, selfFwd.z) * Mathf.Rad2Deg, s * 1.15f, SelfColor);
 
-            // 남은 칸은 접는다
-            for (int v = _n * 4; v < _v.Length; v++) { _v[v] = Vector3.zero; }
+            // 남은 칸은 접는다 — 지난번에 쓴 칸까지만(2026-11-30: 매번 1280칸 전부를 0으로 채웠다)
+            int clearEnd = Mathf.Min(_prevN * 4, _v.Length);
+            Vector3 zero = Vector3.zero;
+            for (int v = _n * 4; v < clearEnd; v++) { _v[v] = zero; }
+            _prevN = _n;
             _mesh.vertices = _v;
             _mesh.colors = _c;
             _mesh.RecalculateBounds();
@@ -290,6 +300,49 @@ namespace ACO
                     Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
                     if (p0.sqrMagnitude > 0.24f || p1.sqrMagnitude > 0.24f) { continue; }
                     Line(p0, p1, EcmRingWidth, EcmColor);
+                }
+            }
+        }
+
+        /// 교전 공역(6-333 브레이킹 포인트): 흰 테두리 원. 스코프 밖의 호는 그리지 않는다.
+        private void ZoneRing(Vector3 center, float k)
+        {
+            ACO_PhaseModule zm = Contacts != null ? Contacts.GetZoneModule() : null;
+            if (zm == null) { return; }
+            Vector3 d = zm.GetZoneCenter() - center;
+            Vector3 o = new Vector3(d.x * k, d.z * k, 0f);
+            float radius = zm.GetZoneRadius() * k;
+            for (int s = 0; s < ECM_RING_SEGMENTS; s++)
+            {
+                float a0 = s * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                float a1 = (s + 1) * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                Vector3 p0 = o + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * radius;
+                Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
+                if (p0.sqrMagnitude > 0.24f || p1.sqrMagnitude > 0.24f) { continue; }
+                Line(p0, p1, EcmRingWidth, ZoneColor);
+            }
+        }
+
+        /// 살아 있는 적 재머 구역(6-332): 노란 테두리 원. 스코프 밖의 호는 그리지 않는다.
+        private void EnemyJamRings(Vector3 center, float k)
+        {
+            ACO_RadarContacts c = Contacts;
+            if (c == null || c.EnemyJammers == null) { return; }
+            for (int i = 0; i < c.EnemyJammers.Length; i++)
+            {
+                ACO_EnemyJammer j = c.EnemyJammers[i];
+                if (j == null || !j.IsJamming()) { continue; }
+                Vector3 d = j.GetCenter() - center;
+                Vector3 o = new Vector3(d.x * k, d.z * k, 0f);
+                float radius = j.Radius * k;
+                for (int s = 0; s < ECM_RING_SEGMENTS; s++)
+                {
+                    float a0 = s * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                    float a1 = (s + 1) * Mathf.PI * 2f / ECM_RING_SEGMENTS;
+                    Vector3 p0 = o + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * radius;
+                    Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
+                    if (p0.sqrMagnitude > 0.24f || p1.sqrMagnitude > 0.24f) { continue; }
+                    Line(p0, p1, EcmRingWidth, EnemyJamColor);
                 }
             }
         }

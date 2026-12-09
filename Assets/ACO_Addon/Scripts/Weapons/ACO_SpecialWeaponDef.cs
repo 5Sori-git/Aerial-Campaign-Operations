@@ -23,6 +23,8 @@ namespace ACO
         [TextArea] public string Description = "NEW WEAPON\nDESCRIBE IT HERE";
         [Tooltip("해금 가격(크레딧). 0 = 처음부터 해금")]
         public int Price = 10000;
+        [Tooltip("프레스티지 무장: 이 횟수 이상 프레스티지하면 사지 않고 열린다(0 = 일반 무장 — 가격으로 산다)")]
+        public int PrestigeRequired = 0;
         [Tooltip("격납고 버튼 아이콘(흰 선 + 투명 배경 Sprite). 비우면 미사일 그림")]
         public Sprite Icon;
         [Tooltip("격납고 목록 순서(작을수록 앞). 이미 목록에 있는 무장은 자리를 옮기지 않는다")]

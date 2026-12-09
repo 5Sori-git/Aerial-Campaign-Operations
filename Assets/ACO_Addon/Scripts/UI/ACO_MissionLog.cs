@@ -55,6 +55,8 @@ namespace ACO
         public int MaxPilots = 12;
         [Tooltip("조종사 이름 최대 글자 수")]
         public int NameLength = 14;
+        [Tooltip("하이스코어판 이름 최대 글자 수(2026-11-27 — 이름 칸 52%까지)")]
+        public int BestNameLength = 12;
         [Tooltip("최고 획득 순위에 보일 인원")]
         public int MaxBestRows = 8;
         [Tooltip("최고 획득 순위를 다시 읽는 주기(초)")]
@@ -91,6 +93,7 @@ namespace ACO
         // 조종사 집계
         private string[] _pilotName;
         private int[] _pilotKills;
+        private int[] _pilotDeaths;   // 손실(격추당함, 6-297)
         private int[] _pilotScore;
         private int _pilotCount;
 
@@ -111,6 +114,7 @@ namespace ACO
             _rows = new string[cap];
             _pilotName = new string[64];
             _pilotKills = new int[64];
+            _pilotDeaths = new int[64];
             _pilotScore = new int[64];
             RefreshHeader();
             RefreshBody();
@@ -252,7 +256,8 @@ namespace ACO
                 int v;
                 _bestValues[i] = Utilities.IsValid(p) && PlayerData.TryGetInt(p, ACO_PlayerProgress.KEY_BEST_REWARD, out v) ? v : 0;
             }
-            string s = "<color=#7FBF8A>" + T("log.bestcol", "PILOT<pos=62%>BEST CR") + "</color>";
+            string s = "<color=#7FBF8A>" + T("log.bestcol", "PILOT<pos=47%>LV<pos=62%>BEST CR") + "</color>";
+            int maxLv = Progress != null ? Progress.GetPlayerLevelMax() : 0;
             int rows = 0;
             for (int k = 0; k < Mathf.Max(MaxBestRows, 1); k++)
             {
@@ -263,7 +268,12 @@ namespace ACO
                 }
                 if (best < 0) { break; }
                 VRCPlayerApi p = _bestPlayers[best];
-                string line = (k + 1) + ". " + Shorten(p.displayName) + "<pos=62%>" + _bestValues[best].ToString("N0");
+                int lv = Progress != null ? Progress.GetPlayerLevel(p) : -1;   // 6-340: 조종사 레벨(강화 단계 합)
+                string lvText = lv < 0 ? "-" : (maxLv > 0 && lv >= maxLv ? "<color=#FFCC33>" + lv + "</color>" : lv.ToString());
+                int pr = Progress != null ? Progress.GetPlayerPrestige(p) : 0;
+                // 프레스티지(이름표와 같게): ★n을 작게 + 조금 띄워(2026-11-27 — "★1310"처럼 붙어 점수 칸까지 밀려 겹쳤다). 칸은 이름 0~52% · LV 52~75% · 점수 75%~(판 오른쪽 여백을 써서 긴 이름도 LV 칸을 덜 침범)
+                if (pr > 0 && Progress != null) { lvText = "<size=85%>" + Progress.PrestigePrefix(pr) + "</size>" + lvText; }   // ★II-310(2026-11-27 — 로마 숫자 + 하이픈)
+                string line = (k + 1) + ". " + ShortenTo(p.displayName, BestNameLength) + "<pos=52%>" + lvText + "<pos=75%>" + _bestValues[best].ToString("N0");
                 string color = p.isLocal ? "#FFD24D" : (k == 0 ? "#FFE9A8" : (k == 1 ? "#D5DDE0" : (k == 2 ? "#E0A878" : "")));
                 s += "\n" + (color != "" ? "<color=" + color + ">" + line + "</color>" : line);
                 _bestValues[best] = 0;
@@ -304,10 +314,18 @@ namespace ACO
                 _bestTimer = BestRefreshInterval;
                 RefreshBest();
             }
+            // 격추 훑기: 미션 중엔 PollInterval에 한 바퀴, 매 프레임 조금씩(2026-11-30 — 0.5초마다 유닛 전부를 한 프레임에 훑어 끊겼다)
+            if (_scanRunning && Generator != null && _unitCount > 0)
+            {
+                int step = Mathf.Clamp(Mathf.CeilToInt(_unitCount * Time.deltaTime / Mathf.Max(PollInterval, 0.05f)), 1, _unitCount);
+                int end = Mathf.Min(_scanPos + step, _unitCount);
+                ScanRange(_scanPos, end);
+                _scanPos = end >= _unitCount ? 0 : end;
+            }
             _pollTimer -= Time.deltaTime;
             if (_pollTimer > 0f) { return; }
             _pollTimer = PollInterval;
-            if (Manager == null || Generator == null) { return; }
+            if (Manager == null || Generator == null) { _scanRunning = false; return; }
 
             int state = Manager.GetState();
             if (state != ACO_MissionManager.STATE_IDLE)
@@ -321,10 +339,8 @@ namespace ACO
                 }
             }
 
-            if (state == ACO_MissionManager.STATE_RUNNING)
-            {
-                Scan();
-            }
+            _scanRunning = state == ACO_MissionManager.STATE_RUNNING;
+            if (_scanRunning) { }   // 훑기는 위에서 매 프레임 조금씩
             else if (state != ACO_MissionManager.STATE_IDLE && !_finalScanned)
             {
                 // 끝나는 순간 한 번 더 본다(마지막 목표 격추가 상태 변경과 같이 들어오는 경우). 그 뒤 격추는 점수가 없으니 기록하지 않는다.
@@ -338,9 +354,14 @@ namespace ACO
             if (_bodyDirty) { RefreshBody(); }
         }
 
-        private void Scan()
+        private bool _scanRunning;
+        private int _scanPos;
+
+        private void Scan() { ScanRange(0, _unitCount); }
+
+        private void ScanRange(int from, int to)
         {
-            for (int u = 0; u < _unitCount; u++)
+            for (int u = from; u < to; u++)
             {
                 int category = _unitCategory[u];
                 int i = _unitIndex[u];
@@ -379,9 +400,17 @@ namespace ACO
                 int tier = Generator.GetFighterTier(i);
                 target = f != null ? f.GetDisplayLabel(tier) : "FTR";
             }
-            else { target = _unitLabel[u]; }
+            else
+            {
+                target = _unitLabel[u];
+                // 도시 차량(6-270)은 배치 때 역할이 정해진다 — 그때그때 이름을 읽는다(처음 읽은 이름은 "?")
+                ACO_CityVehicle car = category == ACO_MissionGenerator.CAT_GROUND ? Generator.GetCityVehicle(i) : null;
+                if (car != null) { target = car.MarkerLabel; }
+            }
+            bool penalty = points < 0;   // 민간 차량(6-270)
+            if (penalty) { target = "<color=#FF5544>" + T("log.civilian", "CIVILIAN") + "</color>"; }
             // 페이즈 목표로 배치된 유닛(태그 있음)은 빨간 TGT
-            if (Generator.GetUnitTag(category, i) != 0) { target = "<color=#FF5544>TGT " + target + "</color>"; }
+            else if (Generator.GetUnitTag(category, i) != 0) { target = "<color=#FF5544>TGT " + target + "</color>"; }
 
             Transform t = _unitTransform[u];
             string grid = t != null ? GridLabel(t.position) : "-";
@@ -390,17 +419,17 @@ namespace ACO
                 + "<pos=13%>" + grid
                 + "<pos=27%>" + pilot
                 + "<pos=62%>" + target
-                + "<pos=90%>+" + points;
+                + (penalty ? "<pos=90%><color=#FF5544>" + points + "</color>" : "<pos=90%>+" + points);
             if (mine) { row = "<color=#FFD24D>" + row + "</color>"; }
 
             PushRow(row);
             if (!npcKill) { AddPilotScore(pilot, points); }
             if (mine && Progress)
             {
-                Progress.AddPersonalScore(points);
-                Progress.AddMissionKill();
+                Progress.AddPersonalScore(points);   // 민간 차량이면 감점
+                if (!penalty) { Progress.AddMissionKill(); }
             }
-            if (Chatter && valid) { Chatter.Report(mine ? ACO_Chatter.EV_KILL : ACO_Chatter.EV_ALLY_KILL, killer.displayName); }
+            if (Chatter && valid && !penalty) { Chatter.Report(mine ? ACO_Chatter.EV_KILL : ACO_Chatter.EV_ALLY_KILL, killer.displayName); }
         }
 
         private void PushRow(string row)
@@ -449,16 +478,35 @@ namespace ACO
             {
                 if (_pilotName[p] == pilot)
                 {
-                    _pilotKills[p]++;
+                    if (points >= 0) { _pilotKills[p]++; }   // 감점(민간 차량 — 6-270)은 격파 수에 넣지 않는다
                     _pilotScore[p] += points;
                     return;
                 }
             }
             if (_pilotCount >= _pilotName.Length) { return; }
             _pilotName[_pilotCount] = pilot;
-            _pilotKills[_pilotCount] = 1;
+            _pilotKills[_pilotCount] = points >= 0 ? 1 : 0;
+            _pilotDeaths[_pilotCount] = 0;
             _pilotScore[_pilotCount] = points;
             _pilotCount++;
+        }
+
+        /// 조종사가 격추당했다(ACO_MissionManager.NetPilotDown — 모든 화면). 그 조종사 줄의 손실을 올린다(없으면 격추 0인 줄을 만든다).
+        public void AddPilotDeath(int playerId)
+        {
+            VRCPlayerApi p = VRCPlayerApi.GetPlayerById(playerId);
+            string pilot = Utilities.IsValid(p) ? Shorten(p.displayName) : "[[log.unknown]]";
+            for (int k = 0; k < _pilotCount; k++)
+            {
+                if (_pilotName[k] == pilot) { _pilotDeaths[k]++; _bodyDirty = true; return; }
+            }
+            if (_pilotCount >= _pilotName.Length) { return; }
+            _pilotName[_pilotCount] = pilot;
+            _pilotKills[_pilotCount] = 0;
+            _pilotDeaths[_pilotCount] = 1;
+            _pilotScore[_pilotCount] = 0;
+            _pilotCount++;
+            _bodyDirty = true;
         }
 
         // ───────────── 표시 ─────────────
@@ -500,7 +548,7 @@ namespace ACO
             string breakdown = T("log.breakdown", "(KILLS {0} + PHASE {1} + CLEAR {2} + TIME {3})")
                 .Replace("{0}", (Manager.GetTeamScore() - bonus).ToString("N0")).Replace("{1}", Manager.GetPhaseBonusTotal().ToString("N0"))
                 .Replace("{2}", Manager.GetClearBonus().ToString("N0")).Replace("{3}", Manager.GetTimeBonus().ToString("N0"));
-            HeaderText.text = T("log.debrief", "DEBRIEFING") + "  -  " + result + "   " + T1("log.rank", "RANK {0}", Manager.GetRankLetter())
+            HeaderText.text = T("log.debrief", "DEBRIEFING") + "  -  " + result + "   " + T2("log.rankloss", "RANK {0} (LOSSES {1})", Manager.GetRankLetter(), Manager.GetTeamDeaths().ToString())
                 + "\n<size=60%>" + T1("log.score", "SCORE {0}", Manager.GetTeamScore().ToString("N0")) + " " + breakdown
                 + "   " + T1("log.time", "TIME {0}", FormatTime(Manager.GetElapsedSeconds()))
                 + "   " + kills + "</size>";
@@ -535,7 +583,7 @@ namespace ACO
 
             if (PilotText != null)
             {
-                string s = "<color=#7FBF8A>" + T("log.pilotcol", "PILOT<pos=58%>KILLS<pos=78%>SCORE") + "</color>";
+                string s = "<color=#7FBF8A>" + T("log.pilotcol", "PILOT<pos=50%>KILLS<pos=64%>DEATHS<pos=80%>SCORE") + "</color>";
                 // 점수 높은 순으로 MaxPilots명까지(인원이 적으니 매번 남은 사람 중 최고를 고른다)
                 bool[] used = new bool[_pilotCount];
                 int shown = Mathf.Min(_pilotCount, Mathf.Max(MaxPilots, 1));
@@ -550,8 +598,9 @@ namespace ACO
                     }
                     used[best] = true;
                     string line = (k + 1) + ". " + _pilotName[best]
-                        + "<pos=58%>" + _pilotKills[best]
-                        + "<pos=78%>" + _pilotScore[best].ToString("N0");
+                        + "<pos=50%>" + _pilotKills[best]
+                        + "<pos=64%>" + _pilotDeaths[best]
+                        + "<pos=80%>" + _pilotScore[best].ToString("N0");
                     if (_pilotName[best] == localName) { line = "<color=#FFD24D>" + line + "</color>"; }
                     s += "\n" + RenderRow(line);
                 }
@@ -616,6 +665,11 @@ namespace ACO
         // ───────────── 형식 ─────────────
 
         /// 격자 좌표. 열은 X(서→동) A, B, C…, 행은 Z(북→남) 1, 2, 3…, 키패드는 칸 안의 3x3(7 8 9 / 4 5 6 / 1 2 3).
+        /// 격자 정의(6-301 — 브리핑실 벽 지도 · 작전 테이블이 같은 격자를 그린다).
+        public Vector2 GetGridMin() { return UseCustomGrid || Generator == null ? GridMin : Generator.AreaMin; }
+        public Vector2 GetGridMax() { return UseCustomGrid || Generator == null ? GridMax : Generator.AreaMax; }
+        public int GetGridDivisions() { return Mathf.Clamp(GridDivisions, 1, 26); }
+
         private string GridLabel(Vector3 pos)
         {
             Vector2 min = UseCustomGrid ? GridMin : Generator.AreaMin;
@@ -635,12 +689,14 @@ namespace ACO
             return label + "-" + keypad;
         }
 
-        private string Shorten(string name)
+        private string Shorten(string name) { return ShortenTo(name, NameLength); }
+
+        private string ShortenTo(string name, int length)
         {
             if (string.IsNullOrEmpty(name)) { return "[[log.unknown]]"; }
             // TMP 태그로 해석되지 않게 꺾쇠를 바꾼다. 번역 토큰([[ ]])으로 읽히지 않게 겹대괄호도 끊는다
             name = name.Replace("<", "(").Replace(">", ")").Replace("[[", "[ [").Replace("]]", "] ]");
-            return name.Length > NameLength ? name.Substring(0, NameLength) : name;
+            return name.Length > length ? name.Substring(0, length) : name;
         }
 
         private string FormatTime(float seconds)

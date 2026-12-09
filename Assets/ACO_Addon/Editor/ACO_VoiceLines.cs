@@ -254,6 +254,72 @@ public static class ACO_VoiceLines
             if (luna.LineText != null && luna.LineText.Length == 15) { c |= FillArray(ref luna.LineClip, 15, "Luna/Luna_L{0:00}", 0, 15, 2); }
         }
         else if (m is ACO_PhaseMrS) { c |= Common(m, "MrS/MrS_", false); }
+        else if (m is ACO_PhaseSubmarine sub)
+        {
+            c |= Common(m, "Submarine/Submarine_", true);
+            // 시작 대사(6-236 — 소나 접촉 · CAP)는 표가 아니라 StartText — 음성은 N05
+            if (!string.IsNullOrEmpty(m.StartText) && m.StartClip == null) { c |= Fill(ref m.StartClip, "Submarine/Submarine_N05"); }
+            // 대사 표 6판(6-219) 34줄 — 4판(6-211) 32줄 뒤에 무인기 사출 N09 · N11(AWACS만 — N10 적 대사는 뺐다). 4판 — 2판 음성 L03~L26 사이에 새 줄 N01~N04(3판 — SLCM 소진 · 완전 부상의 항모 함장 · 승무원), 앞 4줄은 N05~N08(시작 소나 접촉 · 첫 발사). 예전 L01 · L02는 쓰지 않는다
+            if (sub.LineText != null && sub.LineText.Length == SubmarineV4Clips.Length)
+            {
+                if (sub.LineClip == null || sub.LineClip.Length != SubmarineV4Clips.Length) { sub.LineClip = new AudioClip[SubmarineV4Clips.Length]; c = true; }
+                for (int i = 0; i < SubmarineV4Clips.Length; i++) { c |= Fill(ref sub.LineClip[i], "Submarine/Submarine_" + SubmarineV4Clips[i]); }
+            }
+            else if (sub.LineText != null && sub.LineText.Length == 26) { c |= FillArray(ref sub.LineClip, 26, "Submarine/Submarine_L{0:00}", 0, 26); }
+        }
+        else if (m is ACO_PhaseBreakingPoint breaking)
+        {
+            // 브레이킹 포인트(6-333): 시작 · 성공(실패 무전 없음) + 대사 표 9줄(BreakingPoint_L01~09)
+            c |= Common(m, "BreakingPoint/BreakingPoint_", false);
+            if (breaking.LineText != null && breaking.LineText.Length == 9) { c |= FillArray(ref breaking.LineClip, 9, "BreakingPoint/BreakingPoint_L{0:00}", 0, 9); }
+        }
+        else if (m is ACO_PhaseHydra hydra)
+        {
+            // HYDRA(6-359): 성공 · 실패(시작 무전은 대사 표가 말한다 — StartText 비움) + 대사 표 20줄(Hydra_L01~20). AWACS · 항모 함장 · 적 모두 eleven_v4
+            c |= Common(m, "Hydra/Hydra_", true);
+            if (hydra.LineText != null && hydra.LineText.Length == 20) { c |= FillArray(ref hydra.LineClip, 20, "Hydra/Hydra_L{0:00}", 0, 20); }
+        }
+        else if (m is ACO_PhaseLaserTower caliburn)
+        {
+            // 칼리번(레이저 탑, 6-331): 시작 · 성공 · 실패 + 대사 표 26줄(자동 사통 2줄을 뺀 뒤 — 줄마다 처음 28줄 때의 파일 번호)
+            c |= Common(m, "Caliburn/Caliburn_", true);
+            if (caliburn.LineText != null && caliburn.LineText.Length == CaliburnClips.Length)
+            {
+                if (caliburn.LineClip == null || caliburn.LineClip.Length != CaliburnClips.Length) { caliburn.LineClip = new AudioClip[CaliburnClips.Length]; c = true; }
+                for (int i = 0; i < CaliburnClips.Length; i++) { c |= Fill(ref caliburn.LineClip[i], "Caliburn/Caliburn_" + CaliburnClips[i]); }
+            }
+        }
+        else if (m is ACO_PhaseConvoy convoy)
+        {
+            // 웨이포인트 매복 대사(6-265)
+            c |= Fill(ref convoy.AmbushClip, "Convoy/Convoy_Ambush");
+            c |= Fill(ref convoy.FinalAmbushClip, "Convoy/Convoy_Final");
+        }
+        else if (m is ACO_PhaseAmphibious amphibious)
+        {
+            // 2차 공습 대사(6-265)
+            c |= Fill(ref amphibious.StrikeClip, "Amphibious/Amphibious_Strike");
+        }
+        else if (m is ACO_PhaseTunnel tunnel)
+        {
+            // 터널 은신 발사대(6-271): 시작 · 출격은 새 음성(Tunnel/*), 성공 · 실패 · 발사 · 지상 격파 · 요격은 시한 표적과 같은 음성(TEL/*)
+            if (!string.IsNullOrEmpty(m.StartText)) { c |= Fill(ref m.StartClip, "Tunnel/Tunnel_Start"); }
+            c |= Fill(ref m.SuccessClip, "TEL/TEL_Clear");
+            c |= Fill(ref m.FailClip, "TEL/TEL_FAIL");
+            c |= Fill(ref tunnel.LineEmergeClip, "Tunnel/Tunnel_Emerge");
+            c |= Fill(ref tunnel.LineLaunchClip, "TEL/TEL_Launch");
+            c |= Fill(ref tunnel.LineTelDownClip, "TEL/TEL_kill");
+            c |= Fill(ref tunnel.LineMissileDownClip, "TEL/TEL_Intercept");
+        }
+        else if (m is ACO_PhasePrecision precision)
+        {
+            // 시가지 정밀 타격(6-270): 시작 · 성공 · 실패 + 식별 · 민간 피격 · 마지막 경고 · 적 격파
+            c |= Common(m, "Precision/Precision_", true);
+            c |= Fill(ref precision.LineFirstHostileClip, "Precision/Precision_Hostile");
+            c |= Fill(ref precision.LineCivilianHitClip, "Precision/Precision_CivHit");
+            c |= Fill(ref precision.LineCivilianLastClip, "Precision/Precision_CivLast");
+            c |= Fill(ref precision.LineEnemyDownClip, "Precision/Precision_EnemyDown");
+        }
         if (c)
         {
             EditorUtility.SetDirty(m);
@@ -261,6 +327,15 @@ public static class ACO_VoiceLines
         }
         return c;
     }
+
+    private static readonly string[] CaliburnClips = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L11", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28" };
+
+    private static readonly string[] SubmarineV4Clips =
+    {
+        "N06", "N07", "N08", "L03", "L04", "L05", "L06", "L07", "L08", "N01", "N02", "L09", "L10", "L11", "L12", "L13",
+        "L14", "L15", "N03", "N04", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26",
+        "N09", "N11",
+    };
 
     private static bool Common(ACO_PhaseModule m, string prefix, bool fail)
     {

@@ -1,0 +1,325 @@
+<size=120%><b>2026-12-01</b></size>
+
+<b>NEW</b>
+• Added a new special weapon as the Prestige ★2 reward: the Multi-purpose Saturation Missile Canister (MSMC). An upgraded Micro-Missile Pod, it locks up to 8 air or ground targets and splits 16 missiles between them, with heavier warheads (100 damage each), a longer lock range (5 km) and 1.5x the ammo (96 missiles), launching from forward and 45° downward cells. Fits every aircraft. It cannot be bought - it unlocks at Prestige ★2
+
+<b>IMPROVEMENTS</b>
+• Changed the enemy flare rules
+    - Enemies deploy flares 0.5 seconds after they notice an incoming missile. Close-range shots and very fast missiles (such as LAAM and HVAA) can hit before the flare
+    - Missiles arriving almost together (within 0.5 seconds) get a single flare check. In exchange, flare chances were raised across the board (regular enemy fighters: Rookie 10% / Veteran 44% / Ace 75%)
+    - While a flare is active (2.5 seconds), every missile chasing that enemy misses. Timing your shots so they arrive after the flare burns out works well
+    - Attackers now carry 6 flares instead of 2
+  → Before, enemies flared the instant a missile came within range, so even point-blank shots were blocked, and firing more missiles at once actually made flares more likely
+• MMP and MSMC missiles now leave along their cell axis instead of dropping out nose-forward, then turn toward the target before igniting. The pre-ignition time is longer so they can turn to any target within the lock cone
+• Missile smoke trails no longer look choppy when seen from near the missile. New smoke now fades in from transparent, and the smoke is brighter so it stands out better in overcast weather
+• Target markers and other players' name tags now do much less work, so frame rates on deck and in flight are steadier (name tags redraw only when something changes)
+• Reduced frame drops during missions. Lighter work when many NPC fighters, AA guns, SAMs and escort units are active, and work that used to run all at once every 0.5 or 1 second is now spread over frames, so the periodic stutter is reduced
+• Reduced the load when many missiles are in the air. Other players' and NPC missiles far from you are updated less often (your own missiles and missiles aimed at you are unchanged)
+• Made missile smoke and explosion effects lighter
+• Made target markers, the radar and missile lock-on search lighter
+• Hangar panels (shop, loadout, paint and more) no longer redraw while you fly, and update as soon as you come back
+• Fixed the F-35B refueling probe not extending during aerial refueling, with the hose connecting to the wrong spot
+• The F-35B support-strike aiming laser now comes from the EOTS under the nose (it used to come from an invisible pod position)
+• Fixed a shot-down F-35B staying intact, and E weapons floating where the wreck was
+• Fixed some enemy fighters not coming to the zone in Breaking Point
+• Fixed a decal adjustment not being saved when you switched the preview aircraft right after moving a slider in the Decal Studio
+• Made target markers, the tactical map and kill checks lighter in missions with many ships and ground units (looking up a unit's state now takes up to 1/20 of the time)
+
+<size=120%><b>2026-11-29 Hotfix</b></size>
+
+<b>FIXES</b>
+• Fixed F-35B gun rounds being blocked by the aircraft itself in flight. Rounds now clear the aircraft on other players' screens too
+• Fixed some faces of the F-35B weapon bay swing rail parts being flipped and showing as holes or black faces
+• Fixed the top of the F-35B swing rails poking out toward the intakes. Weapon positions and sizes are unchanged
+• Fixed weapons on the F-35B swing rails floating away from the rail and its clamps
+• Fixed the size slider on the decal gun panel not being grabbable
+
+<size=120%><b>2026-11-29</b></size>
+
+<b>NEW</b>
+• Added a new aircraft, the F-35B. It has about the same top speed as the F/A-18E with better acceleration and maneuverability, but armor x0.85. Special weapons come out of the fuselage weapon bays, and paint, hull numbers, kill marks and decals all work on it
+• Slow the F-35B down with the landing gear down and it switches to low-speed mode (STOVL) for hovering and vertical takeoff and landing; speed up and it returns to normal flight. To see how it works, press the ? next to "VTOL" on the F-35B card in [AIRCRAFT]
+• The F-35B can be bought for 1,000,000 CR from prestige ★1. Prestiging resets your upgrades, but a purchased F-35B stays yours
+• The loadout panel now has [UPGRADES] and [AIRCRAFT] tabs at the top right. In [AIRCRAFT] you can compare the F/A-18E, F/A-18F and F-35B by silhouette, performance graph (speed, acceleration, maneuver, armor) and traits, then pick or buy one
+• You can pick an aircraft before joining the roster. It is saved as your preferred aircraft, and your slot switches to it when you join
+• Changing aircraft has moved to the [AIRCRAFT] tab of the loadout panel. You can no longer switch aircraft on the roster card
+• Picking up the decal gun now shows a small panel above it. It stays after you put the gun down and goes away when you press [RESET GUN]. Use the size, rotate, left/right and up/down sliders to fine-tune a placed decal right away, and switch between decal 1 / 2 or toggle the mirror from there too
+• Mirror no longer uses the decal 2 slot. Turn on [MIRROR] for a decal and the same decal also appears at the matching spot on the other side of the aircraft, so with both decals mirrored you can show up to 4
+• Changed how prestige levels are shown. Nameplates, the high score board and the pilot record show a star, a Roman numeral, a hyphen and the level (e.g. ★II-148)
+
+<b>BALANCE</b>
+• F/A-18F: armor x1.2, slightly lower thrust and maneuverability (the price of rear-seat weapons)
+
+<b>FIXES</b>
+• Fewer false shoot-downs: leaving the cockpit outside a safe zone now counts once, only when that aircraft is actually destroyed or recalled. If the seat lets go for a moment and you get back into the same aircraft, it no longer counts
+• Fixed the prestige mark overlapping the level and score on the high score board
+• Fixed the MFD special weapon slot showing "N/A" under the weapon name
+
+<size=120%><b>2026-11-26</b></size>
+
+<b>NEW</b>
+• Added 200 aircraft paint schemes. Pick a paint you own in the [PAINT] tab of the Aircraft Studio and equip it; other players see it too. Pylons and armor plates follow the aircraft's pattern
+• A supply crate now sits next to the Aircraft Studio in the hangar. Spend credits to draw a paint (Common, Rare, Legendary), and everyone in the room watches the crate open together. Duplicates earn mileage, which you can exchange for the paint you want
+• Added a [MARKINGS] tab to the Aircraft Studio. Turn the hull number (nose, flaps, fin tip), roundels (fuselage, wings, tail), callsign and kill marks on or off by position, and choose colors for the hull number, callsign and kill marks
+• Added Prestige ★1. Max out every upgrade and the Prestige button at the top of the hangar lights up. Prestiging resets all upgrade levels to 0 (credits, purchased weapons, paints and titles stay), and a ★ appears on your nameplate and pilot record
+• The ★1 reward unlocks the prestige-only special weapon RGP-D (Dual Rail Gun Pod). Two rail guns, one on each wing, fire in turn. It cannot be bought
+
+<b>FIXES</b>
+• Fixed decals breaking into blank white plates, and memory use growing, after changing decal images many times
+• Fixed letters being typed into the input fields when walking with WASD on desktop after entering a TAC name
+
+<size=120%><b>2026-11-24</b></size>
+
+<b>NEW</b>
+• New boss HYDRA appears in phases 4 and 5
+• Added a new special weapon, the TLP (Tactical Laser Pod, 50,000). It fires a beam straight ahead of the nose
+• The F/A-18F back seat can now fire missiles
+• Riding in the F/A-18F back seat now earns 50% of the mission reward (no shoot-down penalty), and kills and mission records count too
+• Added 8 back-seat titles to the pilot record board and split it into [GENERAL] and [BOSS] title tabs
+• Added an F/A-18F back seat page to the tutorial (6 / 10)
+
+<b>FIXES</b>
+• Fixed a stray smoke streak when cruise missiles or the ICBM were fired again
+• Fixed some functions not being selectable when a late joiner got into an aircraft someone else had flown
+
+<size=120%><b>2026-11-22</b></size>
+
+<b>NEW</b>
+• Added a transparent mirror on the door wall of the crew quarters. It shows only players and lets the wall behind show through; use the buttons to turn it on or off and set the opacity in 20% steps (local). It turns off automatically when you leave the room
+• Weapon details in the hangar and briefing room now show stats: damage, blast, ammo, reload / lock range or max range, guidance / projectile top speed and acceleration (drop speed limit for bombs) / whether CIWS can intercept it and whether flares or smoke can fool it. ECM shows jam range, active time and recharge time. Values include your upgrades, and upgraded values are shown in gold
+• The tutorial now explains pilot levels and the pilot record on page 4, and the ship map on page 9 lists the pilot record in the crew quarters
+
+<b>FIXES</b>
+• Fixed the ballistic missile impact countdown radio calls (one minute, thirty seconds, impact) continuing after BORDERLESS was shot down and the phase was cleared
+• Fixed SCORE ATTACK running out of enemies before the quota was reached. When the enemies left are worth less than the remaining points, more ground units (or fighters if none are free) now arrive at the hunting ground every 10 seconds
+• Fixed the ARCHANGEL CIWS shooting down missiles coming from the far side of the hull. Each CIWS now only covers the side it is mounted on
+• Fixed HUD text no longer updating after a player whose name uses characters not seen before (such as Japanese) joined. Friendly and enemy markers showed other units' names, and the score, time and objective counts (such as ECM vehicles) froze
+
+<b>BALANCE</b>
+The UGB alone could easily handle most ground targets, which left the other air-to-ground weapons without a job, and strong enemy CIWS made air-to-ground missiles something players avoided. We made the following changes so each weapon has a role
+• Unguided (UGB) and laser-guided (LGB) bombs now inherit at most Mach 1.5 of your aircraft's speed and have more drag. Even when released at very high speed they travel about 5 km at most, and drops from high altitude take a long time to fall (bombs burst in the air after 60 seconds). Bombs released in a continuous dive no longer all land on one spot at once
+  → You could safely drop from outside enemy AA range at high speed, or pile a dive release onto one spot and finish even a boss in an instant. Accurate bombing now means flying in low and taking the risk
+• The CCIP pipper only appears where the bomb will actually land (not when you are too high). LGB lock range is now 4 km (was 5 km) to match how far the bomb can travel
+• After shooting down a missile, enemy ship and turret CIWS now rest for 12 seconds (was 5.5)
+  → CIWS stopped missiles too well, so air-to-ground missiles were avoided against ships, which have high health and take several attacks. The first salvo is still stopped, but follow-up shots now get through
+• Tanks and bunkers now take half damage from blasts that do not hit them directly and go off more than 20 m away
+  → Two upgraded UGBs wiped out a whole tank platoon, so precision weapons had no use. Armored targets now need direct hits or precision weapons (LGB, 4AGM), while soft targets such as AA guns and SAMs can still be cleared with bombs as before
+
+<size=120%><b>2026-11-21</b></size>
+
+<b>NEW: PILOT LEVEL AND TITLES</b>
+• Your pilot level is the total of your upgrade steps. It shows on the high score board and a tag above your head for other players
+• The tag above your head shows your title, level and callsign. It is visible within 25 m, hides while you sit in an aircraft, and can be turned off with PILOT TAGS under General in settings
+• Added a pilot record board on the crew room lockers (next to the update notes): see your clears, five-phase clears, kills, flight time and CIC records
+• Earn 78 titles from your records. Max out an upgrade category for specialty titles like Fighter, Attack and Bomber Pilot, and every named ace and giant boss has Hunter, Conqueror, Executioner and Strike Team titles, and bosses you have not met yet stay hidden
+• Drag the board's list to browse and tap an earned title to wear it (tap again to remove). Your title shows on your pilot tag with an icon whose color marks its tier
+
+<b>NEW: F/A-18F TWO-SEATER</b>
+• Use the aircraft button under the icon on your briefing room roster card to switch your slot between the single-seat F/A-18E and the two-seat F/A-18F. Weapons, upgrades and decals stay the same. The type is locked during the launch countdown
+• Once an F/A-18F has launched, players who are not on the roster can tap its card to ride in the back seat, even in flight. Roster pilots can't ride in another aircraft, and you can't join the roster while sitting in a back seat
+• Back-seat displays: tactical map with legend in the center, RWR (missile and lock directions) on the left, mission status on the right, flight data (speed, altitude, climb rate, heading) on top and pilot info at the lower left. Only the back-seat rider sees them
+• Leaving the back seat in the air or away from the carrier returns you to the briefing room. The back-seat passenger is also returned to the briefing room when the aircraft type changes or the aircraft is recovered or destroyed
+• Damage is applied once per hit, judged by the pilot, even with two aboard
+
+<b>BRIEFING AND HANGAR</b>
+• Roster cards are cleaned up: the callsign shows next to the slot number, pilot, status and loadout are left-aligned, and a launched F shows who is in the back seat
+• The hangar panel sortie roster shows callsigns and nicknames
+• In the shop's airframe tab you can now lower the applied level of engine and mobility one step at a time (−, +, MAX left of the buy button). Your purchased upgrades and pilot level stay the same, and the change applies from your next boarding. Use it if the aircraft feels too twitchy
+• The spectator camera and CIC goggles show each slot's current aircraft type (F/A-18E or F/A-18F)
+• The decal studio has an F/A-18E / F/A-18F button at the right end of the tab row to switch the preview aircraft (preview only, your sortie aircraft type is set on the roster card)
+
+<b>CIC</b>
+• Friendly aircraft labels on the CIC table map and the goggle view buttons now show callsigns (TAC names)
+
+<b>BOSSES</b>
+• Renamed the flying fortress and twin aces missions (FLYING FORTRESS - ARCHANGEL, ACES - TWINS)
+
+<b>FIXES</b>
+• Fixed bosses and aces sometimes being treated as shot down the moment they appeared (a shot-down radio call on arrival, LUNA not deploying her UAVs, or the phase getting stuck)
+• Fixed freshly spawned targets sometimes counting as destroyed, which could end a phase early or fail escort and fleet battles right away
+• Fixed ship parts destroyed by the ship sinking still giving score
+• Fixed tank shells dealing extra damage once for every player who could see them
+• Fixed the back seat turning on during play on single-seat aircraft, letting players sit in it
+• Fixed the side consoles and canopy disappearing when turning your head in the F/A-18F back seat
+
+<size=120%><b>2026-11-20</b></size>
+
+<b>NEW BOSS: CALIBURN</b>
+• Added a new boss phase, "Caliburn": a colossal optical weapon tower that rules the sky with lasers
+
+<b>NEW MISSION: BREAKING POINT</b>
+• Added a new mission, "Breaking Point": a large-scale air battle where enemy flights keep pouring into the engagement zone. Shoot down enough of them with your two wingmen and the enemy air wing breaks and retreats
+• The engagement zone is shown as a ZONE marker on the HUD and a white ring on the HUD radar and cockpit map
+
+<b>ENEMY ECM</b>
+• Added enemy jammers: within 4 km, missile lock builds at half speed and the HUD shows JAMMED with a static sound. Jammer zones appear as yellow rings on the HUD radar and cockpit map
+
+<b>BOSSES</b>
+• The fleet battle, flying fortress, land dreadnought, Lance battery and submarine no longer extend the mission time limit (you fight within each phase's base time). BORDERLESS and LUNA are unchanged
+• Rebalanced the flying fortress and the submarine
+• Boss progress now counts destroyed parts for every boss (the flying fortress and Lance battery AA, engine and cooler counts now go up from 0)
+• Relaxed the flat-ground check for the Lance battery so it appears more often, and extended its foundation deep into the ground so it never floats or gets buried. The foundation sides are now smoothly shaded
+• Lock-on progress no longer carries over between Lance battery parts (each part locks from scratch)
+• Fixed some radio lines (half health, destroyed, etc.) not playing the second time you meet a boss in the same instance
+• Fixed boss air defenses repairing instantly or never repairing after the instance owner changed
+
+<b>CIC</b>
+• The CIC table map is now marked with the VRChat laser pointer. Pressing a tool panel button no longer marks the map at the same time, and the mark lands exactly where the laser points
+
+<b>OTHER</b>
+• Fixed jumping not working in the world
+• Fixed the water spray not appearing when flying low over the sea. It now starts below 50 m
+• Fixed your own aircraft disappearing from the cockpit map when there are many contacts
+• Fixed the defensive guns of downed bombers continuing to fire
+• Fixed two-seat aircraft taking double damage from the Lance battery and mini railguns
+• Enlarged the wingmen (support call) pool
+
+<size=120%><b>2026-11-19</b></size>
+
+<b>RANK · REWARDS</b>
+• The clear rank is now based on how many times the team was shot down: 0 S, 1-2 A, 3-4 B, 5+ C (score no longer affects the rank)
+• Clearing with rank S gives 20% more credits
+• Added a DEATHS column to the pilot list on the operation log board
+
+<b>MISSIONS</b>
+• Unified phase names and objective texts (the ace squadron name is now shown); the escort, convoy and intercept start banners now show the objective too
+• Cleaned up vehicle markers in the urban strike: identified civilians use the same sky blue as friendlies, unidentified vehicles are dark yellow, and only targets (TGT) show a tag
+• Tank groups now spread out about 150 m apart in a staggered formation instead of lining up close together
+• Doubled the score attack quota (3,000 points) and enlarged the hunting ground to 14 ground units and 4 fighters
+• Fixed landing craft in amphibious assaults stopping on open water instead of land and counting as a success
+• Fixed escort missions sometimes ending in the open sea at the edge of the map
+
+<b>HUD · SETTINGS</b>
+• Added HUD SHADE: darkens the area behind the flight HUD like sunglasses so it stays readable over white fog and clouds (size S, L, XL or full screen; darkness in 10% steps)
+• Added GUN PIPPER SIZE (x0.2-x2.0)
+• Regrouped the settings panel by type (flight HUD and aiming / head-following panels / radar and general)
+• Fixed the AOA readout jumping around while stopped
+• The settings panel now previews only the HUD you are adjusting (the crosshair no longer overlaps the flight HUD preview)
+• The flight path marker now sticks to the edge of the HUD and blinks when it leaves the view, keeping its direction. It no longer jumps to the center when sliding sideways or backward
+• Changing the gun pipper size no longer changes its line thickness
+• Fixed the crosshair preview not showing while adjusting it on the settings panel inside the ship
+• The full-screen HUD shade now covers every direction, not just the front
+
+<b>CIC</b>
+• The briefing room wall map and the tactical table now show the same grid as the operation log coordinates (A-J, 1-10)
+• Friendly escort units on the tactical table now use the same tags as the HUD markers (VIP, CVY, LCAC, CG, FFG, HEL, LHD)
+• Cruise missile launches no longer play an explosion sound. The launch now plays just the VLS sound, a little quieter
+• Cruise missiles now use a Tomahawk-style model, so they no longer look like the enemy submarine missiles
+• The CIC tool panel now sits on the table rim instead of floating just off it
+• The CIC table map now has north toward the briefing room, and the grid labels lie fixed on the table (readable from the tool panel side)
+• Fixed the table grid showing through the CIC tool panel
+• The CIC table grid now lies at sea level and no longer shows through walls. Islands are drawn as semi-transparent hex tops (hologram style), so the grid shows faintly beneath them
+
+<b>OTHER</b>
+• Fixed controls reversing when the aircraft slid backwards during high-AoA maneuvers (PSM)
+• Renamed tutorial page 3 to "How to Fly" and added the gear (G), flaps (F) and brake (B) keys to it
+• Painted lane markings on the tunnel roads (double yellow center line, four lanes each way, solid edge lines) and smoothed the tunnel ceiling arch with lining joints and stains
+• The submarine's cruise missiles (SLCM) now use a Kh-35 model
+
+<size=120%><b>2026-11-18</b></size>
+
+<b>MISSIONS</b>
+• Urban Strike: vehicle identification range increased from 200 m to 300 m. The recon UAV identifies vehicles within 700 m below it
+
+<b>CIC</b>
+• New CIC tools: during an operation, point at the map on the CIC tactical table and pull the trigger (click) to mark a spot with a light beam. Then pick a tool on the panel beside the table
+• Waypoint: the marked coordinates show on every pilot's HUD for 30 seconds
+• Recon UAV: circles level above the marked coordinates and identifies vehicles below it in Urban Strike. It can't be shot down
+• Wingmen: two friendly AI fighters patrol the area around the marked coordinates. Kills count for whoever called them
+• Cruise missiles: the friendly cruiser fires 4 cruise missiles around the marked coordinates (cooldown shared by everyone). Each is weak but they spread out, and enemy air defenses aim at the missiles first, so they shoot less at pilots meanwhile. Enemy air defenses can shoot them down
+• Cruise missiles in flight show as LACM on pilot HUDs and as blue dots on the CIC table. When they finish, the panel shows how many hit and how many were shot down
+• Wingmen and cruise missiles ask you to confirm or cancel first (cancels itself after 10 seconds)
+• First-person goggles: bring the goggles on the CIC desk to your face (desktop: just pick them up) to watch from the recon UAV or another pilot's aircraft. Pick what to watch on the monitor next to them
+• In the goggles' UAV view, line up the center crosshair and pull the trigger (click) to mark a spot directly. Switch picture quality between HD and FHD on the goggles monitor (local)
+• CIC tools now have radio calls: waypoints (datalink coordinates received), cruise missile launches and wingmen are heard by everyone, and the recon UAV call only by whoever sent it
+• Players who only used the CIC tools without flying get 20% of the reward
+
+<b>SPECIAL WEAPONS</b>
+• ECM jamming now lasts 20 seconds (was 10)
+
+<b>OTHER</b>
+• The tactical table map now shows friendly wingmen, and friendly escort targets are labeled VIP
+• Fixed some enemies not taking hits for players who joined an instance in progress
+
+<size=120%><b>2026-11-17</b></size>
+
+<b>MISSIONS</b>
+• New mission, Urban Strike: find and destroy enemy command vehicles hidden among civilian traffic in a city
+• Pass within 200 m of a vehicle to identify it as hostile or civilian. Identified civilian vehicles can't be locked
+• Destroying a civilian vehicle costs the team and the shooter 1000 points, and the third one fails the mission
+• Unidentified and civilian vehicles don't show on the radar or tactical map, and enemy reinforcements spread out around the city
+• New mission, Tunnel Hideout: mobile launchers hidden in a tunnel roll out one at a time and fire. You can also fly into the tunnel and hit them before they come out
+• Explosions outside a tunnel no longer reach inside it
+
+<b>BOSSES</b>
+• Fixed a boss sometimes playing its destroyed line, or looking destroyed on some screens, right as it appeared
+
+<b>TERRAIN</b>
+• Fixed city edges getting buried in the neighboring terrain
+• Tunnels are no longer generated with the inside blocked by neighboring terrain
+
+<b>SUPPORT CALLS</b>
+• New support call, Wingmen: two friendly AI fighters join you for 180 seconds and attack enemy fighters first, then ground targets. Their kills count as yours
+• Wingmen can only be called during an operation and can be shot down
+
+<b>AIRCRAFT · HUD</b>
+• Your own aircraft on the cockpit map now has a dark outline, so it stays visible over snowy mountains
+• Fixed some target markers not showing when there were many targets
+• Friendly aircraft no longer take each other's gunfire, and pass through each other instead of colliding
+
+
+<size=120%><b>2026-11-16</b></size>
+
+<b>COMBAT</b>
+• Enemy jets you don't own no longer jitter as much when they turn
+• Rebalanced ships and bosses (they take less damage from anything but direct hits)
+• Guns now damage cruisers, carriers and bunkers
+• The bunker buster strike is stronger
+
+<b>MISSIONS</b>
+• Convoy escort: ambushes no longer appear all at once at the start, but one by one at each waypoint
+• Amphibious assault: when the landing craft get within 3 km of the beach, one more wave of enemy reinforcements arrives
+
+<b>TERRAIN</b>
+• A tunnel you can fly through may now appear. Its length depends on the terrain
+
+<b>SPECIAL WEAPONS</b>
+• RKT: more rockets, slightly longer reload
+• LGB: more damage, smaller blast and fewer bombs
+• LGR: more rockets, shorter reload
+• LAAM: slow off the rail, but the fastest of all at long range
+• HVAA: reaches top speed right after launch
+• CCAA: faster lock and tighter turns
+• FLAK does more damage
+
+<b>AIRCRAFT · SHOP</b>
+• Added a gun ammo capacity upgrade to the airframe tab
+• The guardian drone now stops most missile salvos
+• Fixed aircraft rolling forward right after LAUNCH
+• Fixed the cockpit canopy frame handles floating in the air
+• If another player's decal or roundel image fails to load, it now retries up to 3 times
+
+<b>CARRIER</b>
+• You no longer get caught on the JBD
+• Fixed aircraft getting caught on the launch control bubble
+
+
+<size=120%><b>2026-11-15</b></size>
+
+<b>COMBAT</b>
+• Fixed enemy jets and ground units turning invisible and following you, or not taking damage when hit
+    - Kills are now confirmed by the unit's owner, so every screen shows the same result
+    - Targets shot down by another player may explode a little later (about 0.3 s)
+• Fixed VIPs, bosses and aces sometimes not showing 100% health right after spawning
+• Fixed wrong health bars on VIPs and boss parts for players who joined late
+• Reduced damage being lost when an enemy jet changes owner mid-fight
+• Fixed special weapons firing together with the gun
+
+<b>CARRIER</b>
+• Fixed the catapult JBD (blast deflector) staying raised
+
+<b>SOUND · HUD · TUTORIAL</b>
+• Fixed the BGM sometimes going silent
+    - If a track fails to load, it moves to another track and retries a little later
+• HUD settings: position now adjusts in 1 cm steps, and the defaults were tuned
+• The tutorial now explains the afterburner (Desktop: T, VR: throttle fully forward)

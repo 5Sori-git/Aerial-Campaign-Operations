@@ -26,10 +26,14 @@ namespace ACO
         private const int SRC_GROUND = 2;
         private const int SRC_HVT = 3;
         private const int SRC_ESCORT = 4;
+        private const int SRC_SLCM = 5;   // 잠수함 보스의 SLCM(번호 = 잠수함의 고가치 표적 번호 — 목표 태그를 따른다)
+        private const int SRC_WINGMAN = 6;   // 아군 편대(6-273 — 지원 관리자 풀)
 
         [Header("참조 (빌드 시 ACO_SceneBaker가 넣는다)")]
         public ACO_MissionGenerator Generator;
         public ACO_GameFlow Flow;
+        [Tooltip("지원 관리자(Bake) — 아군 편대(6-273)를 아군 항공기로 그린다")]
+        public ACO_SupportManager Support;
 
         [Tooltip("배치·격파·종류를 다시 보는 간격(초). 위치는 그리는 쪽이 매번 읽는다")]
         public float RefreshInterval = 0.5f;
@@ -42,6 +46,14 @@ namespace ACO
         [System.NonSerialized] public int MissileCount;
         [System.NonSerialized] public Transform[] Missiles = new Transform[MAX_MISSILES];
         [System.NonSerialized] public SaccEntity LocalVehicle;
+
+        /// 지금 페이즈의 교전 공역(6-333 브레이킹 포인트) — 없으면 null. HUD 레이더 · 조종석 지도가 원을 그린다.
+        public ACO_PhaseModule GetZoneModule()
+        {
+            if (Flow == null || Flow.Manager == null) { return null; }
+            ACO_PhaseModule m = Flow.Manager.GetActiveModule();
+            return m != null && m.HasZone() ? m : null;
+        }
 
         private int[] _source;
         private int[] _index;
@@ -62,6 +74,16 @@ namespace ACO
         /// 내 기체가 재밍 구역 안인가 — 비행 HUD의 ECM SUPPORT 표시.
         [System.NonSerialized] public bool LocalJammed;
         private int _ecmUntilMs;
+
+        [Header("전자전 (적 재머 — 6-332)")]
+        [Tooltip("씬의 적 재머(Bake가 모은다). 살아 있는 재머 구역 안의 내 기체는 미사일 락온이 느리게 쌓인다")]
+        public ACO_EnemyJammer[] EnemyJammers;
+        [Tooltip("내 기체가 적 재밍 구역 안에 있는 동안 나오는 소리(특수무장 설치가 만들고 Bake가 잇는다)")]
+        public AudioSource EnemyJamSound;
+        /// 내 기체가 적 재밍 구역 안인가 — 비행 HUD의 JAMMED 표시.
+        [System.NonSerialized] public bool LocalEnemyJammed;
+        /// 내 기체의 락온 속도 배율(구역 밖 1) — ACO_DFUNC_Missile이 락온을 쌓을 때 곱한다.
+        [System.NonSerialized] public float LocalLockFactor = 1f;
         private bool _ecmOn;
 
         /// ECM이 켜졌다(모든 클라이언트) — 켜진 동안만 거리를 잰다.
@@ -73,6 +95,20 @@ namespace ACO
 
         /// 켜진 ECM이 있는가 — 지도가 구역 원을 그릴지 정한다.
         public bool IsEcmOn() { return _ecmOn; }
+
+        /// 적 재머(6-332): 이 자리의 락온 속도 배율 — 살아 있는 재머 구역 안이면 그 배율(겹치면 가장 작은 값), 밖이면 1.
+        public float EnemyLockFactor(Vector3 pos)
+        {
+            if (EnemyJammers == null) { return 1f; }
+            float f = 1f;
+            for (int i = 0; i < EnemyJammers.Length; i++)
+            {
+                ACO_EnemyJammer j = EnemyJammers[i];
+                if (j == null || !j.IsJamming()) { continue; }
+                if ((j.GetCenter() - pos).sqrMagnitude <= j.Radius * j.Radius && j.LockSpeedFactor < f) { f = j.LockSpeedFactor; }
+            }
+            return f;
+        }
 
         /// 이 자리가 재밍 구역 안인가. 아무도 안 켰으면 바로 false.
         public bool IsJammed(Vector3 pos)
@@ -123,7 +159,12 @@ namespace ACO
             int ground = Generator != null && Generator.GroundUnits != null ? Generator.GroundUnits.Length : 0;
             int hvts = Generator != null && Generator.HighValueTargets != null ? Generator.HighValueTargets.Length : 0;
             int escorts = Generator != null && Generator.EscortUnits != null ? Generator.EscortUnits.Length : 0;
-            int total = players + fighters + ground + hvts + escorts;
+            ACO_Submarine sub = Generator != null ? Generator.Submarine : null;
+            int slcms = sub != null && sub.Slcms != null ? sub.Slcms.Length : 0;
+            ACO_Slcm[] hydraSlcms = Generator != null ? Generator.HydraSlcms : null;   // HYDRA 대함 미사일(6-359)
+            int hydraSlcmCount = hydraSlcms != null ? hydraSlcms.Length : 0;
+            int wingmen = Support != null && Support.Wingmen != null ? Support.Wingmen.Length : 0;
+            int total = players + fighters + ground + hvts + escorts + slcms + hydraSlcmCount + wingmen;
             Targets = new Transform[total];
             Kinds = new int[total];
             Visible = new bool[total];
@@ -150,12 +191,32 @@ namespace ACO
             for (int i = 0; i < hvts; i++)
             {
                 UdonSharpBehaviour h = Generator.HighValueTargets[i];
-                if (h) { Add(SRC_HVT, i, h.transform, Generator.IsFortressTarget(ACO_MissionGenerator.CAT_HVT, i), h.GetComponent<SaccTarget>()); }
+                if (!h) { continue; }
+                Add(SRC_HVT, i, h.transform, Generator.IsFortressTarget(ACO_MissionGenerator.CAT_HVT, i), h.GetComponent<SaccTarget>());
+                if (hydraSlcmCount > 0 && Generator.Hydras != null && Generator.Hydras.Length > 0 && Generator.Hydras[0] != null && h == (UdonSharpBehaviour)Generator.Hydras[0].Warship)
+                {
+                    for (int k = 0; k < hydraSlcmCount; k++)
+                    {
+                        ACO_Slcm m = hydraSlcms[k];
+                        if (m != null && m.LockMarker != null) { Add(SRC_SLCM, i, m.LockMarker.transform, true, m.TargetHealth); }
+                    }
+                }
+                if (sub == null || h != (UdonSharpBehaviour)sub.Warship) { continue; }
+                for (int k = 0; k < slcms; k++)
+                {
+                    ACO_Slcm m = sub.Slcms[k];
+                    if (m != null && m.LockMarker != null) { Add(SRC_SLCM, i, m.LockMarker.transform, true, m.TargetHealth); }
+                }
             }
             for (int i = 0; i < escorts; i++)
             {
                 ACO_EscortUnit e = Generator.EscortUnits[i];
                 if (e) { Add(SRC_ESCORT, i, e.transform, e.MoveMode == ACO_EscortUnit.MOVE_AIR, e.TargetHealth); }
+            }
+            for (int i = 0; i < wingmen; i++)
+            {
+                ACO_Wingman w = Support.Wingmen[i];
+                if (w) { Add(SRC_WINGMAN, i, w.transform, true, null); }
             }
         }
 
@@ -172,14 +233,37 @@ namespace ACO
             Count++;
         }
 
+        private bool _sliceOn;
+        private int _slicePos;
+
         void Update()
         {
+            // 접촉 갱신: RefreshInterval에 한 바퀴, 매 프레임 조금씩(2026-11-30 — 0.5초마다 접촉 약 200개를 한 프레임에 갱신해 끊겼다)
+            if (_sliceOn && Count > 0)
+            {
+                int step = Mathf.Clamp(Mathf.CeilToInt(Count * Time.deltaTime / Mathf.Max(RefreshInterval, 0.05f)), 1, Count);
+                int end = Mathf.Min(_slicePos + step, Count);
+                for (int k = _slicePos; k < end; k++) { RefreshContact(k); }
+                _slicePos = end >= Count ? 0 : end;
+            }
             _timer -= Time.deltaTime;
             if (_timer > 0f) { return; }
             _timer = RefreshInterval;
             Build();
             LocalVehicle = FindLocalVehicle();
             bool jammed = LocalVehicle != null && IsJammed(LocalVehicle.transform.position);
+            float lockFactor = LocalVehicle != null ? EnemyLockFactor(LocalVehicle.transform.position) : 1f;
+            bool enemyJammed = lockFactor < 0.999f;
+            LocalLockFactor = lockFactor;
+            if (enemyJammed != LocalEnemyJammed)
+            {
+                LocalEnemyJammed = enemyJammed;
+                if (EnemyJamSound)
+                {
+                    if (enemyJammed) { EnemyJamSound.Play(); }
+                    else { EnemyJamSound.Stop(); }
+                }
+            }
             if (jammed != LocalJammed)
             {
                 LocalJammed = jammed;
@@ -189,8 +273,14 @@ namespace ACO
                     else { EcmSound.Stop(); }
                 }
             }
-            if (LocalVehicle == null && Time.time > _wakeUntil) { return; }
-            for (int k = 0; k < Count; k++) { RefreshContact(k); }
+            if (LocalVehicle == null && Time.time > _wakeUntil) { _sliceOn = false; return; }
+            if (!_sliceOn)
+            {
+                // 막 켜졌다(탑승 · 깨우기) — 첫 바퀴는 한 번에(예전처럼 바로 보이게), 그다음부터 나눠서
+                for (int k = 0; k < Count; k++) { RefreshContact(k); }
+                _slicePos = 0;
+                _sliceOn = true;
+            }
             PruneMissiles();
         }
 
@@ -215,10 +305,19 @@ namespace ACO
                 Kinds[k] = KIND_FRIENDLY_AIR;
                 return;
             }
+            if (src == SRC_WINGMAN)
+            {
+                ACO_Wingman w = Support.Wingmen[_index[k]];
+                Visible[k] = w != null && w.IsActive() && !w.IsDead() && t.gameObject.activeInHierarchy;
+                Kinds[k] = KIND_FRIENDLY_AIR;
+                return;
+            }
             int cat = Category(src);
             if (Generator == null || !Generator.IsUnitUsed(cat, _index[k])) { Visible[k] = false; return; }
             SaccTarget h = _health[k];
             if (h != null && h.Health <= 0f) { Visible[k] = false; return; }
+            if (src == SRC_HVT && Generator.IsHvtHidden(_index[k])) { Visible[k] = false; return; }   // 물속의 잠수함
+            if (src == SRC_GROUND && Generator.IsCityContactHidden(_index[k])) { Visible[k] = false; return; }   // 미확인 · 민간 도시 차량(6-270)
             Visible[k] = true;
             bool friendly = src == SRC_ESCORT && !Generator.EscortUnits[_index[k]].Hostile;
             bool objective = !friendly && Generator.GetUnitTag(cat, _index[k]) != 0;
@@ -232,7 +331,7 @@ namespace ACO
         {
             if (src == SRC_FIGHTER) { return ACO_MissionGenerator.CAT_FIGHTER; }
             if (src == SRC_GROUND) { return ACO_MissionGenerator.CAT_GROUND; }
-            if (src == SRC_HVT) { return ACO_MissionGenerator.CAT_HVT; }
+            if (src == SRC_HVT || src == SRC_SLCM) { return ACO_MissionGenerator.CAT_HVT; }
             return ACO_MissionGenerator.CAT_ESCORT;
         }
 

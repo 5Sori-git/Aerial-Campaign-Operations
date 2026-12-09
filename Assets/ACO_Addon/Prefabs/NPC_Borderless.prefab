@@ -5126,8 +5126,10 @@ MonoBehaviour:
   AAMMaxTargetDistance: 6000
   PitBullIndicator: {fileID: 0}
   Chatter: {fileID: 0}
+  CreditOwner: 0
   Rwr: {fileID: 0}
   InterceptSites: []
+  InterceptHub: {fileID: 0}
   Radar: {fileID: 0}
   AAM: {fileID: 3697451406933362917, guid: 603186772b65bf94cbf05fd05a274111, type: 3}
   LaunchPoints:
@@ -5157,6 +5159,7 @@ MonoBehaviour:
   SendLockWarning: 1
   LockWarningInterval: 1
   InheritVelocityFrom: {fileID: 5465896025212372023}
+  InheritPlatform: {fileID: 0}
 --- !u!114 &3428014031493705900
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10391,6 +10394,7 @@ MonoBehaviour:
   FireSound: {fileID: 0}
   ShooterFlight: {fileID: 5465896025212372023}
   InheritShooterVelocity: 1
+  ShooterPlatform: {fileID: 0}
   MaxRange: 800
   FireStartAngle: 6
   EffectiveAngle: 3
@@ -10401,6 +10405,7 @@ MonoBehaviour:
   MinDamageInterval: 0.1
   MaxDamageInterval: 0.5
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049
@@ -10616,7 +10621,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -10713,7 +10718,7 @@ MonoBehaviour:
   InterceptCooldown: 0
   SilentIntercept: 0
   InterceptTuneVersion: 0
-  InterceptDefaultsApplied: 0
+  InterceptDefaultsApplied: 1
   SleepMargin: 3000
   SleepCheckInterval: 1
   HideOnDeath: []
@@ -10843,6 +10848,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1
   Sparks: {fileID: 1081103747934466891}
+  FiringGlow: {fileID: 0}
 --- !u!114 &2557446275955456546
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16106,7 +16112,7 @@ MonoBehaviour:
   DisableBulletHitEvent: 0
   ArmorStrength: 1
   NoDamageBelow: 0
-  PredictExplosion: 1
+  PredictExplosion: 0
   SendKillEvents: 0
   KillFeed: {fileID: 0}
   TargetKilledMessages:
@@ -16185,6 +16191,11 @@ MonoBehaviour:
   MaxAvoidClimbAngle: 55
   AltitudeSettleTime: 2
   SinkLeadTime: 0.8
+  MaxAltitude: 12192
+  CeilingSettleTime: 4
+  FieldRadius: 25000
+  FieldSoftMargin: 1500
+  FieldTurnBoost: 2.5
 --- !u!114 &8445897334085623599
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16241,6 +16252,8 @@ MonoBehaviour:
   Net: {fileID: 1014685941275099760}
   Ace: {fileID: 0}
   GroundAttacker: 0
+  Drone: 0
+  SpawnFx: {fileID: 0}
   MarkerLabel: FTR
   RookieVisuals: []
   VeteranVisuals: []
@@ -16257,13 +16270,18 @@ MonoBehaviour:
   BodyColliders: []
   PlayerVehicles: []
   Flares: {fileID: 7968774540779324185}
-  RookieFlareChance: 0.1
-  VeteranFlareChance: 0.5
+  RookieFlareChance: 0.19
+  VeteranFlareChance: 0.75
   AceFlareChance: 1
   RespawnPoint: {fileID: 0}
   TargetLayers:
     serializedVersion: 2
     m_Bits: 33554432
+  AirTargetBonus: 0
+  AirPriorityLayers:
+    serializedVersion: 2
+    m_Bits: 536870912
+  SkipCityVehicles: 0
   DetectRange: 2500
   LoseTargetRange: 3500
   RetargetInterval: 0.5
@@ -16271,7 +16289,7 @@ MonoBehaviour:
   MaxLeadTime: 3
   BreakOffDistance: 350
   ReEngageDistance: 1400
-  MaxExtendDuration: 15
+  MaxExtendDuration: 6
   ExtendClimbAngle: 20
   ExtendAltitudeAboveTarget: 300
   ExtendAfterMissile: 0
@@ -16349,10 +16367,10 @@ MonoBehaviour:
   _udonSharpBackingUdonBehaviour: {fileID: 2076189541427888800}
   AI: {fileID: 1894684686947322797}
   Flight: {fileID: 5465896025212372023}
-  PositionErrorThreshold: 4
+  PositionErrorThreshold: 2.5
   ThresholdPerKm: 10
-  DirectionErrorThreshold: 5
-  MinSendInterval: 0.3
+  DirectionErrorThreshold: 3
+  MinSendInterval: 0.15
   HeartbeatInterval: 4
   MaxCongestionScale: 4
   FarDistance: 10000
@@ -16362,7 +16380,11 @@ MonoBehaviour:
   HandoffToEngagedPlayer: 1
   HandoffHoldTime: 2
   HandoffCooldown: 5
-  SmoothTime: 0.5
+  HandoffHitGuard: 2
+  SendOnManeuverChange: 1
+  ManeuverFollowUpDelay: 0.15
+  SmoothTime: 0.8
+  KeepVelocityOnCorrect: 1
   HardSnapDistance: 200
   DebugNetwork: 0
 --- !u!114 &2076189541427888800
@@ -16419,13 +16441,16 @@ MonoBehaviour:
   FlareSalvos: 12
   FlareActiveTime: 2.5
   FlareReactDistance: 1500
-  FlareChance: 0.5
+  FlareChance: 0.75
   ReactDistanceMultiplier: 1
   FlareCooldown: 3
+  ReactionTime: 0.5
+  FailRollCooldown: 0.5
   FlareGravity: 0.35
   SmokeMode: 0
   GunSmokeChance: 0.5
   Friendly: 0
+  RadioCallout: 1
   FlareParticles: {fileID: 1179132005932399234}
   FlareUseEmitter: 1
   FlareParticleCount: 8
@@ -16504,6 +16529,7 @@ MonoBehaviour:
   Active: 0
   Mode: 0
   HalfAngle: 45
+  MaxRange: 3000
   Facing: {fileID: 780929140007998245}
 --- !u!114 &8243300405543754614
 MonoBehaviour:
@@ -16595,6 +16621,7 @@ MonoBehaviour:
   FireSound: {fileID: 4019667966741151335}
   ShooterFlight: {fileID: 0}
   InheritShooterVelocity: 0
+  ShooterPlatform: {fileID: 0}
   MaxRange: 3500
   FireStartAngle: 8
   EffectiveAngle: 1.2
@@ -16605,6 +16632,7 @@ MonoBehaviour:
   MinDamageInterval: 0.25
   MaxDamageInterval: 0.25
   WeaponType: 1
+  CreditOwner: 0
   GroundLayers:
     serializedVersion: 2
     m_Bits: 2049

@@ -12,6 +12,7 @@ namespace ACO
     ///  - 입력: 패널의 입력 칸(UI InputField — VRChat 키보드)에 쓰고 SET(또는 입력 끝) → 대문자로, 영문·숫자·공백·'-'만, 최대 MaxLength자. CLEAR = 지우기.
     ///  - 중복: 인스턴스 안에서 같은 이름이면 플레이어 번호(먼저 들어온 사람)가 작은 쪽이 그대로, 다음부터 뒤에 2, 3…(모든 화면에서 같은 결과).
     ///  - RefreshInterval마다 지금 플레이어 목록과 이름을 다시 읽어 표시 이름을 정한다(GetLabel이 그 결과를 돌려준다 — 매 프레임 읽지 않는다).
+    ///  - 데칼 스튜디오 [표시] 탭(ACO_MarkPicker, 6-368)도 같은 키 · 같은 규칙으로 저장한다(SetCallsign · SetHull) — 이 패널의 입력 칸도 맞춘다.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class ACO_TacName : UdonSharpBehaviour
     {
@@ -99,6 +100,34 @@ namespace ACO
             Play(ACO_UiSound.KIND_CONFIRM);
         }
 
+        /// 다른 패널이 콜사인을 저장한다(같은 규칙 — 대문자, 영문 · 숫자 · 공백 · '-', MaxLength자). 저장한 값, 불러오기 전이면 null.
+        public string SetCallsign(string raw)
+        {
+            if (!_restored) { return null; }
+            string name = Sanitize(raw != null ? raw : "");
+            PlayerData.SetString(KEY, name);
+            if (Input) { Input.text = name; }
+            Refresh();
+            UpdateTexts("");
+            return name;
+        }
+
+        /// 다른 패널이 헐넘버를 저장한다(같은 규칙). 저장한 값, 불러오기 전이면 null.
+        public string SetHull(string raw)
+        {
+            if (!_restored) { return null; }
+            string hull = Clean(raw != null ? raw : "", HullMaxLength, false);
+            PlayerData.SetString(KEY_HULL, hull);
+            if (HullInput) { HullInput.text = hull; }
+            UpdateHullText();
+            return hull;
+        }
+
+        /// 내 콜사인 · 헐넘버(저장 값, 다듬은 것).
+        public string GetMyCallsign() { VRCPlayerApi me = Networking.LocalPlayer; return Utilities.IsValid(me) ? ReadName(me) : ""; }
+        public string GetMyHull() { VRCPlayerApi me = Networking.LocalPlayer; return Utilities.IsValid(me) ? ReadHull(me) : ""; }
+        public bool IsRestored() { return _restored; }
+
         /// CLEAR 버튼.
         public void ClearName()
         {
@@ -165,6 +194,10 @@ namespace ACO
 
         // ───────────── 표시 이름 ─────────────
 
+        /// 표시 이름(중복 번호 포함)이 바뀔 때마다 오른다 — 이름표가 이 번호가 바뀔 때만 다시 그린다(2026-12-01).
+        public int GetVersion() { return _version; }
+        private int _version;
+
         /// 그 플레이어의 표시 이름(중복이면 뒤에 숫자). 콜사인이 없으면 "".
         public string GetLabel(VRCPlayerApi p)
         {
@@ -179,23 +212,33 @@ namespace ACO
         {
             int n = Mathf.Min(VRCPlayerApi.GetPlayerCount(), MAX_PLAYERS);
             VRCPlayerApi.GetPlayers(_players);
+            int prevCount = _count;
+            bool changed = false;
             _count = 0;
             for (int i = 0; i < n; i++)
             {
                 VRCPlayerApi p = _players[i];
                 if (!Utilities.IsValid(p)) { continue; }
+                if (_ids[_count] != p.playerId) { changed = true; }
                 _ids[_count] = p.playerId;
                 _bases[_count] = ReadName(p);
                 _count++;
             }
+            if (_count != prevCount) { changed = true; }
             for (int i = 0; i < _count; i++)
             {
                 string b = _bases[i];
-                if (b.Length == 0) { _labels[i] = ""; continue; }
-                int before = 0;
-                for (int j = 0; j < _count; j++) { if (j != i && _bases[j] == b && _ids[j] < _ids[i]) { before++; } }
-                _labels[i] = before == 0 ? b : b + (before + 1);
+                string label = "";
+                if (b.Length > 0)
+                {
+                    int before = 0;
+                    for (int j = 0; j < _count; j++) { if (j != i && _bases[j] == b && _ids[j] < _ids[i]) { before++; } }
+                    label = before == 0 ? b : b + (before + 1);
+                }
+                if (_labels[i] != label) { changed = true; }
+                _labels[i] = label;
             }
+            if (changed) { _version++; }
         }
 
         private string ReadName(VRCPlayerApi p)
