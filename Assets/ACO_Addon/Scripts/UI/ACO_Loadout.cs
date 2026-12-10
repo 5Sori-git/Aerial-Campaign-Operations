@@ -83,6 +83,8 @@ namespace ACO
         public const int STAT_F_DECOY_IMMUNE = 256; // 플레어 · 연막을 무시한다(CCAA · RGP)
         public const int STAT_F_DROP = 512;        // 폭탄 — 최고 속도 = 투하 때 물려받는 속도 상한
         public const int STAT_F_ECM = 1024;        // 재밍 포드 — 범위(StatMaxRange) · 가동(StatDamage 자리 = 초) · 재충전(StatReload) 한 줄
+        public const int STAT_F_GUNPOD = 4096;     // 건 포드 — 포드 수(StatSalvo) · 기총과 같다는 두 줄
+        public const int STAT_F_ESM = 8192;        // 전자 지원 포드(6-472) — STAT_F_ECM 줄의 '재밍 범위'를 '지원 범위'로
         public const int STAT_F_LASER = 2048;      // 레이저 포드(6-357) — 초당 피해(StatDamage) · 조사 초(StatSplash 자리) · 탄수 · 재충전 / 사거리 · 조준 보정 / CIWS · 기만체
 
         [Header("게임 진행")]
@@ -204,10 +206,17 @@ namespace ACO
                 float er = StatMaxRange != null && i < StatMaxRange.Length ? StatMaxRange[i] : 0f;
                 float ed = StatDamage[i];
                 float ec = StatReload != null && i < StatReload.Length ? StatReload[i] : 0f;
-                string e = T1("load.st.ecm.range", "JAM RANGE {0} km", (er * 0.001f).ToString("0.#"))
+                string e = ((f & STAT_F_ESM) != 0 ? T1("load.st.esm.range", "SUPPORT RANGE {0} km", (er * 0.001f).ToString("0.#"))
+                        : T1("load.st.ecm.range", "JAM RANGE {0} km", (er * 0.001f).ToString("0.#")))
                     + "  ·  " + T1("load.st.ecm.time", "ACTIVE {0} s", ed.ToString("0.#"))
                     + "  ·  " + T1("load.st.ecm.recharge", "RECHARGE {0} s", ec.ToString("0.#"));
                 return "\n<size=78%><color=#9FD8FF>" + e + "</color></size>";
+            }
+            if ((f & STAT_F_GUNPOD) != 0)
+            {
+                int pods = StatSalvo != null && i < StatSalvo.Length ? StatSalvo[i] : 2;
+                return "\n<size=78%><color=#9FD8FF>" + T1("load.st.gpod.1", "FIRES WITH THE NOSE GUN · {0} PODS", pods.ToString())
+                    + "\n" + T("load.st.gpod.2", "SAME ROUNDS, DAMAGE AND AMMO AS THE GUN (GUN UPGRADES APPLY)") + "</color></size>";
             }
             if ((f & STAT_F_LASER) != 0)
             {
@@ -216,7 +225,9 @@ namespace ACO
                 int la = StatAmmo != null && i < StatAmmo.Length ? StatAmmo[i] : 0;
                 float lr = StatReload != null && i < StatReload.Length ? StatReload[i] : 0f;
                 float lm = StatMaxRange != null && i < StatMaxRange.Length ? StatMaxRange[i] : 0f;
-                string l1 = T1("load.st.laser.dps", "DAMAGE {0}/s", Mathf.RoundToInt(StatDamage[i]).ToString())
+                int beams = StatSalvo != null && i < StatSalvo.Length ? StatSalvo[i] : 1;   // 빔 수(TLP-D 2 — 6-469)
+                string dps = Mathf.RoundToInt(StatDamage[i]).ToString();
+                string l1 = (beams > 1 ? T1("load.st.laser.dps2", "DAMAGE {0}/s x {1} BEAMS", dps).Replace("{1}", beams.ToString()) : T1("load.st.laser.dps", "DAMAGE {0}/s", dps))
                     + ls + T1("load.st.laser.time", "BEAM {0} s", lt.ToString("0.#"))
                     + ls + T1("load.st.ammo", "AMMO {0}", la.ToString())
                     + ls + T1("load.st.ecm.recharge", "RECHARGE {0} s", lr.ToString("0.#"));

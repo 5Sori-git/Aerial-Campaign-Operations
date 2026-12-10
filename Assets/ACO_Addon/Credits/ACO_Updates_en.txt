@@ -1,7 +1,13 @@
-<size=120%><b></b></size>
+<size=120%><b>2026-12-10</b></size>
 
 <b>NEW</b>
+• Added 繁體中文 (Traditional Chinese) and 简体中文 (Simplified Chinese) to the LANGUAGE setting. AUTO picks one when your VRChat language is Chinese (Traditional for Taiwan and Hong Kong, Simplified otherwise)
+• Equipment auto-buy in the shop EQUIPMENT tab: select an item and turn on [AUTO BUY] to rebuy it automatically after every mission
 • An ACO SUPPLY vending machine now stands in the corridor. Buy a drink with CR (beer, energy drink or soda) and drink it, or press the red button to support ACO; supporters get the exclusive title "Guardian Angel", free drinks and a place on the machine's supporter list (no effect on gameplay)
+• New prestige ★3 reward: TLP-D (Dual Tactical Laser Pod). Both pods fire a beam at once, and each beam can track a different enemy near your nose. It carries 1.5x the charges of the TLP
+• New shop weapon: GPOD gun pods (30,000 CR). The pods on both pylons fire the same rounds together with your nose gun. Gun upgrades apply, and they share the gun's ammo
+• New prestige ★4 reward: AEWS (Advanced Electronic Warfare System). It jams like the ECM pod, and while it is on, friendly players within 5 km ignore enemy jamming, get better missile guidance and reload twice as fast
+• New shop item: ESM (Electronic Support Pod, 15,000 CR). It does not jam, but while it is on, friendly players within 5 km ignore enemy jamming, get better missile guidance and reload twice as fast
 
 <b>IMPROVEMENTS</b>
 • The F-14 nose hull number and kill marks are slightly smaller and no longer overlap the formation light strip or the refueling probe door
@@ -12,8 +18,16 @@
 • Fixed C.K.W appearing for a moment after 8294SQ and then switching to another boss; C.K.W can now appear after 8294SQ
 • Fixed the HUD color setting not applying to the bomb impact point (CCIP) marker
 • Missiles and special weapons can no longer be fired inside the carrier safe zone (including hovering over the deck); the HUD shows WEAPONS HOLD while inside
-• Repair and refueling at the carrier resupply zone now fill gradually instead of instantly (about 30 s to full repair, 25 s to full fuel); the tanker drone still fills everything at once
+• Repair and refueling at the carrier resupply zone now fill gradually instead of instantly (about 15 s to full repair and full fuel); the tanker drone still fills everything at once
 • Fixed the rear seat HP display ignoring the pilot's hull upgrades and staying at 100% for a while after taking hits
+• Fixed LAUNCH sometimes giving an aircraft still in its previous state (lost HP and fuel, spent weapons). LAUNCH now always sends you out fully resupplied
+• Fixed Caliburn's ECM sites and ground units sometimes spawning partly inside city, village and port buildings
+• Fixed airfield runways, lighthouses and villages sometimes spawning buried under a nearby hillside
+
+<b>BALANCE</b>
+• CCAA, MMP and MSMC now reload in 18 s instead of 12 s
+• ADAM: blast damage now drops off more toward the edge of the radius (edge 50% → 25%)
+• 4AAM missiles turn harder (turn rate 50 → 90)
 
 <size=120%><b>2026-12-08</b></size>
 

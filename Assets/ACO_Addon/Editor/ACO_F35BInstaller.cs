@@ -58,9 +58,9 @@ public static class ACO_F35BInstaller
     private const string RailPrefix = "F35B_Rail";
     private const string LpPrefix = "F35B_LP_";   // F-35B 전용 발사 지점(무장 모형 아래 — 2026-11-28)
     // LGB(대형 레이저 유도 폭탄)도 문에 붙이기엔 커서 레일로(2026-11-28 사용자).
-    private static readonly HashSet<string> RailGroups = new HashSet<string> { "RGP", "RGPD", "TLP", "MMP", "MSMC", "Rocket", "LGB", "SCM", "LASM", "LAGM", "ADAM" };   // SCM · LASM · LAGM · ADAM — 2026-11-28 사용자 "큰 건 레일 형식이 낫겠다"(문짝에서 날개가 걸렸다)
+    private static readonly HashSet<string> RailGroups = new HashSet<string> { "RGP", "RGPD", "TLP", "TLPD", "GPOD", "MMP", "MSMC", "Rocket", "LGB", "SCM", "LASM", "LAGM", "ADAM" };   // SCM · LASM · LAGM · ADAM — 2026-11-28 사용자 "큰 건 레일 형식이 낫겠다"(문짝에서 날개가 걸렸다)
     // 내장 장비(기능은 그대로 · 겉으로만 안 보임: 무장창에 아무것도 없고 골라도 문이 안 열림 — 2026-11-27 사용자: ECM은 내장 설정)
-    private static readonly HashSet<string> BuiltInGroups = new HashSet<string> { "ECM" };
+    private static readonly HashSet<string> BuiltInGroups = new HashSet<string> { "ECM", "AEWS", "ESM" };   // ESM(6-472)도   // AEWS(6-471)도 내장 — 2026-12-10 사용자 "내장으로"
     private const float RailX = 0.85f, BayCeilingY = 1.86f, RailDeployTopY = 1.10f, RailMaxAngle = 70f;
     // 레일 모델 치수(Tools/aco_f35b_rail_model.py와 같은 값): 팔 기준 길이 · 천장 → 경첩 핀 · 무장 윗면 → 캐리어 핀 · 스웨이 브레이스 · 작동기 고정점 · 로드 눈 자리
     private const float RailL0 = 0.75f, RailPinDrop = 0.025f, RailPinUp = 0.025f, RailSwayX = 0.10f, RailSwayH = 0.05f;

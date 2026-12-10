@@ -216,7 +216,7 @@ public class ACO_DFUNC_SpecialEditor : Editor
     }
 
     /// HUD · MFD에 보일 무장 이름(대개 ID 그대로 — ID에 못 넣는 하이픈만 바꾼다).
-    public static string LabelText(string id) { return id == "RGPD" ? "RGP-D" : id; }
+    public static string LabelText(string id) { return id == "RGPD" ? "RGP-D" : id == "TLPD" ? "TLP-D" : id; }
 
     /// HUD · MFD 탄종 글자가 빠진 모듈 수(원본 글자가 있는 기체만 — 2026-11-26: 카탈로그 설치가 새 모듈의 글자 칸을 비워 두던 것).
     public static int CountMissingLabels(ACO_DFUNC_Special special)

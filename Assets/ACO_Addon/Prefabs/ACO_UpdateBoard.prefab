@@ -33,8 +33,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2290479221109571248}
-  - {fileID: 4391981343577665134}
+  - {fileID: 759149653423438544}
+  - {fileID: 3122557678361648942}
   m_Father: {fileID: 1828976918849829498}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -337,6 +337,216 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &1366156465501274549
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3122557678361648942}
+  - component: {fileID: 2819659131129405298}
+  - component: {fileID: 7284702490434639539}
+  m_Layer: 0
+  m_Name: Icon
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &3122557678361648942
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1366156465501274549}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7171056017964860246}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 70, y: 70}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &2819659131129405298
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1366156465501274549}
+  m_CullTransparentMesh: 1
+--- !u!114 &7284702490434639539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1366156465501274549}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.8, g: 1, b: 0.85, a: 0.95}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 89557907e6b540c408f9cf980df6e1aa, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!1 &2028938115876337583
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 759149653423438544}
+  - component: {fileID: 3655929861241017185}
+  - component: {fileID: 9051359686562822772}
+  m_Layer: 0
+  m_Name: Label
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &759149653423438544
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2028938115876337583}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7171056017964860246}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &3655929861241017185
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2028938115876337583}
+  m_CullTransparentMesh: 1
+--- !u!114 &9051359686562822772
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2028938115876337583}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: 
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 0d86b0a79cdf7f642bd0eb2f512bbb61, type: 2}
+  m_sharedMaterial: {fileID: -7288332935827949165, guid: 0d86b0a79cdf7f642bd0eb2f512bbb61,
+    type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 0, g: 1, b: 0, a: 0.95}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: 0
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 60
+  m_fontSizeBase: 60
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_enableWordWrapping: 0
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 1
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &2283643903086535441
 GameObject:
   m_ObjectHideFlags: 0
@@ -533,6 +743,8 @@ MonoBehaviour:
   - {fileID: 4900000, guid: bd3ef8d7b542a934389d5da682567129, type: 3}
   - {fileID: 4900000, guid: 89e7b603358b079459a2987a6cff2e03, type: 3}
   - {fileID: 4900000, guid: a774b3969b7071344a5f7facf9e4cc84, type: 3}
+  - {fileID: 4900000, guid: 7bbb5154c6e534d45b54aef39c9ff89e, type: 3}
+  - {fileID: 4900000, guid: dc11148a730c9a34fab83f90a09b04d0, type: 3}
   Loc: {fileID: 0}
   Body: {fileID: 168555086574341472}
   Scroll: {fileID: 5493595750948483488}
@@ -599,7 +811,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 7171056017964860246}
+  m_Father: {fileID: 6277139115614505584}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
@@ -634,7 +846,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 89557907e6b540c408f9cf980df6e1aa, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 77bcd8eff294b9c4980741ff46bbd814, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -798,7 +1010,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 7171056017964860246}
+  m_Father: {fileID: 6277139115614505584}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -936,8 +1148,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3669539461492972729}
-  - {fileID: 6378271080655254144}
+  - {fileID: 2290479221109571248}
+  - {fileID: 4391981343577665134}
   m_Father: {fileID: 1828976918849829498}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1201,141 +1413,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: -12}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &4891139043454793687
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 3669539461492972729}
-  - component: {fileID: 9132431744120483398}
-  - component: {fileID: 5755695772929097566}
-  m_Layer: 0
-  m_Name: Label
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &3669539461492972729
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4891139043454793687}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 6277139115614505584}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &9132431744120483398
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4891139043454793687}
-  m_CullTransparentMesh: 1
---- !u!114 &5755695772929097566
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4891139043454793687}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_text: 
-  m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0d86b0a79cdf7f642bd0eb2f512bbb61, type: 2}
-  m_sharedMaterial: {fileID: -7288332935827949165, guid: 0d86b0a79cdf7f642bd0eb2f512bbb61,
-    type: 2}
-  m_fontSharedMaterials: []
-  m_fontMaterial: {fileID: 0}
-  m_fontMaterials: []
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 0, g: 1, b: 0, a: 0.95}
-  m_enableVertexGradient: 0
-  m_colorMode: 3
-  m_fontColorGradient:
-    topLeft: {r: 1, g: 1, b: 1, a: 1}
-    topRight: {r: 1, g: 1, b: 1, a: 1}
-    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
-    bottomRight: {r: 1, g: 1, b: 1, a: 1}
-  m_fontColorGradientPreset: {fileID: 0}
-  m_spriteAsset: {fileID: 0}
-  m_tintAllSprites: 0
-  m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
-  m_overrideHtmlColors: 0
-  m_faceColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontSize: 60
-  m_fontSizeBase: 60
-  m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
-  m_fontStyle: 0
-  m_HorizontalAlignment: 2
-  m_VerticalAlignment: 512
-  m_textAlignment: 65535
-  m_characterSpacing: 0
-  m_wordSpacing: 0
-  m_lineSpacing: 0
-  m_lineSpacingMax: 0
-  m_paragraphSpacing: 0
-  m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
-  m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
-  m_linkedTextComponent: {fileID: 0}
-  parentLinkedComponent: {fileID: 0}
-  m_enableKerning: 1
-  m_enableExtraPadding: 0
-  checkPaddingRequired: 0
-  m_isRichText: 1
-  m_parseCtrlCharacters: 1
-  m_isOrthographic: 1
-  m_isCullingEnabled: 0
-  m_horizontalMapping: 0
-  m_verticalMapping: 0
-  m_uvLineOffset: 0
-  m_geometrySortingOrder: 0
-  m_IsTextObjectScaleStatic: 0
-  m_VertexBufferAutoSizeReduction: 0
-  m_useMaxVisibleDescender: 1
-  m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
-  m_isUsingLegacyAnimationComponent: 0
-  m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
-  m_baseMaterial: {fileID: 0}
-  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &4910233583598227652
 GameObject:
   m_ObjectHideFlags: 0
@@ -1746,20 +1823,497 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "<size=120%><b>2026-11-15</b></size>\n\n<b>COMBAT</b>\n\u2022 Fixed enemy
-    jets and ground units turning invisible and following you, or not taking damage
-    when hit\n    - Kills are now confirmed by the unit's owner, so every screen
-    shows the same result\n    - Targets shot down by another player may explode
-    a little later (about 0.3 s)\n\u2022 Fixed VIPs, bosses and aces sometimes not
-    showing 100% health right after spawning\n\u2022 Fixed wrong health bars on VIPs
-    and boss parts for players who joined late\n\u2022 Reduced damage being lost
-    when an enemy jet changes owner mid-fight\n\u2022 Fixed special weapons firing
-    together with the gun\n\n<b>CARRIER</b>\n\u2022 Fixed the catapult JBD (blast
-    deflector) staying raised\n\n<b>SOUND \xB7 HUD \xB7 TUTORIAL</b>\n\u2022 Fixed
-    the BGM sometimes going silent\n    - If a track fails to load, it moves to another
-    track and retries a little later\n\u2022 HUD settings: position now adjusts in
-    1 cm steps, and the defaults were tuned\n\u2022 The tutorial now explains the
-    afterburner (Desktop: T, VR: throttle fully forward)\n"
+  m_text: "<size=120%><b></b></size>\r\n\r\n<b>NEW</b>\r\n\u2022 Added \u7E41\u9AD4\u4E2D\u6587
+    (Traditional Chinese) and \u7B80\u4F53\u4E2D\u6587 (Simplified Chinese) to the
+    LANGUAGE setting. AUTO picks one when your VRChat language is Chinese (Traditional
+    for Taiwan and Hong Kong, Simplified otherwise)\r\n\u2022 Equipment auto-buy
+    in the shop EQUIPMENT tab: select an item and turn on [AUTO BUY] to rebuy it
+    automatically after every mission\r\n\u2022 An ACO SUPPLY vending machine now
+    stands in the corridor. Buy a drink with CR (beer, energy drink or soda) and
+    drink it, or press the red button to support ACO; supporters get the exclusive
+    title \"Guardian Angel\", free drinks and a place on the machine's supporter
+    list (no effect on gameplay)\r\n\u2022 New prestige \u26053 reward: TLP-D (Dual
+    Tactical Laser Pod). Both pods fire a beam at once, and each beam can track a
+    different enemy near your nose. It carries 1.5x the charges of the TLP\r\n\u2022
+    New shop weapon: GPOD gun pods (30,000 CR). The pods on both pylons fire the
+    same rounds together with your nose gun. Gun upgrades apply, and they share the
+    gun's ammo\r\n\u2022 New prestige \u26054 reward: AEWS (Advanced Electronic Warfare
+    System). It jams like the ECM pod, and while it is on, friendly players within
+    5 km ignore enemy jamming, get better missile guidance and reload twice as fast\r\n\u2022
+    New shop item: ESM (Electronic Support Pod, 15,000 CR). It does not jam, but
+    while it is on, friendly players within 5 km ignore enemy jamming, get better
+    missile guidance and reload twice as fast\r\n\r\n<b>IMPROVEMENTS</b>\r\n\u2022
+    The F-14 nose hull number and kill marks are slightly smaller and no longer overlap
+    the formation light strip or the refueling probe door\r\n\r\n<b>FIXES</b>\r\n\u2022
+    Fixed the F-14 tail (ventral fin) hull number not showing in the hangar customization
+    preview\r\n\u2022 Fixed the engine RPM bars not showing on the F-14 cockpit panel\r\n\u2022
+    Fixed C.K.W appearing for a moment after 8294SQ and then switching to another
+    boss; C.K.W can now appear after 8294SQ\r\n\u2022 Fixed the HUD color setting
+    not applying to the bomb impact point (CCIP) marker\r\n\u2022 Missiles and special
+    weapons can no longer be fired inside the carrier safe zone (including hovering
+    over the deck); the HUD shows WEAPONS HOLD while inside\r\n\u2022 Repair and
+    refueling at the carrier resupply zone now fill gradually instead of instantly
+    (about 30 s to full repair, 25 s to full fuel); the tanker drone still fills
+    everything at once\r\n\u2022 Fixed the rear seat HP display ignoring the pilot's
+    hull upgrades and staying at 100% for a while after taking hits\r\n\r\n<b>BALANCE</b>\r\n\u2022
+    CCAA now reloads in 16 s instead of 12 s, and MMP and MSMC in 18 s instead of
+    12 s\r\n\u2022 ADAM: blast damage now drops off more toward the edge of the radius
+    (edge 50% \u2192 25%)\r\n\u2022 4AAM missiles turn harder (turn rate 50 \u2192
+    90)\r\n\r\n<size=120%><b>2026-12-08</b></size>\r\n\r\n<b>IMPROVEMENTS</b>\r\n\u2022
+    The F-14 cockpit panel now shows engine RPM (left tape) and fuel (right screen)\r\n\u2022
+    The F-14 cockpit MFD control displays and map are now centered on their screens\r\n\u2022
+    In the F-14 rear seat (RIO), enemies with Phoenix missiles homing on them now
+    show how many are inbound (PHX\xD7N)\r\n\u2022 The F-14 Phoenix no longer surges
+    at the end; it now speeds up steadily after launch to a top speed of 2,000 m/s\r\n\u2022
+    During Phoenix midcourse guidance, a target that leaves the guidance circle is
+    no longer lost for the first 2 seconds\r\n\u2022 The F-14 back-seat radar scope
+    can now zoom \xD74/\xD78 around the cursor with the right stick (E/Q on desktop);
+    while zoomed, that spot stays on screen as you fly\r\n\u2022 The F-14 back-seat
+    radar scope now draws a line from each guided Phoenix to its target (dashed in
+    midcourse, solid when ACTIVE)\r\n\u2022 The F-14 back-seat radar scope's Phoenix
+    time-to-impact (TTI) is now more accurate\r\n\r\n<b>FIXES</b>\r\n\u2022 Fixed
+    the Lance's half-health core lines playing the wrong voice clips\r\n\r\n<size=120%><b>2026-12-07</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    In the 5th phase, a giant weapon dragged down from orbit descends toward a city\r\n\u2022
+    New aircraft F-14 in the aircraft tab: two-seater with swing wings, and its Phoenix
+    missiles drop clear before igniting\r\n\u2022 The F-14 supports paint, decals
+    and markings (callsign, hull number, kill marks, roundels), and the hangar F-14
+    preview shows the weapon you select\r\n\u2022 The F-14 rear seat (RIO) can pick
+    enemies with a cursor on a long-range radar screen and fire Phoenix missiles
+    from up to 30 km \u2014 keep the target within 45\xB0 of the nose to guide them
+    in for a final dash nothing can dodge\r\n\r\n<b>IMPROVEMENTS</b>\r\n\u2022 Press
+    ? next to the F/A-18F and F-14 back-seat traits on the LOADOUT panel's aircraft
+    tab to see back-seat controls\r\n\u2022 In the F/A-18F back seat, press the left
+    trigger (F on desktop) to switch the lock to the nearest other enemy to the aim
+    point\r\n\u2022 Fire and smoke from destroyed boss parts now look like real smoke
+    and flames instead of round dots\r\n\u2022 The carrier interior, hangar and deck
+    crew are no longer drawn from far away, so frame rates are steadier when looking
+    at the carrier, especially in VR\r\n\u2022 Enemy SAM, ship and boss VLS missiles
+    now fly for a shorter time, so you can outrun them by turning away at the edge
+    of their range\r\n\u2022 Fixed the F-35B tail hull number floating off when the
+    rudder moved\r\n\u2022 Fixed the F-35B appearing with its gear folded and lowering
+    slowly when you relaunch with the gear up\r\n\u2022 Fixed thunder from nearby
+    lightning sometimes being silent under the red sky\r\n\u2022 Fixed players who
+    joined after the sky turned red not seeing the red sky\r\n\r\n<b>BALANCE</b>\r\n\u2022
+    SCM submunition damage raised from 80 to 110 per bomblet\r\n\u2022 Enemy fighters
+    and bosses dodge missiles with flares less often (aces less than bosses), and
+    regular enemy fighters now carry 4 flare salvos\r\n\u2022 UGB: blast damage now
+    fades to zero at the edge of the radius, and its ammo is cut from 24 to 20\r\n\u2022
+    MMP damage raised from 60 to 120 per missile and MSMC from 120 to 225, and both
+    reload in 12 s instead of 15 s\r\n\u2022 MMP and MSMC missiles straighten out
+    earlier on their final approach\r\n\u2022 HYDRA's L-APS now takes longer to recover
+    after intercepting a missile\r\n\u2022 F/A-18F back-seat missiles now keep chasing
+    targets outside the lock angle for 2 seconds after launch instead of 1\r\n\r\n<size=120%><b>2026-12-05</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    A new boss ace appears in the 5th phase, bringing a red sky with it\r\n\r\n<b>IMPROVEMENTS</b>\r\n\u2022
+    Explosion debris now flies as tumbling rock chunks instead of flat squares\r\n\u2022
+    Fixed enemy fighters circling over the carrier instead of chasing players\r\n\u2022
+    Fixed boss aces sometimes counting as shot down the moment they appeared after
+    the instance master changed\r\n\u2022 Fixed LUNA's drones sometimes not appearing
+    for some players\r\n\u2022 Fixed HYDRA wing launchers and submarine turrets sometimes
+    staying destroyed on some screens\r\n\u2022 The spectator camera no longer follows
+    missed missiles for a long time\r\n\u2022 Fixed the F-35B wing hull number floating
+    when the flaps were lowered\r\n\u2022 The spectator camera now follows falling
+    bombs from behind\r\n\r\n<size=120%><b>2026-12-03</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    A new ace squadron, 8294SQ, now joins you as friendly reinforcements in phases
+    3 and 4\r\n\u2022 Added 4 new boss titles\r\n\u2022 Inside enemy ECM (jamming)
+    range, a faint noise now appears on the HUD, target markers shake slightly and
+    radar blips flicker now and then. It gets stronger the closer you are to the
+    jammer, and the jamming warning tone gets louder. You can turn it off with \"ECM
+    NOISE\" under Flight HUD in the settings panel\r\n\u2022 In the F/A-18F, the
+    pilot and the rear seat can now see what each other is locking. Targets your
+    crewmate is trying to lock get an orange frame with a PLT/WSO tag, and the frame
+    stops blinking once locked\r\n\u2022 Snow has been added to the weather. On snowy
+    days the ground, forests and the roofs of cities and villages are covered in
+    white, and the sea turns a colder color\r\n\u2022 The carrier's angled deck now
+    has landing lights. Even in fog, rain or snow you can see the deck's direction
+    and end by its lights, and the long range line-up light (LRLS) at the stern flashes
+    red or green depending on which way you are off the centerline (amber when on
+    it)\r\n\u2022 The carrier's LSO platform and bridge now have radio zones. Just
+    like the CIC, stand there to talk and listen over the radio\r\n\r\n<b>BOSSES</b>\r\n\u2022
+    Made the submarine boss (LEVIATHAN) tougher\r\n\r\n<b>IMPROVEMENTS</b>\r\n\u2022
+    Fixed building windows not lighting up on rainy, stormy and snowy days\r\n\u2022
+    Fixed the carrier landing guidance (ICLS) approach axis being about 1\xB0 off
+    from the angled deck line painted on the deck\r\n\u2022 Rain and snow now disappear
+    immediately when you climb above the rain cloud deck or respawn/teleport indoors\r\n\u2022
+    Fixed text on the F/A-18F rear cockpit screens constantly growing and shrinking\r\n\u2022
+    Fog no longer thickens well before you enter the rain cloud deck or the low fog
+    layer. It now starts thickening only 10 m outside the layer and becomes full
+    in-layer fog the moment you enter\r\n\u2022 In multiplayer, prevented desyncs
+    that could make already-destroyed enemies seem unkillable or immune to damage\r\n\u2022
+    Fixed PSM (post-stall maneuvering) not working properly on the F-35B at Maneuverability
+    upgrade level 8 and above. The high-alpha thrust vectoring from the upgrade now
+    applies in normal flight just like on the E/F (handling at level 7 and below
+    is unchanged)\r\n\u2022 Reduced the big momentary stutter when many enemies start
+    firing missiles at once or a new enemy flight appears. Enemy missiles are now
+    prepared ahead of time, a few at a time\r\n\u2022 Target markers now do even
+    less work, so frame rates during missions are steadier\r\n\u2022 Reduced cases
+    where the BGM stopped and never came back. If a track fails to load or playback
+    stalls, it moves on to the next track, and the BGM no longer cuts out when there
+    are many sound effects. Added a \"RELOAD\" button to the BGM panel\r\n\u2022
+    Lowered the engine sound of NPC fighters\r\n\u2022 The flight HUD pitch ladder
+    now matches real angles. The 0\xB0 line sits on the actual horizon, with a rung
+    every 5\xB0\r\n\u2022 The flight HUD now always shows angle of attack (AOA),
+    even with the landing gear up\r\n\u2022 Fixed the F/A-18 cockpit control stick
+    moving the opposite way to your pitch input\r\n\u2022 Buffed the Multi-purpose
+    Saturation Missile Canister (MSMC): damage per missile 100 \u2192 120, proximity
+    fuse 8 m \u2192 15 m, blast radius 8 m \u2192 20 m. The missiles now reach top
+    speed almost immediately after ignition\r\n\u2022 The flight HUD now does less
+    work, so frame rates in flight are steadier\r\n\u2022 Fixed the F-35B landing
+    gear appearing retracted after re-sortieing or respawning with the gear up\r\n\r\n<size=120%><b>2026-12-01</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    Added a new special weapon as the Prestige \u26052 reward: the Multi-purpose
+    Saturation Missile Canister (MSMC). An upgraded Micro-Missile Pod, it locks up
+    to 8 air or ground targets and splits 16 missiles between them, with heavier
+    warheads (100 damage each), a longer lock range (5 km) and 1.5x the ammo (96
+    missiles), launching from forward and 45\xB0 downward cells. Fits every aircraft.
+    It cannot be bought - it unlocks at Prestige \u26052\r\n\r\n<b>IMPROVEMENTS</b>\r\n\u2022
+    Changed the enemy flare rules\r\n    - Enemies deploy flares 0.5 seconds after
+    they notice an incoming missile. Close-range shots and very fast missiles (such
+    as LAAM and HVAA) can hit before the flare\r\n    - Missiles arriving almost
+    together (within 0.5 seconds) get a single flare check. In exchange, flare chances
+    were raised across the board (regular enemy fighters: Rookie 10% / Veteran 44%
+    / Ace 75%)\r\n    - While a flare is active (2.5 seconds), every missile chasing
+    that enemy misses. Timing your shots so they arrive after the flare burns out
+    works well\r\n    - Attackers now carry 6 flares instead of 2\r\n  \u2192 Before,
+    enemies flared the instant a missile came within range, so even point-blank shots
+    were blocked, and firing more missiles at once actually made flares more likely\r\n\u2022
+    MMP and MSMC missiles now leave along their cell axis instead of dropping out
+    nose-forward, then turn toward the target before igniting. The pre-ignition time
+    is longer so they can turn to any target within the lock cone\r\n\u2022 Missile
+    smoke trails no longer look choppy when seen from near the missile. New smoke
+    now fades in from transparent, and the smoke is brighter so it stands out better
+    in overcast weather\r\n\u2022 Target markers and other players' name tags now
+    do much less work, so frame rates on deck and in flight are steadier (name tags
+    redraw only when something changes)\r\n\u2022 Reduced frame drops during missions.
+    Lighter work when many NPC fighters, AA guns, SAMs and escort units are active,
+    and work that used to run all at once every 0.5 or 1 second is now spread over
+    frames, so the periodic stutter is reduced\r\n\u2022 Reduced the load when many
+    missiles are in the air. Other players' and NPC missiles far from you are updated
+    less often (your own missiles and missiles aimed at you are unchanged)\r\n\u2022
+    Made missile smoke and explosion effects lighter\r\n\u2022 Made target markers,
+    the radar and missile lock-on search lighter\r\n\u2022 Hangar panels (shop, loadout,
+    paint and more) no longer redraw while you fly, and update as soon as you come
+    back\r\n\u2022 Fixed the F-35B refueling probe not extending during aerial refueling,
+    with the hose connecting to the wrong spot\r\n\u2022 The F-35B support-strike
+    aiming laser now comes from the EOTS under the nose (it used to come from an
+    invisible pod position)\r\n\u2022 Fixed a shot-down F-35B staying intact, and
+    E weapons floating where the wreck was\r\n\u2022 Fixed some enemy fighters not
+    coming to the zone in Breaking Point\r\n\u2022 Fixed a decal adjustment not being
+    saved when you switched the preview aircraft right after moving a slider in the
+    Decal Studio\r\n\u2022 Made target markers, the tactical map and kill checks
+    lighter in missions with many ships and ground units (looking up a unit's state
+    now takes up to 1/20 of the time)\r\n\r\n<size=120%><b>2026-11-29 Hotfix</b></size>\r\n\r\n<b>FIXES</b>\r\n\u2022
+    Fixed F-35B gun rounds being blocked by the aircraft itself in flight. Rounds
+    now clear the aircraft on other players' screens too\r\n\u2022 Fixed some faces
+    of the F-35B weapon bay swing rail parts being flipped and showing as holes or
+    black faces\r\n\u2022 Fixed the top of the F-35B swing rails poking out toward
+    the intakes. Weapon positions and sizes are unchanged\r\n\u2022 Fixed weapons
+    on the F-35B swing rails floating away from the rail and its clamps\r\n\u2022
+    Fixed the size slider on the decal gun panel not being grabbable\r\n\r\n<size=120%><b>2026-11-29</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    Added a new aircraft, the F-35B. It has about the same top speed as the F/A-18E
+    with better acceleration and maneuverability, but armor x0.85. Special weapons
+    come out of the fuselage weapon bays, and paint, hull numbers, kill marks and
+    decals all work on it\r\n\u2022 Slow the F-35B down with the landing gear down
+    and it switches to low-speed mode (STOVL) for hovering and vertical takeoff and
+    landing; speed up and it returns to normal flight. To see how it works, press
+    the ? next to \"VTOL\" on the F-35B card in [AIRCRAFT]\r\n\u2022 The F-35B can
+    be bought for 1,000,000 CR from prestige \u26051. Prestiging resets your upgrades,
+    but a purchased F-35B stays yours\r\n\u2022 The loadout panel now has [UPGRADES]
+    and [AIRCRAFT] tabs at the top right. In [AIRCRAFT] you can compare the F/A-18E,
+    F/A-18F and F-35B by silhouette, performance graph (speed, acceleration, maneuver,
+    armor) and traits, then pick or buy one\r\n\u2022 You can pick an aircraft before
+    joining the roster. It is saved as your preferred aircraft, and your slot switches
+    to it when you join\r\n\u2022 Changing aircraft has moved to the [AIRCRAFT] tab
+    of the loadout panel. You can no longer switch aircraft on the roster card\r\n\u2022
+    Picking up the decal gun now shows a small panel above it. It stays after you
+    put the gun down and goes away when you press [RESET GUN]. Use the size, rotate,
+    left/right and up/down sliders to fine-tune a placed decal right away, and switch
+    between decal 1 / 2 or toggle the mirror from there too\r\n\u2022 Mirror no longer
+    uses the decal 2 slot. Turn on [MIRROR] for a decal and the same decal also appears
+    at the matching spot on the other side of the aircraft, so with both decals mirrored
+    you can show up to 4\r\n\u2022 Changed how prestige levels are shown. Nameplates,
+    the high score board and the pilot record show a star, a Roman numeral, a hyphen
+    and the level (e.g. \u2605II-148)\r\n\r\n<b>BALANCE</b>\r\n\u2022 F/A-18F: armor
+    x1.2, slightly lower thrust and maneuverability (the price of rear-seat weapons)\r\n\r\n<b>FIXES</b>\r\n\u2022
+    Fewer false shoot-downs: leaving the cockpit outside a safe zone now counts once,
+    only when that aircraft is actually destroyed or recalled. If the seat lets go
+    for a moment and you get back into the same aircraft, it no longer counts\r\n\u2022
+    Fixed the prestige mark overlapping the level and score on the high score board\r\n\u2022
+    Fixed the MFD special weapon slot showing \"N/A\" under the weapon name\r\n\r\n<size=120%><b>2026-11-26</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    Added 200 aircraft paint schemes. Pick a paint you own in the [PAINT] tab of
+    the Aircraft Studio and equip it; other players see it too. Pylons and armor
+    plates follow the aircraft's pattern\r\n\u2022 A supply crate now sits next to
+    the Aircraft Studio in the hangar. Spend credits to draw a paint (Common, Rare,
+    Legendary), and everyone in the room watches the crate open together. Duplicates
+    earn mileage, which you can exchange for the paint you want\r\n\u2022 Added a
+    [MARKINGS] tab to the Aircraft Studio. Turn the hull number (nose, flaps, fin
+    tip), roundels (fuselage, wings, tail), callsign and kill marks on or off by
+    position, and choose colors for the hull number, callsign and kill marks\r\n\u2022
+    Added Prestige \u26051. Max out every upgrade and the Prestige button at the
+    top of the hangar lights up. Prestiging resets all upgrade levels to 0 (credits,
+    purchased weapons, paints and titles stay), and a \u2605 appears on your nameplate
+    and pilot record\r\n\u2022 The \u26051 reward unlocks the prestige-only special
+    weapon RGP-D (Dual Rail Gun Pod). Two rail guns, one on each wing, fire in turn.
+    It cannot be bought\r\n\r\n<b>FIXES</b>\r\n\u2022 Fixed decals breaking into
+    blank white plates, and memory use growing, after changing decal images many
+    times\r\n\u2022 Fixed letters being typed into the input fields when walking
+    with WASD on desktop after entering a TAC name\r\n\r\n<size=120%><b>2026-11-24</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    New boss HYDRA appears in phases 4 and 5\r\n\u2022 Added a new special weapon,
+    the TLP (Tactical Laser Pod, 50,000). It fires a beam straight ahead of the nose\r\n\u2022
+    The F/A-18F back seat can now fire missiles\r\n\u2022 Riding in the F/A-18F back
+    seat now earns 50% of the mission reward (no shoot-down penalty), and kills and
+    mission records count too\r\n\u2022 Added 8 back-seat titles to the pilot record
+    board and split it into [GENERAL] and [BOSS] title tabs\r\n\u2022 Added an F/A-18F
+    back seat page to the tutorial (6 / 10)\r\n\r\n<b>FIXES</b>\r\n\u2022 Fixed a
+    stray smoke streak when cruise missiles or the ICBM were fired again\r\n\u2022
+    Fixed some functions not being selectable when a late joiner got into an aircraft
+    someone else had flown\r\n\r\n<size=120%><b>2026-11-22</b></size>\r\n\r\n<b>NEW</b>\r\n\u2022
+    Added a transparent mirror on the door wall of the crew quarters. It shows only
+    players and lets the wall behind show through; use the buttons to turn it on
+    or off and set the opacity in 20% steps (local). It turns off automatically when
+    you leave the room\r\n\u2022 Weapon details in the hangar and briefing room now
+    show stats: damage, blast, ammo, reload / lock range or max range, guidance /
+    projectile top speed and acceleration (drop speed limit for bombs) / whether
+    CIWS can intercept it and whether flares or smoke can fool it. ECM shows jam
+    range, active time and recharge time. Values include your upgrades, and upgraded
+    values are shown in gold\r\n\u2022 The tutorial now explains pilot levels and
+    the pilot record on page 4, and the ship map on page 9 lists the pilot record
+    in the crew quarters\r\n\r\n<b>FIXES</b>\r\n\u2022 Fixed the ballistic missile
+    impact countdown radio calls (one minute, thirty seconds, impact) continuing
+    after BORDERLESS was shot down and the phase was cleared\r\n\u2022 Fixed SCORE
+    ATTACK running out of enemies before the quota was reached. When the enemies
+    left are worth less than the remaining points, more ground units (or fighters
+    if none are free) now arrive at the hunting ground every 10 seconds\r\n\u2022
+    Fixed the ARCHANGEL CIWS shooting down missiles coming from the far side of the
+    hull. Each CIWS now only covers the side it is mounted on\r\n\u2022 Fixed HUD
+    text no longer updating after a player whose name uses characters not seen before
+    (such as Japanese) joined. Friendly and enemy markers showed other units' names,
+    and the score, time and objective counts (such as ECM vehicles) froze\r\n\r\n<b>BALANCE</b>\r\nThe
+    UGB alone could easily handle most ground targets, which left the other air-to-ground
+    weapons without a job, and strong enemy CIWS made air-to-ground missiles something
+    players avoided. We made the following changes so each weapon has a role\r\n\u2022
+    Unguided (UGB) and laser-guided (LGB) bombs now inherit at most Mach 1.5 of your
+    aircraft's speed and have more drag. Even when released at very high speed they
+    travel about 5 km at most, and drops from high altitude take a long time to fall
+    (bombs burst in the air after 60 seconds). Bombs released in a continuous dive
+    no longer all land on one spot at once\r\n  \u2192 You could safely drop from
+    outside enemy AA range at high speed, or pile a dive release onto one spot and
+    finish even a boss in an instant. Accurate bombing now means flying in low and
+    taking the risk\r\n\u2022 The CCIP pipper only appears where the bomb will actually
+    land (not when you are too high). LGB lock range is now 4 km (was 5 km) to match
+    how far the bomb can travel\r\n\u2022 After shooting down a missile, enemy ship
+    and turret CIWS now rest for 12 seconds (was 5.5)\r\n  \u2192 CIWS stopped missiles
+    too well, so air-to-ground missiles were avoided against ships, which have high
+    health and take several attacks. The first salvo is still stopped, but follow-up
+    shots now get through\r\n\u2022 Tanks and bunkers now take half damage from blasts
+    that do not hit them directly and go off more than 20 m away\r\n  \u2192 Two
+    upgraded UGBs wiped out a whole tank platoon, so precision weapons had no use.
+    Armored targets now need direct hits or precision weapons (LGB, 4AGM), while
+    soft targets such as AA guns and SAMs can still be cleared with bombs as before\r\n\r\n<size=120%><b>2026-11-21</b></size>\r\n\r\n<b>NEW:
+    PILOT LEVEL AND TITLES</b>\r\n\u2022 Your pilot level is the total of your upgrade
+    steps. It shows on the high score board and a tag above your head for other players\r\n\u2022
+    The tag above your head shows your title, level and callsign. It is visible within
+    25 m, hides while you sit in an aircraft, and can be turned off with PILOT TAGS
+    under General in settings\r\n\u2022 Added a pilot record board on the crew room
+    lockers (next to the update notes): see your clears, five-phase clears, kills,
+    flight time and CIC records\r\n\u2022 Earn 78 titles from your records. Max out
+    an upgrade category for specialty titles like Fighter, Attack and Bomber Pilot,
+    and every named ace and giant boss has Hunter, Conqueror, Executioner and Strike
+    Team titles, and bosses you have not met yet stay hidden\r\n\u2022 Drag the board's
+    list to browse and tap an earned title to wear it (tap again to remove). Your
+    title shows on your pilot tag with an icon whose color marks its tier\r\n\r\n<b>NEW:
+    F/A-18F TWO-SEATER</b>\r\n\u2022 Use the aircraft button under the icon on your
+    briefing room roster card to switch your slot between the single-seat F/A-18E
+    and the two-seat F/A-18F. Weapons, upgrades and decals stay the same. The type
+    is locked during the launch countdown\r\n\u2022 Once an F/A-18F has launched,
+    players who are not on the roster can tap its card to ride in the back seat,
+    even in flight. Roster pilots can't ride in another aircraft, and you can't join
+    the roster while sitting in a back seat\r\n\u2022 Back-seat displays: tactical
+    map with legend in the center, RWR (missile and lock directions) on the left,
+    mission status on the right, flight data (speed, altitude, climb rate, heading)
+    on top and pilot info at the lower left. Only the back-seat rider sees them\r\n\u2022
+    Leaving the back seat in the air or away from the carrier returns you to the
+    briefing room. The back-seat passenger is also returned to the briefing room
+    when the aircraft type changes or the aircraft is recovered or destroyed\r\n\u2022
+    Damage is applied once per hit, judged by the pilot, even with two aboard\r\n\r\n<b>BRIEFING
+    AND HANGAR</b>\r\n\u2022 Roster cards are cleaned up: the callsign shows next
+    to the slot number, pilot, status and loadout are left-aligned, and a launched
+    F shows who is in the back seat\r\n\u2022 The hangar panel sortie roster shows
+    callsigns and nicknames\r\n\u2022 In the shop's airframe tab you can now lower
+    the applied level of engine and mobility one step at a time (\u2212, +, MAX left
+    of the buy button). Your purchased upgrades and pilot level stay the same, and
+    the change applies from your next boarding. Use it if the aircraft feels too
+    twitchy\r\n\u2022 The spectator camera and CIC goggles show each slot's current
+    aircraft type (F/A-18E or F/A-18F)\r\n\u2022 The decal studio has an F/A-18E
+    / F/A-18F button at the right end of the tab row to switch the preview aircraft
+    (preview only, your sortie aircraft type is set on the roster card)\r\n\r\n<b>CIC</b>\r\n\u2022
+    Friendly aircraft labels on the CIC table map and the goggle view buttons now
+    show callsigns (TAC names)\r\n\r\n<b>BOSSES</b>\r\n\u2022 Renamed the flying
+    fortress and twin aces missions (FLYING FORTRESS - ARCHANGEL, ACES - TWINS)\r\n\r\n<b>FIXES</b>\r\n\u2022
+    Fixed bosses and aces sometimes being treated as shot down the moment they appeared
+    (a shot-down radio call on arrival, LUNA not deploying her UAVs, or the phase
+    getting stuck)\r\n\u2022 Fixed freshly spawned targets sometimes counting as
+    destroyed, which could end a phase early or fail escort and fleet battles right
+    away\r\n\u2022 Fixed ship parts destroyed by the ship sinking still giving score\r\n\u2022
+    Fixed tank shells dealing extra damage once for every player who could see them\r\n\u2022
+    Fixed the back seat turning on during play on single-seat aircraft, letting players
+    sit in it\r\n\u2022 Fixed the side consoles and canopy disappearing when turning
+    your head in the F/A-18F back seat\r\n\r\n<size=120%><b>2026-11-20</b></size>\r\n\r\n<b>NEW
+    BOSS: CALIBURN</b>\r\n\u2022 Added a new boss phase, \"Caliburn\": a colossal
+    optical weapon tower that rules the sky with lasers\r\n\r\n<b>NEW MISSION: BREAKING
+    POINT</b>\r\n\u2022 Added a new mission, \"Breaking Point\": a large-scale air
+    battle where enemy flights keep pouring into the engagement zone. Shoot down
+    enough of them with your two wingmen and the enemy air wing breaks and retreats\r\n\u2022
+    The engagement zone is shown as a ZONE marker on the HUD and a white ring on
+    the HUD radar and cockpit map\r\n\r\n<b>ENEMY ECM</b>\r\n\u2022 Added enemy jammers:
+    within 4 km, missile lock builds at half speed and the HUD shows JAMMED with
+    a static sound. Jammer zones appear as yellow rings on the HUD radar and cockpit
+    map\r\n\r\n<b>BOSSES</b>\r\n\u2022 The fleet battle, flying fortress, land dreadnought,
+    Lance battery and submarine no longer extend the mission time limit (you fight
+    within each phase's base time). BORDERLESS and LUNA are unchanged\r\n\u2022 Rebalanced
+    the flying fortress and the submarine\r\n\u2022 Boss progress now counts destroyed
+    parts for every boss (the flying fortress and Lance battery AA, engine and cooler
+    counts now go up from 0)\r\n\u2022 Relaxed the flat-ground check for the Lance
+    battery so it appears more often, and extended its foundation deep into the ground
+    so it never floats or gets buried. The foundation sides are now smoothly shaded\r\n\u2022
+    Lock-on progress no longer carries over between Lance battery parts (each part
+    locks from scratch)\r\n\u2022 Fixed some radio lines (half health, destroyed,
+    etc.) not playing the second time you meet a boss in the same instance\r\n\u2022
+    Fixed boss air defenses repairing instantly or never repairing after the instance
+    owner changed\r\n\r\n<b>CIC</b>\r\n\u2022 The CIC table map is now marked with
+    the VRChat laser pointer. Pressing a tool panel button no longer marks the map
+    at the same time, and the mark lands exactly where the laser points\r\n\r\n<b>OTHER</b>\r\n\u2022
+    Fixed jumping not working in the world\r\n\u2022 Fixed the water spray not appearing
+    when flying low over the sea. It now starts below 50 m\r\n\u2022 Fixed your own
+    aircraft disappearing from the cockpit map when there are many contacts\r\n\u2022
+    Fixed the defensive guns of downed bombers continuing to fire\r\n\u2022 Fixed
+    two-seat aircraft taking double damage from the Lance battery and mini railguns\r\n\u2022
+    Enlarged the wingmen (support call) pool\r\n\r\n<size=120%><b>2026-11-19</b></size>\r\n\r\n<b>RANK
+    \xB7 REWARDS</b>\r\n\u2022 The clear rank is now based on how many times the
+    team was shot down: 0 S, 1-2 A, 3-4 B, 5+ C (score no longer affects the rank)\r\n\u2022
+    Clearing with rank S gives 20% more credits\r\n\u2022 Added a DEATHS column to
+    the pilot list on the operation log board\r\n\r\n<b>MISSIONS</b>\r\n\u2022 Unified
+    phase names and objective texts (the ace squadron name is now shown); the escort,
+    convoy and intercept start banners now show the objective too\r\n\u2022 Cleaned
+    up vehicle markers in the urban strike: identified civilians use the same sky
+    blue as friendlies, unidentified vehicles are dark yellow, and only targets (TGT)
+    show a tag\r\n\u2022 Tank groups now spread out about 150 m apart in a staggered
+    formation instead of lining up close together\r\n\u2022 Doubled the score attack
+    quota (3,000 points) and enlarged the hunting ground to 14 ground units and 4
+    fighters\r\n\u2022 Fixed landing craft in amphibious assaults stopping on open
+    water instead of land and counting as a success\r\n\u2022 Fixed escort missions
+    sometimes ending in the open sea at the edge of the map\r\n\r\n<b>HUD \xB7 SETTINGS</b>\r\n\u2022
+    Added HUD SHADE: darkens the area behind the flight HUD like sunglasses so it
+    stays readable over white fog and clouds (size S, L, XL or full screen; darkness
+    in 10% steps)\r\n\u2022 Added GUN PIPPER SIZE (x0.2-x2.0)\r\n\u2022 Regrouped
+    the settings panel by type (flight HUD and aiming / head-following panels / radar
+    and general)\r\n\u2022 Fixed the AOA readout jumping around while stopped\r\n\u2022
+    The settings panel now previews only the HUD you are adjusting (the crosshair
+    no longer overlaps the flight HUD preview)\r\n\u2022 The flight path marker now
+    sticks to the edge of the HUD and blinks when it leaves the view, keeping its
+    direction. It no longer jumps to the center when sliding sideways or backward\r\n\u2022
+    Changing the gun pipper size no longer changes its line thickness\r\n\u2022 Fixed
+    the crosshair preview not showing while adjusting it on the settings panel inside
+    the ship\r\n\u2022 The full-screen HUD shade now covers every direction, not
+    just the front\r\n\r\n<b>CIC</b>\r\n\u2022 The briefing room wall map and the
+    tactical table now show the same grid as the operation log coordinates (A-J,
+    1-10)\r\n\u2022 Friendly escort units on the tactical table now use the same
+    tags as the HUD markers (VIP, CVY, LCAC, CG, FFG, HEL, LHD)\r\n\u2022 Cruise
+    missile launches no longer play an explosion sound. The launch now plays just
+    the VLS sound, a little quieter\r\n\u2022 Cruise missiles now use a Tomahawk-style
+    model, so they no longer look like the enemy submarine missiles\r\n\u2022 The
+    CIC tool panel now sits on the table rim instead of floating just off it\r\n\u2022
+    The CIC table map now has north toward the briefing room, and the grid labels
+    lie fixed on the table (readable from the tool panel side)\r\n\u2022 Fixed the
+    table grid showing through the CIC tool panel\r\n\u2022 The CIC table grid now
+    lies at sea level and no longer shows through walls. Islands are drawn as semi-transparent
+    hex tops (hologram style), so the grid shows faintly beneath them\r\n\r\n<b>OTHER</b>\r\n\u2022
+    Fixed controls reversing when the aircraft slid backwards during high-AoA maneuvers
+    (PSM)\r\n\u2022 Renamed tutorial page 3 to \"How to Fly\" and added the gear
+    (G), flaps (F) and brake (B) keys to it\r\n\u2022 Painted lane markings on the
+    tunnel roads (double yellow center line, four lanes each way, solid edge lines)
+    and smoothed the tunnel ceiling arch with lining joints and stains\r\n\u2022
+    The submarine's cruise missiles (SLCM) now use a Kh-35 model\r\n\r\n<size=120%><b>2026-11-18</b></size>\r\n\r\n<b>MISSIONS</b>\r\n\u2022
+    Urban Strike: vehicle identification range increased from 200 m to 300 m. The
+    recon UAV identifies vehicles within 700 m below it\r\n\r\n<b>CIC</b>\r\n\u2022
+    New CIC tools: during an operation, point at the map on the CIC tactical table
+    and pull the trigger (click) to mark a spot with a light beam. Then pick a tool
+    on the panel beside the table\r\n\u2022 Waypoint: the marked coordinates show
+    on every pilot's HUD for 30 seconds\r\n\u2022 Recon UAV: circles level above
+    the marked coordinates and identifies vehicles below it in Urban Strike. It can't
+    be shot down\r\n\u2022 Wingmen: two friendly AI fighters patrol the area around
+    the marked coordinates. Kills count for whoever called them\r\n\u2022 Cruise
+    missiles: the friendly cruiser fires 4 cruise missiles around the marked coordinates
+    (cooldown shared by everyone). Each is weak but they spread out, and enemy air
+    defenses aim at the missiles first, so they shoot less at pilots meanwhile. Enemy
+    air defenses can shoot them down\r\n\u2022 Cruise missiles in flight show as
+    LACM on pilot HUDs and as blue dots on the CIC table. When they finish, the panel
+    shows how many hit and how many were shot down\r\n\u2022 Wingmen and cruise missiles
+    ask you to confirm or cancel first (cancels itself after 10 seconds)\r\n\u2022
+    First-person goggles: bring the goggles on the CIC desk to your face (desktop:
+    just pick them up) to watch from the recon UAV or another pilot's aircraft. Pick
+    what to watch on the monitor next to them\r\n\u2022 In the goggles' UAV view,
+    line up the center crosshair and pull the trigger (click) to mark a spot directly.
+    Switch picture quality between HD and FHD on the goggles monitor (local)\r\n\u2022
+    CIC tools now have radio calls: waypoints (datalink coordinates received), cruise
+    missile launches and wingmen are heard by everyone, and the recon UAV call only
+    by whoever sent it\r\n\u2022 Players who only used the CIC tools without flying
+    get 20% of the reward\r\n\r\n<b>SPECIAL WEAPONS</b>\r\n\u2022 ECM jamming now
+    lasts 20 seconds (was 10)\r\n\r\n<b>OTHER</b>\r\n\u2022 The tactical table map
+    now shows friendly wingmen, and friendly escort targets are labeled VIP\r\n\u2022
+    Fixed some enemies not taking hits for players who joined an instance in progress\r\n\r\n<size=120%><b>2026-11-17</b></size>\r\n\r\n<b>MISSIONS</b>\r\n\u2022
+    New mission, Urban Strike: find and destroy enemy command vehicles hidden among
+    civilian traffic in a city\r\n\u2022 Pass within 200 m of a vehicle to identify
+    it as hostile or civilian. Identified civilian vehicles can't be locked\r\n\u2022
+    Destroying a civilian vehicle costs the team and the shooter 1000 points, and
+    the third one fails the mission\r\n\u2022 Unidentified and civilian vehicles
+    don't show on the radar or tactical map, and enemy reinforcements spread out
+    around the city\r\n\u2022 New mission, Tunnel Hideout: mobile launchers hidden
+    in a tunnel roll out one at a time and fire. You can also fly into the tunnel
+    and hit them before they come out\r\n\u2022 Explosions outside a tunnel no longer
+    reach inside it\r\n\r\n<b>BOSSES</b>\r\n\u2022 Fixed a boss sometimes playing
+    its destroyed line, or looking destroyed on some screens, right as it appeared\r\n\r\n<b>TERRAIN</b>\r\n\u2022
+    Fixed city edges getting buried in the neighboring terrain\r\n\u2022 Tunnels
+    are no longer generated with the inside blocked by neighboring terrain\r\n\r\n<b>SUPPORT
+    CALLS</b>\r\n\u2022 New support call, Wingmen: two friendly AI fighters join
+    you for 180 seconds and attack enemy fighters first, then ground targets. Their
+    kills count as yours\r\n\u2022 Wingmen can only be called during an operation
+    and can be shot down\r\n\r\n<b>AIRCRAFT \xB7 HUD</b>\r\n\u2022 Your own aircraft
+    on the cockpit map now has a dark outline, so it stays visible over snowy mountains\r\n\u2022
+    Fixed some target markers not showing when there were many targets\r\n\u2022
+    Friendly aircraft no longer take each other's gunfire, and pass through each
+    other instead of colliding\r\n\r\n\r\n<size=120%><b>2026-11-16</b></size>\r\n\r\n<b>COMBAT</b>\r\n\u2022
+    Enemy jets you don't own no longer jitter as much when they turn\r\n\u2022 Rebalanced
+    ships and bosses (they take less damage from anything but direct hits)\r\n\u2022
+    Guns now damage cruisers, carriers and bunkers\r\n\u2022 The bunker buster strike
+    is stronger\r\n\r\n<b>MISSIONS</b>\r\n\u2022 Convoy escort: ambushes no longer
+    appear all at once at the start, but one by one at each waypoint\r\n\u2022 Amphibious
+    assault: when the landing craft get within 3 km of the beach, one more wave of
+    enemy reinforcements arrives\r\n\r\n<b>TERRAIN</b>\r\n\u2022 A tunnel you can
+    fly through may now appear. Its length depends on the terrain\r\n\r\n<b>SPECIAL
+    WEAPONS</b>\r\n\u2022 RKT: more rockets, slightly longer reload\r\n\u2022 LGB:
+    more damage, smaller blast and fewer bombs\r\n\u2022 LGR: more rockets, shorter
+    reload\r\n\u2022 LAAM: slow off the rail, but the fastest of all at long range\r\n\u2022
+    HVAA: reaches top speed right after launch\r\n\u2022 CCAA: faster lock and tighter
+    turns\r\n\u2022 FLAK does more damage\r\n\r\n<b>AIRCRAFT \xB7 SHOP</b>\r\n\u2022
+    Added a gun ammo capacity upgrade to the airframe tab\r\n\u2022 The guardian
+    drone now stops most missile salvos\r\n\u2022 Fixed aircraft rolling forward
+    right after LAUNCH\r\n\u2022 Fixed the cockpit canopy frame handles floating
+    in the air\r\n\u2022 If another player's decal or roundel image fails to load,
+    it now retries up to 3 times\r\n\r\n<b>CARRIER</b>\r\n\u2022 You no longer get
+    caught on the JBD\r\n\u2022 Fixed aircraft getting caught on the launch control
+    bubble\r\n\r\n\r\n<size=120%><b>2026-11-15</b></size>\r\n\r\n<b>COMBAT</b>\r\n\u2022
+    Fixed enemy jets and ground units turning invisible and following you, or not
+    taking damage when hit\r\n    - Kills are now confirmed by the unit's owner,
+    so every screen shows the same result\r\n    - Targets shot down by another player
+    may explode a little later (about 0.3 s)\r\n\u2022 Fixed VIPs, bosses and aces
+    sometimes not showing 100% health right after spawning\r\n\u2022 Fixed wrong
+    health bars on VIPs and boss parts for players who joined late\r\n\u2022 Reduced
+    damage being lost when an enemy jet changes owner mid-fight\r\n\u2022 Fixed special
+    weapons firing together with the gun\r\n\r\n<b>CARRIER</b>\r\n\u2022 Fixed the
+    catapult JBD (blast deflector) staying raised\r\n\r\n<b>SOUND \xB7 HUD \xB7 TUTORIAL</b>\r\n\u2022
+    Fixed the BGM sometimes going silent\r\n    - If a track fails to load, it moves
+    to another track and retries a little later\r\n\u2022 HUD settings: position
+    now adjusts in 1 cm steps, and the defaults were tuned\r\n\u2022 The tutorial
+    now explains the afterburner (Desktop: T, VR: throttle fully forward)\r\n"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 0d86b0a79cdf7f642bd0eb2f512bbb61, type: 2}
   m_sharedMaterial: {fileID: -7288332935827949165, guid: 0d86b0a79cdf7f642bd0eb2f512bbb61,
@@ -1843,81 +2397,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_HorizontalFit: 0
   m_VerticalFit: 2
---- !u!1 &7300541846250279315
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 6378271080655254144}
-  - component: {fileID: 8920351468712079685}
-  - component: {fileID: 7896017555055328097}
-  m_Layer: 0
-  m_Name: Icon
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &6378271080655254144
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300541846250279315}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 6277139115614505584}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 70, y: 70}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &8920351468712079685
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300541846250279315}
-  m_CullTransparentMesh: 1
---- !u!114 &7896017555055328097
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300541846250279315}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_Material: {fileID: 0}
-  m_Color: {r: 0.8, g: 1, b: 0.85, a: 0.95}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 77bcd8eff294b9c4980741ff46bbd814, type: 3}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
 --- !u!1 &7728201863207773277
 GameObject:
   m_ObjectHideFlags: 0

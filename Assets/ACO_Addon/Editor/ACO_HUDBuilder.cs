@@ -794,6 +794,16 @@ public static partial class ACO_HUDBuilder
         }
         applied.SetActive(false);
         shop.AppliedControls = applied;
+        // 장비 자동 구매 버튼(6-476 — EQUIPMENT 탭에서 줄을 골랐을 때만 상점이 켠다, 적용 단계 버튼과 같은 자리): 글자 · 색은 상점이 쓴다
+        Image autoBuy = MakeUiButton(canvas, "AutoBuy", new Vector2(appliedLeft + 190f, -565f), new Vector2(370f, 84f), font, "AUTO BUY OFF", 34f);
+        autoBuy.color = new Color(0.16f, 0.17f, 0.17f, 1f);
+        ACO_HangarButton autoBuyButton = autoBuy.gameObject.AddUdonSharpComponent<ACO_HangarButton>();
+        autoBuyButton.Shop = shop;
+        autoBuyButton.Action = ACO_HangarButton.ACTION_SHOP_AUTO;
+        WireClick(autoBuy.GetComponent<Button>(), autoBuyButton);
+        autoBuy.gameObject.SetActive(false);
+        shop.AutoBuyButton = autoBuy.gameObject;
+        shop.AutoBuyText = autoBuy.GetComponentInChildren<TextMeshProUGUI>(true);
         Image shopBuy = MakeUiButton(canvas, "BuyUpgrade", new Vector2(right + 130f, -565f), new Vector2(1000f, 84f), font, "SELECT AN ITEM", 40f);
         shopBuy.color = new Color(0.16f, 0.17f, 0.17f, 1f);
         AddButtonIcon(shopBuy, LoadIcon("credits"), 62f, HangarGold);
@@ -4042,10 +4052,10 @@ public static partial class ACO_HUDBuilder
         BuildTextBoard("ACO_CreditBoard", "credits.title", AssetDatabase.LoadAssetAtPath<TextAsset>(CreditsPath), null, FontPath);
     }
 
-    /// 업데이트 노트 보드(6-251): 크레딧 보드와 같은 판 · 스크롤. 본문은 언어별 파일(Credits/ACO_Updates_ko · en · ja.txt — 설정 LANGUAGE를 따른다, 로컬).
+    /// 업데이트 노트 보드(6-251): 크레딧 보드와 같은 판 · 스크롤. 본문은 언어별 파일(Credits/ACO_Updates_ko · en · ja · zh_tw · zh_cn.txt — 설정 LANGUAGE를 따른다, 로컬. 파일이 없는 언어는 영어판).
     /// 한글 · 일본어가 있어 패널 글꼴(Pretendard + JP 폴백)을 쓴다. 내용은 텍스트 파일만 고치면 된다(실행할 때 읽는다).
     public const string UpdateBoardPrefabName = "ACO_UpdateBoard";
-    public static readonly string[] UpdatesPaths = { "Assets/ACO_Addon/Credits/ACO_Updates_ko.txt", "Assets/ACO_Addon/Credits/ACO_Updates_en.txt", "Assets/ACO_Addon/Credits/ACO_Updates_ja.txt" };
+    public static readonly string[] UpdatesPaths = { "Assets/ACO_Addon/Credits/ACO_Updates_ko.txt", "Assets/ACO_Addon/Credits/ACO_Updates_en.txt", "Assets/ACO_Addon/Credits/ACO_Updates_ja.txt", "Assets/ACO_Addon/Credits/ACO_Updates_zh_tw.txt", "Assets/ACO_Addon/Credits/ACO_Updates_zh_cn.txt" };
     public static void CreateUpdateBoardPrefab()
     {
         var langs = new TextAsset[UpdatesPaths.Length];

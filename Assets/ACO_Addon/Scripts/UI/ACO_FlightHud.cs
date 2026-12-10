@@ -1001,6 +1001,8 @@ namespace ACO
             return aco.GetSightKind() == 1 ? SIGHT_CROSS : SIGHT_W;
         }
 
+        private int _ecmTextKind;
+
         private void SetActive(GameObject g, bool on)
         {
             if (g != null && g.activeSelf != on) { g.SetActive(on); }
@@ -1139,7 +1141,20 @@ namespace ACO
         private void UpdateTexts(int v, SaccAirVehicle air, float heading, float kt, float ft)
         {
             if (HeadingText) { HeadingText.text = (Mathf.RoundToInt(heading) % 360).ToString("000"); }
-            if (EcmText) { SetActive(EcmText.gameObject, Contacts != null && Contacts.LocalJammed); }
+            if (EcmText)
+            {
+                // 재밍(ECM · AEWS) · 지원(AEWS 6-471 · ESM 6-472) 구역 글자: AEWS 안 → AEWS SUPPORT, ECM과 ESM 둘 다 → ECM + ESM SUPPORT(HUD 글꼴에 가운뎃점이 없다), 하나만 → 그 이름. 바뀔 때만 글자를 고친다
+                bool jam = Contacts != null && Contacts.LocalJammed;
+                int sup = Contacts != null ? Contacts.LocalSupportKind : 0;
+                bool esm = (sup & 2) != 0;
+                SetActive(EcmText.gameObject, jam || esm);
+                int kind = (sup & 1) != 0 ? 1 : jam && esm ? 3 : esm ? 2 : 0;
+                if (kind != _ecmTextKind)
+                {
+                    _ecmTextKind = kind;
+                    EcmText.text = kind == 1 ? "AEWS SUPPORT" : kind == 3 ? "ECM + ESM SUPPORT" : kind == 2 ? "ESM SUPPORT" : "ECM SUPPORT";
+                }
+            }
             if (JamText) { SetActive(JamText.gameObject, Contacts != null && Contacts.LocalEnemyJammed && Time.time % 0.8f < 0.55f); }
             if (IffText) { SetActive(IffText.gameObject, Iff8294 != null && Iff8294.IffAlert && Time.time % 0.5f < 0.32f); }
             if (SpeedText) { SpeedText.text = Mathf.RoundToInt(kt).ToString(); }

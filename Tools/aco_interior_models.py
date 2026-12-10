@@ -1578,9 +1578,11 @@ def vending():
     for ta, tb, tr in ((-0.1, 0.162, 35), (0.1, 0.162, -40)):
         a_, b_ = ta * pc - tb * ps, ta * ps + tb * pc
         p.box("white", (-(W + 0.0015 + 0.00075), PY - a_, 1.25 + b_), (0.0015, 0.055, 0.018), 0, 1, Matrix.Rotation(math.radians(-(tr - 6)), 4, 'X'))
-    sticker("burst", -1, 0.31, 0.95, 0.09, 0.09, 12, "burst")
-    sticker("heart", -1, 0.2, 0.8, 0.125, 0.05, 4, 0.006)
-    sticker("inspected", -1, 0.32, 0.64, 0.06, 0.048, -3, 0.003)
+    # 그 아래(z 0.72~1.0, 반대로 +4°)는 두 번째 포스터 자리 — HHI 그림이라 이 모델에 넣지 않고 ACO_VendHhiPoster(에디터 메뉴)가
+    # gitignore 폴더(Assets/HHI/Generated/Vend)의 텍스처로 따로 붙인다. 자리 수치를 바꾸면 ACO_VendHhiPoster.cs도 같이 고친다
+    sticker("burst", -1, 0.33, 1.52, 0.09, 0.09, 12, "burst")
+    sticker("heart", -1, 0.2, 0.56, 0.125, 0.05, 4, 0.006)
+    sticker("inspected", -1, 0.34, 0.6, 0.06, 0.048, -3, 0.003)
     # 옆면 +x(전원선 쪽)
     sticker("patch", 1, 0.22, 1.36, 0.11, 0.11, 8, "circle")
     sticker("credits", 1, 0.19, 1.12, 0.16, 0.064, -3, 0.008)

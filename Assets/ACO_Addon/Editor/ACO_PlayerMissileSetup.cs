@@ -355,7 +355,9 @@ public static class ACO_PlayerMissileSetup
         EditorUtility.SetDirty(kb);
     }
 
-    /// 4AAM: 공중 표적 4개 동시 락온, 일제 발사. 슬롯 4 / 총 16발 / 일제 발사 뒤 12초에 다시 장전. 넓은 탐색(60도), 피해 200(F/A-18 설정 기준).
+    /// 4AAM: 공중 표적 4개 동시 락온, 일제 발사. 슬롯 4 / 총 24발(기체 프리팹 값 — 예전 프리셋은 16) / 일제 발사 뒤 12초에 다시 장전. 넓은 탐색(60도), 피해 200(F/A-18 설정 기준).
+    /// 6-475(사용자 2026-12-10 "4aam선회각도좀 높여주자"): 선회 50 → Aam4Turn(90 — SASM · HPAA · CCAA와 같은 표준 대공 수준, 풀업 135).
+    public const float Aam4Turn = 90f;
     public static void Apply4AAMPreset(ACO_DFUNC_Missile m)
     {
         m.UpgradeFamily = ACO_UpgradeFamily.SpecialAAM;
@@ -364,7 +366,7 @@ public static class ACO_PlayerMissileSetup
         m.MaxLockTargets = 4;
         m.OneMissilePerTarget = true;
         m.SlotCount = 4;
-        m.MaxAmmo = 16;
+        m.MaxAmmo = 24;
         m.SlotReloadTime = 12f;
         m.LockRange = 3500f;
         m.LockAngle = 60f;
@@ -372,7 +374,7 @@ public static class ACO_PlayerMissileSetup
         m.Damage = 200f;
         m.MaxSpeed = 900f;
         m.Acceleration = 300f;
-        m.TurnRate = 50f;
+        m.TurnRate = Aam4Turn;
         m.GuidanceMode = 0;
         m.AllowUnguidedFire = false;
         m.NumPreInstantiated = 4;

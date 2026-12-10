@@ -228,7 +228,7 @@ public partial class ACO_HUDBuilder
     {
         ACO_LocalizationSetup.Table table = ACO_LocalizationSetup.Load();
         if (!table.Index.TryGetValue(key, out int i)) { Debug.LogWarning($"[ACO] 뒷좌석 화면 글자 크기: 번역 표에 {key}가 없습니다."); return new string[0]; }
-        string[] src = { table.Ko[i], table.En[i], table.Ja[i] };
+        string[] src = { table.Ko[i], table.En[i], table.Ja[i], table.Zht[i], table.Zhs[i] };
         var list = new List<string>();
         foreach (string s in src)
         {

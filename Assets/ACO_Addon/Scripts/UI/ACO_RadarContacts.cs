@@ -73,6 +73,7 @@ namespace ACO
         public AudioSource EcmSound;
         /// 내 기체가 재밍 구역 안인가 — 비행 HUD의 ECM SUPPORT 표시.
         [System.NonSerialized] public bool LocalJammed;
+        private bool _ecmSoundOn;
         private int _ecmUntilMs;
 
         [Header("전자전 (적 재머 — 6-332)")]
@@ -98,6 +99,65 @@ namespace ACO
         [System.NonSerialized] public bool[] JamFlicker;
         private float _jamSoundVolume = -1f;
         private bool _ecmOn;
+
+        [Header("AEWS (발전형 전자전 — 6-471, 프레스티지 ★4)")]
+        [Tooltip("아군 AEWS 구역 안에서 쏜 미사일 · 유도폭탄의 선회력 배율")]
+        public float AewsTurnFactor = 1.5f;
+        [Tooltip("아군 AEWS 구역 안에서 쏜 탄의 시커 각도 배율(최대 180°)")]
+        public float AewsSeekerFactor = 1.15f;
+        [Tooltip("아군 AEWS 구역 안에 있는 동안 슬롯 장전이 차는 속도 배율(ECM · AEWS 재충전 제외)")]
+        public float AewsReloadSpeed = 2f;
+        /// 내 기체가 켜진 아군 지원 구역(AEWS 또는 ESM) 안인가(RefreshInterval마다) — 적 재머 중화.
+        [System.NonSerialized] public bool LocalAews;
+        /// 지원 구역 종류(RefreshInterval마다): 1 = AEWS 구역 안, 2 = ESM 구역 안(6-472) — 비행 HUD 글자(AEWS SUPPORT · ESM SUPPORT).
+        [System.NonSerialized] public int LocalSupportKind;
+        private int _aewsUntilMs;
+        private bool _aewsOn;
+
+        /// AEWS가 켜졌다(모든 클라이언트 — ACO_DFUNC_Missile.NetEcm). 켜진 동안만 거리를 잰다.
+        public void NotifyAews(int untilMs)
+        {
+            if (!_aewsOn || untilMs - _aewsUntilMs > 0) { _aewsUntilMs = untilMs; }
+            _aewsOn = true;
+        }
+
+        /// 켜진 AEWS가 있을 수 있는가(아무도 안 켰거나 다 끝났으면 false — 장전 · 발사 쪽이 먼저 묻는다).
+        public bool AnyAews()
+        {
+            if (!_aewsOn) { return false; }
+            if (Networking.GetServerTimeInMilliseconds() - _aewsUntilMs >= 0) { _aewsOn = false; return false; }
+            return true;
+        }
+
+        /// 이 자리를 덮는 켜진 지원 구역 종류: 1 = AEWS, 2 = ESM(둘 다면 3). 없으면 0.
+        public int SupportKind(Vector3 pos)
+        {
+            if (!AnyAews() || EcmPods == null) { return 0; }
+            int now = Networking.GetServerTimeInMilliseconds();
+            float rangeSq = EcmRange * EcmRange;
+            int k = 0;
+            for (int i = 0; i < EcmPods.Length; i++)
+            {
+                ACO_DFUNC_Missile pod = EcmPods[i];
+                if (pod == null || !pod.AewsMode || !pod.IsEcmActive(now) || (pod.transform.position - pos).sqrMagnitude > rangeSq) { continue; }
+                k |= pod.EsmMode ? 2 : 1;
+            }
+            return k;
+        }
+
+        /// 이 자리가 켜진 아군 지원 구역(AEWS · ESM — 반경 EcmRange) 안인가. 겹쳐도 한 번.
+        public bool InAews(Vector3 pos)
+        {
+            if (!AnyAews() || EcmPods == null) { return false; }
+            int now = Networking.GetServerTimeInMilliseconds();
+            float rangeSq = EcmRange * EcmRange;
+            for (int i = 0; i < EcmPods.Length; i++)
+            {
+                ACO_DFUNC_Missile pod = EcmPods[i];
+                if (pod != null && pod.AewsMode && pod.IsEcmActive(now) && (pod.transform.position - pos).sqrMagnitude <= rangeSq) { return true; }
+            }
+            return false;
+        }
 
         /// ECM이 켜졌다(모든 클라이언트) — 켜진 동안만 거리를 잰다.
         public void NotifyEcm(int untilMs)
@@ -153,7 +213,7 @@ namespace ACO
             for (int i = 0; i < EcmPods.Length; i++)
             {
                 ACO_DFUNC_Missile pod = EcmPods[i];
-                if (pod != null && pod.IsEcmActive(now) && (pod.transform.position - pos).sqrMagnitude <= rangeSq) { return true; }
+                if (pod != null && !pod.EsmMode && pod.IsEcmActive(now) && (pod.transform.position - pos).sqrMagnitude <= rangeSq) { return true; }   // ESM(6-472)은 재밍하지 않는다
             }
             return false;
         }
@@ -281,7 +341,10 @@ namespace ACO
             Build();
             LocalVehicle = FindLocalVehicle();
             bool jammed = LocalVehicle != null && IsJammed(LocalVehicle.transform.position);
-            float lockFactor = LocalVehicle != null ? EnemyLockFactor(LocalVehicle.transform.position) : 1f;
+            // 아군 AEWS 구역 안이면 적 재머를 중화한다(락온 그대로 · JAMMED · 노이즈 · 소리 없음 — 노란 원은 그대로 그린다)
+            LocalSupportKind = LocalVehicle != null ? SupportKind(LocalVehicle.transform.position) : 0;
+            LocalAews = LocalSupportKind != 0;
+            float lockFactor = LocalVehicle != null && !LocalAews ? EnemyLockFactor(LocalVehicle.transform.position) : 1f;
             bool enemyJammed = lockFactor < 0.999f;
             LocalLockFactor = lockFactor;
             LocalJamStrength = enemyJammed ? EnemyJamStrength(LocalVehicle.transform.position) : 0f;
@@ -299,12 +362,15 @@ namespace ACO
                     else { EnemyJamSound.Stop(); }
                 }
             }
-            if (jammed != LocalJammed)
+            LocalJammed = jammed;
+            // ECM 루프 소리 — 재밍 구역 안이거나 ESM 지원 구역 안(6-472: ESM도 같은 소리)
+            bool ecmSound = jammed || (LocalSupportKind & 2) != 0;
+            if (ecmSound != _ecmSoundOn)
             {
-                LocalJammed = jammed;
+                _ecmSoundOn = ecmSound;
                 if (EcmSound)
                 {
-                    if (jammed) { EcmSound.Play(); }
+                    if (ecmSound) { EcmSound.Play(); }
                     else { EcmSound.Stop(); }
                 }
             }

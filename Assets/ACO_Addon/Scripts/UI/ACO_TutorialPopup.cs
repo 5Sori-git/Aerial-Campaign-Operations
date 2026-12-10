@@ -42,6 +42,8 @@ namespace ACO
         public string[] LocKo;
         public string[] LocEn;
         public string[] LocJa;
+        public string[] LocZht;   // 번체 중국어(6-477) — 빈 줄은 영어
+        public string[] LocZhs;   // 간체 중국어(6-478) — 빈 줄은 영어
         [Tooltip("번역 장치(6-166) — 설정 패널의 LANGUAGE를 따른다. Bake가 넣는다")]
         public ACO_Localization Loc;
 
@@ -73,6 +75,8 @@ namespace ACO
         public const int LANG_KO = 0;
         public const int LANG_EN = 1;
         public const int LANG_JA = 2;
+        public const int LANG_ZHT = 3;
+        public const int LANG_ZHS = 4;
 
         void Start()
         {
@@ -108,11 +112,18 @@ namespace ACO
         {
             if (lang == _lang) { return; }
             _lang = lang;
-            string[] src = lang == LANG_KO ? LocKo : (lang == LANG_JA ? LocJa : LocEn);
+            string[] src = lang == LANG_KO ? LocKo : (lang == LANG_JA ? LocJa : (lang == LANG_ZHT ? LocZht : (lang == LANG_ZHS ? LocZhs : LocEn)));
+            if (src == null) { src = LocEn; }
             if (LocTexts != null && src != null)
             {
                 int n = Mathf.Min(LocTexts.Length, src.Length);
-                for (int i = 0; i < n; i++) { if (LocTexts[i]) { LocTexts[i].text = src[i]; } }
+                for (int i = 0; i < n; i++)
+                {
+                    if (!LocTexts[i]) { continue; }
+                    string s = src[i];
+                    if (string.IsNullOrEmpty(s) && LocEn != null && i < LocEn.Length) { s = LocEn[i]; }   // 번역 안 된 줄은 영어
+                    LocTexts[i].text = s;
+                }
             }
         }
 

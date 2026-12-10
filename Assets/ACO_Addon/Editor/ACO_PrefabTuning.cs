@@ -1670,7 +1670,14 @@ public static class ACO_PrefabTuning
         new Entry { Id = "mmp-wander-fade-1", Text = "MMP · MSMC 종말 직선비행 앞당김(6-427, 사용자 2026-12-07): 탄체 ACO_Missile_MMP · MSMC 비틀거림이 줄기 시작하는 거리 400 → 600m(곧게 나는 구간 200 → 300m)", Apply = TuneMmpWanderFade },
         new Entry { Id = "ckw-lastescort-1", Text = "C.K.W 대사 표 7줄(6-431, 사용자 2026-12-07): 마지막 호위가 떨어지며 8294 편대장 \"방어 시스템 가동 … 조국에 영광을\"(SIT_LASTESCORT · CKW_L07) — 씬 Phase_CKW 대사 표를 스크립트 기본값으로 다시 넣고 음성 칸을 채움. 뒤에 씬 저장", Apply = TuneCkwLastEscort },
         new Entry { Id = "rear-seat-help-1", Text = "후방석 도움말(6-435, 사용자 2026-12-07): E형 프리팹 — 기종 특성 다시(F형 후방석 무장 · F-14 후방석 장거리 미사일 줄에 '?'), 후방석 미사일 시커 무시 1 → 2초(WSO 설치 다시) · 번역 표 적용. 뒤에 Bake · 씬 저장", Apply = TuneRearSeatHelp },
+        new Entry { Id = "refuel-time-15-1", Text = "보급 급유 25 → 15초(6-459, 사용자 2026-12-10 \"급유도 15초로 통일하자\"): 플레이어 기체 프리팹 SaccAirVehicle RepairTime · RefuelTime 모두 15 — 1초마다 체력 · 연료 1/15. 씬 기체가 덮어쓴 값은 지운다", Apply = TuneRepairTime },
+        new Entry { Id = "repair-time-15-1", Text = "보급 수리 30 → 15초(6-459, 사용자 2026-12-10 \"보급수리는 15초로하자\"): 플레이어 기체 프리팹 SaccAirVehicle RepairTime 15 · RefuelTime 25 그대로 — 1초마다 체력 1/15. 씬 기체가 덮어쓴 값은 지운다", Apply = TuneRepairTime },
         new Entry { Id = "repair-time-30-1", Text = "안전지대 수리 · 급유를 서서히(6-459, 사용자 2026-12-09): 플레이어 기체 프리팹 SaccAirVehicle RepairTime 1 → 30초 · RefuelTime 1 → 25초(SAV 기본값) — 1초마다 체력 1/30 · 연료 1/25. 예전엔 보급 구역에 1초만 닿아도 가득 찼다. 급유 드론은 그대로 한 번에 가득. 씬이 덮어쓴 값은 지운다", Apply = TuneRepairTime },
+        new Entry { Id = "ccaa-reload-18-1", Text = "CCAA 너프 2차(6-473, 사용자 2026-12-10 \"미사일 날아가는 시간까지 생각하면 얻는 이득이 커\"): 재장전 16 → 18초(풀업 실제 9초, MMP · MSMC와 같음). 플레이어 기체 프리팹 Module_CCAA, 특수무장 정의 ACO_Special_CCAA, 씬이 덮어쓴 값은 지운다", Apply = TuneCcaaReload },
+        new Entry { Id = "ccaa-reload-16-1", Text = "CCAA 너프(6-473, 사용자 2026-12-10): 재장전 12 → 16초(풀업 실제 6 → 8초). 플레이어 기체 프리팹 Module_CCAA, 특수무장 정의 ACO_Special_CCAA, 씬이 덮어쓴 값은 지운다", Apply = TuneCcaaReload },
+        new Entry { Id = "mmp-msmc-reload-18-1", Text = "MMP · MSMC 재장전 12 → 18초(6-473, 사용자 2026-12-10 — 피해는 그대로 120 · 225). 기체 · 정의 프리팹, 씬 덮어쓴 값 지움", Apply = TuneMmpMsmcBuff },
+        new Entry { Id = "adam-edge-25-1", Text = "ADAM 가장자리 피해 50% → 25%(6-474, 사용자 2026-12-10): 피해 · 반경 400m · 근접 신관 300m는 그대로 — 속았을 때(약 290m) 피해가 64% → 46%. 기체 프리팹 Module_ADAM, 특수무장 정의 ACO_Special_ADAM, 씬 덮어쓴 값 지움", Apply = TuneAdamEdge },
+        new Entry { Id = "aam4-turn-90-1", Text = "4AAM 선회 50 → 90°/초(6-475, 사용자 2026-12-10 \"4aam선회각도좀 높여주자\" → 90): 기체 프리팹 Module_4AAM, 특수무장 정의 ACO_Special_4AAM, 씬 덮어쓴 값 지움", Apply = Tune4AamTurn },
     };
 
     /// tlp-range-1(6-357): TLP 빔 사거리 → TlpRange(10km). 락온(조준 보정) 6km는 그대로.
@@ -3623,7 +3630,96 @@ public static class ACO_PrefabTuning
         Debug.Log($"[ACO] 기총 팀킬 방지(6-272): {path}의 SaccEntity {n}곳을 바꾸고 씬 플레이어 기체 {scene}대를 확인했습니다. 씬을 저장하세요.");
     }
 
-    /// repair-time-30-1(6-459): 플레이어 기체(F/A-18E 프리팹 — F/F-35B/F-14도 같은 SaccAirVehicle)의 보급 구역 수리 · 급유 시간을 SAV 기본값으로.
+    /// aam4-turn-90-1(6-475): 4AAM 선회(ACO_PlayerMissileSetup.Aam4Turn).
+    public static void Tune4AamTurn()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        int n = 0;
+        foreach (string p in new[] { path, "Assets/ACO_Addon/SpecialWeapons/ACO_Special_4AAM.prefab" })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                bool any = false;
+                foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+                {
+                    if (p == path && m.name != "Module_4AAM") { continue; }
+                    m.TurnRate = ACO_PlayerMissileSetup.Aam4Turn;
+                    any = true; n++;
+                }
+                if (any) { PrefabUtility.SaveAsPrefabAsset(root, p); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name == "Module_4AAM" && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "TurnRate"); }
+        }
+        Debug.Log($"[ACO] 4AAM 선회(6-475): 모듈 {n}개 — {ACO_PlayerMissileSetup.Aam4Turn}°/초.");
+    }
+
+    /// adam-edge-25-1(6-474): ADAM 범위 피해 가장자리 비율(카탈로그 AdamEdge).
+    public static void TuneAdamEdge()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        int n = 0;
+        foreach (string p in new[] { path, "Assets/ACO_Addon/SpecialWeapons/ACO_Special_ADAM.prefab" })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                bool any = false;
+                foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+                {
+                    if (p == path && m.name != "Module_ADAM") { continue; }
+                    m.MinSplashFraction = ACO_SpecialWeaponCatalog.AdamEdge;
+                    any = true; n++;
+                }
+                if (any) { PrefabUtility.SaveAsPrefabAsset(root, p); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name == "Module_ADAM" && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "MinSplashFraction"); }
+        }
+        Debug.Log($"[ACO] ADAM 가장자리 피해(6-474): 모듈 {n}개 — {ACO_SpecialWeaponCatalog.AdamEdge}.");
+    }
+
+    /// ccaa-reload-16-1(6-473): CCAA 재장전(카탈로그 CcaaReload).
+    public static void TuneCcaaReload()
+    {
+        const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
+        int n = 0;
+        foreach (string p in new[] { path, "Assets/ACO_Addon/SpecialWeapons/ACO_Special_CCAA.prefab" })
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) == null) { continue; }
+            GameObject root = PrefabUtility.LoadPrefabContents(p);
+            try
+            {
+                bool any = false;
+                foreach (ACO_DFUNC_Missile m in root.GetComponentsInChildren<ACO_DFUNC_Missile>(true))
+                {
+                    if (p == path && m.name != "Module_CCAA") { continue; }
+                    m.SlotReloadTime = ACO_SpecialWeaponCatalog.CcaaReload;
+                    any = true; n++;
+                }
+                if (any) { PrefabUtility.SaveAsPrefabAsset(root, p); }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        foreach (ACO_DFUNC_Missile m in FindInScene<ACO_DFUNC_Missile>())
+        {
+            if (m.name == "Module_CCAA" && PrefabUtility.IsPartOfPrefabInstance(m)) { Revert(m, "SlotReloadTime"); }
+        }
+        Debug.Log($"[ACO] CCAA 재장전(6-473): 모듈 {n}개 — {ACO_SpecialWeaponCatalog.CcaaReload}초.");
+    }
+
+    /// repair-time-30-1 · repair-time-15-1(6-459): 플레이어 기체(F/A-18E 프리팹 — F/F-35B/F-14도 같은 SaccAirVehicle)의 보급 구역 수리 · 급유 시간.
+    public const float RepairSeconds = 15f, RefuelSeconds = 15f;   // 수리 30 → 15초, 급유 25 → 15초(사용자 2026-12-10 — 둘 다 15초로 통일)
+
     public static void TuneRepairTime()
     {
         const string path = "Assets/Pit-bool/FA-18E Main_ACO.prefab";
@@ -3633,9 +3729,9 @@ public static class ACO_PrefabTuning
         {
             foreach (SaccAirVehicle a in root.GetComponentsInChildren<SaccAirVehicle>(true))
             {
-                if (a.RepairTime == 30f && a.RefuelTime == 25f) { continue; }
-                a.RepairTime = 30f;
-                a.RefuelTime = 25f;
+                if (a.RepairTime == RepairSeconds && a.RefuelTime == RefuelSeconds) { continue; }
+                a.RepairTime = RepairSeconds;
+                a.RefuelTime = RefuelSeconds;
                 n++;
             }
             if (n > 0) { PrefabUtility.SaveAsPrefabAsset(root, path); }
@@ -3649,7 +3745,7 @@ public static class ACO_PrefabTuning
             scene++;
         }
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-        Debug.Log($"[ACO] 수리 · 급유 시간(6-459): {path}의 SaccAirVehicle {n}곳을 RepairTime 30 · RefuelTime 25로 바꾸고 씬 플레이어 기체 {scene}대의 덮어쓴 값을 지웠습니다. 씬을 저장하세요.");
+        Debug.Log($"[ACO] 수리 · 급유 시간(6-459): {path}의 SaccAirVehicle {n}곳을 RepairTime {RepairSeconds} · RefuelTime {RefuelSeconds}로 바꾸고 씬 플레이어 기체 {scene}대의 덮어쓴 값을 지웠습니다. 씬을 저장하세요.");
     }
 
     public static void TuneTunnelLandmark()

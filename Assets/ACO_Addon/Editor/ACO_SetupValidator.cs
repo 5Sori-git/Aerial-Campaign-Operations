@@ -838,6 +838,30 @@ public partial class ACO_SetupValidator : EditorWindow
             Add(g, WARN, $"TLP(전술 레이저 포드) 모듈 {tlpMissing}개에 포드 외형 · 렌즈 발사 지점 · 발광판이 없습니다(6-358) — 빔이 날개 파일런에서 나갑니다. "
                 + "[고치기]로 RGP와 같은 바깥 파일런에 발사 포드(오른쪽) · 전원 · 냉각 포드(왼쪽)를 기체 프리팹에 넣습니다.", null, ACO_PrefabBuilder.InstallTlpPods);
         }
+        int tlpdMissing = ACO_PrefabBuilder.TlpdPodsMissing();
+        if (tlpdMissing > 0)
+        {
+            Add(g, WARN, $"TLP-D(듀얼 전술 레이저 포드 — 프레스티지 ★3, 6-469) 모듈 {tlpdMissing}개에 포드 외형 · 렌즈 발사 지점 둘 · 발광판 · 두 번째 빔이 없습니다 — "
+                + "[고치기]로 RGP와 같은 바깥 파일런 양쪽에 발사 포드를 기체 프리팹에 넣습니다(그 뒤 기체 도장 [고치기] · F-35B 다시 설치 · Bake).", null, ACO_PrefabBuilder.InstallTlpdPods);
+        }
+        int gpodMissing = ACO_PrefabBuilder.GpodPodsMissing();
+        if (gpodMissing > 0 || ACO_PrefabBuilder.GpodPreviewMissing())
+        {
+            Add(g, WARN, $"GPOD(건 포드, 6-470) 모듈 {gpodMissing}개에 포드 외형 · 총구 둘 · 기총 탄 복사본이 없거나 격납고 미리보기 기체에 포드가 없습니다 — "
+                + "[고치기]로 RGP와 같은 바깥 파일런 양쪽에 건 포드를 기체 프리팹에 넣습니다(그 뒤 기체 도장 [고치기] · F-35B · F-14 다시 설치 · Bake).", null, ACO_PrefabBuilder.InstallGpodPods);
+        }
+        int aewsMissing = ACO_PrefabBuilder.AewsPodsMissing();
+        if (aewsMissing > 0 || ACO_PrefabBuilder.AewsPreviewMissing())
+        {
+            Add(g, WARN, $"AEWS(발전형 전자전 — 프레스티지 ★4, 6-471) 모듈 {aewsMissing}개에 포드 외형 · 발광 띠 목록이 없거나(어긋났거나) 격납고 미리보기 기체에 포드가 없습니다 — "
+                + "[고치기]로 RGP와 같은 바깥 파일런 양쪽에 전자전 포드를 기체 프리팹에 넣습니다(그 뒤 기체 도장 [고치기] · F-35B · F-14 다시 설치 · Bake — F-14 설치 뒤 한 번 더 [고치기]).", null, ACO_PrefabBuilder.InstallAewsPods);
+        }
+        int esmMissing = ACO_PrefabBuilder.EsmPodsMissing();
+        if (esmMissing > 0 || ACO_PrefabBuilder.EsmPreviewMissing())
+        {
+            Add(g, WARN, $"ESM(전자 지원 포드, 6-472) 모듈 {esmMissing}개에 포드 외형(ECM 포드 복사)이 없거나 격납고 미리보기 기체에 포드가 없습니다 — "
+                + "[고치기]로 ECM 외형 묶음을 복사해 기체 프리팹에 넣습니다(그 뒤 F-35B · F-14 다시 설치 · Bake).", null, ACO_PrefabBuilder.InstallEsmPods);
+        }
         string rgpNoPods = ACO_PrefabBuilder.RgpVehiclesWithoutPods();
         if (rgpNoPods.Length > 0)
         {
@@ -1154,6 +1178,8 @@ public partial class ACO_SetupValidator : EditorWindow
                     if (m.EcmHub == null) { Add(g, WARN, $"'{n}/{m.name}': ECM이 레이더에 연결되지 않았습니다 — Bake하세요.", m); }
                     continue;
                 }
+                // 건 포드(6-470)도 탄체가 없다 — 기총 탄 복사본을 쏜다(외형 · 탄은 위 GPOD 항목이 본다)
+                if (m.GunPodMode) { continue; }
                 // 레이저 포드(6-357)도 탄체가 없다 — 빔 연출(LaserBeam)이 있어야 한다
                 if (m.LaserMode)
                 {

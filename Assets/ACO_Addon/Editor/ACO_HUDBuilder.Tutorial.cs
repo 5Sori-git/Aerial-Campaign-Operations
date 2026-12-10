@@ -35,136 +35,136 @@ public static partial class ACO_HUDBuilder
     // 언어를 늘리면 칸을 하나 더하고 ACO_TutorialPopup의 언어 번호 · 버튼을 함께 늘린다.
     private static readonly string[,] TutorialTexts =
     {
-        { "tut.button", "?  튜토리얼", "?  TUTORIAL", "?  チュートリアル" },
-        { "tut.p1.title", "1 / 10   개요", "1 / 10   Overview", "1 / 10   概要" },
-        { "tut.p1.name", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS" },
-        { "tut.p1.tagline", "최대 4명이 함께하는 협동 공중전", "Co-op air combat for up to 4 pilots", "最大4人で挑む協力空戦" },
-        { "tut.p1.c1.title", "매번 새로운 전장", "Fresh Battlefields", "毎回新しい戦場" },
-        { "tut.p1.c1.body", "미션마다 섬 지형이 새로 만들어집니다. 군도, 협곡, 환초, 화산섬처럼 매번 다른 전장", "Island terrain is generated fresh for every mission: archipelagos, canyons, atolls, volcanic islands and more", "ミッションごとに島の地形が新しく生成されます。群島、峡谷、環礁、火山島など毎回違う戦場" },
-        { "tut.p1.c2.title", "다양한 적과 작전", "Varied Missions", "多彩な敵と作戦" },
-        { "tut.p1.c2.body", "제공권 장악, 호위, 상륙전, 함대전부터 공중 요새, 육상전함, 에이스 편대까지", "From air superiority, escorts, landings and fleet battles to flying fortresses, land battleships and ace squadrons", "制空権の確保、護衛、上陸戦、艦隊戦から空中要塞、陸上戦艦、エース編隊まで" },
-        { "tut.p1.c3.title", "캠페인과 난이도", "Campaigns & Difficulty", "キャンペーンと難易度" },
-        { "tut.p1.c3.body", "작전 콘솔에서 연속 임무 수를 고릅니다. 길게 이어갈수록 플레이 시간이 늘고 강한 적이 나올 확률이 높아집니다", "Choose how many missions to chain on the operations console. Longer campaigns take more time and bring stronger enemies more often", "作戦コンソールで連続ミッション数を選びます。長く続けるほどプレイ時間が延び、強敵の出現率が上がります" },
-        { "tut.p1.c4.title", "크레딧과 성장", "Credits & Upgrades", "クレジットと強化" },
-        { "tut.p1.c4.body", "보상으로 다양한 특수무장을 해금하고 기체와 무장을 강화합니다. 출격 중에 부를 수 있는 지원도 있습니다", "Spend rewards to unlock special weapons and upgrade your aircraft and weapons. You can also call in support mid-sortie", "報酬で様々な特殊兵装を解放し、機体と兵装を強化します。出撃中に呼べる支援もあります" },
+        { "tut.button", "?  튜토리얼", "?  TUTORIAL", "?  チュートリアル", "?  教學", "?  教程" },
+        { "tut.p1.title", "1 / 10   개요", "1 / 10   Overview", "1 / 10   概要", "1 / 10   概要", "1 / 10   概要" },
+        { "tut.p1.name", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS", "AERIAL CAMPAIGN OPERATIONS" },
+        { "tut.p1.tagline", "최대 4명이 함께하는 협동 공중전", "Co-op air combat for up to 4 pilots", "最大4人で挑む協力空戦", "最多4人攜手合作的空戰", "最多4人携手合作的空战" },
+        { "tut.p1.c1.title", "매번 새로운 전장", "Fresh Battlefields", "毎回新しい戦場", "每次都是全新戰場", "每次都是全新战场" },
+        { "tut.p1.c1.body", "미션마다 섬 지형이 새로 만들어집니다. 군도, 협곡, 환초, 화산섬처럼 매번 다른 전장", "Island terrain is generated fresh for every mission: archipelagos, canyons, atolls, volcanic islands and more", "ミッションごとに島の地形が新しく生成されます。群島、峡谷、環礁、火山島など毎回違う戦場", "每場任務都會重新生成島嶼地形。群島、峽谷、環礁、火山島，每次都是不同的戰場", "每场任务都会重新生成岛屿地形。群岛、峡谷、环礁、火山岛，每次都是不同的战场" },
+        { "tut.p1.c2.title", "다양한 적과 작전", "Varied Missions", "多彩な敵と作戦", "多樣的敵人與作戰", "多样的敌人与作战" },
+        { "tut.p1.c2.body", "제공권 장악, 호위, 상륙전, 함대전부터 공중 요새, 육상전함, 에이스 편대까지", "From air superiority, escorts, landings and fleet battles to flying fortresses, land battleships and ace squadrons", "制空権の確保、護衛、上陸戦、艦隊戦から空中要塞、陸上戦艦、エース編隊まで", "從奪取制空權、護航、登陸戰、艦隊戰，到空中要塞、陸上戰艦、王牌編隊", "从夺取制空权、护航、登陆战、舰队战，到空中要塞、陆上战舰、王牌编队" },
+        { "tut.p1.c3.title", "캠페인과 난이도", "Campaigns & Difficulty", "キャンペーンと難易度", "戰役與難度", "战役与难度" },
+        { "tut.p1.c3.body", "작전 콘솔에서 연속 임무 수를 고릅니다. 길게 이어갈수록 플레이 시간이 늘고 강한 적이 나올 확률이 높아집니다", "Choose how many missions to chain on the operations console. Longer campaigns take more time and bring stronger enemies more often", "作戦コンソールで連続ミッション数を選びます。長く続けるほどプレイ時間が延び、強敵の出現率が上がります", "在作戰控制台選擇連續任務數。持續越久，遊玩時間越長，強敵出現的機率也越高", "在作战控制台选择连续任务数。持续越久，游戏时间越长，强敌出现的概率也越高" },
+        { "tut.p1.c4.title", "크레딧과 성장", "Credits & Upgrades", "クレジットと強化", "信用點與強化", "信用点与强化" },
+        { "tut.p1.c4.body", "보상으로 다양한 특수무장을 해금하고 기체와 무장을 강화합니다. 출격 중에 부를 수 있는 지원도 있습니다", "Spend rewards to unlock special weapons and upgrade your aircraft and weapons. You can also call in support mid-sortie", "報酬で様々な特殊兵装を解放し、機体と兵装を強化します。出撃中に呼べる支援もあります", "用報酬解鎖各種特殊武裝，並強化機體與武裝。出擊中也能呼叫支援", "用奖励解锁各种特殊武装，并强化机体与武装。出击中也能呼叫支援" },
 
-        { "tut.p2.title", "2 / 10   출격 방법", "2 / 10   How to Sortie", "2 / 10   出撃の手順" },
-        { "tut.p2.s1.label", "참가", "Join", "参加" },
-        { "tut.p2.s1.text", "정면 브리핑 콘솔에서 빈 칸(JOIN)을 누르세요", "Tap an open slot (JOIN) on the briefing console in front", "正面のブリーフィングコンソールで空き枠(JOIN)を押します" },
-        { "tut.p2.s2.label", "무장", "Arm", "兵装" },
-        { "tut.p2.s2.text", "오른쪽 벽 로드아웃 패널에서 특수무장, 지원 호출, 강화를 고르세요", "Pick special weapons, support and upgrades on the LOADOUT panel (right wall)", "右壁のロードアウトパネルで特殊兵装、支援要請、強化を選びます" },
-        { "tut.p2.s3.label", "준비", "Ready", "準備" },
-        { "tut.p2.s3.text", "모두 READY를 누르면 10초 카운트다운이 시작됩니다", "When everyone presses READY, a 10-second countdown starts", "全員がREADYを押すと10秒のカウントダウンが始まります" },
-        { "tut.p2.s4.label", "출격", "Launch", "出撃" },
-        { "tut.p2.s4.text", "모든 조종사가 비행갑판에서 함께 출격합니다", "All pilots launch together from the flight deck", "全パイロットが飛行甲板から一緒に出撃します" },
-        { "tut.p2.tip", "작전 콘솔 맨 위에 지금 할 일이 표시됩니다", "The top of the operations console shows what to do next", "作戦コンソールの一番上に今やることが表示されます" },
-        { "tut.p2.tip2", "격추되면 로드아웃 패널의 LAUNCH로 다시 출격합니다", "If you are shot down, press LAUNCH on the LOADOUT panel to sortie again", "撃墜されたらロードアウトパネルのLAUNCHで再出撃します" },
+        { "tut.p2.title", "2 / 10   출격 방법", "2 / 10   How to Sortie", "2 / 10   出撃の手順", "2 / 10   出擊方式", "2 / 10   出击方式" },
+        { "tut.p2.s1.label", "참가", "Join", "参加", "參加", "参加" },
+        { "tut.p2.s1.text", "정면 브리핑 콘솔에서 빈 칸(JOIN)을 누르세요", "Tap an open slot (JOIN) on the briefing console in front", "正面のブリーフィングコンソールで空き枠(JOIN)を押します", "在正前方的簡報控制台按下空位（加入）", "在正前方的简报控制台按下空位（加入）" },
+        { "tut.p2.s2.label", "무장", "Arm", "兵装", "武裝", "武装" },
+        { "tut.p2.s2.text", "오른쪽 벽 로드아웃 패널에서 특수무장, 지원 호출, 강화를 고르세요", "Pick special weapons, support and upgrades on the LOADOUT panel (right wall)", "右壁のロードアウトパネルで特殊兵装、支援要請、強化を選びます", "在右牆的武裝配置面板選擇特殊武裝、支援呼叫與強化", "在右墙的武器配置面板选择特殊武装、支援呼叫与强化" },
+        { "tut.p2.s3.label", "준비", "Ready", "準備", "準備", "准备" },
+        { "tut.p2.s3.text", "모두 READY를 누르면 10초 카운트다운이 시작됩니다", "When everyone presses READY, a 10-second countdown starts", "全員がREADYを押すと10秒のカウントダウンが始まります", "全員按下「準備」後，開始10秒倒數", "全员按下“准备”后，开始10秒倒计时" },
+        { "tut.p2.s4.label", "출격", "Launch", "出撃", "出擊", "出击" },
+        { "tut.p2.s4.text", "모든 조종사가 비행갑판에서 함께 출격합니다", "All pilots launch together from the flight deck", "全パイロットが飛行甲板から一緒に出撃します", "所有飛行員一起從飛行甲板出擊", "所有飞行员一起从飞行甲板出击" },
+        { "tut.p2.tip", "작전 콘솔 맨 위에 지금 할 일이 표시됩니다", "The top of the operations console shows what to do next", "作戦コンソールの一番上に今やることが表示されます", "作戰控制台最上方會顯示現在該做的事", "作战控制台最上方会显示现在该做的事" },
+        { "tut.p2.tip2", "격추되면 로드아웃 패널의 LAUNCH로 다시 출격합니다", "If you are shot down, press LAUNCH on the LOADOUT panel to sortie again", "撃墜されたらロードアウトパネルのLAUNCHで再出撃します", "被擊落後，按武裝配置面板的「出擊」即可再次出擊", "被击落后，按武器配置面板的“出击”即可再次出击" },
 
-        { "tut.p3.title", "3 / 10   조종 방법", "3 / 10   How to Fly", "3 / 10   操縦方法" },
-        { "tut.p3.desktop", "데스크톱", "Desktop", "デスクトップ" },
-        { "tut.p3.d1", "스로틀  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "Throttle  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "スロットル  <color=#F0FFF4><b>Shift / Ctrl</b></color>" },
-        { "tut.p3.d2", "피치·롤  <color=#F0FFF4><b>W A S D</b></color>    요  <color=#F0FFF4><b>Q E</b></color>", "Pitch/Roll  <color=#F0FFF4><b>W A S D</b></color>    Yaw  <color=#F0FFF4><b>Q E</b></color>", "ピッチ・ロール  <color=#F0FFF4><b>W A S D</b></color>    ヨー  <color=#F0FFF4><b>Q E</b></color>" },
-        { "tut.p3.d3", "<color=#F0FFF4><b>1</b></color> 기관포    <color=#F0FFF4><b>2</b></color> 미사일", "<color=#F0FFF4><b>1</b></color> Gun    <color=#F0FFF4><b>2</b></color> Missiles", "<color=#F0FFF4><b>1</b></color> 機関砲    <color=#F0FFF4><b>2</b></color> ミサイル" },
-        { "tut.p3.d4", "<color=#F0FFF4><b>3</b></color> 특수무장    <color=#F0FFF4><b>4</b></color> 지원 호출", "<color=#F0FFF4><b>3</b></color> Special    <color=#F0FFF4><b>4</b></color> Support", "<color=#F0FFF4><b>3</b></color> 特殊兵装    <color=#F0FFF4><b>4</b></color> 支援要請" },
-        { "tut.p3.d5", "발사  <color=#F0FFF4><b>Space</b></color>    플레어  <color=#F0FFF4><b>X</b></color>", "Fire  <color=#F0FFF4><b>Space</b></color>    Flares  <color=#F0FFF4><b>X</b></color>", "発射  <color=#F0FFF4><b>Space</b></color>    フレア  <color=#F0FFF4><b>X</b></color>" },
-        { "tut.p3.d6", "내리기  <color=#F0FFF4><b>Enter</b></color> 두 번", "Exit  <color=#F0FFF4><b>Enter</b></color> twice", "降機  <color=#F0FFF4><b>Enter</b></color> を2回" },
-        { "tut.p3.d7", "애프터버너 켜기·끄기  <color=#F0FFF4><b>T</b></color>", "Afterburner on/off  <color=#F0FFF4><b>T</b></color>", "アフターバーナー オン/オフ  <color=#F0FFF4><b>T</b></color>" },
-        { "tut.p3.d8", "기어  <color=#F0FFF4><b>G</b></color>    플랩  <color=#F0FFF4><b>F</b></color>", "Gear  <color=#F0FFF4><b>G</b></color>    Flaps  <color=#F0FFF4><b>F</b></color>", "ギア  <color=#F0FFF4><b>G</b></color>    フラップ  <color=#F0FFF4><b>F</b></color>" },
-        { "tut.p3.d9", "브레이크  <color=#F0FFF4><b>B</b></color> (누르는 동안)", "Brake  <color=#F0FFF4><b>B</b></color> (hold)", "ブレーキ  <color=#F0FFF4><b>B</b></color>(押している間)" },
-        { "tut.p3.vr", "VR", "VR", "VR" },
-        { "tut.p3.v1", "왼손 그립 = 스로틀 (손을 앞뒤로)", "Left grip = throttle (move hand fore/aft)", "左グリップ = スロットル(手を前後に)" },
-        { "tut.p3.v2", "오른손 그립 = 조종간 (손을 기울이기)", "Right grip = stick (tilt your hand)", "右グリップ = 操縦桿(手を傾ける)" },
-        { "tut.p3.v3", "오른쪽 다이얼: 기관포, 미사일, 특수무장, 지원", "Right dial: gun, missiles, special, support", "右ダイヤル：機関砲、ミサイル、特殊兵装、支援" },
-        { "tut.p3.v4", "왼쪽 다이얼: 플랩, 플레어, 브레이크, 기어", "Left dial: flaps, flares, brake, gear", "左ダイヤル：フラップ、フレア、ブレーキ、ギア" },
-        { "tut.p3.v5", "스틱으로 고르고 트리거로 사용", "Select with the stick, use with the trigger", "スティックで選び、トリガーで使用" },
-        { "tut.p3.v6", "점프 한 번 = 좌석 높이 맞추기, 두 번 = 내리기", "Jump once = adjust seat height, twice = exit", "ジャンプ1回 = 座席の高さ調整、2回 = 降機" },
-        { "tut.p3.v7", "스로틀 끝까지 앞으로 = 애프터버너", "Throttle fully forward = afterburner", "スロットルを最前まで = アフターバーナー" },
-        { "tut.p3.n1", "미사일·특수무장: 기수 앞의 적을 자동으로 조준합니다. 락온 마커가 빨갛게 바뀌면 발사하세요. 쏜 칸은 몇 초 뒤 다시 장전됩니다", "Missiles and special weapons aim at enemies ahead of your nose automatically. Fire when the lock-on marker turns red. Fired slots reload after a few seconds", "ミサイル・特殊兵装：機首前方の敵を自動で狙います。ロックオンマーカーが赤くなったら発射。撃った枠は数秒後に再装填されます" },
-        { "tut.p3.n2", "지원 호출: 로드아웃 패널에서 고른 지원을 부릅니다. 위치가 필요한 지원은 바라보는 곳을 지정합니다", "Support: calls the support picked on the LOADOUT panel. Support that needs a location targets where you are looking", "支援要請：ロードアウトパネルで選んだ支援を呼びます。位置が必要な支援は視線の先を指定します" },
-        { "tut.p3.n3", "캐터펄트: 노란 옷 유도요원의 신호를 따라 캐터펄트에 오르고, 사출장교가 신호하면 스로틀을 끝까지(애프터버너) 올리세요. 점검이 끝나면 사출됩니다(설정에서 갑판 요원을 끄면 풀스로틀 2초)", "Catapult: follow the yellow-shirt director onto the catapult. When the shooter signals, push the throttle all the way (afterburner). You launch after the final check (with deck crew off in Settings: full throttle for 2 s)", "カタパルト：黄色い服の誘導員の合図でカタパルトに乗り、射出士官の合図でスロットルを最大(アフターバーナー)に。点検後に射出されます(設定で甲板要員をオフにすると全開2秒)" },
-        { "tut.p3.n4", "착함하지 않아도 미션이 끝나면 브리핑실로 돌아옵니다", "No need to land: when the mission ends, you return to the briefing room", "着艦しなくても、ミッションが終わるとブリーフィングルームに戻ります" },
+        { "tut.p3.title", "3 / 10   조종 방법", "3 / 10   How to Fly", "3 / 10   操縦方法", "3 / 10   操控方式", "3 / 10   操控方式" },
+        { "tut.p3.desktop", "데스크톱", "Desktop", "デスクトップ", "桌面版", "桌面版" },
+        { "tut.p3.d1", "스로틀  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "Throttle  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "スロットル  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "油門  <color=#F0FFF4><b>Shift / Ctrl</b></color>", "油门  <color=#F0FFF4><b>Shift / Ctrl</b></color>" },
+        { "tut.p3.d2", "피치·롤  <color=#F0FFF4><b>W A S D</b></color>    요  <color=#F0FFF4><b>Q E</b></color>", "Pitch/Roll  <color=#F0FFF4><b>W A S D</b></color>    Yaw  <color=#F0FFF4><b>Q E</b></color>", "ピッチ・ロール  <color=#F0FFF4><b>W A S D</b></color>    ヨー  <color=#F0FFF4><b>Q E</b></color>", "俯仰·滾轉  <color=#F0FFF4><b>W A S D</b></color>    偏航  <color=#F0FFF4><b>Q E</b></color>", "俯仰·滚转  <color=#F0FFF4><b>W A S D</b></color>    偏航  <color=#F0FFF4><b>Q E</b></color>" },
+        { "tut.p3.d3", "<color=#F0FFF4><b>1</b></color> 기관포    <color=#F0FFF4><b>2</b></color> 미사일", "<color=#F0FFF4><b>1</b></color> Gun    <color=#F0FFF4><b>2</b></color> Missiles", "<color=#F0FFF4><b>1</b></color> 機関砲    <color=#F0FFF4><b>2</b></color> ミサイル", "<color=#F0FFF4><b>1</b></color> 機砲    <color=#F0FFF4><b>2</b></color> 飛彈", "<color=#F0FFF4><b>1</b></color> 机炮    <color=#F0FFF4><b>2</b></color> 导弹" },
+        { "tut.p3.d4", "<color=#F0FFF4><b>3</b></color> 특수무장    <color=#F0FFF4><b>4</b></color> 지원 호출", "<color=#F0FFF4><b>3</b></color> Special    <color=#F0FFF4><b>4</b></color> Support", "<color=#F0FFF4><b>3</b></color> 特殊兵装    <color=#F0FFF4><b>4</b></color> 支援要請", "<color=#F0FFF4><b>3</b></color> 特殊武裝    <color=#F0FFF4><b>4</b></color> 支援呼叫", "<color=#F0FFF4><b>3</b></color> 特殊武装    <color=#F0FFF4><b>4</b></color> 支援呼叫" },
+        { "tut.p3.d5", "발사  <color=#F0FFF4><b>Space</b></color>    플레어  <color=#F0FFF4><b>X</b></color>", "Fire  <color=#F0FFF4><b>Space</b></color>    Flares  <color=#F0FFF4><b>X</b></color>", "発射  <color=#F0FFF4><b>Space</b></color>    フレア  <color=#F0FFF4><b>X</b></color>", "發射  <color=#F0FFF4><b>Space</b></color>    熱焰彈  <color=#F0FFF4><b>X</b></color>", "发射  <color=#F0FFF4><b>Space</b></color>    热诱弹  <color=#F0FFF4><b>X</b></color>" },
+        { "tut.p3.d6", "내리기  <color=#F0FFF4><b>Enter</b></color> 두 번", "Exit  <color=#F0FFF4><b>Enter</b></color> twice", "降機  <color=#F0FFF4><b>Enter</b></color> を2回", "下機  <color=#F0FFF4><b>Enter</b></color> 按兩次", "下机  <color=#F0FFF4><b>Enter</b></color> 按两次" },
+        { "tut.p3.d7", "애프터버너 켜기·끄기  <color=#F0FFF4><b>T</b></color>", "Afterburner on/off  <color=#F0FFF4><b>T</b></color>", "アフターバーナー オン/オフ  <color=#F0FFF4><b>T</b></color>", "後燃器 開/關  <color=#F0FFF4><b>T</b></color>", "加力 开/关  <color=#F0FFF4><b>T</b></color>" },
+        { "tut.p3.d8", "기어  <color=#F0FFF4><b>G</b></color>    플랩  <color=#F0FFF4><b>F</b></color>", "Gear  <color=#F0FFF4><b>G</b></color>    Flaps  <color=#F0FFF4><b>F</b></color>", "ギア  <color=#F0FFF4><b>G</b></color>    フラップ  <color=#F0FFF4><b>F</b></color>", "起落架  <color=#F0FFF4><b>G</b></color>    襟翼  <color=#F0FFF4><b>F</b></color>", "起落架  <color=#F0FFF4><b>G</b></color>    襟翼  <color=#F0FFF4><b>F</b></color>" },
+        { "tut.p3.d9", "브레이크  <color=#F0FFF4><b>B</b></color> (누르는 동안)", "Brake  <color=#F0FFF4><b>B</b></color> (hold)", "ブレーキ  <color=#F0FFF4><b>B</b></color>(押している間)", "煞車  <color=#F0FFF4><b>B</b></color>（按住）", "刹车  <color=#F0FFF4><b>B</b></color>（按住）" },
+        { "tut.p3.vr", "VR", "VR", "VR", "VR", "VR" },
+        { "tut.p3.v1", "왼손 그립 = 스로틀 (손을 앞뒤로)", "Left grip = throttle (move hand fore/aft)", "左グリップ = スロットル(手を前後に)", "左手握把 = 油門（手前後移動）", "左手握把 = 油门（手前后移动）" },
+        { "tut.p3.v2", "오른손 그립 = 조종간 (손을 기울이기)", "Right grip = stick (tilt your hand)", "右グリップ = 操縦桿(手を傾ける)", "右手握把 = 操縱桿（傾斜手部）", "右手握把 = 操纵杆（倾斜手部）" },
+        { "tut.p3.v3", "오른쪽 다이얼: 기관포, 미사일, 특수무장, 지원", "Right dial: gun, missiles, special, support", "右ダイヤル：機関砲、ミサイル、特殊兵装、支援", "右側轉盤：機砲、飛彈、特殊武裝、支援", "右侧转盘：机炮、导弹、特殊武装、支援" },
+        { "tut.p3.v4", "왼쪽 다이얼: 플랩, 플레어, 브레이크, 기어", "Left dial: flaps, flares, brake, gear", "左ダイヤル：フラップ、フレア、ブレーキ、ギア", "左側轉盤：襟翼、熱焰彈、煞車、起落架", "左侧转盘：襟翼、热诱弹、刹车、起落架" },
+        { "tut.p3.v5", "스틱으로 고르고 트리거로 사용", "Select with the stick, use with the trigger", "スティックで選び、トリガーで使用", "用搖桿選擇，按扳機使用", "用摇杆选择，按扳机使用" },
+        { "tut.p3.v6", "점프 한 번 = 좌석 높이 맞추기, 두 번 = 내리기", "Jump once = adjust seat height, twice = exit", "ジャンプ1回 = 座席の高さ調整、2回 = 降機", "跳躍一次 = 調整座椅高度，兩次 = 下機", "跳跃一次 = 调整座椅高度，两次 = 下机" },
+        { "tut.p3.v7", "스로틀 끝까지 앞으로 = 애프터버너", "Throttle fully forward = afterburner", "スロットルを最前まで = アフターバーナー", "油門推到最前 = 後燃器", "油门推到最前 = 加力" },
+        { "tut.p3.n1", "미사일·특수무장: 기수 앞의 적을 자동으로 조준합니다. 락온 마커가 빨갛게 바뀌면 발사하세요. 쏜 칸은 몇 초 뒤 다시 장전됩니다", "Missiles and special weapons aim at enemies ahead of your nose automatically. Fire when the lock-on marker turns red. Fired slots reload after a few seconds", "ミサイル・特殊兵装：機首前方の敵を自動で狙います。ロックオンマーカーが赤くなったら発射。撃った枠は数秒後に再装填されます", "飛彈·特殊武裝：自動瞄準機首前方的敵人。鎖定標記變紅時發射。已發射的欄位數秒後會重新裝填", "导弹·特殊武装：自动瞄准机头前方的敌人。锁定标记变红时发射。已发射的槽位数秒后会重新装填" },
+        { "tut.p3.n2", "지원 호출: 로드아웃 패널에서 고른 지원을 부릅니다. 위치가 필요한 지원은 바라보는 곳을 지정합니다", "Support: calls the support picked on the LOADOUT panel. Support that needs a location targets where you are looking", "支援要請：ロードアウトパネルで選んだ支援を呼びます。位置が必要な支援は視線の先を指定します", "支援呼叫：呼叫在武裝配置面板選擇的支援。需要位置的支援會指定你視線所及之處", "支援呼叫：呼叫在武器配置面板选择的支援。需要位置的支援会指定你视线所及之处" },
+        { "tut.p3.n3", "캐터펄트: 노란 옷 유도요원의 신호를 따라 캐터펄트에 오르고, 사출장교가 신호하면 스로틀을 끝까지(애프터버너) 올리세요. 점검이 끝나면 사출됩니다(설정에서 갑판 요원을 끄면 풀스로틀 2초)", "Catapult: follow the yellow-shirt director onto the catapult. When the shooter signals, push the throttle all the way (afterburner). You launch after the final check (with deck crew off in Settings: full throttle for 2 s)", "カタパルト：黄色い服の誘導員の合図でカタパルトに乗り、射出士官の合図でスロットルを最大(アフターバーナー)に。点検後に射出されます(設定で甲板要員をオフにすると全開2秒)", "彈射器：依黃衣引導員的指示駛上彈射器，彈射官發出信號時將油門推到底（後燃器）。檢查完成後即會彈射（在設定中關閉甲板人員時，全開油門2秒）", "弹射器：按黄衣引导员的指示驶上弹射器，弹射官发出信号时将油门推到底（加力）。检查完成后即会弹射（在设置中关闭甲板人员时，全开油门2秒）" },
+        { "tut.p3.n4", "착함하지 않아도 미션이 끝나면 브리핑실로 돌아옵니다", "No need to land: when the mission ends, you return to the briefing room", "着艦しなくても、ミッションが終わるとブリーフィングルームに戻ります", "不必著艦，任務結束後就會回到簡報室", "不必着舰，任务结束后就会回到简报室" },
 
-        { "tut.p4.title", "4 / 10   크레딧 · 강화 · 조종사 기록", "4 / 10   Credits, Upgrades and Pilot Record", "4 / 10   クレジット・強化・パイロット記録" },
-        { "tut.p4.r1", "미션이 끝나면 보상을 받습니다: 팀 점수의 절반 + 내 격추 점수", "Rewards are paid when a mission ends: half the team score + your kill score", "ミッション終了時に報酬を獲得：チームスコアの半分 + 自分の撃墜スコア" },
-        { "tut.p4.r2", "격추되거나 함선 밖에서 조종석을 내리면 보상이 줄어듭니다", "Getting shot down or leaving the cockpit away from the ship reduces your reward", "撃墜されたり、艦の外で降機すると報酬が減ります" },
-        { "tut.p4.r3", "로드아웃 패널에서 특수무장 해금, 기체와 무장 강화, 장비(미션 1회 적용), 지원 호출권(쓸 때까지 보관)", "On the LOADOUT panel: unlock special weapons, upgrade aircraft and weapons, buy equipment (lasts one mission) and support tickets (kept until used)", "ロードアウトパネルで特殊兵装の解放、機体と兵装の強化、装備(ミッション1回分)、支援要請券(使うまで保管)" },
-        { "tut.p4.r4", "진행은 VRChat 계정에 저장되어 다음에도 이어집니다", "Progress is saved to your VRChat account and carries over", "進行状況はVRChatアカウントに保存され、次回も引き継がれます" },
+        { "tut.p4.title", "4 / 10   크레딧 · 강화 · 조종사 기록", "4 / 10   Credits, Upgrades and Pilot Record", "4 / 10   クレジット・強化・パイロット記録", "4 / 10   信用點 · 強化 · 飛行員紀錄", "4 / 10   信用点 · 强化 · 飞行员记录" },
+        { "tut.p4.r1", "미션이 끝나면 보상을 받습니다: 팀 점수의 절반 + 내 격추 점수", "Rewards are paid when a mission ends: half the team score + your kill score", "ミッション終了時に報酬を獲得：チームスコアの半分 + 自分の撃墜スコア", "任務結束時獲得報酬：團隊分數的一半 + 自己的擊落分數", "任务结束时获得奖励：团队分数的一半 + 自己的击落分数" },
+        { "tut.p4.r2", "격추되거나 함선 밖에서 조종석을 내리면 보상이 줄어듭니다", "Getting shot down or leaving the cockpit away from the ship reduces your reward", "撃墜されたり、艦の外で降機すると報酬が減ります", "被擊落或在艦外離開駕駛艙，報酬會減少", "被击落或在舰外离开驾驶舱，奖励会减少" },
+        { "tut.p4.r3", "로드아웃 패널에서 특수무장 해금, 기체와 무장 강화, 장비(미션 1회 적용), 지원 호출권(쓸 때까지 보관)", "On the LOADOUT panel: unlock special weapons, upgrade aircraft and weapons, buy equipment (lasts one mission) and support tickets (kept until used)", "ロードアウトパネルで特殊兵装の解放、機体と兵装の強化、装備(ミッション1回分)、支援要請券(使うまで保管)", "在武裝配置面板解鎖特殊武裝、強化機體與武裝、購買裝備（限一場任務）與支援呼叫券（保留到使用為止）", "在武器配置面板解锁特殊武装、强化机体与武装、购买装备（仅限一场任务）与支援呼叫券（保留到使用为止）" },
+        { "tut.p4.r4", "진행은 VRChat 계정에 저장되어 다음에도 이어집니다", "Progress is saved to your VRChat account and carries over", "進行状況はVRChatアカウントに保存され、次回も引き継がれます", "進度會儲存在VRChat帳號中，下次可以繼續", "进度会保存在VRChat账号中，下次可以继续" },
         { "tut.p4.r5", "강화한 단계 수를 모두 더한 값이 조종사 레벨입니다. 머리 위 이름표(칭호 · 레벨 · 콜사인)로 다른 조종사에게 보이며, 설정의 PILOT TAGS로 끌 수 있습니다",
             "Your pilot level is the total of your upgrade steps. Other pilots see it on the tag above your head (title, level, callsign); turn it off with PILOT TAGS in settings",
-            "強化段階の合計がパイロットレベルです。頭上のタグ（称号・レベル・コールサイン）で他のパイロットに見え、設定のPILOT TAGSで消せます" },
+            "強化段階の合計がパイロットレベルです。頭上のタグ（称号・レベル・コールサイン）で他のパイロットに見え、設定のPILOT TAGSで消せます", "所有強化階段的總和就是飛行員等級。其他飛行員會在你頭上的名牌（稱號 · 等級 · 呼號）看到，可在設定的「飛行員名牌」關閉", "所有强化阶段的总和就是飞行员等级。其他飞行员会在你头顶的名牌（称号 · 等级 · 呼号）上看到，可在设置的“飞行员名牌”中关闭" },
         { "tut.p4.r6", "선원실 조종사 기록판에서 내 기록(미션 성공 · 격추 · 비행 시간 등)을 보고, 기록으로 얻은 칭호를 눌러 장착합니다. 강화 분류를 모두 올리거나, 보스를 잡거나, F형 후방석에서 활약해 얻는 칭호도 있고, 아직 만나지 않은 보스의 칭호는 가려져 있습니다",
             "Check your records (clears, kills, flight time and more) on the pilot record board in the crew quarters, and tap a title you have earned to wear it. Some come from maxing an upgrade category, defeating bosses or flying in the F/A-18F back seat; titles for bosses you have not met yet stay hidden",
-            "船員室のパイロット記録ボードで自分の記録（ミッション成功・撃墜・飛行時間など）を確認し、記録で得た称号を押して装備します。強化カテゴリーをすべて上げたり、ボスを倒したり、F型の後席で活躍したりして得る称号もあり、まだ出会っていないボスの称号は隠れています" },
+            "船員室のパイロット記録ボードで自分の記録（ミッション成功・撃墜・飛行時間など）を確認し、記録で得た称号を押して装備します。強化カテゴリーをすべて上げたり、ボスを倒したり、F型の後席で活躍したりして得る称号もあり、まだ出会っていないボスの称号は隠れています", "在船員艙的飛行員紀錄板查看自己的紀錄（任務成功 · 擊落 · 飛行時間等），點選由紀錄獲得的稱號即可配戴。也有稱號來自將強化分類全部升滿、擊敗頭目，或在F/A-18F後座表現活躍；尚未遭遇的頭目稱號會被隱藏", "在船员舱的飞行员记录板查看自己的记录（任务成功 · 击落 · 飞行时间等），点击由记录获得的称号即可佩戴。也有称号来自将强化分类全部升满、击败首领，或在F/A-18F后座表现活跃；尚未遭遇的首领称号会被隐藏" },
 
-        { "tut.pk.title", "5 / 10   CIC 작전 지원", "5 / 10   CIC Operations Support", "5 / 10   CIC作戦支援" },
-        { "tut.pk.where", "CIC · 작전 테이블", "CIC · Operations table", "CIC · 作戦テーブル" },
-        { "tut.pk.i1.title", "좌표 찍기", "Mark Coordinates", "座標の指定" },
-        { "tut.pk.i1.body", "작전 중 테이블 지도를 가리키고 트리거(클릭)로 찍으면 빛기둥이 섭니다. 테이블 옆 패널에서 도구를 고릅니다", "During an operation, point at the table map and pull the trigger (click) to place a light beam. Then pick a tool on the panel beside the table", "作戦中にテーブルの地図を指してトリガー(クリック)で指定すると光の柱が立ちます。テーブル横のパネルでツールを選びます" },
-        { "tut.pk.i2.title", "웨이포인트 · 정찰 UAV", "Waypoint · Recon UAV", "ウェイポイント · 偵察UAV" },
-        { "tut.pk.i2.body", "웨이포인트는 모든 조종사 HUD에 30초 표시됩니다. 정찰 UAV는 찍은 좌표 상공을 선회하며 정찰합니다(정밀 타격 임무의 타겟도 식별 가능합니다)", "A waypoint shows on every pilot's HUD for 30 seconds. The recon UAV circles over the marked coordinates to scout them (it can also identify Urban Strike targets)", "ウェイポイントは全パイロットのHUDに30秒表示されます。偵察UAVは指定した座標の上空を旋回して偵察します(精密攻撃任務の目標も識別できます)" },
-        { "tut.pk.i3.title", "아군 편대 · 순항미사일", "Wingmen · Cruise Missiles", "僚機編隊 · 巡航ミサイル" },
-        { "tut.pk.i3.body", "편대는 AI 전투기 2기가 60초, 순항미사일은 4발 일제 발사로 적 방공망에 격추될 수 있습니다", "Wingmen send 2 AI fighters for 60 seconds. Cruise missiles fire a salvo of 4 that enemy air defenses can shoot down", "僚機はAI戦闘機2機が60秒、巡航ミサイルは4発の一斉発射で、敵の防空網に撃墜されることがあります" },
-        { "tut.pk.i4.title", "1인칭 고글", "First-Person Goggles", "一人称ゴーグル" },
-        { "tut.pk.i4.body", "책상 위 고글을 얼굴에 대면(데스크톱은 집기) UAV나 조종사 시점으로 봅니다. UAV 시점에서는 트리거로 바라보는 지점의 좌표를 찍을 수 있습니다", "Bring the goggles on the desk to your face (desktop: pick them up) to watch from the UAV or a pilot. In the UAV view, pull the trigger to mark the coordinates you are looking at", "机の上のゴーグルを顔に近づけると(デスクトップは持つだけ)UAVやパイロットの視点で見られます。UAV視点ではトリガーで見ている地点の座標を指定できます" },
-        { "tut.pk.note", "비행하지 않고 CIC 도구만 써도 보상의 20%를 받습니다. 도구의 쿨타임은 모두가 함께 씁니다", "Players who only use the CIC tools without flying still get 20% of the reward. Tool cooldowns are shared by everyone", "出撃せずCICツールだけを使っても報酬の20%を受け取れます。ツールのクールタイムは全員共通です" },
+        { "tut.pk.title", "5 / 10   CIC 작전 지원", "5 / 10   CIC Operations Support", "5 / 10   CIC作戦支援", "5 / 10   CIC作戰支援", "5 / 10   CIC作战支援" },
+        { "tut.pk.where", "CIC · 작전 테이블", "CIC · Operations table", "CIC · 作戦テーブル", "CIC · 作戰桌", "CIC · 作战桌" },
+        { "tut.pk.i1.title", "좌표 찍기", "Mark Coordinates", "座標の指定", "標定座標", "标定坐标" },
+        { "tut.pk.i1.body", "작전 중 테이블 지도를 가리키고 트리거(클릭)로 찍으면 빛기둥이 섭니다. 테이블 옆 패널에서 도구를 고릅니다", "During an operation, point at the table map and pull the trigger (click) to place a light beam. Then pick a tool on the panel beside the table", "作戦中にテーブルの地図を指してトリガー(クリック)で指定すると光の柱が立ちます。テーブル横のパネルでツールを選びます", "作戰中指向桌上的地圖，按扳機（點擊）標定後會立起光柱。再從桌旁的面板選擇工具", "作战中指向桌上的地图，按扳机（点击）标定后会立起光柱。再从桌旁的面板选择工具" },
+        { "tut.pk.i2.title", "웨이포인트 · 정찰 UAV", "Waypoint · Recon UAV", "ウェイポイント · 偵察UAV", "航點 · 偵察UAV", "航点 · 侦察UAV" },
+        { "tut.pk.i2.body", "웨이포인트는 모든 조종사 HUD에 30초 표시됩니다. 정찰 UAV는 찍은 좌표 상공을 선회하며 정찰합니다(정밀 타격 임무의 타겟도 식별 가능합니다)", "A waypoint shows on every pilot's HUD for 30 seconds. The recon UAV circles over the marked coordinates to scout them (it can also identify Urban Strike targets)", "ウェイポイントは全パイロットのHUDに30秒表示されます。偵察UAVは指定した座標の上空を旋回して偵察します(精密攻撃任務の目標も識別できます)", "航點會在所有飛行員的HUD上顯示30秒。偵察UAV會在標定的座標上空盤旋偵察（也能識別精確打擊任務的目標）", "航点会在所有飞行员的HUD上显示30秒。侦察UAV会在标定的坐标上空盘旋侦察（也能识别精确打击任务的目标）" },
+        { "tut.pk.i3.title", "아군 편대 · 순항미사일", "Wingmen · Cruise Missiles", "僚機編隊 · 巡航ミサイル", "友軍編隊 · 巡弋飛彈", "友军编队 · 巡航导弹" },
+        { "tut.pk.i3.body", "편대는 AI 전투기 2기가 60초, 순항미사일은 4발 일제 발사로 적 방공망에 격추될 수 있습니다", "Wingmen send 2 AI fighters for 60 seconds. Cruise missiles fire a salvo of 4 that enemy air defenses can shoot down", "僚機はAI戦闘機2機が60秒、巡航ミサイルは4発の一斉発射で、敵の防空網に撃墜されることがあります", "編隊是2架AI戰機支援60秒；巡弋飛彈一次齊射4發，可能被敵方防空網擊落", "编队是2架AI战机支援60秒；巡航导弹一次齐射4发，可能被敌方防空网击落" },
+        { "tut.pk.i4.title", "1인칭 고글", "First-Person Goggles", "一人称ゴーグル", "第一人稱護目鏡", "第一人称护目镜" },
+        { "tut.pk.i4.body", "책상 위 고글을 얼굴에 대면(데스크톱은 집기) UAV나 조종사 시점으로 봅니다. UAV 시점에서는 트리거로 바라보는 지점의 좌표를 찍을 수 있습니다", "Bring the goggles on the desk to your face (desktop: pick them up) to watch from the UAV or a pilot. In the UAV view, pull the trigger to mark the coordinates you are looking at", "机の上のゴーグルを顔に近づけると(デスクトップは持つだけ)UAVやパイロットの視点で見られます。UAV視点ではトリガーで見ている地点の座標を指定できます", "將桌上的護目鏡靠近臉部（桌面版只要拿起），即可從UAV或飛行員的視角觀看。在UAV視角中，按扳機可標定視線所在地點的座標", "将桌上的护目镜靠近脸部（桌面版只要拿起），即可从UAV或飞行员的视角观看。在UAV视角中，按扳机可标定视线所在地点的坐标" },
+        { "tut.pk.note", "비행하지 않고 CIC 도구만 써도 보상의 20%를 받습니다. 도구의 쿨타임은 모두가 함께 씁니다", "Players who only use the CIC tools without flying still get 20% of the reward. Tool cooldowns are shared by everyone", "出撃せずCICツールだけを使っても報酬の20%を受け取れます。ツールのクールタイムは全員共通です", "即使不出擊、只使用CIC工具，也能獲得20%的報酬。工具的冷卻時間由全員共用", "即使不出击、只使用CIC工具，也能获得20%的奖励。工具的冷却时间由全员共用" },
 
-        { "tut.pw.title", "6 / 10   후방석 (F/A-18F · F-14)", "6 / 10   Back Seat (F/A-18F · F-14)", "6 / 10   後席（F/A-18F · F-14）" },
-        { "tut.pw.where", "브리핑실 명단 카드 · 2인승 후방석", "Briefing roster card · two-seater back seat", "ブリーフィング名簿カード · 複座の後席" },
-        { "tut.pw.i1.title", "후방석 타기", "Ride in the Back Seat", "後席に乗る" },
-        { "tut.pw.i1.body", "명단 카드의 기체 버튼으로 내 슬롯을 2인승(F/A-18F · F-14)으로 바꿀 수 있습니다. 2인승이 출격하면 명단에 없는 사람이 그 카드를 눌러 후방석에 탑니다(비행 중에도). 공중이나 항모 밖에서 내리면 브리핑실로 돌아옵니다", "Use the aircraft button on your roster card to switch your slot to a two-seater (F/A-18F · F-14). Once it launches, a player not on the roster can tap its card to ride in the back seat, even in flight. Leaving in the air or away from the carrier returns you to the briefing room", "名簿カードの機体ボタンで自分のスロットを複座（F/A-18F · F-14）に切り替えられます。複座が出撃したら、名簿に入っていない人がそのカードを押して後席に乗れます（飛行中でも）。空中や空母の外で降りるとブリーフィングルームに戻ります" },
-        { "tut.pw.i2.title", "F/A-18F 후방석 미사일", "F/A-18F Back-Seat Missiles", "F/A-18F 後席ミサイル" },
-        { "tut.pw.i2.body", "바라보는 방향으로 락온하고 왼쪽 트리거(데스크톱 F)로 다른 적으로 바꾸며, 오른쪽 트리거(데스크톱 스페이스)로 쏩니다. 쏜 뒤 2초 동안은 락온 각도 밖의 표적도 쫓아갑니다. 일반 미사일 강화가 적용됩니다", "Lock on wherever you look, switch to another enemy with the left trigger (F on desktop), and fire with the right trigger (Space on desktop). For 2 seconds after launch the missile also chases targets outside the lock angle. Standard missile upgrades apply", "見ている方向にロックオンし、左トリガー（デスクトップはF）で別の敵に切り替え、右トリガー（デスクトップはスペース）で発射します。発射後2秒間はロックオン角度の外の目標も追いかけます。通常ミサイル強化が適用されます" },
-        { "tut.pw.i3.title", "F-14 피닉스", "F-14 Phoenix", "F-14 フェニックス" },
-        { "tut.pw.i3.body", "위 화면 레이더 스코프에서 왼쪽 스틱(데스크톱 WASD)으로 커서를 옮기고 왼쪽 트리거(F)로 락온 · 전환, 오른쪽 트리거(스페이스)로 쏩니다. 30 km까지 닿지만 스스로 추적하기 전까지 표적을 기수 45° 원 안에 둬야 합니다. 특수 대공 강화가 적용됩니다", "Move the cursor on the upper radar scope with the left stick (WASD on desktop), lock and switch with the left trigger (F), and fire with the right trigger (Space). Range is 30 km, but keep the target in the 45° nose circle until the missile tracks on its own. Special anti-air upgrades apply", "上の画面のレーダースコープで左スティック（デスクトップはWASD）でカーソルを動かし、左トリガー（F）でロックオン・切り替え、右トリガー（スペース）で発射します。射程30 km、自分で追尾するまで目標を機首45°の円の中に保ちます。特殊対空強化が適用されます" },
-        { "tut.pw.i4.title", "후방석 화면", "Back-Seat Displays", "後席の画面" },
-        { "tut.pw.i4.body", "앞을 보면 HUD가 보이고, 계기판에 작전 지도 · RWR이 나옵니다. F/A-18F는 전방 카메라, F-14는 레이더 스코프가 함께 나옵니다. 후방석에 앉은 사람에게만 보입니다", "Look ahead to see the HUD. The panels show the tactical map and RWR, plus a forward camera on the F/A-18F or the radar scope on the F-14. Only the back-seat rider sees them", "前を見るとHUDが見え、計器盤には作戦地図・RWRが表示されます。F/A-18Fは前方カメラ、F-14はレーダースコープも表示されます。後席に座った人にだけ見えます" },
-        { "tut.pw.note", "후방석만 타도 보상의 50%를 받습니다(격추 패널티 없음). 후방석 격추는 누적 격추와 후방석 칭호에 기록됩니다.\n<color=#F0FFF4>후방석 조작법은 로드아웃 패널 기종 탭에서 특성 옆 <b>?</b>를 누르면 볼 수 있습니다</color>", "Riding only in the back seat still earns 50% of the reward, with no shoot-down penalty. Back-seat kills count toward your total kills and the back-seat titles.\n<color=#F0FFF4>For back-seat controls, press <b>?</b> next to the traits on the LOADOUT panel's aircraft tab</color>", "後席に乗るだけでも報酬の50%を受け取れます（被撃墜ペナルティなし）。後席での撃墜は累計撃墜と後席の称号に記録されます。\n<color=#F0FFF4>後席の操作方法は、ロードアウトパネルの機種タブで特性の横の<b>?</b>を押すと確認できます</color>" },
+        { "tut.pw.title", "6 / 10   후방석 (F/A-18F · F-14)", "6 / 10   Back Seat (F/A-18F · F-14)", "6 / 10   後席（F/A-18F · F-14）", "6 / 10   後座（F/A-18F · F-14）", "6 / 10   后座（F/A-18F · F-14）" },
+        { "tut.pw.where", "브리핑실 명단 카드 · 2인승 후방석", "Briefing roster card · two-seater back seat", "ブリーフィング名簿カード · 複座の後席", "簡報室名單卡 · 雙座機後座", "简报室名单卡 · 双座机后座" },
+        { "tut.pw.i1.title", "후방석 타기", "Ride in the Back Seat", "後席に乗る", "搭乘後座", "搭乘后座" },
+        { "tut.pw.i1.body", "로드아웃 패널의 기종 탭에서 2인승(F/A-18F · F-14)을 고를 수 있습니다. 2인승이 출격하면 명단에 없는 사람이 그 명단 카드를 눌러 후방석에 탑니다(비행 중에도). 공중이나 항모 밖에서 내리면 브리핑실로 돌아옵니다", "Pick a two-seater (F/A-18F · F-14) on the AIRCRAFT tab of the LOADOUT panel. Once it launches, a player not on the roster can tap its roster card to ride in the back seat, even in flight. Leaving in the air or away from the carrier returns you to the briefing room", "ロードアウトパネルの機種タブで複座（F/A-18F · F-14）を選べます。複座が出撃したら、名簿に入っていない人がその名簿カードを押して後席に乗れます（飛行中でも）。空中や空母の外で降りるとブリーフィングルームに戻ります", "在武裝配置面板的機型分頁可選擇雙座機（F/A-18F · F-14）。雙座機出擊後，不在名單上的人可點選該名單卡片搭乘後座（飛行中也可以）。在空中或航艦外下機會回到簡報室", "在武器配置面板的机型页可选择双座机（F/A-18F · F-14）。双座机出击后，不在名单上的人可点击该名单卡片搭乘后座（飞行中也可以）。在空中或航母外下机会回到简报室" },
+        { "tut.pw.i2.title", "F/A-18F 후방석 미사일", "F/A-18F Back-Seat Missiles", "F/A-18F 後席ミサイル", "F/A-18F 後座飛彈", "F/A-18F 后座导弹" },
+        { "tut.pw.i2.body", "바라보는 방향으로 락온하고 왼쪽 트리거(데스크톱 F)로 다른 적으로 바꾸며, 오른쪽 트리거(데스크톱 스페이스)로 쏩니다. 쏜 뒤 2초 동안은 락온 각도 밖의 표적도 쫓아갑니다. 일반 미사일 강화가 적용됩니다", "Lock on wherever you look, switch to another enemy with the left trigger (F on desktop), and fire with the right trigger (Space on desktop). For 2 seconds after launch the missile also chases targets outside the lock angle. Standard missile upgrades apply", "見ている方向にロックオンし、左トリガー（デスクトップはF）で別の敵に切り替え、右トリガー（デスクトップはスペース）で発射します。発射後2秒間はロックオン角度の外の目標も追いかけます。通常ミサイル強化が適用されます", "朝視線方向鎖定，用左扳機（桌面版為 F）切換到其他敵人，用右扳機（桌面版為空白鍵）發射。發射後2秒內也會追擊鎖定角度外的目標。適用一般飛彈的強化", "朝视线方向锁定，用左扳机（桌面版为 F）切换到其他敌人，用右扳机（桌面版为空格键）发射。发射后2秒内也会追击锁定角度外的目标。适用一般导弹的强化" },
+        { "tut.pw.i3.title", "F-14 피닉스", "F-14 Phoenix", "F-14 フェニックス", "F-14 Phoenix 飛彈", "F-14 Phoenix 导弹" },
+        { "tut.pw.i3.body", "위 화면 레이더 스코프에서 왼쪽 스틱(데스크톱 WASD)으로 커서를 옮기고 왼쪽 트리거(F)로 락온 · 전환, 오른쪽 트리거(스페이스)로 쏩니다. 30 km까지 닿지만 스스로 추적하기 전까지 표적을 기수 45° 원 안에 둬야 합니다. 특수 대공 강화가 적용됩니다", "Move the cursor on the upper radar scope with the left stick (WASD on desktop), lock and switch with the left trigger (F), and fire with the right trigger (Space). Range is 30 km, but keep the target in the 45° nose circle until the missile tracks on its own. Special anti-air upgrades apply", "上の画面のレーダースコープで左スティック（デスクトップはWASD）でカーソルを動かし、左トリガー（F）でロックオン・切り替え、右トリガー（スペース）で発射します。射程30 km、自分で追尾するまで目標を機首45°の円の中に保ちます。特殊対空強化が適用されます", "在上方畫面的雷達螢幕用左搖桿（桌面版為 WASD）移動游標，左扳機（F）鎖定 · 切換，右扳機（空白鍵）發射。射程達30 km，但在飛彈自行追蹤前，須將目標保持在機首45°圓圈內。適用特殊對空的強化", "在上方画面的雷达屏幕上用左摇杆（桌面版为 WASD）移动光标，左扳机（F）锁定 · 切换，右扳机（空格键）发射。射程达30 km，但在导弹自行追踪前，须将目标保持在机头45°圆圈内。适用特殊对空的强化" },
+        { "tut.pw.i4.title", "후방석 화면", "Back-Seat Displays", "後席の画面", "後座畫面", "后座画面" },
+        { "tut.pw.i4.body", "앞을 보면 HUD가 보이고, 계기판에 작전 지도 · RWR이 나옵니다. F/A-18F는 전방 카메라, F-14는 레이더 스코프가 함께 나옵니다. 후방석에 앉은 사람에게만 보입니다", "Look ahead to see the HUD. The panels show the tactical map and RWR, plus a forward camera on the F/A-18F or the radar scope on the F-14. Only the back-seat rider sees them", "前を見るとHUDが見え、計器盤には作戦地図・RWRが表示されます。F/A-18Fは前方カメラ、F-14はレーダースコープも表示されます。後席に座った人にだけ見えます", "向前看可看到HUD，儀表板會顯示作戰地圖 · RWR。F/A-18F另有前方攝影機，F-14另有雷達螢幕。只有坐在後座的人看得到", "向前看可看到HUD，仪表板会显示作战地图 · RWR。F/A-18F另有前视摄像机，F-14另有雷达屏幕。只有坐在后座的人看得到" },
+        { "tut.pw.note", "후방석만 타도 보상의 50%를 받습니다(격추 패널티 없음). 후방석 격추는 누적 격추와 후방석 칭호에 기록됩니다.\n<color=#F0FFF4>후방석 조작법은 로드아웃 패널 기종 탭에서 특성 옆 <b>?</b>를 누르면 볼 수 있습니다</color>", "Riding only in the back seat still earns 50% of the reward, with no shoot-down penalty. Back-seat kills count toward your total kills and the back-seat titles.\n<color=#F0FFF4>For back-seat controls, press <b>?</b> next to the traits on the LOADOUT panel's aircraft tab</color>", "後席に乗るだけでも報酬の50%を受け取れます（被撃墜ペナルティなし）。後席での撃墜は累計撃墜と後席の称号に記録されます。\n<color=#F0FFF4>後席の操作方法は、ロードアウトパネルの機種タブで特性の横の<b>?</b>を押すと確認できます</color>", "只搭乘後座也能獲得50%的報酬（無被擊落懲罰）。後座的擊落會計入累計擊落與後座稱號。\n<color=#F0FFF4>後座操作方式可在武裝配置面板的機型分頁，點選特性旁的<b>?</b>查看</color>", "只搭乘后座也能获得50%的奖励（无被击落惩罚）。后座的击落会计入累计击落与后座称号。\n<color=#F0FFF4>后座操作方式可在武器配置面板的机型页，点击特性旁的<b>?</b>查看</color>" },
 
-        { "tut.pc.title", "7 / 10   기체 꾸미기", "7 / 10   Customize Your Aircraft", "7 / 10   機体のカスタマイズ" },
-        { "tut.pc.where", "격납고 · 꾸미기 코너", "Hangar · Customization corner", "格納庫 · カスタマイズコーナー" },
-        { "tut.pc.i1.title", "콜사인 · 헐넘버", "Callsign · Hull Number", "コールサイン · 機体番号" },
-        { "tut.pc.i1.body", "격납고 TAC 네임 패널에서 정합니다. 콜사인(영문 · 숫자 12자)은 아군 마커와 기체 옆면에, 헐넘버(6자)는 기수와 플랩에 표시됩니다", "Set them on the TAC NAME panel in the hangar. Your callsign (12 letters or digits) shows on friendly markers and the fuselage, the hull number (6 characters) on the nose and flaps", "格納庫のTACネームパネルで設定します。コールサイン(英数字12文字)は味方マーカーと機体側面に、機体番号(6文字)は機首とフラップに表示されます" },
-        { "tut.pc.i2.title", "데칼", "Decals", "デカール" },
-        { "tut.pc.i2.body", "데칼 스튜디오에 PNG · JPG 이미지 주소를 넣고 LOAD, 데칼 건으로 샘플 기체에 찍습니다. 2장까지, 크기 · 회전 · 좌우 뒤집기", "Paste a PNG or JPG image link into the Decal Studio, press LOAD, then stamp it on the sample jet with the decal gun. Up to 2, with size, rotation and flip", "デカールスタジオにPNG・JPG画像のURLを入れてLOAD、デカールガンでサンプル機に貼ります。2枚まで、サイズ・回転・左右反転" },
-        { "tut.pc.i3.title", "라운델", "Roundels", "ラウンデル" },
-        { "tut.pc.i3.body", "데칼 스튜디오 ROUNDEL 탭에서 이미지를 불러오면 동체 양옆과 날개의 정해진 4곳에 붙습니다", "Load an image on the Decal Studio's ROUNDEL tab to place it on four fixed spots on the fuselage sides and wings", "デカールスタジオのROUNDELタブで画像を読み込むと、胴体の両側と主翼の決まった4か所に付きます" },
-        { "tut.pc.i4.title", "킬마크", "Kill Marks", "キルマーク" },
-        { "tut.pc.i4.body", "한 미션에서 쓰러뜨린 수의 최고 기록이 기체에 마크로 표시됩니다(자동)", "Your best kill count in a single mission appears on your aircraft as marks (automatic)", "1回のミッションで倒した数の最高記録が機体にマークで表示されます(自動)" },
-        { "tut.pc.note", "꾸민 내용은 VRChat 계정에 저장되어 내가 탄 기체에 적용됩니다. 다른 사람 데칼은 HIDE OTHERS로 숨길 수 있습니다", "Your customization is saved to your VRChat account and applied to whichever jet you fly. Hide other pilots' decals with HIDE OTHERS", "カスタマイズはVRChatアカウントに保存され、搭乗した機体に適用されます。他の人のデカールはHIDE OTHERSで非表示にできます" },
+        { "tut.pc.title", "7 / 10   기체 꾸미기", "7 / 10   Customize Your Aircraft", "7 / 10   機体のカスタマイズ", "7 / 10   機體外觀", "7 / 10   机体外观" },
+        { "tut.pc.where", "격납고 · 꾸미기 코너", "Hangar · Customization corner", "格納庫 · カスタマイズコーナー", "機庫 · 裝飾區", "机库 · 装饰区" },
+        { "tut.pc.i1.title", "콜사인 · 헐넘버", "Callsign · Hull Number", "コールサイン · 機体番号", "呼號 · 機身編號", "呼号 · 机身编号" },
+        { "tut.pc.i1.body", "격납고 TAC 네임 패널에서 정합니다. 콜사인(영문 · 숫자 12자)은 아군 마커와 기체 옆면에, 헐넘버(6자)는 기수와 플랩에 표시됩니다", "Set them on the TAC NAME panel in the hangar. Your callsign (12 letters or digits) shows on friendly markers and the fuselage, the hull number (6 characters) on the nose and flaps", "格納庫のTACネームパネルで設定します。コールサイン(英数字12文字)は味方マーカーと機体側面に、機体番号(6文字)は機首とフラップに表示されます", "在機庫的「TAC 名稱」面板設定。呼號（英數字12字）會顯示在友軍標記與機身側面，機身編號（6字）顯示在機首與襟翼", "在机库的“TAC 名称”面板设置。呼号（英文与数字12字）会显示在友军标记与机身侧面，机身编号（6字）显示在机头与襟翼" },
+        { "tut.pc.i2.title", "데칼", "Decals", "デカール", "貼花", "贴花" },
+        { "tut.pc.i2.body", "데칼 스튜디오에 PNG · JPG 이미지 주소를 넣고 LOAD, 데칼 건으로 샘플 기체에 찍습니다. 2장까지, 크기 · 회전 · 좌우 뒤집기", "Paste a PNG or JPG image link into the Decal Studio, press LOAD, then stamp it on the sample jet with the decal gun. Up to 2, with size, rotation and flip", "デカールスタジオにPNG・JPG画像のURLを入れてLOAD、デカールガンでサンプル機に貼ります。2枚まで、サイズ・回転・左右反転", "在機體外觀面板輸入PNG · JPG圖片網址後按「載入」，再用貼花槍貼到展示機上。最多2張，可調整大小 · 旋轉 · 左右翻轉", "在机体外观面板输入PNG · JPG图片网址后按“加载”，再用贴花枪贴到展示机上。最多2张，可调整大小 · 旋转 · 左右翻转" },
+        { "tut.pc.i3.title", "라운델", "Roundels", "ラウンデル", "機徽", "机徽" },
+        { "tut.pc.i3.body", "데칼 스튜디오 ROUNDEL 탭에서 이미지를 불러오면 동체 양옆과 날개의 정해진 4곳에 붙습니다", "Load an image on the Decal Studio's ROUNDEL tab to place it on four fixed spots on the fuselage sides and wings", "デカールスタジオのROUNDELタブで画像を読み込むと、胴体の両側と主翼の決まった4か所に付きます", "在機體外觀面板的「機徽」分頁載入圖片，就會貼在機身兩側與機翼上固定的4個位置", "在机体外观面板的“机徽”页加载图片，就会贴在机身两侧与机翼上固定的4个位置" },
+        { "tut.pc.i4.title", "킬마크", "Kill Marks", "キルマーク", "擊墜標記", "击坠标记" },
+        { "tut.pc.i4.body", "한 미션에서 쓰러뜨린 수의 최고 기록이 기체에 마크로 표시됩니다(자동)", "Your best kill count in a single mission appears on your aircraft as marks (automatic)", "1回のミッションで倒した数の最高記録が機体にマークで表示されます(自動)", "單場任務中擊倒數量的最高紀錄，會以標記顯示在機體上（自動）", "单场任务中击倒数量的最高记录，会以标记显示在机体上（自动）" },
+        { "tut.pc.note", "꾸민 내용은 VRChat 계정에 저장되어 내가 탄 기체에 적용됩니다. 다른 사람 데칼은 HIDE OTHERS로 숨길 수 있습니다", "Your customization is saved to your VRChat account and applied to whichever jet you fly. Hide other pilots' decals with HIDE OTHERS", "カスタマイズはVRChatアカウントに保存され、搭乗した機体に適用されます。他の人のデカールはHIDE OTHERSで非表示にできます", "裝飾內容會儲存在VRChat帳號中，套用到你搭乘的機體。其他人的貼花可用「隱藏他人貼花」隱藏", "装饰内容会保存在VRChat账号中，应用到你搭乘的机体。其他人的贴花可用“隐藏他人贴花”隐藏" },
 
-        { "tut.pf.title", "8 / 10   자유 비행", "8 / 10   Free Flight", "8 / 10   フリーフライト" },
-        { "tut.pf.s1.label", "켜기", "Turn On", "オン" },
-        { "tut.pf.s1.text", "작전 콘솔의 FREE FLIGHT 버튼으로 켭니다. 인스턴스 주인만 바꿀 수 있고, 버튼 아래에 바꿀 수 있는 사람이 표시됩니다", "Turn it on with the FREE FLIGHT button on the operations console. Only the instance owner can switch it, and their name is shown under the button", "作戦コンソールのFREE FLIGHTボタンでオンにします。切り替えられるのはインスタンスのオーナーだけで、ボタンの下に名前が表示されます" },
-        { "tut.pf.s2.label", "타기", "Board", "搭乗" },
-        { "tut.pf.s2.text", "명단에 참가했다면 로드아웃 패널의 LAUNCH로 비행갑판에 가고, 아니면 빈 기체 조종석을 눌러 바로 탑니다", "If you joined the roster, press LAUNCH on the LOADOUT panel to go to the flight deck. Otherwise, tap an empty jet's cockpit to climb in", "名簿に参加していればロードアウトパネルのLAUNCHで飛行甲板へ、そうでなければ空いている機体のコックピットを押してそのまま乗ります" },
-        { "tut.pf.s3.label", "비행", "Fly", "飛行" },
-        { "tut.pf.s3.text", "적과 미션이 없습니다. 내려도 기체가 그 자리에 남고 무장 · 강화 · 꾸미기도 그대로라, 다시 타면 이어서 납니다", "No enemies, no missions. Your jet stays where you leave it with its weapons, upgrades and customization, so you can hop back in and keep flying", "敵もミッションもありません。降りても機体はその場に残り、兵装・強化・カスタマイズもそのままなので、また乗って続けられます" },
-        { "tut.pf.s4.label", "끄기", "Turn Off", "オフ" },
-        { "tut.pf.s4.text", "끄면 모두 내려 브리핑실로 돌아가고 지형이 새로 만들어집니다", "Turning it off returns everyone to the briefing room and generates new terrain", "オフにすると全員が降りてブリーフィングルームに戻り、地形が新しく生成されます" },
-        { "tut.pf.tip", "자유 비행 중에는 보상이 없습니다. 지형 새로 만들기(NEW TERRAIN)는 됩니다", "Free flight gives no rewards. You can still generate new terrain (NEW TERRAIN)", "フリーフライト中は報酬がありません。地形の再生成(NEW TERRAIN)はできます" },
-        { "tut.pf.tip2", "켜고 끄는 데 10초 대기 시간이 있습니다", "There is a 10-second cooldown between switching on and off", "オン・オフの切り替えには10秒の待ち時間があります" },
+        { "tut.pf.title", "8 / 10   자유 비행", "8 / 10   Free Flight", "8 / 10   フリーフライト", "8 / 10   自由飛行", "8 / 10   自由飞行" },
+        { "tut.pf.s1.label", "켜기", "Turn On", "オン", "開啟", "开启" },
+        { "tut.pf.s1.text", "작전 콘솔의 FREE FLIGHT 버튼으로 켭니다. 인스턴스 주인만 바꿀 수 있고, 버튼 아래에 바꿀 수 있는 사람이 표시됩니다", "Turn it on with the FREE FLIGHT button on the operations console. Only the instance owner can switch it, and their name is shown under the button", "作戦コンソールのFREE FLIGHTボタンでオンにします。切り替えられるのはインスタンスのオーナーだけで、ボタンの下に名前が表示されます", "用作戰控制台的「自由飛行」按鈕開啟。只有房主可以切換，按鈕下方會顯示可切換的人", "用作战控制台的“自由飞行”按钮开启。只有房主可以切换，按钮下方会显示可切换的人" },
+        { "tut.pf.s2.label", "타기", "Board", "搭乗", "搭乘", "搭乘" },
+        { "tut.pf.s2.text", "명단에 참가했다면 로드아웃 패널의 LAUNCH로 비행갑판에 가고, 아니면 빈 기체 조종석을 눌러 바로 탑니다", "If you joined the roster, press LAUNCH on the LOADOUT panel to go to the flight deck. Otherwise, tap an empty jet's cockpit to climb in", "名簿に参加していればロードアウトパネルのLAUNCHで飛行甲板へ、そうでなければ空いている機体のコックピットを押してそのまま乗ります", "若已加入名單，按武裝配置面板的「出擊」前往飛行甲板；否則點選空機體的駕駛艙直接搭乘", "若已加入名单，按武器配置面板的“出击”前往飞行甲板；否则点击空机体的驾驶舱直接搭乘" },
+        { "tut.pf.s3.label", "비행", "Fly", "飛行", "飛行", "飞行" },
+        { "tut.pf.s3.text", "적과 미션이 없습니다. 내려도 기체가 그 자리에 남고 무장 · 강화 · 꾸미기도 그대로라, 다시 타면 이어서 납니다", "No enemies, no missions. Your jet stays where you leave it with its weapons, upgrades and customization, so you can hop back in and keep flying", "敵もミッションもありません。降りても機体はその場に残り、兵装・強化・カスタマイズもそのままなので、また乗って続けられます", "沒有敵軍也沒有任務。下機後機體會留在原地，武裝 · 強化 · 裝飾也維持不變，再次搭乘即可繼續飛行", "没有敌军也没有任务。下机后机体会留在原地，武装 · 强化 · 装饰也保持不变，再次搭乘即可继续飞行" },
+        { "tut.pf.s4.label", "끄기", "Turn Off", "オフ", "關閉", "关闭" },
+        { "tut.pf.s4.text", "끄면 모두 내려 브리핑실로 돌아가고 지형이 새로 만들어집니다", "Turning it off returns everyone to the briefing room and generates new terrain", "オフにすると全員が降りてブリーフィングルームに戻り、地形が新しく生成されます", "關閉後全員下機回到簡報室，並重新生成地形", "关闭后全员下机回到简报室，并重新生成地形" },
+        { "tut.pf.tip", "자유 비행 중에는 보상이 없습니다. 지형 새로 만들기(NEW TERRAIN)는 됩니다", "Free flight gives no rewards. You can still generate new terrain (NEW TERRAIN)", "フリーフライト中は報酬がありません。地形の再生成(NEW TERRAIN)はできます", "自由飛行中沒有報酬。仍可重新生成地形（新地形）", "自由飞行中没有奖励。仍可重新生成地形（新地形）" },
+        { "tut.pf.tip2", "켜고 끄는 데 10초 대기 시간이 있습니다", "There is a 10-second cooldown between switching on and off", "オン・オフの切り替えには10秒の待ち時間があります", "開啟與關閉之間有10秒的等待時間", "开启与关闭之间有10秒的等待时间" },
 
-        { "tut.pb.title", "9 / 10   BGM", "9 / 10   BGM", "9 / 10   BGM" },
-        { "tut.pb.where1", "브리핑실 · BGM 패널", "Briefing · BGM panel", "ブリーフィング · BGMパネル" },
-        { "tut.pb.where2", "선원실 · 영상 플레이어", "Crew quarters · Video player", "船員室 · 動画プレイヤー" },
-        { "tut.pb.i1.title", "상황별 BGM", "Dynamic BGM", "ダイナミックBGM" },
-        { "tut.pb.i1.body", "제작자가 미리 설정해 놓은, 임무 상황(대기실 · 페이즈 · 보스전)에 맞는 트랙을 스트리밍해서 들려드립니다. 모두 같은 곡을 듣습니다(글로벌)", "We stream tracks the creator has preset to match each part of the mission (lobby, phases, boss fights). Everyone hears the same track (global)", "制作者があらかじめ設定した、任務の状況(待機中・フェーズ・ボス戦)に合ったトラックをストリーミングでお届けします。全員が同じ曲を聴きます(グローバル)" },
-        { "tut.pb.i2.title", "볼륨 · 지금 곡", "Volume · Now Playing", "音量 · 再生中の曲" },
-        { "tut.pb.i2.body", "브리핑실 BGM 패널의 − / + 로 볼륨을 바꾸고 지금 흐르는 곡 이름을 봅니다. 로컬 설정이며 저장됩니다", "Change the volume with − / + on the BGM panel in the briefing room and see the current track. Local setting, saved", "ブリーフィングルームのBGMパネルの − / + で音量を変え、再生中の曲名を確認できます。ローカル設定で、保存されます" },
-        { "tut.pb.i3.title", "BGM 켜기 · 끄기", "BGM On · Off", "BGMのオン・オフ" },
-        { "tut.pb.i3.body", "DYNAMIC BGM 버튼으로 끌 수 있습니다(로컬). 끄면 곡을 불러오지도 않습니다", "Turn it off with the DYNAMIC BGM button (local). While off, no music is loaded", "DYNAMIC BGMボタンでオフにできます(ローカル)。オフの間は曲を読み込みません" },
-        { "tut.pb.i4.title", "선원실 영상 플레이어", "Crew Quarters Video Player", "船員室の動画プレイヤー" },
-        { "tut.pb.i4.body", "TV에 영상 주소를 넣어 다 같이 보고 들을 수 있습니다(글로벌). 아래 셋톱박스 버튼으로 NEAR(선원실 안에서만) · GLOBAL(출격 중에도 어디서나)을 고릅니다(로컬 설정)", "Paste a video link into the TV to watch and listen together (global). The set-top box button below switches between NEAR (crew quarters only) and GLOBAL (everywhere, even in flight) — a local setting", "TVに動画のURLを入れて一緒に視聴できます(グローバル)。下のセットトップボックスのボタンでNEAR(船員室の中だけ)・GLOBAL(出撃中もどこでも)を切り替えます(ローカル設定)" },
-        { "tut.pb.note", "영상을 GLOBAL로 들을 때는 DYNAMIC BGM을 꺼 두면 소리가 겹치지 않습니다", "When listening to the video GLOBAL, turn DYNAMIC BGM off so the two don't overlap", "動画をGLOBALで聴くときは、DYNAMIC BGMをオフにすると音が重なりません" },
+        { "tut.pb.title", "9 / 10   BGM", "9 / 10   BGM", "9 / 10   BGM", "9 / 10   BGM", "9 / 10   BGM" },
+        { "tut.pb.where1", "브리핑실 · BGM 패널", "Briefing · BGM panel", "ブリーフィング · BGMパネル", "簡報室 · BGM面板", "简报室 · BGM面板" },
+        { "tut.pb.where2", "선원실 · 영상 플레이어", "Crew quarters · Video player", "船員室 · 動画プレイヤー", "船員艙 · 影片播放器", "船员舱 · 视频播放器" },
+        { "tut.pb.i1.title", "상황별 BGM", "Dynamic BGM", "ダイナミックBGM", "情境BGM", "情境BGM" },
+        { "tut.pb.i1.body", "제작자가 미리 설정해 놓은, 임무 상황(대기실 · 페이즈 · 보스전)에 맞는 트랙을 스트리밍해서 들려드립니다. 모두 같은 곡을 듣습니다(글로벌)", "We stream tracks the creator has preset to match each part of the mission (lobby, phases, boss fights). Everyone hears the same track (global)", "制作者があらかじめ設定した、任務の状況(待機中・フェーズ・ボス戦)に合ったトラックをストリーミングでお届けします。全員が同じ曲を聴きます(グローバル)", "以串流播放製作者預先設定、配合任務情境（待命室 · 階段 · 頭目戰）的曲目。全員聽到相同的曲子（全域）", "以流媒体播放制作者预先设置、配合任务情境（待命室 · 阶段 · 首领战）的曲目。全员听到相同的曲子（全局）" },
+        { "tut.pb.i2.title", "볼륨 · 지금 곡", "Volume · Now Playing", "音量 · 再生中の曲", "音量 · 目前曲目", "音量 · 当前曲目" },
+        { "tut.pb.i2.body", "브리핑실 BGM 패널의 − / + 로 볼륨을 바꾸고 지금 흐르는 곡 이름을 봅니다. 로컬 설정이며 저장됩니다", "Change the volume with − / + on the BGM panel in the briefing room and see the current track. Local setting, saved", "ブリーフィングルームのBGMパネルの − / + で音量を変え、再生中の曲名を確認できます。ローカル設定で、保存されます", "用簡報室BGM面板的 − / + 調整音量，並查看目前播放的曲名。屬於本機設定，會被儲存", "用简报室BGM面板的 − / + 调整音量，并查看当前播放的曲名。属于本地设置，会被保存" },
+        { "tut.pb.i3.title", "BGM 켜기 · 끄기", "BGM On · Off", "BGMのオン・オフ", "BGM 開 · 關", "BGM 开 · 关" },
+        { "tut.pb.i3.body", "DYNAMIC BGM 버튼으로 끌 수 있습니다(로컬). 끄면 곡을 불러오지도 않습니다", "Turn it off with the DYNAMIC BGM button (local). While off, no music is loaded", "DYNAMIC BGMボタンでオフにできます(ローカル)。オフの間は曲を読み込みません", "可用「情境BGM」按鈕關閉（本機）。關閉時不會載入音樂", "可用“情境BGM”按钮关闭（本地）。关闭时不会加载音乐" },
+        { "tut.pb.i4.title", "선원실 영상 플레이어", "Crew Quarters Video Player", "船員室の動画プレイヤー", "船員艙影片播放器", "船员舱视频播放器" },
+        { "tut.pb.i4.body", "TV에 영상 주소를 넣어 다 같이 보고 들을 수 있습니다(글로벌). 아래 셋톱박스 버튼으로 NEAR(선원실 안에서만) · GLOBAL(출격 중에도 어디서나)을 고릅니다(로컬 설정)", "Paste a video link into the TV to watch and listen together (global). The set-top box button below switches between NEAR (crew quarters only) and GLOBAL (everywhere, even in flight) — a local setting", "TVに動画のURLを入れて一緒に視聴できます(グローバル)。下のセットトップボックスのボタンでNEAR(船員室の中だけ)・GLOBAL(出撃中もどこでも)を切り替えます(ローカル設定)", "在電視輸入影片網址，即可一起觀看收聽（全域）。用下方機上盒的按鈕切換「附近」（僅船員艙內）·「全域」（出擊中也隨處可聽）（本機設定）", "在电视上输入视频网址，即可一起观看收听（全局）。用下方机顶盒的按钮切换“附近”（仅船员舱内）·“全局”（出击中也随处可听）（本地设置）" },
+        { "tut.pb.note", "영상을 GLOBAL로 들을 때는 DYNAMIC BGM을 꺼 두면 소리가 겹치지 않습니다", "When listening to the video GLOBAL, turn DYNAMIC BGM off so the two don't overlap", "動画をGLOBALで聴くときは、DYNAMIC BGMをオフにすると音が重なりません", "以「全域」收聽影片時，關閉「情境BGM」可避免聲音重疊", "以“全局”收听视频时，关闭“情境BGM”可避免声音重叠" },
 
-        { "tut.p5.title", "10 / 10   함내 지도", "10 / 10   Ship Map", "10 / 10   艦内マップ" },
-        { "tut.p5.briefing", "브리핑실 · 지금 위치", "Briefing · You are here", "ブリーフィング · 現在地" },
-        { "tut.p5.cic", "CIC · 작전 테이블 · 관전", "CIC · Ops table · Spectate", "CIC · 作戦テーブル · 観戦" },
-        { "tut.p5.corridor", "복도 · 하이스코어", "Corridor · High scores", "廊下 · ハイスコア" },
-        { "tut.p5.berth", "선원실 · 설정 · 조종사 기록", "Crew quarters · Settings · Pilot record", "船員室 · 設定 · パイロット記録" },
-        { "tut.p5.hangar", "격납고 · 커스터마이징", "Hangar · Customization", "格納庫 · カスタマイズ" },
-        { "tut.p5.deck", "비행갑판 · 관전", "Flight deck · Spectate", "飛行甲板 · 観戦" },
-        { "tut.p5.note", "격납고와 비행갑판은 복도 끝 문을 눌러(Interact) 이동합니다", "Reach the hangar and flight deck by pressing (Interact) the doors at the end of the corridor", "格納庫と飛行甲板へは廊下の端のドアを押して(Interact)移動します" },
+        { "tut.p5.title", "10 / 10   함내 지도", "10 / 10   Ship Map", "10 / 10   艦内マップ", "10 / 10   艦內地圖", "10 / 10   舰内地图" },
+        { "tut.p5.briefing", "브리핑실 · 지금 위치", "Briefing · You are here", "ブリーフィング · 現在地", "簡報室 · 目前位置", "简报室 · 当前位置" },
+        { "tut.p5.cic", "CIC · 작전 테이블 · 관전", "CIC · Ops table · Spectate", "CIC · 作戦テーブル · 観戦", "CIC · 作戰桌 · 觀戰", "CIC · 作战桌 · 观战" },
+        { "tut.p5.corridor", "복도 · 하이스코어", "Corridor · High scores", "廊下 · ハイスコア", "走廊 · 最高分", "走廊 · 最高分" },
+        { "tut.p5.berth", "선원실 · 설정 · 조종사 기록", "Crew quarters · Settings · Pilot record", "船員室 · 設定 · パイロット記録", "船員艙 · 設定 · 紀錄", "船员舱 · 设置 · 记录" },
+        { "tut.p5.hangar", "격납고 · 커스터마이징", "Hangar · Customization", "格納庫 · カスタマイズ", "機庫 · 機體外觀", "机库 · 机体外观" },
+        { "tut.p5.deck", "비행갑판 · 관전", "Flight deck · Spectate", "飛行甲板 · 観戦", "飛行甲板 · 觀戰", "飞行甲板 · 观战" },
+        { "tut.p5.note", "격납고와 비행갑판은 복도 끝 문을 눌러(Interact) 이동합니다", "Reach the hangar and flight deck by pressing (Interact) the doors at the end of the corridor", "格納庫と飛行甲板へは廊下の端のドアを押して(Interact)移動します", "按下走廊盡頭的門（Interact）即可前往機庫與飛行甲板", "按下走廊尽头的门（Interact）即可前往机库与飞行甲板" },
     };
 
     // ───────────── 폰트 (Pretendard — SIL OFL 1.1, Fonts/Pretendard-OFL.txt) ─────────────
@@ -175,14 +175,25 @@ public static partial class ACO_HUDBuilder
     public const string TutorialFontSource = "Assets/ACO_Addon/Fonts/Pretendard-Medium.ttf";
     public const string TutorialJpFontPath = "Assets/ACO_Addon/Fonts/ACO_PretendardJP SDF.asset";
     public const string TutorialJpFontSource = "Assets/ACO_Addon/Fonts/PretendardJP-Medium.ttf";
+    // 번체 중국어(6-477): Noto Sans TC Medium(SIL OFL 1.1, Fonts/NotoSansTC-OFL.txt — Google Fonts 가변 글꼴에서 굵기 500만 뽑음). 일본어 다음 보조 폰트 — 일본 한자에 없는 글자만 여기서
+    public const string TutorialTcFontPath = "Assets/ACO_Addon/Fonts/ACO_NotoSansTC SDF.asset";
+    public const string TutorialTcFontSource = "Assets/ACO_Addon/Fonts/NotoSansTC-Medium.ttf";
+    // 간체 중국어(6-478): Noto Sans SC Medium(SIL OFL 1.1, Fonts/NotoSansSC-OFL.txt — 같은 방식). 번체 다음 보조 폰트 — 간체 전용 글자만 여기서 그린다.
+    public const string TutorialScFontPath = "Assets/ACO_Addon/Fonts/ACO_NotoSansSC SDF.asset";
+    public const string TutorialScFontSource = "Assets/ACO_Addon/Fonts/NotoSansSC-Medium.ttf";
 
     /// 범용 폰트가 준비됐는가: 한글 · 일본어 폰트가 있고, 둘 다 동적이고, 일본어가 한글의 보조 폰트다.
     public static bool PanelFontsReady()
     {
         TMP_FontAsset kr = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TutorialFontPath);
         TMP_FontAsset jp = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TutorialJpFontPath);
-        return kr != null && jp != null && kr.atlasPopulationMode == AtlasPopulationMode.Dynamic && jp.atlasPopulationMode == AtlasPopulationMode.Dynamic
-            && kr.fallbackFontAssetTable != null && kr.fallbackFontAssetTable.Contains(jp);
+        TMP_FontAsset tc = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TutorialTcFontPath);
+        TMP_FontAsset sc = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TutorialScFontPath);
+        return kr != null && jp != null && tc != null && sc != null && sc.atlasPopulationMode == AtlasPopulationMode.Dynamic && kr.atlasPopulationMode == AtlasPopulationMode.Dynamic && jp.atlasPopulationMode == AtlasPopulationMode.Dynamic
+            && tc.atlasPopulationMode == AtlasPopulationMode.Dynamic
+            && kr.fallbackFontAssetTable != null && kr.fallbackFontAssetTable.IndexOf(jp) >= 0 && kr.fallbackFontAssetTable.IndexOf(tc) > kr.fallbackFontAssetTable.IndexOf(jp)
+            && kr.fallbackFontAssetTable.IndexOf(sc) > kr.fallbackFontAssetTable.IndexOf(tc)
+            && SameLineMetrics(jp, tc) && SameLineMetrics(jp, sc);
     }
 
     /// 한글(Pretendard) · 일본어(Pretendard JP, 보조) 동적 TMP 폰트를 만들거나 맞춘다.
@@ -190,13 +201,53 @@ public static partial class ACO_HUDBuilder
     {
         TMP_FontAsset kr = EnsureDynamicFont(TutorialFontPath, TutorialFontSource, "ACO_Pretendard");
         TMP_FontAsset jp = EnsureDynamicFont(TutorialJpFontPath, TutorialJpFontSource, "ACO_PretendardJP");
+        TMP_FontAsset tc = EnsureDynamicFont(TutorialTcFontPath, TutorialTcFontSource, "ACO_NotoSansTC");
+        TMP_FontAsset sc = EnsureDynamicFont(TutorialScFontPath, TutorialScFontSource, "ACO_NotoSansSC");
         if (kr != null && jp != null)
         {
             if (kr.fallbackFontAssetTable == null) { kr.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset>(); }
             if (!kr.fallbackFontAssetTable.Contains(jp)) { kr.fallbackFontAssetTable.Add(jp); EditorUtility.SetDirty(kr); }
+            // 번체(6-477)는 일본어 뒤 — 일본 한자와 같은 글자는 지금 모양 그대로, 없는 글자만 Noto Sans TC
+            if (tc != null && kr.fallbackFontAssetTable.IndexOf(tc) < kr.fallbackFontAssetTable.IndexOf(jp))
+            {
+                kr.fallbackFontAssetTable.Remove(tc);
+                kr.fallbackFontAssetTable.Add(tc);
+                EditorUtility.SetDirty(kr);
+            }
+            // 간체(6-478)는 번체 뒤 — 간체 전용 글자만 Noto Sans SC
+            if (sc != null && tc != null && kr.fallbackFontAssetTable.IndexOf(sc) < kr.fallbackFontAssetTable.IndexOf(tc))
+            {
+                kr.fallbackFontAssetTable.Remove(sc);
+                kr.fallbackFontAssetTable.Add(sc);
+                EditorUtility.SetDirty(kr);
+            }
         }
+        MatchLineMetrics(jp, tc);
+        MatchLineMetrics(jp, sc);
         AssetDatabase.SaveAssets();
-        Debug.Log(PanelFontsReady() ? "[ACO] 범용 패널 폰트(Pretendard 한글 + 일본어 보조, 동적)를 맞췄습니다." : "[ACO] 범용 패널 폰트를 다 맞추지 못했습니다 — Fonts의 TTF를 확인하세요.");
+        Debug.Log(PanelFontsReady() ? "[ACO] 범용 패널 폰트(Pretendard 한글 + 일본어 · 번체 · 간체 중국어 보조, 동적)를 맞췄습니다." : "[ACO] 범용 패널 폰트를 다 맞추지 못했습니다 — Fonts의 TTF를 확인하세요.");
+    }
+
+    // 중국어 보조 글꼴(6-478): Noto Sans는 줄 높이 · 윗선 · 아랫선이 Pretendard보다 약 20% 커서, 간체 · 번체 전용 글자가 한 자라도 들어간 줄이
+    // 다른 언어보다 높아졌다(제목이 칸 위아래로 넘침, 여러 줄은 줄 간격이 벌어짐). 줄 값만 일본어 글꼴과 같은 비율로 맞춘다 — 글자 모양 · 위치(기준선)는 그대로.
+    private static bool SameLineMetrics(TMP_FontAsset src, TMP_FontAsset dst)
+    {
+        if (src == null || dst == null) { return false; }
+        float k = dst.faceInfo.pointSize / Mathf.Max(1f, src.faceInfo.pointSize);
+        return Mathf.Abs(dst.faceInfo.lineHeight - src.faceInfo.lineHeight * k) < 0.01f && Mathf.Abs(dst.faceInfo.ascentLine - src.faceInfo.ascentLine * k) < 0.01f
+            && Mathf.Abs(dst.faceInfo.descentLine - src.faceInfo.descentLine * k) < 0.01f;
+    }
+
+    private static void MatchLineMetrics(TMP_FontAsset src, TMP_FontAsset dst)
+    {
+        if (src == null || dst == null || SameLineMetrics(src, dst)) { return; }
+        float k = dst.faceInfo.pointSize / Mathf.Max(1f, src.faceInfo.pointSize);
+        UnityEngine.TextCore.FaceInfo fi = dst.faceInfo;
+        fi.lineHeight = src.faceInfo.lineHeight * k;
+        fi.ascentLine = src.faceInfo.ascentLine * k;
+        fi.descentLine = src.faceInfo.descentLine * k;
+        dst.faceInfo = fi;
+        EditorUtility.SetDirty(dst);
     }
 
     private static TMP_FontAsset EnsureDynamicFont(string path, string sourcePath, string name)
@@ -232,6 +283,14 @@ public static partial class ACO_HUDBuilder
         return key;
     }
 
+    /// 검사용(6-477): 튜토리얼 줄마다 { 키, 영어, 그 언어 } (lang: 0 한국어 · 1 영어 · 2 일본어 · 3 번체).
+    public static System.Collections.Generic.List<string[]> TutorialRows(int lang)
+    {
+        var list = new System.Collections.Generic.List<string[]>();
+        for (int i = 0; i < TutorialTexts.GetLength(0); i++) { list.Add(new[] { TutorialTexts[i, 0], TutorialTexts[i, 2], TutorialTexts[i, 1 + lang] }); }
+        return list;
+    }
+
     private static bool TutHasKey(string key)
     {
         for (int i = 0; i < TutorialTexts.GetLength(0); i++) { if (TutorialTexts[i, 0] == key) { return true; } }
@@ -247,11 +306,15 @@ public static partial class ACO_HUDBuilder
         pop.LocKo = new string[texts.Count];
         pop.LocEn = new string[texts.Count];
         pop.LocJa = new string[texts.Count];
+        pop.LocZht = new string[texts.Count];
+        pop.LocZhs = new string[texts.Count];
         for (int i = 0; i < texts.Count; i++)
         {
             pop.LocKo[i] = Tut(texts[i].name, 0);
             pop.LocEn[i] = Tut(texts[i].name, 1);
             pop.LocJa[i] = Tut(texts[i].name, 2);
+            pop.LocZht[i] = Tut(texts[i].name, 3);   // 번체(6-477) — 비면 창이 영어를 쓴다
+            pop.LocZhs[i] = Tut(texts[i].name, 4);   // 간체(6-478)
         }
     }
 

@@ -65,6 +65,8 @@ namespace ACO
         public Color NorthColor = new Color(0f, 1f, 0f, 1f);
         [Tooltip("ECM 재밍 구역 원의 색")]
         public Color EcmColor = new Color(0.3f, 1f, 0.4f, 1f);
+        [Tooltip("AEWS 구역 원의 색(6-471 — 하늘색)")]
+        public Color AewsColor = new Color(0.35f, 0.8f, 1f, 1f);
         [Tooltip("ECM 재밍 구역 원의 굵기(스코프 지름 대비)")]
         public float EcmRingWidth = 0.008f;
         [Tooltip("적 재머 구역 원의 색(6-332 — 노랑)")]
@@ -300,7 +302,7 @@ namespace ACO
                     Vector3 p0 = o + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * radius;
                     Vector3 p1 = o + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * radius;
                     if (p0.sqrMagnitude > 0.24f || p1.sqrMagnitude > 0.24f) { continue; }
-                    Line(p0, p1, EcmRingWidth, EcmColor);
+                    Line(p0, p1, EcmRingWidth, pod.AewsMode ? AewsColor : EcmColor);
                 }
             }
         }

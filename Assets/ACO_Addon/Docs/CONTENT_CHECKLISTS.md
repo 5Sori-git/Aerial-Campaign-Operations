@@ -83,7 +83,8 @@
 ### 0-6. 문서 · 번역 [정적]/[에디터]
 - [ ] [정적] `Docs/design/0x_*.md`의 알맞은 분류(`## 분류`) 끝에 `### 6-NNN.` + `DESIGN.md` 목차의 같은 분류에 한 줄. 버그 고침 · 값 조정이면 그 분류의 "수정 기록" 아래에 두고, 다른 분야에도 통하는 교훈이면 `design/00_common.md`(공통 설계 규칙)에 근거 절과 함께 한 줄. 다음 번호는 목차의 **실제 최대 번호 + 1**(머리의 "다음 절 번호" 줄은 낡을 수 있다).
 - [ ] [정적] `TEST_CHECKLIST.md` 해당 분야 · 분류(`### 분류`) 끝에 `#### 7-NNN.` — 새 줄은 `[ ]`, Claude가 직접 확인한 줄만 `[x]` — 번호는 **실제 최대 + 1**(머리의 "다음 번호" 줄은 낡을 수 있다 — 2026-12-03에 7-284로 멈춰 있던 것을 7-470으로 고침). ClientSim으로 확인한 것과 남은 실게임 항목을 나눈다.
-- [ ] [정적] `ACO_Strings.tsv` 새 키 4열(키 · 한 · 영 · 일) 모두 채움, 중복 0, `{n}` 자리표시자 세 언어 일치. — `awk -F'\t' '{sub(/\r$/,"")} NR>1 && $1!~/^#/ && $1!="" && (NF<4||$2==""||$3==""||$4=="")' Assets/ACO_Addon/Localization/ACO_Strings.tsv` → 0줄(TSV는 CRLF라 `sub`가 먼저 있어야 일본어 빈 칸을 잡는다)
+- [ ] [정적] `ACO_Strings.tsv` 새 키 6열(키 · 한 · 영 · 일 · 번체 zh_tw · 간체 zh_cn — 6-477/6-478) 모두 채움, 중복 0, `{n}` 자리표시자 다섯 언어 일치. — `awk -F'\t' '{sub(/\r$/,"")} NR>1 && $1!~/^#/ && $1!="" && (NF<6||$2==""||$3==""||$4==""||$5==""||$6=="")' Assets/ACO_Addon/Localization/ACO_Strings.tsv` → 0줄(TSV는 CRLF라 `sub`가 먼저 있어야 마지막 빈 칸을 잡는다). 튜토리얼 표(`TutorialTexts`)도 한 줄 6칸, 업데이트 노트는 `Credits/ACO_Updates_{ko,en,ja,zh_tw,zh_cn}.txt` 다섯 파일.
+- [ ] [에디터] 중국어를 넣었으면 메뉴 `ACO/Check Traditional Chinese` · `ACO/Check Simplified Chinese` → 빈칸 0 · 다른 줄 0 · 글꼴에 없는 글자 0.
 - [ ] [정적] 번역 문장은 `Get1/2/3` 템플릿. `Loc.Get(...) +` 이어 붙이기 금지.
 - [ ] [에디터] TSV를 고쳤으면 Setup Check "번역 표" [고치기](`ACO_LocalizationSetup.ApplyTable`) → Bake. `ManagerUpToDate(FindManager())` true.
 - [ ] [에디터] `ACO_FontAtlasGuard.FindBroken()` → 0. 글자 측정(`ForceMeshUpdate`)은 동적 아틀라스를 키워 `Fonts/ACO_Pretendard*SDF.asset`을 수정 상태로 만든다 — 측정 뒤 다시 확인하고, 이 두 파일을 되돌릴지 커밋할지 정한다. (사고: 6-356 JP 아틀라스 빈 장 → TMP 전부 멈춤)
@@ -253,7 +254,7 @@
 
 ### 2-5. 문서 [정적]
 - [ ] `ACO_Strings.tsv` `wpn.<ID>` 3언어, 프레스티지면 `prestige.reward.N` · `load.prestige.req`.
-- [ ] 아이콘 `Textures/Icons/aco_icon_weapon_<id>.png`(없으면 tab_missile).
+- [ ] 아이콘 `Textures/Icons/aco_icon_weapon_<id>.png`(없으면 tab_missile). Def의 Icon은 `AddMissingExamples`가 Def를 만들 때만 채운다 — 아이콘을 나중에 그렸으면 `ACO_Special_<ID>.prefab` Def.Icon에 직접 넣고 Bake(SyncLoadouts). (사고: 2026-12-10 GPOD — Def가 먼저 생겨 Icon 비어 상점에 미사일 탭 아이콘)
 - [ ] `ACO_PilotRecord` 무기고 칭호 분모에 프레스티지 무장을 넣을지 정했다.
 - [ ] 설계는 `04_player.md`, 테스트는 "플레이어 — 무장 · 강화 · 기체" 묶음 끝.
 
@@ -418,10 +419,11 @@
 - [ ] [플레이] 디버그 UI는 `AllowedPlayers`에만 보임(ClientSim 이름 바꿔 확인).
 
 ### 5-5. 글자 · 번역 [에디터]/[플레이]
-- [ ] 키 라벨 전부, ko/en/ja 각각 넣고 `ForceMeshUpdate()` → 자동 크기는 `!isTextOverflowing`, 고정은 `GetPreferredValues` < rect. 넘치는 (키, 언어, 필요 폭) 출력. 측정 뒤 0-6 FontAtlasGuard 재확인.
+- [ ] 키 라벨 전부, ko/en/ja/zh_tw/zh_cn 각각 넣고 `ForceMeshUpdate()` → 자동 크기는 `!isTextOverflowing`, 고정은 `GetPreferredValues` < rect. 넘치는 (키, 언어, 필요 폭) 출력. 측정 뒤 0-6 FontAtlasGuard 재확인.
 - [ ] 값이 들어가는 문장은 최악값으로(`9,999,999 CR`, 긴 TAC 이름).
-- [ ] 패널 글꼴 LiberationSans SDF + 보조 Pretendard(→ JP): `PanelFallbackReady()` · `PanelFontsReady()` true.
-- [ ] `ACO_Localization.SetSetting(0~3)` → 새 패널 TMP `.text`가 TSV 해당 열과 같음, 키가 그대로 보이는 글자(`^[a-z]+\.[a-z.]+$`) 0.
+- [ ] 패널 글꼴 LiberationSans SDF + 보조 Pretendard(→ JP → NotoSansTC → NotoSansSC): `PanelFallbackReady()` · `PanelFontsReady()` true.
+- [ ] 보조 글꼴을 새로 붙이면 줄 높이 · 윗선 · 아랫선(`faceInfo`)을 첫 글꼴과 맞춘다(`MatchLineMetrics`). 다르면 그 글꼴 글자가 한 자라도 든 줄만 높아져 제목이 칸을 넘친다. (사고: 6-478 Noto Sans 줄 높이 21% 큼 → 간체 라벨 32개 넘침)
+- [ ] `ACO_Localization.SetSetting(0~5)` → 새 패널 TMP `.text`가 TSV 해당 열과 같음, 키가 그대로 보이는 글자(`^[a-z]+\.[a-z.]+$`) 0.
 
 ### 5-6. 성능 [정적]/[플레이]
 - [ ] 월드 판은 `Near()`일 때만, 타이머(0.25~0.5초) + 버전 비교(`Progress.GetVersion() != _seen`)로 바뀐 때만 다시 그림. 무거운 목록은 별도 조건(보유 수 변화). (사고: 2026-11-26 [보유만] 200×40 순회 → 1분마다 끊김)
@@ -429,7 +431,7 @@
 - [ ] 미리보기는 `PreviewTime` 뒤 꺼지고 꺼진 뒤 비용 ≈ 0.
 
 ### 5-7. 문서
-- [ ] 설계 `06_hud_ui.md`(격납고 · 상점은 `04_player.md`). 테스트 첫 줄은 "(먼저) Setup Check … [고치기] → 번역 표 → Bake → 씬 저장", 세 언어 · 칸 넘침 · VR/데스크톱 클릭 · 재접속 저장 · (글로벌이면) 다른 사람 화면.
+- [ ] 설계 `06_hud_ui.md`(격납고 · 상점은 `04_player.md`). 테스트 첫 줄은 "(먼저) Setup Check … [고치기] → 번역 표 → Bake → 씬 저장", 다섯 언어 · 칸 넘침 · VR/데스크톱 클릭 · 재접속 저장 · (글로벌이면) 다른 사람 화면.
 
 ---
 

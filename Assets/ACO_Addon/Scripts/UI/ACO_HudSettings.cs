@@ -48,7 +48,7 @@ namespace ACO
         public const int ITEM_CLOUD_QUALITY = 32;
         public const int ITEM_HUD_COLOR = 33;   // HUD 색 프리셋 번호(HudColors)
         public const int ITEM_TEXT_SHADOW = 34; // HUD 글자 그림자 켜기/끄기
-        public const int ITEM_LANGUAGE = 35;    // 언어(6-166): 0 AUTO(VRChat 언어), 1 한국어, 2 영어, 3 일본어 — ACO_Localization.SET_*
+        public const int ITEM_LANGUAGE = 35;    // 언어(6-166): 0 AUTO(VRChat 언어), 1 한국어, 2 영어, 3 일본어, 4 번체 중국어(6-477), 5 간체 중국어(6-478) — ACO_Localization.SET_*
         public const int ITEM_HUD_SHADE = 36;       // HUD 그늘 진하기(6-302): 0 = 끔, 0.1 단위 ~0.9
         public const int ITEM_HUD_SHADE_SIZE = 37;  // HUD 그늘 크기(6-302): 0 S · 1 L · 2 XL · 3 화면 전체
         public const int ITEM_PIPPER_SIZE = 38;     // 건 피퍼 크기 배율(6-303): x0.2~x2.0
@@ -225,7 +225,7 @@ namespace ACO
             else if (item == ITEM_HUD_COLOR || item == ITEM_LANGUAGE)
             {
                 // 프리셋 · 언어를 돌아가며(끝에서 처음으로)
-                int n = item == ITEM_LANGUAGE ? 4 : (HudColors != null && HudColors.Length > 0 ? HudColors.Length : 1);
+                int n = item == ITEM_LANGUAGE ? 6 : (HudColors != null && HudColors.Length > 0 ? HudColors.Length : 1);
                 int k = Mathf.RoundToInt(_values[item]) + (direction >= 0 ? 1 : -1);
                 _values[item] = ((k % n) + n) % n;
             }
@@ -467,6 +467,8 @@ namespace ACO
                 if (k == 1) { return "한국어"; }
                 if (k == 2) { return "ENGLISH"; }
                 if (k == 3) { return "日本語"; }
+                if (k == 4) { return "繁體中文"; }
+                if (k == 5) { return "简体中文"; }
                 return T("set.lang.auto", "AUTO");
             }
             if (i == ITEM_FLIGHT_HUD_SIZE) { return "x" + v.ToString("0.0"); }

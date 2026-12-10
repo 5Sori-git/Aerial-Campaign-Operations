@@ -344,6 +344,42 @@ public static partial class ACO_PrefabBuilder
         return go;
     }
 
+    /// 파일런 아래 포드를 앞뒤로 민 자리(파일런 로컬 — +y = 기수). 포드 모델을 만들고(없으면) 자리를 맞춘다.
+    private static GameObject PodModel(Transform pylon, string fbx, string name, Vector3 offset)
+    {
+        GameObject go = PodModel(pylon, fbx, name);
+        go.transform.localPosition = offset;
+        return go;
+    }
+
+    /// 묶음 안 파일런 둘(pyronout.L · R) 아래 포드(name)가 모두 offset 자리에 있는가.
+    private static bool PodOffsetsOk(Transform vis, string name, Vector3 offset)
+    {
+        int n = 0;
+        foreach (Transform t in vis.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != name || t.parent == null || !t.parent.name.StartsWith("pyronout.")) { continue; }
+            if ((t.localPosition - offset).sqrMagnitude > 1e-6f) { return false; }
+            n++;
+        }
+        return n > 0;
+    }
+
+    /// 묶음 안 파일런 아래 포드(name)를 offset 자리로. 옮긴 게 있으면 true.
+    private static bool SetPodOffsets(Transform vis, string name, Vector3 offset)
+    {
+        bool changed = false;
+        foreach (Transform t in vis.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != name || t.parent == null || !t.parent.name.StartsWith("pyronout.")) { continue; }
+            if ((t.localPosition - offset).sqrMagnitude <= 1e-6f) { continue; }
+            Undo.RecordObject(t, "ACO pod offset");
+            t.localPosition = offset;
+            changed = true;
+        }
+        return changed;
+    }
+
     private static Transform FindMesh(Transform root, string mesh)
     {
         foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))

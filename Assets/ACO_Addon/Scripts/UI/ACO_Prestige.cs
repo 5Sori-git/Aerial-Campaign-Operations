@@ -136,6 +136,8 @@ namespace ACO
             {
                 string reward = next == 1 ? T("prestige.reward.1", "REWARD: DUAL RAIL GUN (RGP-D) UNLOCKS, F-35B CAN BE BOUGHT")
                     : next == 2 ? T("prestige.reward.2", "REWARD: MULTI-PURPOSE SATURATION MISSILE CANISTER (MSMC) UNLOCKS")   // ★2 보상(2026-12-01)
+                    : next == 3 ? T("prestige.reward.3", "REWARD: DUAL TACTICAL LASER POD (TLP-D) UNLOCKS")   // ★3 보상(2026-12-09, 6-469)
+                    : next == 4 ? T("prestige.reward.4", "REWARD: ADVANCED ELECTRONIC WARFARE SYSTEM (AEWS) UNLOCKS")   // ★4 보상(2026-12-10, 6-471)
                     : T1("prestige.reward.star", "REWARD: ★{0} ON YOUR NAME TAG", nextRoman);
                 ModalBody.text = T("prestige.keep", "CREDITS, WEAPONS YOU BOUGHT, PAINTS AND TITLES STAY.") + "\n\n<color=#FFD24D>" + reward + "</color>";
             }

@@ -1420,6 +1420,13 @@ namespace ACO
         }
         public float GetSampledHeight() { return _sampleY; }
 
+        /// 높이 + 건물 자리(유닛 여유 포함)만 본다 — 기초판 사이 점(6-482).
+        private bool SampleHeightClear(float x, float z)
+        {
+            if (Features != null && Features.IsBlocked(x, z)) { return false; }
+            return SampleHeight(x, z);
+        }
+
         private bool SampleGround(float x, float z)
         {
             if (!InNpcField(x, z)) { return false; }
@@ -3542,7 +3549,8 @@ namespace ACO
         {
             if (Features == null && !RejectBelowSeaLevel) { return true; }
             float len = new Vector2(b.x - a.x, b.z - a.z).magnitude;
-            int steps = Mathf.Max(Mathf.CeilToInt(len / 150f), 1);
+            // 50m마다(6-482 — 150m면 도시 블록 가장자리를 스치는 구간을 놓쳤다: 원 400m에서 398m를 지나는 현의 길이 약 80m)
+            int steps = Mathf.Max(Mathf.CeilToInt(len / 50f), 1);
             for (int i = 1; i < steps; i++)
             {
                 Vector3 c = Vector3.Lerp(a, b, i / (float)steps);
@@ -4175,8 +4183,8 @@ namespace ACO
                     for (int k = 0; k < points && ok; k++)
                     {
                         float b = k * Mathf.PI * 2f / points;
-                        // 짝수 번은 원래 검사(경사 · 건물 · 물), 사이 점(홀수 번)은 높이만 — 점을 늘려도 자리 찾기가 더 까다로워지지 않게
-                        ok = (k % 2 == 0) ? SampleGround(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r) : SampleHeight(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r);
+                        // 짝수 번은 원래 검사(경사 · 건물 · 물), 사이 점(홀수 번)은 높이 + 건물 자리만(6-482 — 기초판이 작은 시설에 걸치지 않게, 경사 · 물은 그대로 안 본다)
+                        ok = (k % 2 == 0) ? SampleGround(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r) : SampleHeightClear(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r);
                         if (!ok) { continue; }
                         low = Mathf.Min(low, _sampleY);
                         high = Mathf.Max(high, _sampleY);
@@ -4294,8 +4302,8 @@ namespace ACO
                     for (int k = 0; k < points && ok; k++)
                     {
                         float b = k * Mathf.PI * 2f / points;
-                        // 짝수 번은 원래 검사(경사 · 건물 · 물), 사이 점(홀수 번)은 높이만 — 점을 늘려도 자리 찾기가 더 까다로워지지 않게
-                        ok = (k % 2 == 0) ? SampleGround(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r) : SampleHeight(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r);
+                        // 짝수 번은 원래 검사(경사 · 건물 · 물), 사이 점(홀수 번)은 높이 + 건물 자리만(6-482 — 기초판이 작은 시설에 걸치지 않게, 경사 · 물은 그대로 안 본다)
+                        ok = (k % 2 == 0) ? SampleGround(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r) : SampleHeightClear(x + Mathf.Cos(b) * r, z + Mathf.Sin(b) * r);
                         if (!ok) { continue; }
                         low = Mathf.Min(low, _sampleY);
                         high = Mathf.Max(high, _sampleY);

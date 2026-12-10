@@ -397,6 +397,18 @@ namespace ACO
                     float ang = baseAng + s * 2.0944f + (Hash(seed, 10 + s * 16 + t) - 0.5f) * 0.70f;
                     float dist = EcmDistance + (Hash(seed, 60 + s * 16 + t) - 0.5f) * 2f * EcmJitter;
                     Vector3 p = c + new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * dist;
+                    // 일반 지상 배치와 같은 생성기 검사(작전 지역 · 안전지대 · 건물 · 경사 · 물 — 6-480). 건물 콜라이더는 Environment 레이어라
+                    // 땅 레이캐스트만으로는 도시 · 마을 · 비행장 한가운데에도 놓였다. 생성기가 없으면 예전처럼 땅만 본다.
+                    if (gen != null)
+                    {
+                        if (gen.IsPlaceableGround(p.x, p.z) && gen.GetSampledHeight() > SeaLevel + 2f)
+                        {
+                            best = new Vector3(p.x, gen.GetSampledHeight(), p.z);
+                            found = true;
+                            break;
+                        }
+                        continue;
+                    }
                     RaycastHit hit;
                     if (Physics.Raycast(new Vector3(p.x, c.y + 6000f, p.z), Vector3.down, out hit, 12000f, GroundLayers.value, QueryTriggerInteraction.Ignore) && hit.point.y > SeaLevel + 2f)
                     {
@@ -1277,16 +1289,34 @@ namespace ACO
         }
 
         /// ECM 기지의 차량 · 방공을 각자 그 자리 땅 높이에 붙인다(경사면에서 뜨거나 묻히지 않게). 처음 높이(로컬 0)에서 다시 잰다.
-        /// 자리가 물이면 차량 쪽으로 반 · 4분의 1로 당겨 다시 찾는다(그래도 물이면 처음 자리 그대로). 처음 자리는 Init에서 기억한다.
+        /// 자리마다 일반 지상 배치와 같은 생성기 검사(건물 · 경사 · 물 · 안전지대 · 작전 지역 — 6-480)를 거친다. 안 되면 거리(처음 · 3/4 · 반 · 1/4)마다
+        /// 처음 방향에서 가까운 순으로 8방향(0 · ±45 · ±90 · ±135 · 180°)을 본다(32곳, 모든 화면 같은 순서). 그래도 안 되면 예전처럼 땅 레이캐스트만(물 아님)으로, 그것도 안 되면 처음 자리.
         private void SnapSiteToGround(int s)
         {
             Transform site = EcmSites[s];
+            ACO_MissionGenerator gen = Phase != null ? Phase.Generator : null;
             for (int k = 0; k < site.childCount; k++)
             {
                 Transform ch = site.GetChild(k);
                 Vector3 home = (_snapHome != null && k < SNAP_MAX && s * SNAP_MAX + k < _snapHome.Length) ? _snapHome[s * SNAP_MAX + k] : ch.localPosition;
                 home.y = 0f;
                 bool placed = false;
+                if (gen != null)
+                {
+                    for (int tries = 0; tries < 32 && !placed; tries++)
+                    {
+                        float scale = 1f - (tries / 8) * 0.25f;
+                        int step = tries % 8;   // 0, +45, -45, +90, -90, +135, -135, 180
+                        float turn = step == 0 ? 0f : (step == 7 ? 180f : ((step + 1) / 2) * 45f * (step % 2 == 1 ? 1f : -1f));
+                        ch.localPosition = Quaternion.Euler(0f, turn, 0f) * home * scale;
+                        Vector3 wp = ch.position;
+                        if (gen.IsPlaceableGround(wp.x, wp.z) && gen.GetSampledHeight() > SeaLevel + 0.5f)
+                        {
+                            ch.position = new Vector3(wp.x, gen.GetSampledHeight(), wp.z);
+                            placed = true;
+                        }
+                    }
+                }
                 for (int tries = 0; tries < 3 && !placed; tries++)
                 {
                     float scale = tries == 0 ? 1f : (tries == 1 ? 0.5f : 0.25f);

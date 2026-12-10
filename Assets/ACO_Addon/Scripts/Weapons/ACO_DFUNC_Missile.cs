@@ -201,6 +201,12 @@ namespace ACO
         public float EcmDuration = 20f;
         [Tooltip("빌드 시 ACO_SceneBaker가 넣는다 — 재밍 상태를 모은다")]
         public ACO_RadarContacts EcmHub;
+        [Tooltip("AEWS(발전형 전자전, 6-471): EcmMode와 같이 켠다. 켜진 동안 구역 안의 아군 플레이어 기체에 적 ECM 중화 · 유도 · 시커 · 장전 지원(배율은 EcmHub)")]
+        public bool AewsMode = false;
+        [Tooltip("ESM(전자 지원 포드, 6-472): AewsMode와 같이 켠다 — 아군 지원만 하고 재밍은 하지 않는다(ACO_RadarContacts.IsJammed가 건너뛴다)")]
+        public bool EsmMode = false;
+        [Tooltip("AEWS 포드의 발광 띠(켜진 동안만 — 모든 화면). 설치(InstallAewsPods)가 넣는다")]
+        public GameObject[] AewsGlows;
 
         [Header("레이저 (6-357 — 켜면 미사일 대신 전술 레이저 포드)")]
         [Tooltip("켜면 트리거 한 번에 탄 하나를 쓰고 LaserDuration초 동안 기수 정면으로 빔을 쏜다(끌 수 없다). 끝난 뒤 SlotReloadTime초 재충전. "
@@ -224,6 +230,30 @@ namespace ACO
         public AudioSource LaserSound;
         [Tooltip("빔이 켜져 있는 동안만 켜는 렌즈 발광판(6-358 — 포드 외형 설치가 넣는다, 선택)")]
         public GameObject LaserGlow;
+        [Tooltip("두 번째 빔(6-469 TLP-D — 비우면 빔 하나). 있으면 LaserBeam = 왼쪽(LaunchPoints[0]) · LaserBeam2 = 오른쪽(LaunchPoints[1])이 "
+            + "락온 칸 0 · 1의 표적을 따로 겨눈다(MaxLockTargets 2). 한 칸만 잡히면 두 빔 모두 그 표적, 둘 다 없으면 기수 정면")]
+        public ACO_NPCLaser LaserBeam2;
+        [Tooltip("두 번째 빔 렌즈 발광판(선택)")]
+        public GameObject LaserGlow2;
+
+        [Header("건 포드 (GPOD — 켜면 미사일 대신 기총과 같이 쏘는 포드)")]
+        [Tooltip("켜면 다이얼에서 골라도 쏘지 않는다(HUD LINK). 기총(PodGun)이 쏘는 동안 포드 총구(LaunchPoints — 포드마다 하나)에서 기총 탄 파티클 복사본(PodParticles)이 같이 나간다. "
+            + "탄 · 피해 · 강화 · 탄약은 기총과 같다(기총 사격 시간을 같이 쓴다). 쏘는 상태는 SAV 기총의 동기화 값(_firing)을 모든 화면이 따라간다. "
+            + "F-35B(BayMirror가 켜진 형식): 기총을 고르면 무장창 문 · 레일이 열리고(조종사 화면이 모든 화면에 알린다), 레일이 다 내려온 뒤에만 쏜다")]
+        public bool GunPodMode = false;
+        [Tooltip("같이 쏠 기총(설치 도구가 넣는다)")]
+        public DFUNC_Gun PodGun;
+        [Tooltip("기총 탄 파티클(GunParticle_pilot · other · Smoke) — 복사본이 켜짐 · 방향을 따라간다")]
+        public ParticleSystem[] PodGunSources;
+        [Tooltip("포드 탄 파티클 복사본: 포드 p의 k번째 = [p × PodGunSources 수 + k]. 실행 중 지금 형식의 총구(LaunchPoints[p]) 아래로 옮겨 붙는다")]
+        public ParticleSystem[] PodParticles;
+        [Tooltip("포신 묶음 이름(총구와 같은 포드 FBX 안 — 쏘는 동안 앞뒤 축으로 돈다)")]
+        public string PodBarrelName = "ACO_GPOD_Barrels";
+        [Tooltip("포신 묶음 로컬 회전축(포드 앞뒤 축)")]
+        public Vector3 PodBarrelAxis = Vector3.up;
+        [Tooltip("포신 최고 회전 속도(도/초) · 올라가고 내려가는 시간(초)")]
+        public float PodSpinSpeed = 2400f;
+        public float PodSpinTime = 0.4f;
 
         [Header("강화 계열")]
         [Tooltip("격납고 강화 중 어느 탭의 효과를 받는가. Missile = 일반 미사일, SpecialAAM = 특수 대공, SpecialAGM = 특수 대지, "
@@ -471,19 +501,21 @@ namespace ACO
         public void SFEXT_G_PilotExit()
         {
             _ecmUntilMs = 0;
+            SetAewsGlow(false);
             StopLaser();
             // 후방석 모듈: 조종사가 내리면 모듈이 꺼진다 — 락온 · 락온음(조종석 공용 소리)을 먼저 끈다. 조종사가 다시 타면 ACO_WsoWeapon이 다시 켠다
             if (HeadAim && (_pilot || _selected)) { _pilot = false; _salvoCount = 0; _salvoNext = 0; Deselect(); }
             // 조종사가 내리면 모든 화면에서 고른 상태를 끈다(문 · 포드가 열린 채 남지 않게)
             _selSent = false;
             SetSelGlobal(false);
+            StopGunPod();   // 모듈이 꺼지면 Update가 멈추므로 포드 탄을 먼저 끈다
             gameObject.SetActive(false);
         }
 
         public void DFUNC_Selected()
         {
             _selected = true;
-            SendSel(true);
+            if (!GunPodMode) { SendSel(true); }   // 건 포드: 무장창 문은 기총 선택을 따른다(UpdateGunPod)
             // 선택하는 순간 쥐고 있던 트리거로 바로 발사하지 않는다.
             _triggerLastFrame = true;
             if (TargetIndicator) { TargetIndicator.gameObject.SetActive(true); }
@@ -495,7 +527,7 @@ namespace ACO
         private void Deselect()
         {
             _selected = false;
-            SendSel(false);
+            if (!GunPodMode) { SendSel(false); }   // 건 포드: 문은 기총 선택을 따른다(하차 때는 SFEXT_G_PilotExit가 모든 화면에서 닫는다)
             ClearLock();
             SetSounds(false, false, false);
             _ccipValid = false;
@@ -533,7 +565,7 @@ namespace ACO
         {
             Init();
             _equipped = on;
-            if (!on) { Deselect(); }
+            if (!on) { Deselect(); StopGunPod(); SetAewsGlow(false); }
             RefreshSelectionVisuals();
             if (on) { UpdateAmmoVisuals(); }
         }
@@ -630,7 +662,9 @@ namespace ACO
         public void SFEXT_G_Explode()
         {
             _ecmUntilMs = 0;
+            SetAewsGlow(false);
             StopLaser();
+            StopGunPod();
             _salvoCount = 0;
             _salvoNext = 0;
             ResetAmmo();
@@ -833,6 +867,9 @@ namespace ACO
             // 레이저 빔은 장착 · 선택과 상관없이 켜진 동안 모든 화면에서 그린다(쏜 뒤 무장을 바꿔도 끝까지)
             if (_initialized && _laserUntilMs != 0) { UpdateLaser(); }
             if (!_initialized || !_equipped) { return; }
+            if (AewsMode) { SetAewsGlow(IsEcmActive(Networking.GetServerTimeInMilliseconds())); }
+            else if (!EcmMode && !GunPodMode) { UpdateAewsReload(); }
+            if (GunPodMode) { UpdateSlotIndicators(); UpdateGunPod(); return; }   // 다이얼에서 골라도 쏘지 않는다(기총과 같이 쏜다)
             UpdateSlotIndicators();
             if (!_pilot || !_selected) { return; }
 
@@ -1281,7 +1318,54 @@ namespace ACO
             Init();
             _ecmUntilMs = Networking.GetServerTimeInMilliseconds() + Mathf.RoundToInt(EcmDuration * 1000f);
             if (_slotReadyAt != null && _slotReadyAt.Length > 0) { _slotReadyAt[0] = Time.time + EcmDuration + SlotReloadTime; }
-            if (EcmHub != null) { EcmHub.NotifyEcm(_ecmUntilMs); }
+            if (EcmHub != null)
+            {
+                EcmHub.NotifyEcm(_ecmUntilMs);
+                if (AewsMode) { EcmHub.NotifyAews(_ecmUntilMs); }
+            }
+        }
+
+        // ───────────── AEWS (6-471) ─────────────
+        private bool _aewsGlowOn;
+        private bool _aewsBoost;
+        private float _aewsCheck;
+
+        /// AEWS 발광 띠: 켜진 동안만(바뀔 때만 SetActive).
+        private void SetAewsGlow(bool on)
+        {
+            if (on == _aewsGlowOn || AewsGlows == null) { return; }
+            _aewsGlowOn = on;
+            for (int i = 0; i < AewsGlows.Length; i++) { if (AewsGlows[i] && AewsGlows[i].activeSelf != on) { AewsGlows[i].SetActive(on); } }
+        }
+
+        /// 지금 이 기체가 켜진 아군 AEWS 구역 안인가(켜진 AEWS가 없으면 거리를 재지 않는다).
+        private bool InAewsNow()
+        {
+            return EcmHub != null && EcmHub.AnyAews() && _vehicleTransform != null && EcmHub.InAews(_vehicleTransform.position);
+        }
+
+        /// 아군 AEWS 구역 안에 있는 동안 장전 중인 슬롯이 AewsReloadSpeed배로 찬다(모든 화면 — 장전 표시 · 포드 모형이 같게).
+        /// 남은 시간이 SlotReloadTime 안일 때만(레이저 빔이 켜진 시간은 그대로). ECM · AEWS 자신은 부르지 않는다.
+        private void UpdateAewsReload()
+        {
+            if (EcmHub == null || _slotLoaded == null || _slotReadyAt == null) { return; }
+            if (!EcmHub.AnyAews()) { _aewsBoost = false; return; }
+            _aewsCheck -= Time.deltaTime;
+            if (_aewsCheck <= 0f)
+            {
+                _aewsCheck = 0.25f;
+                _aewsBoost = _vehicleTransform != null && EcmHub.InAews(_vehicleTransform.position);
+            }
+            if (!_aewsBoost) { return; }
+            float now = Time.time;
+            float extra = Time.deltaTime * (EcmHub.AewsReloadSpeed - 1f);
+            if (extra <= 0f) { return; }
+            for (int i = 0; i < _slotLoaded.Length; i++)
+            {
+                if (!_slotLoaded[i]) { continue; }
+                float left = _slotReadyAt[i] - now;
+                if (left > 0f && left <= SlotReloadTime) { _slotReadyAt[i] -= Mathf.Min(extra, left); }
+            }
         }
 
         public bool IsEcmActive(int now) { return _ecmUntilMs != 0 && _ecmUntilMs - now > 0; }
@@ -1292,6 +1376,8 @@ namespace ACO
         private int _laserUntilMs;    // 빔이 꺼지는 서버 시각(0 = 꺼짐)
         private int _laserAim = -1;   // 조준 보정 표적(Targets 번호, -1 = 없음) — 쏜 사람이 바뀔 때마다 알린다
         private int _laserSentAim = -2;
+        private int _laserAim2 = -1;  // 두 번째 빔(LaserBeam2)의 조준 보정 표적
+        private int _laserSentAim2 = -2;
         private float _laserTickTimer;
 
         /// 조종사: 준비된 탄이 있고 빔이 꺼져 있으면 모두에게 켠다(연출은 모든 화면, 피해는 쏜 사람 화면).
@@ -1313,10 +1399,14 @@ namespace ACO
             if (_slotLoaded != null && _slotLoaded.Length > 0 && _slotLoaded[0]) { _slotReadyAt[0] = Time.time + LaserDuration + SlotReloadTime; }
             _laserAim = -1;
             _laserSentAim = -2;
+            _laserAim2 = -1;
+            _laserSentAim2 = -2;
             _laserTickTimer = 0f;
             if (LaserBeam) { LaserBeam.Length = LaserRange; LaserBeam.SetFiring(true); }
+            if (LaserBeam2) { LaserBeam2.Length = LaserRange; LaserBeam2.SetFiring(true); }
             if (LaserSound) { LaserSound.Play(); }
             if (LaserGlow) { LaserGlow.SetActive(true); }
+            if (LaserGlow2) { LaserGlow2.SetActive(true); }
             UpdateAmmoVisuals();
         }
 
@@ -1327,13 +1417,125 @@ namespace ACO
             _laserAim = target == NO_TARGET ? -1 : target;
         }
 
+        /// 두 번째 빔(TLP-D)의 조준 보정 표적 — NetLaserAim과 같다.
+        [NetworkCallable(10)]
+        public void NetLaserAim2(ushort target)
+        {
+            _laserAim2 = target == NO_TARGET ? -1 : target;
+        }
+
+        // ───────────── 건 포드 (GPOD) ─────────────
+
+        private Transform[] _podMz;        // 포드 탄을 붙여 둔 총구(형식이 바뀌면 LaunchPoints가 바뀐다)
+        private Transform[] _podBarrel;    // 총구와 같은 포드의 포신 묶음
+        private int _podFire = -1;         // 지금 넣어 둔 방출 상태(-1 = 아직)
+        private bool[] _podActive;         // 넣어 둔 켜짐 상태(원본 파티클 — 조종사 탄은 조종사 화면에서만 켜진다)
+        private float _podSpin;            // 포신 회전 속도 비율(0~1)
+
+        /// 장착된 동안 모든 화면: 총구 따라가기 · 원본 파티클 켜짐 따라가기 · 기총이 쏘는 동안 방출 · 포신 회전.
+        /// 바뀔 때만 파티클을 건드린다(프레임마다 비교 몇 번).
+        private void UpdateGunPod()
+        {
+            int ns = PodGunSources != null ? PodGunSources.Length : 0;
+            if (PodGun == null || ns == 0 || PodParticles == null || LaunchPoints == null) { return; }
+            int np = Mathf.Min(PodParticles.Length / ns, LaunchPoints.Length);
+            if (_podMz == null || _podMz.Length != np) { _podMz = new Transform[np]; _podBarrel = new Transform[np]; _podFire = -1; }
+            if (_podActive == null || _podActive.Length != ns) { _podActive = new bool[ns]; _podFire = -1; }
+
+            // F-35B: 기총을 고른 동안 무장창 문 · 레일(조종사 화면이 바뀔 때만 모든 화면에 알린다 — 늦게 온 사람은 OnPlayerJoined)
+            if (_pilot && SyncSelected && !HeadAim) { object gs = PodGun.GetProgramVariable("Selected"); SendSel(gs != null && (bool)gs); }
+
+            // 총구가 바뀌었으면(처음 · 형식 전환) 탄을 그 아래로 옮기고 기총과 같은 방향(평행)으로
+            bool moved = false;
+            for (int p = 0; p < np; p++)
+            {
+                Transform mz = LaunchPoints[p];
+                if (mz == _podMz[p]) { continue; }
+                _podMz[p] = mz;
+                _podBarrel[p] = null;
+                if (mz == null) { continue; }
+                Transform body = mz.parent;
+                if (body != null && body.parent != null) { _podBarrel[p] = body.parent.Find(PodBarrelName); }
+                for (int k = 0; k < ns; k++)
+                {
+                    ParticleSystem ps = PodParticles[p * ns + k];
+                    ParticleSystem src = PodGunSources[k];
+                    if (ps == null) { continue; }
+                    Transform t = ps.transform;
+                    t.SetParent(mz, false);
+                    t.localPosition = Vector3.zero;
+                    t.rotation = src != null ? src.transform.rotation : mz.rotation;
+                }
+                moved = true;
+            }
+
+            // 원본 파티클 켜짐(조종사 탄은 SAV가 조종사 화면에서만 켠다)
+            bool activeChanged = false;
+            for (int k = 0; k < ns; k++)
+            {
+                ParticleSystem src = PodGunSources[k];
+                bool a = src != null && src.gameObject.activeSelf;
+                if (a != _podActive[k]) { _podActive[k] = a; activeChanged = true; }
+            }
+
+            bool railOk = BayMirror == null || !BayMirror.gameObject.activeInHierarchy || BayMirror.GetRailDeploy() >= 0.999f;
+            bool fire = PodGun._firing && railOk;
+            int f = fire ? 1 : 0;
+            if (f != _podFire || moved || activeChanged)
+            {
+                _podFire = f;
+                for (int p = 0; p < np; p++)
+                {
+                    for (int k = 0; k < ns; k++)
+                    {
+                        ParticleSystem ps = PodParticles[p * ns + k];
+                        if (ps == null) { continue; }
+                        GameObject go = ps.gameObject;
+                        if (go.activeSelf != _podActive[k]) { go.SetActive(_podActive[k]); }
+                        // 쏘기 시작할 때 기총과 다시 평행으로(F-35B 레일은 내려오며 포드 각도가 바뀐다)
+                        if (fire && PodGunSources[k] != null) { ps.transform.rotation = PodGunSources[k].transform.rotation; }
+                        ParticleSystem.EmissionModule em = ps.emission;
+                        em.enabled = fire;
+                    }
+                }
+            }
+
+            // 포신: 쏘는 동안 PodSpinTime에 걸쳐 최고 속도로, 멈추면 같은 시간에 걸쳐 선다
+            float dt = Time.deltaTime;
+            float step = dt / Mathf.Max(PodSpinTime, 0.05f);
+            _podSpin = fire ? Mathf.Min(1f, _podSpin + step) : Mathf.Max(0f, _podSpin - step);
+            if (_podSpin > 0f)
+            {
+                float deg = PodSpinSpeed * _podSpin * dt;
+                for (int p = 0; p < np; p++) { if (_podBarrel[p] != null) { _podBarrel[p].Rotate(PodBarrelAxis, deg, Space.Self); } }
+            }
+        }
+
+        /// 포드 탄 방출을 끈다(하차 · 격추 · 장착 해제 — Update가 멈추기 전에).
+        private void StopGunPod()
+        {
+            _podSpin = 0f;
+            if (!GunPodMode || PodParticles == null) { return; }
+            _podFire = -1;
+            for (int i = 0; i < PodParticles.Length; i++)
+            {
+                ParticleSystem ps = PodParticles[i];
+                if (ps == null) { continue; }
+                ParticleSystem.EmissionModule em = ps.emission;
+                em.enabled = false;
+            }
+        }
+
         private void StopLaser()
         {
             if (LaserGlow && LaserGlow.activeSelf) { LaserGlow.SetActive(false); }
+            if (LaserGlow2 && LaserGlow2.activeSelf) { LaserGlow2.SetActive(false); }
             if (_laserUntilMs == 0) { return; }
             _laserUntilMs = 0;
             _laserAim = -1;
+            _laserAim2 = -1;
             if (LaserBeam) { LaserBeam.SetFiring(false); }
+            if (LaserBeam2) { LaserBeam2.SetFiring(false); }
             if (LaserSound) { LaserSound.Stop(); }
         }
 
@@ -1343,13 +1545,25 @@ namespace ACO
             if (_laserUntilMs - Networking.GetServerTimeInMilliseconds() <= 0 || (EntityControl && EntityControl.dead)) { StopLaser(); return; }
 
             // 쏜 사람: 락온(즉시)으로 잡은 표적이 조준 보정 표적 — 바뀌면 알린다
+            bool dual = LaserBeam2 != null;
             if (_pilot)
             {
-                int aim = -1;
+                int aim = -1, aim2 = -1;
                 if (_selected && _lockIdx != null)
                 {
-                    int p = PrimarySlot();
-                    if (p >= 0 && _lockDone[p]) { aim = _lockIdx[p]; }
+                    if (dual)
+                    {
+                        // 두 빔(TLP-D): 칸 0 → 왼쪽, 칸 1 → 오른쪽. 한 칸만 잡혔으면 두 빔 모두 그 표적
+                        int a0 = _lockIdx.Length > 0 && _lockIdx[0] >= 0 && _lockDone[0] ? _lockIdx[0] : -1;
+                        int a1 = _lockIdx.Length > 1 && _lockIdx[1] >= 0 && _lockDone[1] ? _lockIdx[1] : -1;
+                        aim = a0 >= 0 ? a0 : a1;
+                        aim2 = a1 >= 0 ? a1 : a0;
+                    }
+                    else
+                    {
+                        int p = PrimarySlot();
+                        if (p >= 0 && _lockDone[p]) { aim = _lockIdx[p]; }
+                    }
                 }
                 _laserAim = aim;
                 if (aim != _laserSentAim)
@@ -1357,31 +1571,53 @@ namespace ACO
                     _laserSentAim = aim;
                     SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetLaserAim), aim < 0 ? NO_TARGET : (ushort)aim);
                 }
+                if (dual)
+                {
+                    _laserAim2 = aim2;
+                    if (aim2 != _laserSentAim2)
+                    {
+                        _laserSentAim2 = aim2;
+                        SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(NetLaserAim2), aim2 < 0 ? NO_TARGET : (ushort)aim2);
+                    }
+                }
             }
 
-            Transform origin = GetLaunchPoint(0);
-            Vector3 from = origin.position;
             Vector3 fwd = TargetingTransform ? TargetingTransform.forward : _vehicleTransform.forward;
-            Vector3 dir = fwd;
-            if (_laserAim >= 0 && Targets != null && _laserAim < Targets.Length && Targets[_laserAim] && Targets[_laserAim].activeInHierarchy)
-            {
-                Vector3 d = Targets[_laserAim].transform.position - from;
-                float dist = d.magnitude;
-                // 락온은 눈 기준 — 발사 지점과의 차이만큼 조금 넉넉하게
-                if (dist > 1f && dist <= LaserRange && Vector3.Angle(fwd, d) <= LockAngle + 0.5f) { dir = d / dist; }
-            }
+            Vector3 from = GetLaunchPoint(0).position;
+            Vector3 dir = LaserDir(from, fwd, _laserAim);
             if (LaserBeam) { LaserBeam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(dir, _vehicleTransform.up)); }
+            Vector3 from2 = from, dir2 = dir;
+            if (dual)
+            {
+                from2 = GetLaunchPoint(1).position;
+                dir2 = LaserDir(from2, fwd, _laserAim2);
+                LaserBeam2.transform.SetPositionAndRotation(from2, Quaternion.LookRotation(dir2, _vehicleTransform.up));
+            }
 
             _laserTickTimer -= Time.deltaTime;
             if (_laserTickTimer > 0f) { return; }
             _laserTickTimer += Mathf.Max(LaserTick, 0.02f);
             if (_laserTickTimer < 0f) { _laserTickTimer = 0f; }
-            LaserTrace(from, dir);
+            LaserTrace(from, dir, LaserBeam);
+            if (dual) { LaserTrace(from2, dir2, LaserBeam2); }
+        }
+
+        /// 빔 방향: 조준 보정 표적(Targets 번호)이 기수 LockAngle(+0.5° 여유) · 사거리 안이면 그쪽, 아니면 기수 정면.
+        private Vector3 LaserDir(Vector3 from, Vector3 fwd, int aim)
+        {
+            if (aim >= 0 && Targets != null && aim < Targets.Length && Targets[aim] && Targets[aim].activeInHierarchy)
+            {
+                Vector3 d = Targets[aim].transform.position - from;
+                float dist = d.magnitude;
+                // 락온은 눈 기준 — 발사 지점과의 차이만큼 조금 넉넉하게
+                if (dist > 1f && dist <= LaserRange && Vector3.Angle(fwd, d) <= LockAngle + 0.5f) { return d / dist; }
+            }
+            return fwd;
         }
 
         /// 빔 선을 따라 첫 적(SaccTarget)을 찾는다: 지형에서 끊기고, 내 기체 · 아군 호위 대상 · 아군 편대는 지나간다.
         /// 모든 화면이 연출 길이를 맞추고, 쏜 사람 화면만 피해를 넣는다.
-        private void LaserTrace(Vector3 from, Vector3 dir)
+        private void LaserTrace(Vector3 from, Vector3 dir, ACO_NPCLaser beam)
         {
             float maxDist = LaserRange;
             RaycastHit block;
@@ -1407,15 +1643,15 @@ namespace ACO
                 bestDist = d;
             }
 
-            if (LaserBeam)
+            if (beam)
             {
-                LaserBeam.Length = Mathf.Max(bestDist, 1f);
-                if (best != null && LaserBeam.Sparks)
+                beam.Length = Mathf.Max(bestDist, 1f);
+                if (best != null && beam.Sparks)
                 {
                     var emit = new ParticleSystem.EmitParams();
                     emit.position = from + dir * bestDist;
                     emit.applyShapeToPosition = true;
-                    LaserBeam.Sparks.Emit(emit, 3);
+                    beam.Sparks.Emit(emit, 3);
                 }
             }
 
@@ -1429,6 +1665,7 @@ namespace ACO
         /// 비행 HUD의 잔탄 칸: 일반 무장은 잔탄, ECM은 켜진 시간·재충전 시간·준비 완료.
         public string GetHudCount()
         {
+            if (GunPodMode) { return "LINK"; }   // 잔량 = 기총 사격 시간(기총 칸)
             if (LaserMode)
             {
                 // 켜져 있으면 남은 초, 재충전 중이면 +초, 아니면 남은 탄
@@ -1556,17 +1793,20 @@ namespace ACO
         private void SendLaunch(ushort target, int slot)
         {
             _launchCount++;
+            bool aews = InAewsNow();
+            float turn = aews ? TurnRate * EcmHub.AewsTurnFactor : TurnRate;
+            float seeker = aews ? Mathf.Min(GetSeekerAngle() * EcmHub.AewsSeekerFactor, 180f) : GetSeekerAngle();
             if (_ordTemplate)
             {
                 // 폭탄/로켓: SAV처럼 슬롯과 비행 성능만 보낸다. 받은 쪽은 자기 화면의 기체 발사 지점과 동기화 속도(CurrentVel)에서
                 // 쏜다 — 이벤트가 오는 동안 기체가 앞으로 간 만큼 궤적이 조금 어긋나지만(연출만), 피해는 쏜 사람 화면 기준이라 판정엔 영향이 없다.
                 // 유도 로켓·폭탄(TargetLayers가 있는 무장)은 락온한 표적 번호와 선회율·시커 범위도 보낸다. 무유도면 표적 없음.
                 SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetLaunchOrdnance), (byte)slot, MaxSpeed, Acceleration, SplashRadius,
-                    target, TurnRate, GetSeekerAngle());
+                    target, turn, seeker);
                 return;
             }
             SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetLaunch),
-                target, (byte)slot, MaxSpeed, Acceleration, TurnRate, ProximityRadius, MissileSplash ? SplashRadius : 0f, GetSeekerAngle());
+                target, (byte)slot, MaxSpeed, Acceleration, turn, ProximityRadius, MissileSplash ? SplashRadius : 0f, seeker);
         }
 
         /// 이번 발사의 시커 범위(도): 미사일 기본 MaxTrackingAngle × 시커 범위 강화, 단 락온 각도(LockAngle)보다 좁지 않게(락온한 표적을 쏘자마자 놓치지 않게), 최대 180.
@@ -1975,7 +2215,7 @@ namespace ACO
             // 특수무장 슬롯의 모듈들은 잔탄 텍스트를 함께 쓴다 — 장착된 모듈만 쓴다.
             if (!_equipped) { return; }
             int ammo = GetAmmo();
-            string text = ammo.ToString();
+            string text = GunPodMode ? "LINK" : ammo.ToString();
             if (AmmoText) { AmmoText.text = text; }
             if (AmmoTextTMP) { AmmoTextTMP.text = text; }
             if (AmmoTextTMPUGUI) { AmmoTextTMPUGUI.text = text; }

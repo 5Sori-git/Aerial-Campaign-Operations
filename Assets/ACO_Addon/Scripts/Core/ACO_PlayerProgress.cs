@@ -96,6 +96,7 @@ namespace ACO
         private const string KEY_AIRCRAFT = "aco_aircraft_"; // + 기종 UnlockId(프로필) → 보유(bool) — 로드아웃 기종 탭(2026-11-28, F-35B "f35b")
         private const string KEY_SPECIAL = "aco_special_id"; // 마지막으로 고른 무장 ID(string)
         private const string KEY_CONSUMABLE = "aco_cons_";   // + 소모품 ID → 보유(int 1/0)
+        private const string KEY_CONSUMABLE_AUTO = "aco_cons_auto_";   // + 소모품 ID → 자동 구매(int 1/0, 6-476)
         private const string KEY_CALL = "aco_call_";         // + 호출권 ID → 장수(int)
         private const string KEY_CALL_PICK = "aco_call_pick"; // 격납고에서 고른 지원(int: 0 없음, 1 + CALL_*)
         private const string KEY_PREF_AIRCRAFT = "aco_pref_aircraft"; // 선호 기종(int — 기종 번호 = 프로필 순서, 0 E · 1 F · 2 F-35B). 명단 칸에 들어가면 이 기종으로(2026-11-28)
@@ -255,6 +256,12 @@ namespace ACO
 
         private bool _restored;
         private bool[] _consumables = new bool[CONSUMABLE_COUNT];
+        // 장비 자동 구매(6-476): 켠 장비는 미션이 끝날 때 · 불러오기 직후 없으면 다시 산다. 마지막 결과(비트 = CONS_*)는 상점 메시지 줄이 보여 준다.
+        private bool[] _consAuto = new bool[CONSUMABLE_COUNT];
+        private int _autoSerial;
+        private int _autoBought;
+        private int _autoSkipped;
+        private int _autoCost;
         private int[] _calls = new int[CALL_COUNT];
         private float[] _callReadyAt = new float[CALL_COUNT];
         private int _callPick = CALL_NONE;
@@ -331,6 +338,7 @@ namespace ACO
             for (int c = 0; c < CONSUMABLE_COUNT; c++)
             {
                 _consumables[c] = c < _consumableKeys.Length && PlayerData.TryGetInt(player, KEY_CONSUMABLE + _consumableKeys[c], out v) && v > 0;
+                _consAuto[c] = c < _consumableKeys.Length && PlayerData.TryGetInt(player, KEY_CONSUMABLE_AUTO + _consumableKeys[c], out v) && v > 0;
             }
             for (int c = 0; c < CALL_COUNT; c++)
             {
@@ -358,6 +366,7 @@ namespace ACO
                 _pendingCredits = 0;
             }
             PlayerData.SetInt(KEY_CREDITS, _credits);
+            AutoBuyConsumables();   // 6-476: 자동 구매를 켰는데 없는 장비(지난번 크레딧 부족 · 불러오기 전에 끝난 미션)
             _version++;
             // 저장을 불러오기 전에 탔으면 원래 도장(-1)을 보냈다 — 불러온 장착 도장을 다시 보낸다(2026-11-26 디버깅)
             if (_paintVehicle) { _paintVehicle.LocalPilotEnter(); }
@@ -1279,6 +1288,52 @@ namespace ACO
             return 1;
         }
 
+        public bool IsConsumableAuto(int c) { return _restored && c >= 0 && c < CONSUMABLE_COUNT && _consAuto[c]; }
+
+        /// 장비 자동 구매를 켜고 끈다(6-476). 1 = 켰다, 0 = 껐다, -2 = 불러오는 중. 켜도 여기서는 사지 않는다(상점이 잠금을 보고 산다).
+        public int ToggleConsumableAuto(int c)
+        {
+            if (!_restored) { return -2; }
+            if (c < 0 || c >= CONSUMABLE_COUNT || c >= _consumableKeys.Length) { return 0; }
+            _consAuto[c] = !_consAuto[c];
+            PlayerData.SetInt(KEY_CONSUMABLE_AUTO + _consumableKeys[c], _consAuto[c] ? 1 : 0);
+            _version++;
+            return _consAuto[c] ? 1 : 0;
+        }
+
+        /// 자동 구매(6-476): 켠 장비 중 없는 것을 CONS_* 순서로 산다 — 크레딧이 모자란 것은 건너뛴다(다음 미션 종료 · 다음 접속 때 다시).
+        private void AutoBuyConsumables()
+        {
+            if (!_restored) { return; }
+            int bought = 0;
+            int skipped = 0;
+            int cost = 0;
+            for (int c = 0; c < CONSUMABLE_COUNT && c < _consumableKeys.Length; c++)
+            {
+                if (!_consAuto[c] || _consumables[c]) { continue; }
+                int price = GetConsumablePrice(c);
+                if (_credits < price) { skipped |= 1 << c; continue; }
+                _credits -= price;
+                cost += price;
+                _consumables[c] = true;
+                PlayerData.SetInt(KEY_CONSUMABLE + _consumableKeys[c], 1);
+                bought |= 1 << c;
+            }
+            if (bought == 0 && skipped == 0) { return; }
+            if (bought != 0) { SaveCredits(); }
+            _autoBought = bought;
+            _autoSkipped = skipped;
+            _autoCost = cost;
+            _autoSerial++;
+            _version++;
+        }
+
+        /// 마지막 자동 구매 결과: 번호(바뀌면 새 결과), 산 장비 비트, 못 산 장비 비트, 쓴 크레딧.
+        public int GetAutoBuySerial() { return _autoSerial; }
+        public int GetAutoBought() { return _autoBought; }
+        public int GetAutoSkipped() { return _autoSkipped; }
+        public int GetAutoCost() { return _autoCost; }
+
         /// 출격한 미션이 끝났다: 사 둔 소모품을 모두 쓴다.
         private void UseConsumables()
         {
@@ -1682,6 +1737,7 @@ namespace ACO
             }
             // 이 미션에 출격했으면 소모품은 다 썼다(재출격해도 미션 동안은 유지됐다)
             if (_sortied) { UseConsumables(); }
+            AutoBuyConsumables();   // 6-476: 보상이 들어온 뒤 — 출격 안 한 미션이면 지난번에 못 산 것만
             _version++;
             Debug.Log("[ACO] 미션 보상 " + reward + " CR (팀 " + team + " + 개인 " + personal + ") x" + fraction.ToString("0.00")
                 + ", 격추당함 " + _deaths + (success ? "" : ", 실패") + (_lastSortied ? "" : ", 출격 안 함") + (cicOnly ? ", CIC만" : "") + (rearOnly ? ", 뒷자리" : ""));

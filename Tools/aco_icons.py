@@ -512,6 +512,21 @@ def i_w_tlp(c):
     jet(c, 86, 50, 0.26, fill=True)
 
 
+def i_w_gpod(c):
+    # 건 포드(6-470): 원통 포드 + 6연장 포신 묶음 → 포구 불꽃 → 끊어진 예광탄 줄기 → 적기
+    rrect(c, 3, 35, 33, 65, 11)
+    fill_poly(c, [(33, 40), (41, 42.5), (41, 57.5), (33, 60)])
+    for y in (44, 50, 56):
+        seg(c, (41, y), (52, y), 3.8)
+    for a in (-40, 0, 40):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        r1 = 10 if a == 0 else 8
+        seg(c, (55 + ca * 3, 50 + sa * 3), (55 + ca * r1, 50 + sa * r1), 3.6)
+    for x in (69, 78):
+        seg(c, (x - 3, 50), (x + 3, 50), 5.5)
+    jet(c, 92, 50, 0.24, fill=True)
+
+
 def i_w_none(c):
     circle(c, 50, 50, 38)
     seg(c, (23, 77), (77, 23))
@@ -1187,7 +1202,7 @@ ICONS = [
     ("weapon_4agm", i_w_4agm), ("weapon_lagm", i_w_lagm), ("weapon_laam", i_w_laam), ("weapon_sasm", i_w_sasm),
     ("weapon_qaam", i_w_qaam), ("weapon_hpaa", i_w_hpaa), ("weapon_hvaa", i_w_hvaa),
     ("weapon_flak", i_w_flak), ("weapon_ccaa", i_w_ccaa), ("weapon_adam", i_w_adam), ("weapon_lasm", i_w_lasm),
-    ("weapon_lgb", i_w_lgb), ("weapon_lgr", i_w_lgr), ("weapon_scm", i_w_scm), ("weapon_ecm", i_w_ecm), ("weapon_mmp", i_w_mmp), ("weapon_rgp", i_w_rgp), ("weapon_tlp", i_w_tlp),
+    ("weapon_lgb", i_w_lgb), ("weapon_lgr", i_w_lgr), ("weapon_scm", i_w_scm), ("weapon_ecm", i_w_ecm), ("weapon_mmp", i_w_mmp), ("weapon_rgp", i_w_rgp), ("weapon_tlp", i_w_tlp), ("weapon_gpod", i_w_gpod),
     ("lock", i_lock), ("credits", i_credits), ("cm_pod", i_cm_pod), ("tab_supply", i_tab_supply),
     ("sup_strike", i_sup_strike), ("sup_tanker", i_sup_tanker), ("sup_guardian", i_sup_guardian), ("sup_wingmen", i_sup_wingmen),
     ("sup_radio", i_sup_radio), ("free_flight", i_free_flight),

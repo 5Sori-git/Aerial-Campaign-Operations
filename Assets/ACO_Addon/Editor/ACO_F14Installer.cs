@@ -114,7 +114,7 @@ public static class ACO_F14Installer
     // 글러브 파일런에 맞닿게 다는 E 무장 묶음(포드류 — 2026-12-07): 몸통 윗면 높이로 맞추면 상자 · 레일 · 접이 날개가 파일런을 파고들고(RGP 레일 0.19m · SCM 0.1m · TLP 0.06m)
     // 옆 레일의 AIM-9 날개가 포드를 뚫었다(사용자 "레일건 마운트 위치 이상함 / LGR은 날개가 안 삐져나오게 살짝 아래에 띄워서 / TLP · SCM도 마운트를 파고듦").
     // 미사일류(ADAM · LAGM · LASM …)는 X자 날개가 파일런을 끼고 앉는 게 맞아 그대로 둔다
-    private static readonly HashSet<string> GloveContact = new HashSet<string> { "Rocket", "RGP", "RGPD", "TLP", "SCM", "MMP", "MSMC" };
+    private static readonly HashSet<string> GloveContact = new HashSet<string> { "Rocket", "RGP", "RGPD", "TLP", "TLPD", "GPOD", "AEWS", "SCM", "MMP", "MSMC" };
     private const float GlovePylonHalf = 0.05f;   // 파일런 기둥 반폭(재서 얻음 — 아랫면 y 1.71, 폭 0.16 미만)
     private const float GloveFinClear = 0.02f;    // AIM-9 날개와 띄우는 틈
     private const float GloveFinClearRocket = 0.06f;   // 로켓 포드(RKT · LGR)는 눈에 보이게 띄운다(사용자 "살짝 아래에 띄워서") — 2cm면 보는 각도에 따라 날개가 닿아 보였다

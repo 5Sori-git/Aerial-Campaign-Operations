@@ -22,13 +22,15 @@ public static class ACO_LocalizationSetup
         public readonly List<string> Ko = new List<string>();
         public readonly List<string> En = new List<string>();
         public readonly List<string> Ja = new List<string>();
+        public readonly List<string> Zht = new List<string>();   // 번체 중국어(6-477)
+        public readonly List<string> Zhs = new List<string>();   // 간체 중국어(6-478)
         public readonly Dictionary<string, int> Index = new Dictionary<string, int>();
     }
 
     private static Table _cache;
     private static System.DateTime _cacheTime;
 
-    /// 표를 읽는다(줄: 키 \t 한국어 \t 영어 \t 일본어, # 주석, 첫 줄 머리). 칸 안의 \n은 줄바꿈.
+    /// 표를 읽는다(줄: 키 \t 한국어 \t 영어 \t 일본어 \t 번체 중국어, # 주석, 첫 줄 머리). 칸 안의 \n은 줄바꿈. 없는 칸은 빈칸(게임에서는 영어).
     public static Table Load()
     {
         if (!File.Exists(TablePath)) { return new Table(); }
@@ -49,6 +51,8 @@ public static class ACO_LocalizationSetup
             table.Ko.Add(Cell(c, 1));
             table.En.Add(Cell(c, 2));
             table.Ja.Add(Cell(c, 3));
+            table.Zht.Add(Cell(c, 4));
+            table.Zhs.Add(Cell(c, 5));
         }
         _cache = table;
         _cacheTime = t;
@@ -84,7 +88,7 @@ public static class ACO_LocalizationSetup
     {
         if (m == null) { return false; }
         Table t = Load();
-        return Same(m.Keys, t.Keys) && Same(m.Ko, t.Ko) && Same(m.En, t.En) && Same(m.Ja, t.Ja);
+        return Same(m.Keys, t.Keys) && Same(m.Ko, t.Ko) && Same(m.En, t.En) && Same(m.Ja, t.Ja) && Same(m.Zht, t.Zht) && Same(m.Zhs, t.Zhs);
     }
 
     private static bool Same(string[] a, List<string> b)
@@ -111,6 +115,8 @@ public static class ACO_LocalizationSetup
         m.Ko = t.Ko.ToArray();
         m.En = t.En.ToArray();
         m.Ja = t.Ja.ToArray();
+        m.Zht = t.Zht.ToArray();
+        m.Zhs = t.Zhs.ToArray();
         EditorUtility.SetDirty(m);
         PrefabUtility.RecordPrefabInstancePropertyModifications(m);
         EditorSceneManager.MarkSceneDirty(m.gameObject.scene);
@@ -194,5 +200,77 @@ public static class ACO_LocalizationSetup
         EditorUtility.SetDirty(lib);
         AssetDatabase.SaveAssets();
         Debug.Log("[ACO] 패널 글꼴(LiberationSans)에 Pretendard(한글 + 일본어 보조)를 보조 글꼴로 붙였습니다.", lib);
+    }
+
+    // ───────────── 중국어 검사(6-477 번체 · 6-478 간체) ─────────────
+
+    /// 번역 표 · 튜토리얼 · 업데이트 노트의 번체 칸 검사: 빈칸 수, {0} · 태그 수가 영어와 다른 줄, 패널 글꼴(Pretendard · JP · Noto Sans TC · SC) 어디에도 없는 글자.
+    [MenuItem("ACO/Check Traditional Chinese")]
+    public static void CheckTraditionalChinese() { CheckChinese(3, "번체"); }
+
+    /// 간체 칸 검사(6-478) — 번체와 같은 항목.
+    [MenuItem("ACO/Check Simplified Chinese")]
+    public static void CheckSimplifiedChinese() { CheckChinese(4, "간체"); }
+
+    /// lang: 3 번체 · 4 간체(ACO_Localization.LANG_*).
+    private static void CheckChinese(int lang, string name)
+    {
+        var rows = new List<KeyValuePair<string, KeyValuePair<string, string>>>();   // 키 → (영어, 그 언어)
+        Table t = Load();
+        List<string> col = lang == 3 ? t.Zht : t.Zhs;
+        for (int i = 0; i < t.Keys.Count; i++) { rows.Add(new KeyValuePair<string, KeyValuePair<string, string>>(t.Keys[i], new KeyValuePair<string, string>(t.En[i], col[i]))); }
+        foreach (string[] r in ACO_HUDBuilder.TutorialRows(lang)) { rows.Add(new KeyValuePair<string, KeyValuePair<string, string>>(r[0], new KeyValuePair<string, string>(r[1], r[2]))); }
+
+        var text = new StringBuilder();
+        int empty = 0, total = 0;
+        var issues = new List<string>();
+        foreach (var row in rows)
+        {
+            string en = row.Value.Key, zh = row.Value.Value;
+            if (string.IsNullOrEmpty(en)) { continue; }
+            total++;
+            if (string.IsNullOrEmpty(zh)) { empty++; continue; }
+            text.Append(zh);
+            foreach (string p in new[] { "{0}", "{1}", "{2}", "<", "\n" })
+            {
+                if (Count(en, p) != Count(zh, p)) { issues.Add($"{row.Key}: '{(p == "\n" ? "\\n" : p)}' 영어 {Count(en, p)}개 · {name} {Count(zh, p)}개"); }
+            }
+        }
+        string notes = ACO_HUDBuilder.UpdatesPaths.Length > lang && File.Exists(ACO_HUDBuilder.UpdatesPaths[lang]) ? File.ReadAllText(ACO_HUDBuilder.UpdatesPaths[lang], Encoding.UTF8) : "";
+        text.Append(notes);
+
+        string missing = MissingGlyphs(text.ToString());
+        Debug.Log($"[ACO] {name} 검사: 번역할 줄 {total}개 중 빈칸 {empty}개(게임에서는 영어), 자리표시 · 태그 · 줄바꿈이 다른 줄 {issues.Count}개, 글꼴에 없는 글자 {missing.Length}개"
+            + (missing.Length > 0 ? $" — {missing}" : "") + (notes.Length > 0 ? $", 업데이트 노트 {name} 파일 있음" : $", 업데이트 노트 {name} 파일 없음(영어판)") + ".");
+        for (int i = 0; i < issues.Count && i < 40; i++) { Debug.LogWarning($"[ACO] {name} 검사: " + issues[i]); }
+    }
+
+    private static int Count(string s, string p)
+    {
+        int n = 0;
+        for (int i = s.IndexOf(p, System.StringComparison.Ordinal); i >= 0; i = s.IndexOf(p, i + p.Length, System.StringComparison.Ordinal)) { n++; }
+        return n;
+    }
+
+    /// 패널 글꼴(TTF 원본) 어디에도 없는 글자(겹치지 않게, 공백 · 제어 문자 빼고).
+    public static string MissingGlyphs(string s)
+    {
+        var need = new HashSet<int>();
+        for (int i = 0; i < s.Length; i++)
+        {
+            int cp = char.IsHighSurrogate(s[i]) && i + 1 < s.Length ? char.ConvertToUtf32(s[i], s[++i]) : s[i];
+            if (cp <= 0x20 || cp == 0x3000 || (cp >= 0x7F && cp <= 0xA0)) { continue; }
+            need.Add(cp);
+        }
+        UnityEngine.TextCore.LowLevel.FontEngine.InitializeFontEngine();
+        foreach (string path in new[] { ACO_HUDBuilder.TutorialFontSource, ACO_HUDBuilder.TutorialJpFontSource, ACO_HUDBuilder.TutorialTcFontSource, ACO_HUDBuilder.TutorialScFontSource })
+        {
+            Font f = AssetDatabase.LoadAssetAtPath<Font>(path);
+            if (f == null || UnityEngine.TextCore.LowLevel.FontEngine.LoadFontFace(f) != UnityEngine.TextCore.LowLevel.FontEngineError.Success) { Debug.LogWarning($"[ACO] 번체 검사: 글꼴을 열지 못했습니다 — {path}"); continue; }
+            need.RemoveWhere(cp => UnityEngine.TextCore.LowLevel.FontEngine.TryGetGlyphIndex((uint)cp, out uint gi) && gi != 0);
+        }
+        var sb = new StringBuilder();
+        foreach (int cp in need) { sb.Append(char.ConvertFromUtf32(cp)); }
+        return sb.ToString();
     }
 }

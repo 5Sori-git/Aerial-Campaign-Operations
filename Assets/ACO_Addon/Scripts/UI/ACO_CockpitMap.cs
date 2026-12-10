@@ -22,6 +22,8 @@ namespace ACO
         private const int ECM_RING_SEGMENTS = 40;
         [Tooltip("ECM 재밍 구역 원의 색")]
         public Color EcmColor = new Color(0.3f, 1f, 0.4f, 1f);
+        [Tooltip("AEWS 구역 원의 색(6-471 — 하늘색)")]
+        public Color AewsColor = new Color(0.35f, 0.8f, 1f, 1f);
         [Tooltip("ECM 재밍 구역 원의 굵기(지도 폭 대비)")]
         public float EcmRingWidth = 0.008f;
         [Tooltip("적 재머 구역 원의 색(6-332 — 노랑)")]
@@ -314,7 +316,7 @@ namespace ACO
                     _v[v + 1] = p0 + r;
                     _v[v + 2] = p1 + r;
                     _v[v + 3] = p1 - r;
-                    Fill(v, EcmColor);
+                    Fill(v, pod.AewsMode ? AewsColor : EcmColor);
                 }
             }
         }

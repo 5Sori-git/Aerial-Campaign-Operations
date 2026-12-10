@@ -57,6 +57,10 @@ public static class ACO_SpecialWeaponCatalog
         { "HPAA", "HIGH-POWER AAM\nHEAVY WARHEAD THAT HITS FAR HARDER THAN OTHER AAMS, WITH A WIDER BLAST AS A BONUS. LONG RELOAD." },
         { "ADAM", "AREA DENIAL AIR MUNITION\nDROPS, THEN HUNTS THE NEAREST AIRCRAFT. HUGE BLAST, FEW ROUNDS." },
         { "ECM", "ELECTRONIC WARFARE POD\nBRIEFLY JAMS THE AREA AROUND YOU. BREAKS ENEMY LOCKS AND MISSILES, THROWS OFF AA GUNS." },
+        { "TLPD", "DUAL TACTICAL LASER POD (PRESTIGE ★III)\nTWO LASER PODS FIRE TWO BEAMS AT ONCE. EACH BEAM SNAPS TO ITS OWN TARGET NEAR YOUR NOSE - OR BOTH ON ONE. 1.5X THE CHARGES OF THE LASER POD. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
+        { "ESM", "ELECTRONIC SUPPORT POD\nDOES NOT JAM. WHILE IT IS ON, EVERY FRIENDLY PLAYER INSIDE ITS 5 KM ZONE GETS SUPPORT: ENEMY JAMMING HAS NO EFFECT, MISSILES TURN 50% HARDER WITH 15% WIDER SEEKERS, AND WEAPONS RELOAD TWICE AS FAST." },
+        { "AEWS", "ADVANCED ELECTRONIC WARFARE SYSTEM (PRESTIGE ★IV)\nJAMS LIKE THE ECM POD, AND WHILE IT IS ON, EVERY FRIENDLY PLAYER INSIDE ITS 5 KM ZONE GETS SUPPORT: ENEMY JAMMING HAS NO EFFECT, MISSILES TURN 50% HARDER WITH 15% WIDER SEEKERS, AND WEAPONS RELOAD TWICE AS FAST. NOT FOR SALE - UNLOCKS WITH PRESTIGE." },
+        { "GPOD", "GUN POD\nTWO GUN PODS FIRE ALONG WITH YOUR NOSE GUN - NO NEED TO SELECT THEM ON THE DIAL. SAME ROUNDS, DAMAGE AND AMMO AS THE GUN, AND GUN UPGRADES APPLY." },
         { "TLP", "TACTICAL LASER POD\nFIRES A BEAM STRAIGHT AHEAD FOR A FEW SECONDS. KEEP IT ON AIR OR GROUND TARGETS - IT SNAPS TO A TARGET RIGHT ON YOUR NOSE. NO INTERCEPTION, NO DECOYS." },
     };
 
@@ -107,6 +111,9 @@ public static class ACO_SpecialWeaponCatalog
                 Projectile = null, Desc = "ELECTRONIC WARFARE POD\n5KM JAMMING FOR 10S - BREAKS ENEMY MISSILES AND LOCKS, DISRUPTS AA GUNS" },
             new Example { Id = "SCM", Name = "SCM", Order = 170, Price = 14000, Icon = "weapon_scm", Preset = ApplySCM,
                 Projectile = P + "ACO_Missile_SCM.prefab", Desc = "STAND-OFF CLUSTER MISSILE\nBURSTS ABOVE THE TARGET - SCATTERS BOMBLETS OVER A WIDE AREA" },
+            // 건 포드(2026-12-10 사용자 "3만 CR로 구매"): 바깥 파일런 양쪽 포드가 기총을 쏠 때 같이 쏜다(같은 탄 · 평행, 기총 탄약 · 강화 공유). 다이얼 선택 없음
+            new Example { Id = "GPOD", Name = "GPOD", Order = 185, Price = 30000, Icon = "weapon_gpod", Preset = ApplyGPOD,
+                Projectile = null, Desc = "GUN POD\nFIRES WITH YOUR NOSE GUN - SAME ROUNDS, SHARES GUN AMMO" },
             new Example { Id = "MMP", Name = "MMP", Order = 190, Price = 50000, Icon = "weapon_mmp", Preset = ApplyMMP,
                 Projectile = P + "ACO_Missile_MMP.prefab", Desc = "MICRO-MISSILE POD\nLOCKS UP TO 8 AIR OR GROUND TARGETS - 16 MISSILES SPLIT AMONG THEM" },
             // 프레스티지 ★1(2026-11-26): 듀얼 레일건 — 가운데 파일런 양쪽 레일건 + 바깥 작은 파일런 양쪽 축전기, 슬롯 2(좌우 번갈아), 15발. 사지 않고 프레스티지로 열린다
@@ -115,6 +122,15 @@ public static class ACO_SpecialWeaponCatalog
             // 프레스티지 ★2(2026-12-01): 다용도 포화 미사일 캐니스터 — MMP 강화판(발사 방식 같음), 전방 2×2 · 하방 45° 2연장 앞뒤 셀 캐니스터 둘, 한 번에 16발 · 총 96발 · 피해 100 · 락온 5km. 사지 않고 프레스티지로 열린다
             new Example { Id = "MSMC", Name = "MSMC", Order = 195, Price = 0, Prestige = 2, Icon = "weapon_mmp", Preset = ApplyMSMC,
                 Projectile = P + "ACO_Missile_MSMC.prefab", Desc = "SATURATION MISSILE CANISTER - PRESTIGE ★II\nLOCKS UP TO 8 AIR OR GROUND TARGETS - 16 MISSILES SPLIT AMONG THEM, 96 PER SORTIE" },
+            // 프레스티지 ★3(2026-12-09, 6-469): 듀얼 전술 레이저 포드 — TLP 강화판. 바깥 파일런 양쪽 발사 포드, 두 빔이 락온 칸 0 · 1을 따로 겨눈다, 탄수 1.5배. 사지 않고 프레스티지로 열린다
+            // 전자 지원 포드(2026-12-10, 6-472 — 사용자 "AEWS에서 ECM 효과를 뺀 ESM", ECM과 같은 가격 · 외형): 재밍 없이 아군 지원만
+            new Example { Id = "ESM", Name = "ESM", Order = 181, Price = 15000, Icon = "weapon_ecm", Preset = ApplyESM,
+                Projectile = null, Desc = "ELECTRONIC SUPPORT POD\nNO JAMMING - FRIENDLY SUPPORT: NO ENEMY JAMMING, BETTER GUIDANCE, 2X RELOAD" },
+            // 프레스티지 ★4(2026-12-10, 6-471): 발전형 전자전 시스템 — ECM 강화판. 켜진 동안 5km 안 아군 플레이어 기체에 적 ECM 중화 · 유도 ×1.5 · 시커 ×1.15 · 장전 2배속
+            new Example { Id = "AEWS", Name = "AEWS", Order = 182, Price = 0, Prestige = 4, Icon = "weapon_ecm", Preset = ApplyAEWS,
+                Projectile = null, Desc = "ADVANCED EW SYSTEM - PRESTIGE ★IV\nECM JAMMING + FRIENDLY SUPPORT: NO ENEMY JAMMING, BETTER GUIDANCE, 2X RELOAD" },
+            new Example { Id = "TLPD", Name = "TLP-D", Order = 212, Price = 0, Prestige = 3, Icon = "weapon_tlp", Preset = ApplyTLPD,
+                Projectile = null, Desc = "DUAL TACTICAL LASER POD - PRESTIGE ★III\nTWO 5S BEAMS - EACH SNAPS TO ITS OWN TARGET ON YOUR NOSE" },
             new Example { Id = "RGP", Name = "RGP", Order = 200, Price = 50000, Icon = "weapon_rgp", Preset = ApplyRGP,
                 Projectile = P + "ACO_Missile_RGP.prefab", Desc = "RAIL GUN POD\nHYPERSONIC SLUG - INSTANT NARROW LOCK AIMS IT, 10 KM, RECHARGES IN 8 S" },
             new Example { Id = "FLAK", Name = "FLAK", Order = 140, Price = 9000, Icon = "weapon_flak", Preset = ApplyFLAK,
@@ -218,7 +234,7 @@ public static class ACO_SpecialWeaponCatalog
             def.PrestigeRequired = e.Prestige;
             def.SortOrder = e.Order;
             def.Icon = ACO_HUDBuilder.LoadIcon(e.Icon);
-            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP" || e.Id == "RGPD" || e.Id == "MSMC") { def.Category = ACO_WeaponCategory.Other; }
+            if (e.Id == "ECM" || e.Id == "MMP" || e.Id == "RGP" || e.Id == "TLP" || e.Id == "TLPD" || e.Id == "RGPD" || e.Id == "MSMC" || e.Id == "GPOD" || e.Id == "AEWS" || e.Id == "ESM") { def.Category = ACO_WeaponCategory.Other; }
 
             var modGo = new GameObject("Module");
             modGo.transform.SetParent(root.transform, false);
@@ -369,12 +385,62 @@ public static class ACO_SpecialWeaponCatalog
         m.NumPreInstantiated = 1;
     }
 
+    /// AEWS(발전형 전자전 시스템 — 프레스티지 ★4, 6-471): ECM과 같은 재밍(20초 켜짐 · 20초 재충전 · 5km)에 아군 지원(AewsMode — 배율은 ACO_RadarContacts).
+    /// 포드 외형 · 발광 띠는 기체 쪽 외형 설치(InstallAewsPods)가 넣는다.
+    private static void ApplyAEWS(ACO_DFUNC_Missile m)
+    {
+        ApplyECM(m);
+        m.AewsMode = true;
+    }
+
+    /// ESM(전자 지원 포드, 6-472): AEWS에서 재밍을 뺀 것 — ECM과 같이 켜고(20초 · 20초 · 5km) 아군 지원만(EsmMode — IsJammed가 건너뛴다). 외형은 ECM 포드 복사(InstallEsmPods).
+    private static void ApplyESM(ACO_DFUNC_Missile m)
+    {
+        ApplyECM(m);
+        m.AewsMode = true;
+        m.EsmMode = true;
+    }
+
+    /// GPOD(건 포드): 미사일 대신 기총과 같이 쏘는 포드 둘(GunPodMode). 다이얼에서 골라도 쏘지 않는다 — 잔탄 칸 LINK.
+    /// 슬롯 하나 · 탄 하나(표시용 — 기총 사격 시간을 같이 쓴다), 강화 · EXTRA AMMO 없음(기총 강화가 포드 탄에도 들어간다 — Bake가 포드 탄에 ACO_GunDamageBonus).
+    /// 기총 · 탄 파티클 · 총구는 기체 쪽 외형 설치(InstallGpodPods)가 넣는다(정의엔 비움).
+    public static void ApplyGPOD(ACO_DFUNC_Missile m)
+    {
+        m.GunPodMode = true;
+        m.SlotCount = 1;
+        m.MaxAmmo = 1;
+        m.SlotReloadTime = 1f;
+        m.UpgradeFamily = ACO_UpgradeFamily.None;
+        m.TakesExtraAmmo = false;
+        m.TargetLayers = 0;
+        m.MaxLockTargets = 1;
+        m.AllowUnguidedFire = true;
+        m.AllowFiringWhenGrounded = true;
+        m.NumPreInstantiated = 1;
+    }
+
     /// TLP 탄수(1회 = 5초 × 초당 150 = 750) — 4 → 8회(사용자 "레이저 8발로", 출격당 최대 6,000).
     public const int TlpAmmo = 8;
     /// TLP 초당 피해(150 → 200 — 사용자 "명중이 절반쯤일 것" — 계속 대고 있어야 하는 대신 총화력은 RGP보다 위).
     public const float TlpDps = 200f;
     /// TLP 빔 사거리(6 → 10km — 사용자). 조준 보정(락온)은 6km 그대로 — 6~10km는 기수 정면으로 곧게.
     public const float TlpRange = 10000f;
+    /// TLP-D(6-469) 탄수 = TLP의 1.5배(사용자 "탄수도 1.5배") — 12회, EXTRA AMMO 18회.
+    public const int TlpdAmmo = TlpAmmo * 3 / 2;
+    /// TLP-D 조준 보정 각도 — 두 표적이 함께 들어올 만큼(TLP 2°로는 분할 조사가 거의 일어나지 않는다).
+    public const float TlpdAimAngle = 6f;
+
+    /// TLP-D(듀얼 전술 레이저 포드 — 프레스티지 ★3, 6-469): TLP와 같은 빔 둘. 트리거 한 번에 탄 하나 → 두 빔 5초.
+    /// 락온 칸 2(즉시, TlpdAimAngle) — 왼쪽 빔(LaserBeam) = 칸 0, 오른쪽 빔(LaserBeam2) = 칸 1의 표적. 한 칸만 잡히면 두 빔 모두 그 표적(초당 2배).
+    /// 빔 하나의 피해 · 사거리 · 재충전은 TLP와 같고 탄수만 1.5배. 발사 지점 · 발광판 · 소리는 기체 쪽 외형 설치(InstallTlpdPods)가 넣는다.
+    public static void ApplyTLPD(ACO_DFUNC_Missile m)
+    {
+        ApplyTLP(m);
+        m.MaxAmmo = TlpdAmmo;
+        m.MaxLockTargets = 2;
+        m.LockAngle = TlpdAimAngle;
+        m.LaserBeam2 = BuildLaserBeam(m.transform, m.ObstacleLayers.value, "LaserBeam2");
+    }
 
     /// TLP(전술 레이저 포드, 6-357): 트리거 한 번에 탄 하나 — 5초 동안 기수 정면 6km 빔, 초당 150(0.1초 틱마다 15). TlpAmmo(8)회, 빔이 끝난 뒤 6초 재충전.
     /// 조준 보정: 락온 2° · 즉시(락온 시간 0) — 기수 2° 안의 적에게 빔이 붙는다(HUD 락온 표시도 그대로). 공중 · 지상 모두, CIWS · 기만체 무시.
@@ -408,13 +474,13 @@ public static class ACO_SpecialWeaponCatalog
     }
 
     /// 레이저 포드 빔(자식 LaserBeam — ACO_NPCLaser + LineRenderer + 불티). 이미 있으면 값만 맞춘다. 무장 모듈이 매 프레임 자리 · 방향 · 길이를 넣는다.
-    public static ACO_NPCLaser BuildLaserBeam(Transform module, int blockLayers)
+    public static ACO_NPCLaser BuildLaserBeam(Transform module, int blockLayers, string name = "LaserBeam")
     {
-        Transform t = module.Find("LaserBeam");
+        Transform t = module.Find(name);
         ACO_NPCLaser laser = t != null ? t.GetComponent<ACO_NPCLaser>() : null;
         if (laser == null)
         {
-            var go = new GameObject("LaserBeam");
+            var go = new GameObject(name);
             go.transform.SetParent(module, false);
             laser = go.AddUdonSharpComponent<ACO_NPCLaser>();
             laser.Beam = ACO_PrefabBuilder.LunaBeam(go.transform, "Beam", new Color(0.85f, 1f, 1f), new Color(0.2f, 0.85f, 1f), 1.2f);
@@ -446,11 +512,11 @@ public static class ACO_SpecialWeaponCatalog
     /// 한 발은 작다(피해 60, 범위 8m) — 전투기는 2발, 무리 지은 지상 표적을 한 번에. 16슬롯 / 64발 / 15초. 락온 없이는 쏘지 않는다.
     /// 강화를 받지 않는다(UpgradeFamily None — 16발이 다 강화되면 너무 세다). 격납고 분류는 OTHER.
     /// 발사 지점은 포드 외형의 셀(셋업 검사 [고치기]) — 포드가 없으면 날개 파일런에서 나간다.
-    public const float MmpDamage = 120f, MmpReload = 12f, MsmcDamage = 225f;   // 6-426: 100 · 140 → 120 · 220(사용자 2026-12-07 "MSMC는 220, MMP는 120") → MSMC 225(2발 450 = 8294 체력)
+    public const float MmpDamage = 120f, MmpReload = 18f, MsmcDamage = 225f;   // 6-473(사용자 2026-12-10): 재장전 12 → 18초(MMP · MSMC 같이). 6-426: 100 · 140 → 120 · 220(사용자 2026-12-07 "MSMC는 220, MMP는 120") → MSMC 225(2발 450 = 8294 체력)
     private static void ApplyMMP(ACO_DFUNC_Missile m)
     {
         // 최고 속도 500 · 선회 120 · 근접 3m = 정의 · 기체 프리팹 값(2026-12-03 사용자 "프리펩기준으로" — 카탈로그는 800 · 140 · 8m였다)
-        // 6-426(사용자 2026-12-07): 피해 60 → MmpDamage(120 — 적 하나에 2발로 베테랑 전투기 · SAM), 재장전 15 → MmpReload(12초)
+        // 6-426(사용자 2026-12-07): 피해 60 → MmpDamage(120 — 적 하나에 2발로 베테랑 전투기 · SAM), 재장전 15 → 12초(MmpReload — 6-473에서 18초)
         Guided(m, false, 8, 16, 64, MmpReload, 3500f, 40f, 0.8f, MmpDamage, 500f, 450f, 120f, 3f);
         m.TargetLayers = (1 << 29) | (1 << 30);
         m.OneMissilePerTarget = false;
@@ -843,7 +909,7 @@ public static class ACO_SpecialWeaponCatalog
             case "RKT": case "LGR": case "FLAK": return ACO_LaunchCall.Rockets;
             case "RGP": return ACO_LaunchCall.Spear;
             case "RGPD": return ACO_LaunchCall.Spear;
-            case "ECM": return ACO_LaunchCall.Music;
+            case "ECM": case "AEWS": case "ESM": return ACO_LaunchCall.Music;
         }
         return ACO_LaunchCall.None;
     }
@@ -1010,25 +1076,29 @@ public static class ACO_SpecialWeaponCatalog
     }
 
     /// CCAA(Counter-Countermeasure AAM): 대응책 대응 시커라 플레어·채프·노칭(에이스 태양·코브라 미끼 포함)이 통하지 않는 대에이스 무장.
-    /// 6-262 상향: 락온 2.5 → 1.5초, 선회 70 → 90. 대가는 좁은 락온 각도(30도)와 긴 장전(12초). 유도는 직접 추적(비례항법은 동기화 탓에 오히려 덜 맞는다).
-    public const float CcaaLockTime = 1.5f, CcaaTurn = 90f;
+    /// 6-262 상향: 락온 2.5 → 1.5초, 선회 70 → 90. 대가는 좁은 락온 각도(30도)와 긴 장전(CcaaReload). 유도는 직접 추적(비례항법은 동기화 탓에 오히려 덜 맞는다).
+    /// 6-473(사용자 2026-12-10): 장전 12 → 16초 — 풀업 · 2발 연사 기준 보스 7종 합계 시간이 QAAM보다 약 15% 빠르게(12초는 약 35% 빨랐다).
+    public const float CcaaLockTime = 1.5f, CcaaTurn = 90f, CcaaReload = 18f;   // 6-473 16초 → 18초(사용자 2026-12-10)
     private static void ApplyCCAA(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 2, 20, 12f, 2000f, 30f, CcaaLockTime, 200f, 900f, 300f, CcaaTurn, 9f);
+        Guided(m, false, 1, 2, 20, CcaaReload, 2000f, 30f, CcaaLockTime, 200f, 900f, 300f, CcaaTurn, 9f);
         m.IgnoreCountermeasures = true;
     }
 
-    /// ADAM(Area Denial Air Munition): 투하(0.8초) 뒤 점화해 느리게(최고 300m/s — 적기보다 조금 빠름) 가장 가까운 적을 쫓는다(락온했으면 그 표적, 전방위 시커).
-    /// 표적이 아니어도 적 항공기가 35m 안을 지나면 터지고, 범위 피해 120m로 편대를 한꺼번에 친다. 표적이 먼저 격추되면 가장 가까운 다른 적으로 옮긴다.
-    /// 플레어에 속아도 플레어 곁에서 터지므로 범위 안의 표적은 맞는다. 슬롯 1 / 6발 / 18초.
+    /// ADAM(Area Denial Air Munition): 투하(1초) 뒤 점화해 느리게(최고 250m/s) 가장 가까운 적을 쫓는다(락온했으면 그 표적, 전방위 시커).
+    /// 표적이 아니어도 적 항공기가 300m 안을 지나면 터지고, 범위 피해 400m로 편대를 한꺼번에 친다. 표적이 먼저 격추되면 가장 가까운 다른 적으로 옮긴다.
+    /// 플레어에 속아도 근접 신관이 원래 표적에도 반응하므로 범위 안이면 맞는다. 슬롯 2 / 8발 / 18초, 피해 150.
+    /// 값은 기체 프리팹 기준(2026-12-10 — 예전 카탈로그는 400 · 300m/s · 범위 120m · 신관 35m · 슬롯 1 · 6발 · 투하 0.8초였다).
+    /// 6-474(사용자 2026-12-10): 가장자리 피해 0.5 → AdamEdge(0.25) — 속았을 때(약 290m) 피해 64% → 46%, 플레어가 베테랑부터 다시 의미를 갖게.
+    public const float AdamEdge = 0.25f;
     private static void ApplyADAM(ACO_DFUNC_Missile m)
     {
-        Guided(m, false, 1, 1, 6, 18f, 4000f, 45f, 1.5f, 400f, 300f, 80f, 60f, 35f);
+        Guided(m, false, 1, 2, 8, 18f, 4000f, 45f, 1.5f, 150f, 250f, 80f, 60f, 300f);
         m.MissileSplash = true;
-        m.SplashRadius = 120f; m.MinSplashFraction = 0.5f;
+        m.SplashRadius = 400f; m.MinSplashFraction = AdamEdge;
         m.ProximityAnyEnemy = true;
         m.AutoTargetNearest = true;
-        m.DropTime = 0.8f;
+        m.DropTime = 1f;
         m.SeekerAngle = 180f;
         m.MissileLifetime = 35f;
     }
@@ -1464,7 +1534,14 @@ public static class ACO_SpecialWeaponCatalog
                 maxR[i] = hub != null ? hub.EcmRange : 5000f;
                 dmg[i] = m.EcmDuration;
                 reload[i] = m.SlotReloadTime;
-                flags[i] = ACO_Loadout.STAT_F_ECM;
+                flags[i] = m.EsmMode ? ACO_Loadout.STAT_F_ECM | ACO_Loadout.STAT_F_ESM : ACO_Loadout.STAT_F_ECM;
+                continue;
+            }
+            if (m.GunPodMode)
+            {
+                // 건 포드: 포드 수(StatSalvo — 기체 설치 전 정의엔 총구가 없어 2) 한 줄 + 기총과 같다는 한 줄
+                salvo[i] = m.LaunchPoints != null && m.LaunchPoints.Length > 0 ? m.LaunchPoints.Length : 2;
+                flags[i] = ACO_Loadout.STAT_F_GUNPOD;
                 continue;
             }
             if (m.LaserMode)
@@ -1476,6 +1553,7 @@ public static class ACO_SpecialWeaponCatalog
                 reload[i] = m.SlotReloadTime;
                 maxR[i] = m.LaserRange;
                 lockR[i] = m.LockRange;   // 조준 보정(락온) 거리
+                salvo[i] = m.LaserBeam2 != null ? 2 : 1;   // 빔 수(TLP-D 2 — 6-469)
                 flags[i] = ACO_Loadout.STAT_F_LASER | ACO_Loadout.STAT_F_NO_CIWS | ACO_Loadout.STAT_F_DECOY_IMMUNE;
                 continue;
             }
@@ -1596,7 +1674,7 @@ public static class ACO_SpecialWeaponCatalog
         if (m == null) { Object.DestroyImmediate(go); return false; }
 
         bool ordnance = m.Missile != null && m.Missile.GetComponent<ACO_Ordnance>() != null;
-        if (m.Missile == null && !m.EcmMode && !m.LaserMode) { m.Missile = primary.Missile; }   // ECM · 레이저는 쏠 것이 없다
+        if (m.Missile == null && !m.EcmMode && !m.LaserMode && !m.GunPodMode) { m.Missile = primary.Missile; }   // ECM · 레이저는 쏠 것이 없다
         m.SAVControl = primary.SAVControl;
         m.HUDControl = primary.HUDControl;
         m.TargetingTransform = primary.TargetingTransform;

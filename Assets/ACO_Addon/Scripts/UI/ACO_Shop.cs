@@ -2,6 +2,7 @@ using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using VRC.SDK3.UdonNetworkCalling;
 
 namespace ACO
 {
@@ -153,6 +154,12 @@ namespace ACO
         public TextMeshProUGUI BuyText;
         [Tooltip("적용 단계 버튼 묶음(− · + · 최대 — 출력 · 기동성을 골랐을 때만 켠다, 6-345). 프리팹 빌더가 채운다")]
         public GameObject AppliedControls;
+        [Tooltip("장비 자동 구매 버튼(6-476 — EQUIPMENT 탭에서 줄을 골랐을 때만 켠다, ACO_HangarButton Action 12). 프리팹 빌더가 채운다")]
+        public GameObject AutoBuyButton;
+        [Tooltip("자동 구매 버튼 글자(AUTO BUY ON/OFF)")]
+        public TextMeshProUGUI AutoBuyText;
+        public Color AutoOnColor = new Color(0.1f, 0.42f, 0.58f, 1f);
+        public Color AutoOffColor = new Color(0.16f, 0.17f, 0.17f, 1f);
         public Color NormalColor = new Color(0.08f, 0.3f, 0.14f, 1f);
         public Color MaxedColor = new Color(0.25f, 0.75f, 0.35f, 1f);
         public Color TooExpensiveColor = new Color(0.12f, 0.14f, 0.13f, 1f);
@@ -215,6 +222,8 @@ namespace ACO
         private Image _buyImage;
         private bool _dirty = true;
         private int _seenVersion = -1;
+        private int _seenAutoSerial;   // 진행도의 마지막 자동 구매 번호(6-476) — 바뀌면 결과를 메시지 줄에
+        private Image _autoImage;
         private int _seenReward = -1;
         private int _confirmType = -1;   // 기종 구매 확인 중인 형식(두 번 눌러 산다)
         private float _confirmUntil;
@@ -445,6 +454,61 @@ namespace ACO
             return ACO_UiSound.KIND_DENY;
         }
 
+        /// 자동 구매 버튼(ACO_HangarButton, Action = 자동 구매)이 부른다: 고른 장비의 자동 구매를 켜고 끈다(6-476).
+        /// 켰는데 없으면 지금 한 번 산다(ALL READY 잠금 중에는 사지 않고 미션이 끝날 때). 효과음 종류를 돌려준다.
+        public int ToggleAutoBuy()
+        {
+            if (NetworkCalling.InNetworkCall) { return ACO_UiSound.KIND_DENY; }   // 버튼 전용 — 크레딧을 쓰므로 네트워크 호출 무시
+            if (!Progress || _tab != TAB_SUPPLY || _selectedRow < 0 || _selectedRow >= ACO_PlayerProgress.CONSUMABLE_COUNT) { return ACO_UiSound.KIND_DENY; }
+            int c = _selectedRow;
+            int r = Progress.ToggleConsumableAuto(c);
+            if (r == -2) { SetMessage(Loading()); return ACO_UiSound.KIND_DENY; }
+            _dirty = true;
+            string name = Progress.GetConsumableName(c);
+            if (r == 0) { SetMessage(T1("shop.msg.autooff", "{0} AUTO-BUY OFF", name)); return ACO_UiSound.KIND_CLICK; }
+            if (Progress.HasConsumable(c)) { SetMessage(T1("shop.msg.autoon", "{0} AUTO-BUY ON - BOUGHT AGAIN WHEN A MISSION ENDS", name)); return ACO_UiSound.KIND_CLICK; }
+            if (Flow != null && Flow.IsLoadoutLocked()) { SetMessage(T1("shop.msg.autoonlocked", "{0} AUTO-BUY ON - BOUGHT WHEN THIS MISSION ENDS", name)); return ACO_UiSound.KIND_CLICK; }
+            if (Progress.BuyConsumable(c) == 1) { SetMessage(T1("shop.msg.autoonbought", "{0} AUTO-BUY ON - BOUGHT NOW AND AFTER EVERY MISSION", name)); return ACO_UiSound.KIND_CONFIRM; }
+            SetMessage(Red(T2("shop.msg.autoonnocr", "{0} AUTO-BUY ON - NOT ENOUGH CREDITS ({1} CR), TRIES AGAIN WHEN A MISSION ENDS", name, Progress.GetConsumablePrice(c).ToString("N0"))));
+            return ACO_UiSound.KIND_CLICK;
+        }
+
+        /// 진행도가 자동 구매를 했다(미션 종료 · 불러오기 직후): 산 것 / 못 산 것을 메시지 줄에.
+        private void ShowAutoBuyResult()
+        {
+            string bought = AutoNames(Progress.GetAutoBought());
+            string skipped = AutoNames(Progress.GetAutoSkipped());
+            string s = "";
+            if (bought != "") { s = T2("shop.msg.autobought", "AUTO-BUY: {0} (-{1} CR)", bought, Progress.GetAutoCost().ToString("N0")); }
+            if (skipped != "") { s += (s != "" ? "   " : "") + Red(T1("shop.msg.autoskipped", "AUTO-BUY FAILED: {0} (NOT ENOUGH CREDITS)", skipped)); }
+            if (s != "") { SetMessage(s); }
+        }
+
+        private string AutoNames(int mask)
+        {
+            string s = "";
+            for (int c = 0; c < ACO_PlayerProgress.CONSUMABLE_COUNT; c++)
+            {
+                if ((mask & (1 << c)) == 0) { continue; }
+                s += (s != "" ? ", " : "") + Progress.GetConsumableName(c);
+            }
+            return s;
+        }
+
+        /// 자동 구매 버튼: EQUIPMENT 탭에서 줄을 골랐을 때만, 켜짐 = 파랑.
+        private void RefreshAutoBuyButton()
+        {
+            if (!AutoBuyButton) { return; }
+            bool show = _tab == TAB_SUPPLY && _selectedRow >= 0 && _selectedRow < ACO_PlayerProgress.CONSUMABLE_COUNT;
+            if (AutoBuyButton.activeSelf != show) { AutoBuyButton.SetActive(show); }
+            if (!show) { return; }
+            bool on = Progress.IsConsumableAuto(_selectedRow);
+            string label = on ? T("shop.auto.on", "AUTO BUY ON") : T("shop.auto.off", "AUTO BUY OFF");
+            if (AutoBuyText && AutoBuyText.text != label) { AutoBuyText.text = label; }
+            if (_autoImage == null) { _autoImage = AutoBuyButton.GetComponent<Image>(); }
+            if (_autoImage != null) { _autoImage.color = on ? AutoOnColor : AutoOffColor; }
+        }
+
         /// 소모품 탭: 줄마다 이름 / 효과 / READY(사 둔 것) 또는 가격.
         private void RefreshSupply()
         {
@@ -459,7 +523,8 @@ namespace ACO
                 int price = Progress.GetConsumablePrice(row);
                 if (RowTexts != null && row < RowTexts.Length && RowTexts[row])
                 {
-                    RowTexts[row].text = Progress.GetConsumableName(row) + "<pos=70%>" + (owned ? T("shop.row.equipped", "EQUIPPED") : price.ToString("N0") + " CR");
+                    RowTexts[row].text = Progress.GetConsumableName(row) + "<pos=70%>" + (owned ? T("shop.row.equipped", "EQUIPPED") : price.ToString("N0") + " CR")
+                        + (Progress.IsConsumableAuto(row) ? "   <color=#7FD8FF>" + T("shop.row.auto", "AUTO") + "</color>" : "");
                 }
                 if (RowIcons != null && row < RowIcons.Length && RowIcons[row] != null)
                 {
@@ -559,6 +624,7 @@ namespace ACO
             int rows = RowObjects != null ? RowObjects.Length : 0;
             for (int row = 0; row < rows; row++) { if (RowObjects[row] && RowObjects[row].activeSelf) { RowObjects[row].SetActive(false); } }
             if (AppliedControls && AppliedControls.activeSelf) { AppliedControls.SetActive(false); }
+            if (AutoBuyButton && AutoBuyButton.activeSelf) { AutoBuyButton.SetActive(false); }
         }
 
         /// 기종 카드 버튼: 보유면 내 칸 기체를 그 기종으로, 미보유면 두 번 눌러 산다. 효과음 종류를 돌려준다.
@@ -749,6 +815,8 @@ namespace ACO
 
         private void Refresh()
         {
+            int autoSerial = Progress.GetAutoBuySerial();
+            if (autoSerial != _seenAutoSerial) { _seenAutoSerial = autoSerial; ShowAutoBuyResult(); }
             if (ConsumablePreviewVisuals != null)
             {
                 for (int c = 0; c < ConsumablePreviewVisuals.Length; c++)
@@ -844,6 +912,7 @@ namespace ACO
         /// 적용 단계 버튼은 출력 · 기동성을 골랐고 한 단계 이상 샀을 때만 보인다.
         private void RefreshAppliedControls()
         {
+            RefreshAutoBuyButton();
             if (!AppliedControls) { return; }
             int id = SelectedApplicableId();
             bool show = id >= 0 && Progress.GetLevel(id) > 0;
@@ -879,7 +948,8 @@ namespace ACO
                 title = Progress.GetConsumableName(c);
                 desc = T("prog.eqdesc." + Progress.GetConsumableSaveId(c), Pick(ConsumableDescriptions, c));
                 bool owned = Progress.HasConsumable(c);
-                stats = Progress.GetConsumableEffect(c) + (owned ? "  |  " + T("shop.detail.equipped", "EQUIPPED FOR THE NEXT MISSION") : "");
+                stats = Progress.GetConsumableEffect(c) + (owned ? "  |  " + T("shop.detail.equipped", "EQUIPPED FOR THE NEXT MISSION") : "")
+                    + (Progress.IsConsumableAuto(c) ? "  |  <color=#7FD8FF>" + T("shop.detail.auto", "AUTO-BUY ON") + "</color>" : "");
                 if (!owned) { need = Progress.GetConsumablePrice(c) - credits; }
             }
             else

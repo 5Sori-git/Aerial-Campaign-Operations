@@ -380,6 +380,8 @@ namespace ACO
                 if (!FarFromSites(kind, _origin.x + _cx[i], _origin.z + _cz[i])) { continue; }
                 // 높은 이웃의 비탈이 칸 가장자리를 덮으면 블록이 묻힌다(6-269). 레이 12발이라 새 최고점이 될 칸만 본다(고르는 칸은 같다)
                 if (kind == PICK_CITY && !CityCellClear(i)) { continue; }
+                // 비행장 · 마을 · 등대 · 고지 시설 · 유적도 자기 자리가 이웃 기둥 비탈에 덮이지 않는지 본다(6-483)
+                if (kind != PICK_CITY && !SiteClear(kind, i)) { continue; }
                 best = i;
                 bestScore = s;
             }
@@ -416,7 +418,7 @@ namespace ACO
             if (kind == PICK_AIRFIELD)
             {
                 if (AirfieldPrefab == null || up > LowlandMaxHeight || _over[i] > MaxOverhang) { return 0f; }
-                if (AirfieldDir(i) < 0) { return 0f; }
+                if (AirfieldDir(i, false) < 0) { return 0f; }
                 return 10f + jitter * 10f;
             }
             if (kind == PICK_VILLAGE)
@@ -447,7 +449,8 @@ namespace ACO
         }
 
         /// 같은 높이 칸 4개가 일렬로 이어지는 방향(0~2, 해시로 시작 방향을 돌린다). 없으면 -1.
-        private int AirfieldDir(int i)
+        /// checkBury면 그 방향으로 놓았을 때 활주로 · 시설 자리가 이웃 기둥 비탈에 덮이는 방향도 뺀다(6-483 — 레이를 쏘므로 고를 때만).
+        private int AirfieldDir(int i, bool checkBury)
         {
             int start = Mathf.FloorToInt(Hash(i, 409, _jobSeed) * 2.999f);
             for (int k = 0; k < 3; k++)
@@ -460,6 +463,7 @@ namespace ACO
                     c = _nb[c * 6 + dir];
                     if (c < 0 || _taken[c] || _ch[c] < _sea || Mathf.Abs(_ch[c] - _ch[i]) > 0.5f || _over[c] > MaxOverhang) { ok = false; }
                 }
+                if (ok && checkBury && !AirfieldFootClear(i, c, dir)) { ok = false; }
                 if (ok) { return dir; }
             }
             return -1;
@@ -547,13 +551,13 @@ namespace ACO
             _siteName[s] = _siteName[citySite] + PortLabel;
             _siteCount++;
             AddPlacement(PortPrefab, new Vector3(x, _sea, z), DirYaw(dir));
-            AddBlockAt(x, z, 300f);
+            AddBlockAt(x, z, 330f);   // 항구 콜라이더 끝 약 331m(6-482 — 300이면 창고 하나가 31m 밖으로 나왔다)
         }
 
         /// 비행장: 일렬 4칸 가운데에 활주로(방향 = 줄 방향, 시설 쪽은 해시로 뒤집기).
         private void AddAirfield(int first)
         {
-            int dir = AirfieldDir(first);
+            int dir = AirfieldDir(first, true);
             if (dir < 0) { return; }
             int site = AddSite(SITE_AIRFIELD, first, 1600f);
             int c = first;
@@ -571,7 +575,7 @@ namespace ACO
             float mz = (sz + _cz[c]) * 0.5f;
             _siteX[site] = _origin.x + mx;
             _siteZ[site] = _origin.z + mz;
-            float yaw = DirYaw(dir) + (Hash(first, 431, _jobSeed) < 0.5f ? 180f : 0f);
+            float yaw = AirfieldYaw(first, dir);
             _siteYaw[site] = yaw;
             AddPlacement(AirfieldPrefab, new Vector3(_origin.x + mx, _ch[first], _origin.z + mz), yaw);
         }
@@ -581,9 +585,9 @@ namespace ACO
         {
             int dir = SeaDir(cell);
             if (dir < 0) { dir = 0; }
-            float ang = dir * 60f * Mathf.Deg2Rad;
-            float x = _origin.x + _cx[cell] + Mathf.Cos(ang) * _hexR * 0.55f;
-            float z = _origin.z + _cz[cell] + Mathf.Sin(ang) * _hexR * 0.55f;
+            Vector3 spot = LighthouseSpot(cell);
+            float x = spot.x;
+            float z = spot.z;
             int site = AddSite(SITE_LIGHTHOUSE, cell, 100f);
             _siteX[site] = x;
             _siteZ[site] = z;
@@ -893,6 +897,89 @@ namespace ACO
             return true;
         }
 
+        // ───────────── 시설 자리 매몰 검사 (6-483) ─────────────
+        // 기둥 치마(800m, 15°)는 두 칸 떨어진 높은 기둥에서도 이 칸 위로 내려온다. 비행장은 줄 4칸의 높이 차만,
+        // 등대 · 마을은 아무것도 보지 않아 활주로 끝이나 등대가 통째로 비탈 아래 묻혔다(지형 9개 측정: 비행장 5중 4, 등대 22중 9, 마을 18중 2).
+        // 시설 콜라이더가 닿는 자리에서 위로부터 지형 기둥만 쏴, 칸 윗면 + CityBuryTolerance보다 높으면 그 칸을 건너뛴다.
+        private const float VILLAGE_CLEAR_R = 215f;    // 마을 건물 끝 약 212m
+        private const float LIGHTHOUSE_CLEAR_R = 40f;  // 등대 콜라이더 끝 약 35m
+        private const float HIGHLAND_CLEAR_R = 45f;    // 레이더 끝 약 42m(통신탑 약 20m)
+        private const float RUINS_CLEAR_R = 95f;       // 유적 ±65m 네모의 모서리 약 92m
+
+        private bool SiteClear(int kind, int cell)
+        {
+            float x = _origin.x + _cx[cell];
+            float z = _origin.z + _cz[cell];
+            if (kind == PICK_AIRFIELD) { return AirfieldDir(cell, true) >= 0; }
+            if (kind == PICK_VILLAGE) { return RingClear(x, z, _ch[cell], VILLAGE_CLEAR_R); }
+            if (kind == PICK_LIGHTHOUSE)
+            {
+                Vector3 spot = LighthouseSpot(cell);
+                return RingClear(spot.x, spot.z, _ch[cell], LIGHTHOUSE_CLEAR_R);
+            }
+            if (kind == PICK_HIGHLAND) { return RingClear(x, z, _ch[cell], HIGHLAND_CLEAR_R); }
+            if (kind == PICK_RUINS) { return RingClear(x, z, _ch[cell], RUINS_CLEAR_R); }
+            return true;   // 터널은 입구 진입로가 2~6% 걸치는 정도라 그대로
+        }
+
+        /// 가운데 + 반지름 r 둘레 12곳에서 지형 기둥 윗면이 h + CityBuryTolerance보다 높지 않은가.
+        private bool RingClear(float x, float z, float h, float r)
+        {
+            float top = h + CityBuryTolerance;
+            if (TerrainTopAbove(new Vector3(x, h + 2000f, z), 4000f, top)) { return false; }
+            for (int k = 0; k < 12; k++)
+            {
+                float ang = k * 30f * Mathf.Deg2Rad;
+                Vector3 from = new Vector3(x + Mathf.Sin(ang) * r, h + 2000f, z + Mathf.Cos(ang) * r);
+                if (TerrainTopAbove(from, 4000f, top)) { return false; }
+            }
+            return true;
+        }
+
+        /// 등대 자리(바다 쪽 윗면 가장자리 가까이). y는 쓰지 않는다.
+        private Vector3 LighthouseSpot(int cell)
+        {
+            int dir = SeaDir(cell);
+            if (dir < 0) { dir = 0; }
+            float ang = dir * 60f * Mathf.Deg2Rad;
+            return new Vector3(_origin.x + _cx[cell] + Mathf.Cos(ang) * _hexR * 0.55f, 0f, _origin.z + _cz[cell] + Mathf.Sin(ang) * _hexR * 0.55f);
+        }
+
+        /// 비행장 방향(줄 방향, 시설 쪽은 해시로 뒤집기).
+        private float AirfieldYaw(int first, int dir)
+        {
+            return DirYaw(dir) + (Hash(first, 431, _jobSeed) < 0.5f ? 180f : 0f);
+        }
+
+        /// 줄 first → last(4칸)에 놓을 비행장 콜라이더 자리가 덮이지 않는가. 프리팹 로컬(x 옆, z 활주로 방향):
+        /// 활주로 x −30~30 · 유도로 x 30~163 (z −1200~1200), 시설 x 160~320 · z 190~540.
+        private bool AirfieldFootClear(int first, int last, int dir)
+        {
+            float h = _ch[first];
+            float top = h + CityBuryTolerance;
+            Vector3 mid = new Vector3(_origin.x + (_cx[first] + _cx[last]) * 0.5f, h + 2000f, _origin.z + (_cz[first] + _cz[last]) * 0.5f);
+            Quaternion rot = Quaternion.Euler(0f, AirfieldYaw(first, dir), 0f);
+            // 활주로 · 유도로: 100m마다 옆 다섯 줄(칸 이음매 z 0 · ±700 근처는 옆 칸 비탈이 유도로 x 145까지 들어온다 — 200m 간격이면 놓쳤다)
+            for (int a = -12; a <= 12; a++)
+            {
+                for (int l = 0; l < 5; l++)
+                {
+                    float lx = l == 0 ? -30f : (l == 1 ? 30f : (l == 2 ? 84f : (l == 3 ? 138f : 163f)));
+                    if (TerrainTopAbove(mid + rot * new Vector3(lx, 0f, a * 100f), 4000f, top)) { return false; }
+                }
+            }
+            // 시설 구역
+            for (int fx = 0; fx < 3; fx++)
+            {
+                for (int fz = 0; fz < 4; fz++)
+                {
+                    Vector3 lp = new Vector3(200f + fx * 60f, 0f, 190f + fz * 116f);
+                    if (TerrainTopAbove(mid + rot * lp, 4000f, top)) { return false; }
+                }
+            }
+            return true;
+        }
+
         // ───────────── 지형 판정 레이 (6-269 · 6-271) ─────────────
         // 도시 매몰 · 터널 막힘 판정은 모든 화면이 같은 답을 내야 한다(장소 번호가 어긋나면 배치 위치가 갈린다).
         // 같은 층(Default)에 움직이는 콜라이더(플레이어 · NPC 기체, 유닛)가 있어 그 순간 위치에 따라 답이 달라질 수 있다 — 지형 기둥(Terrain 자식)만 센다.
@@ -1104,7 +1191,11 @@ namespace ACO
         public float GetSiteYaw(int i) { return _siteYaw[i]; }
         public string GetSiteName(int i) { return (_placed && i >= 0 && i < _siteCount) ? _siteName[i] : ""; }
 
-        /// (x, z)가 건물 자리 안이면 true — 생성기가 여기에 유닛을 놓지 않는다.
+        /// 건물 자리 원에 더하는 여유(m, 6-482): 생성기는 유닛 중심점만 본다 — 땅 위 유닛 히트박스가 중심에서 최대 약 13m(TEL)라
+        /// 원이 건물 콜라이더를 다 덮어도 가장자리에 붙은 유닛의 히트박스가 건물에 들어갔다. 원 + 이 여유 ≥ 건물 끝 + 히트박스.
+        private const float UNIT_CLEARANCE = 20f;
+
+        /// (x, z)가 건물 자리(+ 유닛 히트박스 여유) 안이면 true — 생성기가 여기에 유닛을 놓지 않고, 전차 경로도 지나지 않는다.
         public bool IsBlocked(float x, float z)
         {
             if (!_placed) { return false; }
@@ -1112,7 +1203,8 @@ namespace ACO
             {
                 float dx = _blockX[i] - x;
                 float dz = _blockZ[i] - z;
-                if (dx * dx + dz * dz < _blockR[i] * _blockR[i]) { return true; }
+                float r = _blockR[i] + UNIT_CLEARANCE;
+                if (dx * dx + dz * dz < r * r) { return true; }
             }
             return false;
         }

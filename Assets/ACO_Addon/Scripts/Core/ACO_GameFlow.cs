@@ -881,6 +881,11 @@ namespace ACO
                 return;
             }
 
+            // 옮기기 전에 그 자리에서 가득 채운다(6-479): 내리고 회수(IdleReturnTime) 전에 다시 LAUNCH하거나 자유 비행(회수 없음)이면
+            // 깎인 체력 · 연료 · 쓴 무장이 그대로 나왔다. 급유 드론 완료(ACO_SupportManager.NetTankerDone)와 같은 방식 — 리스폰처럼 옮기거나 엔진을 끄지 않는다.
+            RefillOwned(_launchSlot);
+            SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetLaunchRearm), _launchSlot);
+
             Transform p = DeckPoints[_launchSlot];
             e.ShouldTeleport = true;
             e.SetNoGsFor(1f);
@@ -895,6 +900,32 @@ namespace ACO
             }
             e.SendEventToExtensions("SFEXT_O_VehicleTeleported");
             SendCustomEventDelayedFrames(nameof(_LaunchSeat), 2);
+        }
+
+        private const int LAUNCH_REARM_REPEATS = 12;   // SAV · ACO 무장은 보급 한 번에 10% — 급유 드론 RearmRepeats와 같다
+
+        /// 기체 오너(이 화면)면 체력 · 연료를 최대로(동기화 값이라 오너만).
+        private void RefillOwned(int slot)
+        {
+            if (Airframes == null || slot < 0 || slot >= Airframes.Length || !Airframes[slot]) { return; }
+            SaccAirVehicle air = Airframes[slot].AirVehicle;
+            if (air == null || !Networking.IsOwner(air.gameObject)) { return; }
+            air.Fuel = air.FullFuel;
+            air.Health = air.FullHealth;
+        }
+
+        /// LAUNCH가 옮기기 직전(모든 화면): 무장은 각 화면이 세므로 모두가 같은 횟수만큼 보급하고, 급유 · 수리 이벤트 한 번으로
+        /// 저연료 · 연료 없음 · 부서짐 상태를 풀게 한다(오너가 알린다). 조종 중인 기체는 받지 않는다(출격 전 빈 기체만).
+        [NetworkCallable]
+        public void NetLaunchRearm(int slot)
+        {
+            if (Aircraft == null || slot < 0 || slot >= Aircraft.Length) { return; }
+            SaccEntity e = Aircraft[slot];
+            if (!e || e.Piloting || e.dead) { return; }
+            RefillOwned(slot);
+            e.SendEventToExtensions("SFEXT_G_ReFuel");
+            e.SendEventToExtensions("SFEXT_G_RePair");
+            for (int k = 0; k < LAUNCH_REARM_REPEATS; k++) { e.SendEventToExtensions("SFEXT_G_ReArm"); }
         }
 
         public void _LaunchSeat()

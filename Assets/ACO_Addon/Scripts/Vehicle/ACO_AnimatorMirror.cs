@@ -481,6 +481,9 @@ namespace ACO
         /// 무장 모듈이 고른 상태를 바꿨다(ACO_DFUNC_Missile.SetSelGlobal) — 다음 프레임에 다시 센다.
         public void _BayDirty() { _bayDirty = true; }
 
+        /// 스윙 레일 위치(0 접힘 ~ 1 다 내림) — 건 포드(GPOD)는 다 내려온 뒤에만 쏜다.
+        public float GetRailDeploy() { return _railP; }
+
         private bool _bayDirty = true;
         private bool _bayOpen;
         private float _sigTimer;
